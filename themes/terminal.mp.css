@@ -33,3 +33,11 @@
 .theme-terminal .page-title { font-family: var(--mono); letter-spacing: 1rpx; }
 .theme-terminal .page-title::before { content: "> "; color: var(--accent); }
 .theme-terminal .page-eyebrow { font-family: var(--mono); letter-spacing: 4rpx; color: var(--accent); }
+
+.theme-terminal {
+  --weather-panel: var(--surface);
+  --weather-line: var(--line);
+  --weather-accent: var(--accent);
+  --weather-on-accent: var(--on-accent);
+  --weather-icon: var(--accent);
+}

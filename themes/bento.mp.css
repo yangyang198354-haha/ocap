@@ -56,3 +56,11 @@
 .theme-bento .page-head::after { content: ""; position: absolute; left: 24rpx; right: 24rpx; bottom: 0; height: 4rpx; border-radius: 999px; background: linear-gradient(90deg, #4F46E5, #DB2777 45%, #0D9488 75%, transparent); }
 .theme-bento .page-title { background: linear-gradient(120deg, #11121A, #4F46E5 58%, #DB2777); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .theme-bento .home-manage-item:nth-child(2)::before { background: #FFE8EF; border-color: #FF5C8A; }
+
+.theme-bento {
+  --weather-panel: rgba(36, 26, 64, .68);
+  --weather-line: #ffffff36;
+  --weather-accent: #edddff;
+  --weather-on-accent: #36264f;
+  --weather-icon: #ffdb8d;
+}

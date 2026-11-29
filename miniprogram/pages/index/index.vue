@@ -7,6 +7,7 @@
         <view class="title home-greeting">你好，{{ auth.me?.profile?.nickname || '业主' }}</view>
         <view class="muted home-meta">身份：{{ identityText }}<text v-if="meError" class="link" @click="load"> 重试</text></view>
         <view v-if="auth.isGuest" class="muted home-meta" @click="go('/pages/units/index')"><text class="link">去认证</text></view>
+        <HomeWeather />
       </view>
     </view>
 
@@ -127,6 +128,7 @@
 
 <script setup>
 import ThemeRoot from '@/components/ThemeRoot.vue'
+import HomeWeather from '@/components/HomeWeather.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { api } from '@/utils/api'

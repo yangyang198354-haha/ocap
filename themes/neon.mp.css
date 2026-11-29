@@ -32,3 +32,11 @@
 .theme-neon .page-head { border-bottom: 0; position: relative; }
 .theme-neon .page-head::after { content: ""; position: absolute; left: 24rpx; right: 24rpx; bottom: 0; height: 4rpx; border-radius: 999px; background: linear-gradient(90deg, #7C5CFF, #22D3EE 55%, transparent); box-shadow: 0 0 18rpx rgba(34,211,238,.45); }
 .theme-neon .page-title { background: linear-gradient(120deg, #ECEEFA, #A996FF 45%, #22D3EE); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+.theme-neon {
+  --weather-panel: rgba(16, 21, 43, .8);
+  --weather-line: #84dfff50;
+  --weather-accent: #a3f1ff;
+  --weather-on-accent: #122837;
+  --weather-icon: var(--weather-accent);
+}

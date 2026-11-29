@@ -557,3 +557,11 @@ html[data-theme="bento"]:not([data-perf="low"]) .home-hero::before {
 }
 html[data-theme="bento"][data-perf="low"] body::before { animation: none; }
 html[data-theme="bento"][data-perf="low"] .home-hero::before { filter: none; }
+
+html[data-theme="bento"] {
+  --weather-panel: rgba(36, 26, 64, .68);
+  --weather-line: #ffffff36;
+  --weather-accent: #edddff;
+  --weather-on-accent: #36264f;
+  --weather-icon: #ffdb8d;
+}

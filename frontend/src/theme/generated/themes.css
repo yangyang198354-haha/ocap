@@ -303,6 +303,14 @@ html[data-theme="neon"] .claim-step.is-done .claim-step-node {
   background: var(--accent-bg); border-color: transparent; color: var(--on-accent);
 }
 
+html[data-theme="neon"] {
+  --weather-panel: rgba(16, 21, 43, .8);
+  --weather-line: #84dfff50;
+  --weather-accent: #a3f1ff;
+  --weather-on-accent: #122837;
+  --weather-icon: var(--weather-accent);
+}
+
 html[data-theme="bento"] {
   color-scheme: light;
   --bg: #F3F4FA;
@@ -977,6 +985,14 @@ html[data-theme="bento"]:not([data-perf="low"]) .home-hero::before {
 html[data-theme="bento"][data-perf="low"] body::before { animation: none; }
 html[data-theme="bento"][data-perf="low"] .home-hero::before { filter: none; }
 
+html[data-theme="bento"] {
+  --weather-panel: rgba(36, 26, 64, .68);
+  --weather-line: #ffffff36;
+  --weather-accent: #edddff;
+  --weather-on-accent: #36264f;
+  --weather-icon: #ffdb8d;
+}
+
 html[data-theme="terminal"] {
   color-scheme: dark;
   --bg: #0C0F0D;
@@ -1170,6 +1186,14 @@ html[data-theme="terminal"] .claim-step.is-current .claim-step-node { border-col
 html[data-theme="terminal"] .res-card[data-status="PENDING"] { border-inline-start-color: var(--warning); }
 html[data-theme="terminal"] .res-card[data-status="APPROVED"] { border-inline-start-color: var(--success); }
 html[data-theme="terminal"] .res-card[data-status="REJECTED"] { border-inline-start-color: var(--danger); }
+
+html[data-theme="terminal"] {
+  --weather-panel: var(--surface);
+  --weather-line: var(--line);
+  --weather-accent: var(--accent);
+  --weather-on-accent: var(--on-accent);
+  --weather-icon: var(--accent);
+}
 
 /* 低端设备降级（ADR-032）：玻璃模糊换为不透明纯色 */
 

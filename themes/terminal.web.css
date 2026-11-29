@@ -77,3 +77,11 @@ html[data-theme="terminal"] .claim-step.is-current .claim-step-node { border-col
 html[data-theme="terminal"] .res-card[data-status="PENDING"] { border-inline-start-color: var(--warning); }
 html[data-theme="terminal"] .res-card[data-status="APPROVED"] { border-inline-start-color: var(--success); }
 html[data-theme="terminal"] .res-card[data-status="REJECTED"] { border-inline-start-color: var(--danger); }
+
+html[data-theme="terminal"] {
+  --weather-panel: var(--surface);
+  --weather-line: var(--line);
+  --weather-accent: var(--accent);
+  --weather-on-accent: var(--on-accent);
+  --weather-icon: var(--accent);
+}

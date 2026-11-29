@@ -76,6 +76,14 @@ page {
 .theme-neon .page-head::after { content: ""; position: absolute; left: 24rpx; right: 24rpx; bottom: 0; height: 4rpx; border-radius: 999px; background: linear-gradient(90deg, #7C5CFF, #22D3EE 55%, transparent); box-shadow: 0 0 18rpx rgba(34,211,238,.45); }
 .theme-neon .page-title { background: linear-gradient(120deg, #ECEEFA, #A996FF 45%, #22D3EE); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
+.theme-neon {
+  --weather-panel: rgba(16, 21, 43, .8);
+  --weather-line: #84dfff50;
+  --weather-accent: #a3f1ff;
+  --weather-on-accent: #122837;
+  --weather-icon: var(--weather-accent);
+}
+
 /* themes/bento.mp.css */
 /* 小程序风格 B：深浅交替数据块、大圆角入口 */
 /* 极光背景：与 Web 同色系；小程序禁用无限循环动画（TC-UNIT-205），此处保留静态多层柔光 */
@@ -136,6 +144,14 @@ page {
 .theme-bento .page-title { background: linear-gradient(120deg, #11121A, #4F46E5 58%, #DB2777); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .theme-bento .home-manage-item:nth-child(2)::before { background: #FFE8EF; border-color: #FF5C8A; }
 
+.theme-bento {
+  --weather-panel: rgba(36, 26, 64, .68);
+  --weather-line: #ffffff36;
+  --weather-accent: #edddff;
+  --weather-on-accent: #36264f;
+  --weather-icon: #ffdb8d;
+}
+
 /* themes/terminal.mp.css */
 /* 小程序风格 C：直角、编号入口、扫描线（静态）、等宽数据；不设循环动画 */
 .theme-terminal .card, .theme-terminal .home-q { border-radius: 4px; }
@@ -172,3 +188,11 @@ page {
 .theme-terminal .page-title { font-family: var(--mono); letter-spacing: 1rpx; }
 .theme-terminal .page-title::before { content: "> "; color: var(--accent); }
 .theme-terminal .page-eyebrow { font-family: var(--mono); letter-spacing: 4rpx; color: var(--accent); }
+
+.theme-terminal {
+  --weather-panel: var(--surface);
+  --weather-line: var(--line);
+  --weather-accent: var(--accent);
+  --weather-on-accent: var(--on-accent);
+  --weather-icon: var(--accent);
+}

@@ -73,3 +73,11 @@ html[data-theme="neon"] .claim-step.is-current .claim-step-node { border-color: 
 html[data-theme="neon"] .claim-step.is-done .claim-step-node {
   background: var(--accent-bg); border-color: transparent; color: var(--on-accent);
 }
+
+html[data-theme="neon"] {
+  --weather-panel: rgba(16, 21, 43, .8);
+  --weather-line: #84dfff50;
+  --weather-accent: #a3f1ff;
+  --weather-on-accent: #122837;
+  --weather-icon: var(--weather-accent);
+}

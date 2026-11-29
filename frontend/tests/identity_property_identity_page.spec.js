@@ -135,13 +135,15 @@ describe('我的身份与房屋页：房屋明细（US-232）', () => {
     expect(wrapper.text()).toContain('您还没有认证任何专有部分，请先认证产权')
   })
 
-  it('TC-WEB-907 / AC-232-04、AC-356-01：主页“我的房屋 · 2”只展示数量，无逐套明细，可进入明细', async () => {
+  it('TC-WEB-907 / AC-232-04、AC-356-01、AC-378-01：主页房屋显示总数和摘要且可进入明细', async () => {
     const others = { results: [] }
     http.get.mockImplementation(routeTable({ '/me': ME([OWNED, RESIDENT]), '/me/housing': housing([OWNED, RESIDENT]), '/resolutions': others, '/approval/tasks': others, '/polls': others }))
     const owner = await mountPage(Home)
     const card = owner.wrapper.findAll('section.home-half').find((s) => s.text().includes('我的房屋'))
-    expect(card.text()).toContain('我的房屋 · 2')
-    expect(owner.wrapper.text()).not.toContain('902号')
+    expect(card.get('h3').text()).toMatch(/共\s*2\s*套/)
+    expect(card.findAll('.home-summary-row')).toHaveLength(2)
+    expect(card.text()).toContain('902号')
+    expect(card.get('a').attributes('href')).toBe('/units')
   })
 })
 
@@ -242,7 +244,7 @@ describe('我的身份与房屋页：待审批 Tab（US-234、US-235）', () => 
     expect(resident.wrapper.find('#review').exists()).toBe(false)
   })
 
-  it('TC-WEB-916 / AC-235-02、AC-235-04、AC-368：主页“待我处理 · 2”链接指向 /units；游客与同住人不显示该卡', async () => {
+  it('TC-WEB-916 / AC-235-02、AC-235-04、AC-368、AC-379-01：主页“待我处理 · 2”直达待审批页签；游客与同住人不显示该卡', async () => {
     const others = { results: [] }
     const homeTable = (units, pending) => routeTable({ '/me': ME(units), '/me/housing': housing(units, pending), '/resolutions': others, '/approval/tasks': others, '/polls': others })
     http.get.mockImplementation(homeTable([OWNED], 2))
@@ -251,7 +253,7 @@ describe('我的身份与房屋页：待审批 Tab（US-234、US-235）', () => 
     expect(owner.wrapper.text()).toContain('待我处理 · 2')
     const link = owner.wrapper.findAll('a').find((a) => a.text().includes('去处理'))
     expect(link).toBeTruthy()
-    expect(link.attributes('href')).toBe('/units')
+    expect(link.attributes('href')).toBe('/units?tab=review')
     owner.wrapper.unmount()
     for (const units of [[], [RESIDENT]]) {
       document.body.innerHTML = ''

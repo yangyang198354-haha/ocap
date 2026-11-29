@@ -8,7 +8,8 @@
     </div>
 
     <div v-if="!items.length" class="card">
-      <el-empty description="暂无决议" />
+      <p v-if="loading" class="muted" role="status">正在加载决议</p>
+      <el-empty v-else description="暂无决议" />
     </div>
     <template v-else>
       <section v-for="group in displayGroups" :key="group.key" class="res-section">
@@ -57,7 +58,10 @@
         </div>
       </section>
     </template>
-    <div class="card"><PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" /></div>
+    <div class="card res-pagination">
+      <PagerBar :total="total" :page="page" :page-size="pageSize" sizable
+                @change="gotoPage" @update:page-size="changePageSize" />
+    </div>
 
     <el-dialog v-model="showCreate" title="发起决议" width="560px">
       <p v-if="limits && limits.vote_min_window_minutes" class="muted">半数以上参与者同意决议：表决窗口不少于 {{ limits.vote_min_window_minutes }} 分钟</p>
@@ -111,8 +115,8 @@ const auth = useAuthStore()
 const scope = computed(() => (SECTION_TITLES[props.section] ? props.section : 'public'))
 const sectionTitle = computed(() => SECTION_TITLES[scope.value])
 const filters = computed(() => ({ scope: scope.value }))
-const { items, total, page, pageSize, reload, goto, resetAndLoad: pagingReset } = usePaging({
-  fetch: ({ scope: s, ...params }) => resolutionApi.list(s, params), filters
+const { items, total, page, pageSize, loading, reload, goto, setPageSize, clear } = usePaging({
+  fetch: ({ scope: s, ...params }) => resolutionApi.list(s, params), filters, paginateArrays: true
 })
 const limits = ref(null)
 const flows = ref([])
@@ -144,15 +148,16 @@ async function load() {
   }
 }
 
-async function resetAndLoad() {
+async function changePageSize(size) {
   try {
-    await pagingReset()
+    await setPageSize(size)
   } catch (e) {
     ElMessage.error(errorText(e))
   }
 }
 
 async function gotoPage(n) {
+  if (n < 1 || n > Math.max(1, Math.ceil(total.value / pageSize.value)) || n === page.value) return
   try {
     await goto(n)
   } catch (e) {
@@ -203,7 +208,10 @@ async function prefillFromOrigin() {
 }
 
 // 兄弟路由复用同一实例，分区变化时重新加载
-watch(scope, resetAndLoad)
+watch(scope, () => {
+  clear()
+  load()
+})
 
 onMounted(async () => {
   await auth.fetchMe().catch(() => null)
@@ -226,4 +234,7 @@ onMounted(async () => {
 <style scoped>
 .res-section-title { margin: 4px 2px 10px; font-size: var(--text-section-title); line-height: var(--leading-section-title); font-weight: var(--weight-card-title); color: var(--muted); }
 .res-section + .res-section { margin-top: 8px; }
+.res-pagination { margin-top: 16px; }
+.res-pagination :deep(.pager-bar) { flex-wrap: wrap; margin-top: 0; }
+.res-pagination :deep(.el-pagination), .res-pagination :deep(.el-pager) { flex-wrap: wrap; max-width: 100%; }
 </style>

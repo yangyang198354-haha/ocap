@@ -45,7 +45,7 @@ beforeEach(() => {
 const housingCardOf = (wrapper) => wrapper.findAll('section.home-half').find((s) => s.text().includes('我的房屋'))
 
 describe('主页我的房屋卡（US-146 → US-232 → US-355/356）', () => {
-  it('TC-WEB-501 只展示数量，且可点击进入“我的身份与房屋”；不再逐套展示名称、类型、面积', async () => {
+  it('TC-WEB-501 / AC-378-01 展示总数与房屋摘要，且保留房屋明细入口', async () => {
     http.get.mockImplementation(routeTable({
       '/me': ME(['产权业主'], [UNIT_A, UNIT_B]),
       '/resolutions': others,
@@ -56,9 +56,10 @@ describe('主页我的房屋卡（US-146 → US-232 → US-355/356）', () => {
     const text = wrapper.text()
     expect(text).toContain('当前身份：产权业主')
     const card = housingCardOf(wrapper)
-    expect(card.text()).toContain('我的房屋 · 2')
-    expect(card.text()).toContain('共 2 套')
-    for (const detail of ['1栋1单元9层902号', '2栋1单元3层301号', '89.50 ㎡', '住宅', '公寓']) expect(text).not.toContain(detail)
+    expect(card.get('h3').text()).toMatch(/共\s*2\s*套/)
+    expect(card.findAll('.home-summary-row')).toHaveLength(2)
+    expect(card.text()).toContain('1栋1单元9层902号')
+    expect(card.text()).toContain('2栋1单元3层301号')
     expect(wrapper.find('section.home-units').exists()).toBe(false)
     await card.trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units'))

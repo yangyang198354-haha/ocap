@@ -7,22 +7,38 @@ export function usePaging(opts) {
   const total = ref(0)
   const page = ref(1)
   const loading = ref(false)
+  let requestId = 0
 
   async function load() {
+    const id = ++requestId
+    const requestPage = page.value
+    const requestSize = pageSize.value
     loading.value = true
     try {
       const filters = unref(opts.filters) || {}
-      const data = await opts.fetch({ ...filters, page: page.value, page_size: pageSize.value })
+      const data = await opts.fetch({ ...filters, page: requestPage, page_size: requestSize })
+      if (id !== requestId) return
       if (Array.isArray(data)) {
-        items.value = data
+        const offset = (requestPage - 1) * requestSize
+        items.value = opts.paginateArrays ? data.slice(offset, offset + requestSize) : data
         total.value = data.length
       } else {
         items.value = data?.results || []
         total.value = data?.count ?? items.value.length
       }
+    } catch (error) {
+      if (id === requestId) throw error
     } finally {
-      loading.value = false
+      if (id === requestId) loading.value = false
     }
+  }
+
+  function clear() {
+    requestId += 1
+    items.value = []
+    total.value = 0
+    page.value = 1
+    loading.value = false
   }
 
   const reload = () => load()
@@ -40,5 +56,5 @@ export function usePaging(opts) {
     return resetAndLoad()
   }
 
-  return { items, total, page, pageSize, loading, reload, goto, resetAndLoad, setPageSize }
+  return { items, total, page, pageSize, loading, reload, goto, resetAndLoad, setPageSize, clear }
 }

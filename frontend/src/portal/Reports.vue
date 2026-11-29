@@ -64,9 +64,10 @@
       <el-empty v-else :image-size="48" description="暂无账户" />
     </section>
 
-    <section class="card business-panel">
+    <section class="card business-panel" :aria-busy="reportsLoading">
       <h2 class="title title-flat">已生成报表</h2>
-      <el-empty v-if="!reports.length" description="暂无已生成报表" />
+      <p v-if="reportsLoading && !reports.length" class="muted" role="status">正在加载报表</p>
+      <el-empty v-else-if="!reports.length" description="暂无已生成报表" />
       <div v-for="item in reports" :key="item.id" class="list-item reports-item business-record">
         <div class="reports-item-main">
           <button type="button" class="reports-item-link" @click="open(item, $event)">
@@ -95,7 +96,8 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { accountApi, ledgerApi } from '@/shared/api'
 import PagerBar from '@/shared/PagerBar.vue'
@@ -113,6 +115,9 @@ const PERIOD_OPTIONS = [
 ]
 
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+const requestedAccountId = computed(() => route.query.account_id)
 const periodFilter = ref('ALL')
 const accounts = ref([])
 const accountsLoading = ref(true)
@@ -124,7 +129,7 @@ const dialogVisible = ref(false)
 const selectedId = ref(null)
 const triggerEl = ref(null)
 
-const { items: reports, total, page, pageSize, reload, goto, resetAndLoad } = usePaging({
+const { items: reports, total, page, pageSize, loading: reportsLoading, reload, goto, resetAndLoad, clear } = usePaging({
   fetch: (params) => ledgerApi.reports(params),
   filters: computed(() => {
     const filters = periodFilter.value === 'ALL' ? {} : { period_type: periodFilter.value }
@@ -157,6 +162,7 @@ async function gotoPage(n) {
 async function choosePeriod(value) {
   if (periodFilter.value === value) return
   periodFilter.value = value
+  if (!selectedAccountId.value) return
   try {
     await resetAndLoad()
   } catch (e) {
@@ -164,38 +170,52 @@ async function choosePeriod(value) {
   }
 }
 
+let accountsRequest = 0
 async function loadAccounts() {
+  const request = ++accountsRequest
   accountsLoading.value = true
   accountError.value = false
   try {
     const data = await accountApi.summary({ status: 'ENABLED', recent: 10 })
-    accounts.value = data?.accounts || []
+    if (request !== accountsRequest) return
+    accounts.value = (data?.accounts || []).filter((account) => account.status !== 'DISABLED')
     skeletonCount.value = accounts.value.length
     writeAccountCount(accounts.value.length)
     totalBalance.value = data?.total_balance ?? '0.00'
     accountError.value = false
-    if (!accounts.value.some((a) => a.id === selectedAccountId.value)) {
-      const fallback = accounts.value.find((a) => a.is_default) || accounts.value[0]
-      selectedAccountId.value = fallback ? fallback.id : null
-    }
   } catch (e) {
+    if (request !== accountsRequest) return
     accounts.value = []
     totalBalance.value = '0.00'
     accountError.value = true
   } finally {
-    accountsLoading.value = false
+    if (request === accountsRequest) accountsLoading.value = false
   }
+  await syncSelectedAccount()
 }
 
-async function selectAccount(accountId) {
-  if (selectedAccountId.value === accountId) return
+async function syncSelectedAccount() {
+  const requested = requestedAccountId.value
+  const matches = typeof requested === 'string' && /^[1-9]\d*$/.test(requested)
+    ? accounts.value.find((account) => String(account.id) === requested)
+    : undefined
+  const next = matches || accounts.value.find((account) => account.is_default) || accounts.value[0]
+  const accountId = next?.id ?? null
+  if (accountId === selectedAccountId.value) return
+  dialogVisible.value = false
+  selectedId.value = null
+  clear()
   selectedAccountId.value = accountId
-  try {
-    await resetAndLoad()
-  } catch (e) {
-    ElMessage.error(errorText(e))
-  }
+  await loadReports()
 }
+
+function selectAccount(accountId) {
+  return router.replace({ query: { ...route.query, account_id: String(accountId) } })
+}
+
+watch(requestedAccountId, () => {
+  if (!accountsLoading.value) syncSelectedAccount()
+})
 
 function open(item, event) {
   selectedId.value = item.id
@@ -219,7 +239,6 @@ async function generate() {
 onMounted(async () => {
   await auth.fetchMe().catch(() => null)
   await loadAccounts()
-  await loadReports()
 })
 </script>
 

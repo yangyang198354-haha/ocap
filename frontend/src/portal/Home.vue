@@ -5,17 +5,17 @@
       <section class="card hero home-hero" aria-label="欢迎" style="--i:0">
         <span class="home-hero-scan" aria-hidden="true" />
         <div class="home-hero-main">
-          <div class="label">{{ todayText }}</div>
           <template v-if="layoutReady || meError">
             <h2 class="title home-greeting">你好，<span class="grad-text home-caret">{{ auth.me?.profile?.nickname || '业主' }}</span></h2>
             <p class="muted home-meta">当前身份：{{ identityText }}<el-button v-if="meError" link size="small" @click="retryMe">重试</el-button></p>
-            <p v-if="auth.isGuest" class="muted home-meta"><router-link to="/units/pick" class="link">去认证</router-link></p>
+            <p v-if="auth.isGuest" class="muted home-meta"><router-link to="/units/pick" class="link home-action">去认证</router-link></p>
           </template>
           <template v-else>
             <div class="sk-line hero-sk-title" aria-hidden="true" />
             <div class="sk-line hero-sk-meta" aria-hidden="true" />
           </template>
         </div>
+        <HomeWeather />
       </section>
 
       <template v-if="layoutReady || meError">
@@ -24,22 +24,37 @@
           <div class="card-head">
             <div class="card-head-main">
               <span class="card-icon"><UiIcon name="home" /></span>
-              <h3 class="title title-flat">我的房屋 · <AnimatedNumber :value="unitRows.length" /></h3>
+              <h3 class="title title-flat">我的房屋 · 共 <AnimatedNumber :value="unitRows.length" /> 套</h3>
             </div>
             <router-link to="/units" class="link card-link" @click.stop>房屋明细<span class="card-link-arrow">→</span></router-link>
           </div>
-          <p class="muted">共 {{ unitRows.length }} 套（点击查看明细）</p>
+          <ul class="home-summary">
+            <li v-for="unit in unitRows.slice(0, 3)" :key="unit.unit_id" class="home-summary-row">
+              <b>{{ unit.specific_part || '房屋' }}</b>
+              <span v-if="unit.role_label || unit.unit_type_label || unit.area_display" class="muted">
+                {{ [unit.role_label, unit.unit_type_label, unit.area_display].filter(Boolean).join(' · ') }}
+              </span>
+            </li>
+          </ul>
         </section>
 
-        <section v-else-if="m.key === 'pendingReview'" class="card home-half home-review" aria-label="待我处理" :style="{ '--i': 0 }">
-          <div class="card-head">
-            <div class="card-head-main">
-              <span class="card-icon is-warning"><UiIcon name="task" /></span>
-              <h3 class="title title-flat">待我处理 · <AnimatedNumber :value="m.count" /></h3>
+        <section v-else-if="m.key === 'pendingReview'" class="card home-half home-review" aria-label="待我处理" :style="{ '--i': 0 }" @click.self="$router.push(m.to)">
+          <router-link :to="m.to" class="home-review-link home-action">
+            <div class="card-head">
+              <div class="card-head-main">
+                <span class="card-icon is-warning"><UiIcon name="task" /></span>
+                <h3 class="title title-flat">待我处理 · <AnimatedNumber :value="m.count" /></h3>
+              </div>
+              <span class="link card-link">去处理<span class="card-link-arrow">→</span></span>
             </div>
-            <router-link :to="m.to" class="link card-link">去处理<span class="card-link-arrow">→</span></router-link>
-          </div>
-          <p class="muted">有 {{ m.count }} 条同住人申请待审批</p>
+            <ul v-if="reviewItems.length" class="home-summary">
+              <li v-for="item in reviewItems" :key="item.id" class="home-summary-row">
+                <b>{{ item.applicant?.nickname || item.applicant_name || '同住人申请' }}</b>
+                <span v-if="item.unit?.specific_part" class="muted">{{ item.unit.specific_part }}</span>
+              </li>
+            </ul>
+            <p v-else class="muted">同住人申请待审批</p>
+          </router-link>
         </section>
 
         <section v-else-if="m.key === 'pendingVotes'" class="card home-half home-votes" aria-label="待我表决" :style="{ '--i': 0 }">
@@ -50,7 +65,7 @@
             </div>
             <router-link :to="m.to" class="link card-link">全部<span class="card-link-arrow">→</span></router-link>
           </div>
-          <div v-for="item in pendingVotes" :key="item.id" class="todo-item is-link" @click="$router.push(`/polls/${item.id}`)">
+          <router-link v-for="item in pendingVotes" :key="item.id" class="todo-item is-link home-action" :to="`/polls/${item.id}`">
             <span class="todo-icon"><UiIcon name="vote" /></span>
             <div class="todo-body">
               <b>{{ item.title }}</b>
@@ -59,7 +74,7 @@
                 <span>{{ participationText(item.participation) }}</span>
               </div>
             </div>
-          </div>
+          </router-link>
         </section>
 
         <section v-else-if="m.key === 'pendingTasks'" class="card home-half home-todo" aria-label="待办审批" :style="{ '--i': 0 }">
@@ -70,14 +85,14 @@
             </div>
             <router-link to="/tasks" class="link card-link">全部<span class="card-link-arrow">→</span></router-link>
           </div>
-          <div v-for="task in (tasks || []).slice(0, 3)" :key="task.instance_id"
-               class="todo-item is-link" @click="$router.push('/tasks')">
+          <router-link v-for="task in (tasks || []).slice(0, 3)" :key="task.instance_id"
+               to="/tasks" class="todo-item is-link home-action">
             <span class="todo-icon"><UiIcon name="task" /></span>
             <div class="todo-body">
               <b>{{ task.title || task.subject_title || textOf(FLOW_SCOPE_TEXT, task.scope) }}</b>
               <div class="meta"><span>{{ textOf(FLOW_SCOPE_TEXT, task.scope) }}</span><span v-if="task.submitted_at">{{ formatDateTime(task.submitted_at) }}</span></div>
             </div>
-          </div>
+          </router-link>
         </section>
 
         <section v-else-if="m.key === 'finance'" class="card home-half home-accounts" aria-label="财务公开" :style="{ '--i': 0 }" @click="$router.push('/reports')">
@@ -95,10 +110,19 @@
               <span class="count-pill">{{ accounts.length }} 个账户</span>
             </div>
             <div v-if="!auth.isGuest && accounts.length" class="home-account-list">
-              <div v-for="account in accounts" :key="account.id" class="home-account-row">
-                <span class="home-account-name">{{ account.name }}</span>
-                <b class="mono">¥{{ account.balance }}</b>
-              </div>
+              <router-link
+                v-for="account in accounts"
+                :key="account.id"
+                :to="{ path: '/reports', query: { account_id: String(account.id) } }"
+                class="home-account-row home-action"
+                @click.stop
+              >
+                <span class="home-account-label">
+                  <span class="home-account-name">{{ account.name }}</span>
+                  <span v-if="account.account_no" class="home-account-number mono">{{ account.account_no }}</span>
+                </span>
+                <b class="home-account-balance mono">¥{{ account.balance }}</b>
+              </router-link>
             </div>
             <p v-else-if="auth.isGuest" class="muted">明细请查看财务报表</p>
             <p v-else class="muted">暂无账户</p>
@@ -117,17 +141,17 @@
             </div>
           </div>
           <div class="home-manage">
-            <router-link to="/income" class="home-manage-item">
+            <router-link to="/income" class="home-manage-item home-action">
               <span class="home-manage-icon"><UiIcon name="income" /></span>
               <span class="home-manage-text"><b>收入表</b><small>查看与登记</small></span>
               <span class="home-manage-arrow">→</span>
             </router-link>
-            <router-link to="/claims" class="home-manage-item">
+            <router-link to="/claims" class="home-manage-item home-action">
               <span class="home-manage-icon"><UiIcon name="wallet" /></span>
               <span class="home-manage-text"><b>报销 / 备用金</b><small>申请与查看</small></span>
               <span class="home-manage-arrow">→</span>
             </router-link>
-            <router-link to="/historical-expenses" class="home-manage-item">
+            <router-link to="/historical-expenses" class="home-manage-item home-action">
               <span class="home-manage-icon"><UiIcon name="upload" /></span>
               <span class="home-manage-text"><b>历史支出导入</b><small>批量导入</small></span>
               <span class="home-manage-arrow">→</span>
@@ -144,7 +168,7 @@
             <router-link to="/polls" class="link card-link">查看全部<span class="card-link-arrow">→</span></router-link>
           </div>
           <template v-if="poll">
-            <router-link :to="`/polls/${poll.id}`" class="home-poll-title">{{ poll.title }}</router-link>
+            <router-link :to="`/polls/${poll.id}`" class="home-poll-title home-action">{{ poll.title }}</router-link>
             <div class="meta">
               <span>{{ poll.kind === 'REP_VOTE' ? '业主代表投票' : '调查' }}</span>
               <span v-if="poll.deadline">截止 {{ formatDateTime(poll.deadline) }}</span>
@@ -176,13 +200,13 @@
             <el-empty :image-size="48" description="暂无公开决议" />
             <router-link to="/resolutions" class="link card-link">去查看<span class="card-link-arrow">→</span></router-link>
           </div>
-          <div v-for="item in publicFeed" :key="`${item.source}-${item.id}`" class="list-item home-feed-item">
-            <router-link :to="item.to">{{ item.title }}</router-link>
+          <router-link v-for="item in publicFeed" :key="`${item.source}-${item.id}`" :to="item.to" class="list-item home-feed-item home-action">
+            <span class="home-feed-title">{{ item.title }}</span>
             <span class="tag" :class="item.source === 'REPRESENTATIVE' ? 'is-representative' : 'is-committee'">
               {{ item.source === 'REPRESENTATIVE' ? '业主代表决议' : '业委会决议' }}
             </span>
             <span class="home-feed-arrow" aria-hidden="true">→</span>
-          </div>
+          </router-link>
         </section>
 
         <section v-else-if="m.key === 'info'" class="card home-full home-info" aria-label="信息公开" :style="{ '--i': 0 }">
@@ -197,10 +221,10 @@
             <el-empty :image-size="48" description="暂无公告" />
             <router-link to="/info" class="link card-link">去查看<span class="card-link-arrow">→</span></router-link>
           </div>
-          <div v-for="item in infoPosts" :key="item.id" class="list-item home-feed-item">
-            <router-link :to="`/info/${item.id}`">{{ item.title }}</router-link>
+          <router-link v-for="item in infoPosts" :key="item.id" :to="`/info/${item.id}`" class="list-item home-feed-item home-action">
+            <span class="home-feed-title">{{ item.title }}</span>
             <span class="home-feed-arrow" aria-hidden="true">→</span>
-          </div>
+          </router-link>
         </section>
         </template>
       </template>
@@ -218,13 +242,14 @@
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, ref } from 'vue'
-import { approvalApi, accountApi, infoApi, meApi, pollApi, resolutionApi } from '@/shared/api'
+import { approvalApi, accountApi, infoApi, meApi, pollApi, resolutionApi, unitApi } from '@/shared/api'
 import { remaining } from '@/shared/voteShare'
 import { formatDateTime } from '@/shared/format'
 import { FLOW_SCOPE_TEXT, textOf } from '@/shared/labels'
 import { readIdentityCache, writeIdentityCache } from '@/shared/identityCache'
 import { useAuthStore } from '@/stores/auth'
 import AnimatedNumber from './AnimatedNumber.vue'
+import HomeWeather from './HomeWeather.vue'
 import UiIcon from './UiIcon.vue'
 
 const auth = useAuthStore()
@@ -237,6 +262,7 @@ const tasksCount = ref(Number(identityCache?.counts?.tasks) || 0)
 const pendingVotesCount = ref(Number(identityCache?.counts?.votes) || 0)
 const polls = ref(null)
 const pendingReview = ref(Number(identityCache?.counts?.pendingReview) || 0)
+const reviewItems = ref([])
 const pendingVotes = ref([])
 const infoPosts = ref([])
 const meError = ref(false)
@@ -270,7 +296,7 @@ const taskModules = computed(() => {
     list.push({ key: 'pendingVotes', kind: 'task', count: pendingVotesCount.value, to: '/polls' })
   }
   if (auth.hasOwnerUnit && pendingReview.value > 0) {
-    list.push({ key: 'pendingReview', kind: 'task', count: pendingReview.value, to: '/units' })
+    list.push({ key: 'pendingReview', kind: 'task', count: pendingReview.value, to: { path: '/units', query: { tab: 'review' } } })
   }
   return list
 })
@@ -332,6 +358,15 @@ async function loadAccounts() {
   }
 }
 
+async function loadReviewItems() {
+  try {
+    const data = await unitApi.residentApplicationsToReview()
+    reviewItems.value = (data?.results || data || []).slice(0, 3)
+  } catch {
+    reviewItems.value = []
+  }
+}
+
 // C-34 / ADR-080：单一最高身份取 identitySummary（与"我的"、管理端目录同口径）；加载中/失败不显示"游客"
 const identityText = computed(() => {
   if (auth.me) return auth.identitySummary.label
@@ -343,12 +378,6 @@ const unitRows = computed(() => auth.me?.identities?.units || [])
 const layoutReady = ref(Boolean(identityCache?.me?.identities && identityCache?.counts))
 
 const pad = (n) => String(n).padStart(2, '0')
-
-const todayText = computed(() => {
-  const d = new Date()
-  const week = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()]
-  return `${d.getFullYear()} · ${pad(d.getMonth() + 1)} · ${pad(d.getDate())} 周${week}`
-})
 
 const openPolls = computed(() => (polls.value ? polls.value.filter((p) => p.status === 'OPEN') : null))
 const poll = computed(() => openPolls.value?.[0] || null)
@@ -431,6 +460,7 @@ onMounted(async () => {
       try {
         const data = await meApi.housing()
         pendingReview.value = Number(data?.pending_review_count) || 0
+        if (pendingReview.value > 0 && auth.hasOwnerUnit) loadReviewItems()
       } catch (e) {
         pendingReview.value = 0
       }
@@ -462,24 +492,48 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.todo-item.is-link { cursor: pointer; }
-.todo-item.is-link:hover { border-color: var(--accent); }
-.home-poll-title { color: var(--text); }
+.home-action, .home .card-link {
+  transition: background var(--motion-base, 220ms) var(--motion-ease, ease);
+}
+.home-action { color: var(--text); border-radius: var(--radius-md); }
+.home-action:is(:hover, :focus-visible), .home .card-link:is(:hover, :focus-visible) {
+  background: var(--surface-tint, var(--glass));
+}
+.home-action:focus-visible, .home .card-link:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.home .todo-item.is-link { padding-inline: 8px; }
+.home-poll-title { padding: 4px 6px; }
+.home-meta .home-action { color: var(--accent-text); padding: 2px 4px; }
+.home-housing, .home-review, .home-accounts { cursor: pointer; }
+.home .card:is(.home-housing, .home-review, .home-accounts):hover:not(:has(a:hover, button:hover)) {
+  background: var(--surface-tint, var(--glass));
+}
+.home-review { display: flex; flex-direction: column; }
+.home .home-review-link { flex: 1; padding: 8px; margin: -8px; }
+.home-summary { display: grid; list-style: none; margin: 0; padding: 0; }
+.home-summary-row {
+  display: flex; flex-wrap: wrap; gap: 3px 10px; align-items: baseline;
+  padding: 9px 4px; border-top: 1px solid var(--line); overflow-wrap: anywhere;
+}
+.home-summary-row .muted { font-size: 13px; }
 .home-accounts-total { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 6px; }
 .home-finance-chips { display: flex; gap: 6px; margin-bottom: 6px; }
 .home-account-list { display: flex; flex-direction: column; }
 .home-account-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px;
+  padding: 10px 8px; border-top: 1px solid var(--line);
 }
-.home-account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-account-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.home-account-name { font-size: clamp(17px, 1.02vw, 22px); font-weight: 650; overflow-wrap: anywhere; }
+.home-account-number { font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
+.home-account-balance { font-size: clamp(18px, 1.08vw, 24px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .home-manage { display: grid; grid-template-columns: 1fr; gap: 4px; }
 .home-manage-item {
   display: flex; align-items: center; gap: 12px; padding: 10px 8px; min-height: 56px;
-  color: var(--text); border: 0; border-radius: var(--radius-md); background: transparent;
-  transition: background var(--motion-base, 220ms) var(--motion-ease, ease);
+  border: 0;
 }
-.home-manage-item:hover { background: var(--surface-tint, var(--glass)); }
 .home-manage-icon {
   width: 40px; height: 40px; flex: none; display: grid; place-items: center;
   border-radius: 999px; background: var(--glass); color: var(--accent-text);
@@ -496,8 +550,8 @@ onMounted(async () => {
 .home-manage-item:hover .home-manage-arrow { transform: translateX(2px); color: var(--accent-text); }
 .home-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 8px; }
 .home-empty .home-empty-icon { display: none; }
-.home-feed-item { display: flex; align-items: center; gap: 10px; }
-.home-feed-item a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-feed-item { display: flex; align-items: center; gap: 10px; padding-inline: 8px; }
+.home-feed-title { color: var(--accent-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-feed-item .tag { flex: none; }
 .home-feed-item .home-feed-arrow { margin-left: auto; color: var(--muted); transition: transform var(--motion-base, 220ms) var(--motion-ease, ease); }
 .home-feed-item:hover .home-feed-arrow { transform: translateX(2px); color: var(--accent-text); }
@@ -533,5 +587,9 @@ html[data-perf="low"] .sk-line { animation: none; }
 html[data-perf="low"] .home-grid > .card:not(.home-skeleton) > * { animation: none !important; }
 @media (min-width: 768px) {
   .home-accounts-total { font-size: 38px; }
+}
+@media (max-width: 460px) {
+  .home .home-accounts .home-account-row { grid-template-columns: minmax(0, 1fr); }
+  .home-account-balance { justify-self: start; }
 }
 </style>

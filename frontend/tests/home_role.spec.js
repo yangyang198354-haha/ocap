@@ -140,7 +140,7 @@ describe('角色化首页（Web）', () => {
     }))
     const { wrapper } = await mountPage(Home)
     const text = wrapper.text()
-    expect(text).toContain('我的房屋 · 1')
+    expect(wrapper.get('.home-housing h3').text()).toMatch(/共\s*1\s*套/)
     expect(text).not.toContain('待我处理')
     // AC-355-01：欢迎卡 → 我的房屋 → 投票 → 公开决议 → 信息公开 → 财务公开
     expect(sectionIndex(wrapper, '我的房屋')).toBeLessThan(sectionIndex(wrapper, '投票与调查'))

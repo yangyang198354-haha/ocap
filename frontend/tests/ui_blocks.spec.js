@@ -68,7 +68,7 @@ describe('首页语义区块（AC-074-02）', () => {
       expect(wrapper.findAll('.home-countdown b')).toHaveLength(3)
       expect(wrapper.find('.home-hero').text()).toContain('你好，张三')
       expect(wrapper.text()).toContain('管理快捷')
-      expect(wrapper.text()).toContain('我的房屋 · 2')
+      expect(wrapper.get('.home-housing h3').text()).toMatch(/共\s*2\s*套/)
       document.documentElement.removeAttribute('data-theme')
     })
   }

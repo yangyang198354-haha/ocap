@@ -230,12 +230,14 @@ html:is([data-theme="neon"], [data-theme="terminal"]) .home-feed-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
 }
-html:is([data-theme="neon"], [data-theme="terminal"]) .home-feed-item a {
+html:is([data-theme="neon"], [data-theme="terminal"]) .home-feed-title {
   color: var(--text);
   white-space: normal;
   overflow-wrap: anywhere;
 }
-html:is([data-theme="neon"], [data-theme="terminal"]) .home-feed-item:hover a { color: var(--accent-text); }
+html:is([data-theme="neon"], [data-theme="terminal"]) .home-feed-item:is(:hover, :focus-visible) .home-feed-title {
+  color: var(--accent-text);
+}
 html:is([data-theme="neon"], [data-theme="terminal"]) .home-feed-item .tag {
   border-color: color-mix(in srgb, var(--dark-decision-color) 45%, var(--line));
   border-radius: var(--radius-sm);

@@ -228,17 +228,22 @@ describe('TC-E2E-912 游客：提醒、认证产权入口与同住人申请迁�
 })
 
 describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住人看不到', () => {
-  it('产权业主：菜单"我的身份与房屋"角标 1、主页链接到 /units#review、旧地址 /units/review 到达同页；审批后角标消失。同住人：无卡片、无角标、旧地址到达同页无卡片', async () => {
+  it('AC-379-01：产权业主点击主页待办直达审批页签，旧地址到达同页，审批后角标消失。同住人无待办入口', async () => {
     install({ owned: [POOL(1)[0]], pendingReviews: REVIEW })
     vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     localStorage.setItem('ocap_token', 'TOK')
     const wrapper = await mountApp()
     await go('/')
     const link = wrapper.find('main').findAll('a').find((a) => a.text().includes('去处理'))
-    expect(link.attributes('href')).toBe('/units')
+    expect(link.attributes('href')).toBe('/units?tab=review')
     await toggle(wrapper, '我的房屋').trigger('click')
     expect(side(wrapper).find('.side-sub-item .side-badge').text()).toBe('1')
     expect(side(wrapper).find('.side-sub-item .side-badge').element.closest('a').textContent).toContain('我的身份与房屋')
+    await link.trigger('click')
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.fullPath).toBe('/units?tab=review')
+      expect(wrapper.find('[role="tab"][aria-selected="true"]').text()).toContain('待我审批')
+    }, { timeout: 10000 })
     await go('/units/review')
     expect(router.currentRoute.value.path).toBe('/units')
     expect(router.currentRoute.value.query.tab).toBe('review')

@@ -12,6 +12,15 @@ const blocks = [
 ]
 
 describe('RichBlocks', () => {
+  it('仅给保存了首行缩进的段落应用两字缩进', () => {
+    const wrapper = mount(RichBlocks, { props: { blocks: [
+      { type: 'paragraph', firstLineIndent: true, inlines: [{ text: '正文' }] },
+      { type: 'paragraph', align: 'right', inlines: [{ text: '落款' }] }
+    ] } })
+    expect(wrapper.findAll('.first-line-indent').map((block) => block.text())).toEqual(['正文'])
+    expect(wrapper.text()).toContain('落款')
+  })
+
   it('TC-UNIT-344 渲染段落/标题/图片/引用', () => {
     const wrapper = mount(RichBlocks, { props: { blocks, apiBase: '/api/v1' } })
     expect(wrapper.text()).toContain('加粗')

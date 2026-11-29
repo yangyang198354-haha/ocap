@@ -2,13 +2,6 @@
   <div class="page">
     <PageHead title="信息公开 · 编辑内容">
       <el-button @click="$router.push('/admin/content/posts')">返回列表</el-button>
-      <el-button :disabled="!ready || saving || publishing" @click="preview">预览</el-button>
-      <el-button :loading="saving" :disabled="!ready || publishing" @click="saveDraft()">
-        {{ status === 'PUBLISHED' ? '保存修订稿' : '保存草稿' }}
-      </el-button>
-      <el-button type="primary" :loading="publishing" :disabled="!ready || saving || !canPublish" @click="publish">
-        {{ publishLabel }}
-      </el-button>
     </PageHead>
 
     <div class="editor-status" role="status">
@@ -23,12 +16,27 @@
 
     <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" />
     <div v-else class="editor-layout">
-      <el-button v-if="compact" class="editor-sidebar-trigger" @click="sidebar?.showModal()">版式、素材与 AI</el-button>
+      <el-button v-if="compact" class="editor-sidebar-trigger" @click="sidebar?.showModal()">文章设置与 AI</el-button>
       <section class="editor-canvas" aria-label="正文编辑">
-        <el-input v-model="title" class="editor-title" aria-label="文章标题" placeholder="请输入标题"
-                  maxlength="200" show-word-limit :disabled="!ready || saving || publishing" />
         <RichEditor ref="rich" v-model="doc" :media-urls="mediaUrls" :disabled="!ready || saving || publishing"
-                    @pick-media="openPicker" @paste-dropped="onPasteDropped" />
+                    @pick-media="openPicker" @paste-dropped="onPasteDropped">
+          <template #title>
+            <el-input v-model="title" class="editor-title" aria-label="文章标题" placeholder="请输入标题"
+                      maxlength="200" show-word-limit :disabled="!ready || saving || publishing" />
+          </template>
+        </RichEditor>
+        <footer class="editor-footer">
+          <span class="muted">正文 {{ bodyCount }} 字</span>
+          <div class="editor-footer-actions">
+            <el-button :loading="saving" :disabled="!ready || publishing" @click="saveDraft()">
+              {{ status === 'PUBLISHED' ? '保存修订稿' : '保存草稿' }}
+            </el-button>
+            <el-button :disabled="!ready || saving || publishing" @click="preview">预览</el-button>
+            <el-button type="primary" :loading="publishing" :disabled="!ready || saving || !canPublish" @click="publish">
+              {{ publishLabel }}
+            </el-button>
+          </div>
+        </footer>
       </section>
       <component :is="compact ? 'dialog' : 'aside'" ref="sidebar" class="editor-sidebar" aria-label="编辑辅助">
         <div v-if="compact" class="editor-sidebar-header">
@@ -36,16 +44,12 @@
           <el-button text @click="sidebar?.close()">关闭</el-button>
         </div>
         <details class="side-panel" open>
-          <summary>版式与素材</summary>
+          <summary>文章设置</summary>
           <div class="side-content">
             <label class="control-label">文章版式</label>
             <el-select v-model="styleKey" placeholder="版式样式" aria-label="文章版式" :disabled="!ready || saving || publishing">
               <el-option v-for="item in styles" :key="item.key" :label="item.name" :value="item.key" />
             </el-select>
-            <div class="row">
-              <el-button size="small" :disabled="!ready || saving || publishing" @click="openPicker('image')">插入图片</el-button>
-              <el-button size="small" :disabled="!ready || saving || publishing" @click="openPicker('video')">插入视频</el-button>
-            </div>
           </div>
         </details>
         <details class="side-panel">
@@ -247,6 +251,11 @@ const syncVersion = ref('')
 const saveFailed = ref(false)
 const savedSignature = ref('')
 const signature = computed(() => JSON.stringify([title.value, doc.value, styleKey.value]))
+function countText(node) {
+  if (node.type === 'text') return Array.from(node.text.replace(/\s/gu, '')).length
+  return (node.content || []).reduce((count, child) => count + countText(child), 0)
+}
+const bodyCount = computed(() => countText(doc.value))
 const dirty = computed(() => ready.value && signature.value !== savedSignature.value)
 const statusLabel = computed(() => ({ DRAFT: '草稿', PUBLISHED: hasRevision.value ? '已发布 · 有修订稿' : '已发布', OFFLINE: '已下线' })[status.value])
 const publishLabel = computed(() => ({ DRAFT: '发布到 OCAP', PUBLISHED: '发布更新', OFFLINE: '重新发布' })[status.value])
@@ -652,8 +661,20 @@ dialog.editor-sidebar::backdrop { background: var(--el-overlay-color-lighter); }
   border-radius: var(--radius-md); background: var(--surface);
 }
 .editor-canvas { overflow: clip; }
-.editor-title { display: flex; max-width: 820px; padding: 20px clamp(14px, 4vw, 38px) 14px; margin-inline: auto; box-sizing: border-box; }
-.editor-title :deep(.el-input__wrapper) { min-width: 0; font-size: clamp(18px, 2vw, 27px); font-weight: 650; }
+.editor-title { display: flex; max-width: 820px; padding: 27px clamp(14px, 4vw, 38px) 0; margin-inline: auto; box-sizing: border-box; }
+.editor-title :deep(.el-input__wrapper) {
+  min-width: 0; padding-inline: 0; font-size: clamp(18px, 2vw, 27px); font-weight: 650;
+  --editor-title-shadow: none;
+  box-shadow: var(--editor-title-shadow);
+}
+.editor-title :deep(.el-input__wrapper.is-focus) { outline: 1px solid var(--accent); outline-offset: 4px; }
+.editor-footer {
+  position: sticky; bottom: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  padding: 10px 14px; border-top: 1px solid var(--line); background: var(--surface);
+}
+.editor-footer-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+.editor-footer-actions :deep(.el-button) { margin: 0; }
 .side-panel { padding: 12px 14px; }
 .side-panel summary { font-weight: 650; cursor: pointer; }
 .side-content { display: grid; gap: 9px; margin-top: 12px; }

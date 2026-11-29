@@ -72,6 +72,20 @@ class ValidateDocTests(unittest.TestCase):
 
 
 class RenderTests(unittest.TestCase):
+    def test_first_line_indent_round_trips_to_html_and_blocks(self):
+        cleaned = validate_doc(doc(
+            para("正文", attrs={"firstLineIndent": True}),
+            para("落款", attrs={"firstLineIndent": "5em", "textAlign": "right"}),
+        ), max_bytes=4096)
+        blocks = render_blocks(cleaned, lambda _id: None)
+        self.assertTrue(blocks[0]["firstLineIndent"])
+        self.assertNotIn("firstLineIndent", blocks[1])
+        for mode in ("class", "inline"):
+            html = render_html(cleaned, StyleTokens(), mode=mode, resolve=lambda _id: None)
+            self.assertIn('<p style="text-indent:2em">正文</p>', html)
+            self.assertIn('<p style="text-align:right">落款</p>', html)
+        self.assertEqual(render_text(cleaned), "正文\n落款")
+
     def test_tc_unit_309_renders_escaped_html_with_marks_and_align(self):
         raw = doc(para("<script>alert(1)</script>", marks=[{"type": "bold"}],
                        attrs={"textAlign": "center"}))

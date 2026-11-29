@@ -1,7 +1,8 @@
 <template>
   <view class="rich-blocks">
     <template v-for="(block, index) in blocks" :key="index">
-      <view v-if="block.type === 'paragraph' || block.type === 'heading'" :style="blockStyle(block)">
+      <view v-if="block.type === 'paragraph' || block.type === 'heading'" :style="blockStyle(block)"
+            :class="{ 'first-line-indent': block.firstLineIndent === true }">
         <text v-for="(inline, i) in block.inlines || []" :key="i" :style="inlineStyle(inline, block)"
               @tap="openLink(inline)" @click="openLink(inline)">{{ inline.text }}</text>
       </view>
@@ -70,6 +71,7 @@ defineExpose({ openLink })
 
 <style scoped>
 .rich-blocks { font-size: 30rpx; line-height: 1.8; }
+.first-line-indent { text-indent: 2em; }
 .list-item { display: flex; }
 .quote { border-left: 6rpx solid var(--line); padding-left: 16rpx; color: var(--muted); }
 .hr { height: 2rpx; background: var(--line); margin: 24rpx 0; }

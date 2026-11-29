@@ -103,6 +103,8 @@ def _node_to_blocks(node: dict) -> list[dict]:
     attrs = node.get("attrs") or {}
     if ntype == "paragraph":
         block = {"type": "paragraph", "inlines": _inline_of(node)}
+        if attrs.get("firstLineIndent") is True:
+            block["firstLineIndent"] = True
         if attrs.get("textAlign"):
             block["align"] = attrs["textAlign"]
         if attrs.get("lineHeight"):
@@ -197,6 +199,8 @@ def _block_html(block: dict, tokens: StyleTokens, resolve: MediaResolver) -> str
         block_styles.append(f'text-align:{_esc(block["align"])}')
     if block.get("lh"):
         block_styles.append(f'line-height:{_esc(block["lh"])}')
+    if block.get("type") == "paragraph" and block.get("firstLineIndent") is True:
+        block_styles.append("text-indent:2em")
     align = f' style="{";".join(block_styles)}"' if block_styles else ""
     kind = block.get("type")
     if kind == "paragraph":

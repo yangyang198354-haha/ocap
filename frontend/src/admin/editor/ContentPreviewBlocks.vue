@@ -2,7 +2,7 @@
   <div class="preview-blocks">
     <template v-for="(block, index) in blocks" :key="index">
       <div v-if="block.type === 'paragraph' || block.type === 'heading'"
-           :class="{ 'preview-paragraph': block.type === 'paragraph' }"
+           :class="{ 'preview-paragraph': block.type === 'paragraph', 'first-line-indent': block.firstLineIndent === true }"
            :style="{ textAlign: block.align, lineHeight: block.lh }">
         <span v-for="(inline, i) in block.inlines" :key="i" :style="inlineStyle(inline, block)">{{ inline.text }}</span>
       </div>
@@ -44,6 +44,7 @@ function inlineStyle(inline, block) {
 <style scoped>
 .preview-blocks { font-size: 15px; line-height: 1.8; white-space: pre-wrap; }
 .preview-paragraph { margin-bottom: 6px; }
+.first-line-indent { text-indent: 2em; }
 .preview-list { display: flex; gap: 4px; }
 blockquote { margin: 0; padding-inline-start: 8px; border-inline-start: 3px solid var(--line); }
 hr { margin-block: 12px; border-width: 0; border-top: 1px solid var(--line); }

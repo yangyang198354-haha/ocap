@@ -208,6 +208,8 @@ def _norm_node(node: Any, depth: int, counter: list[int], path: str,
         out = {}
         if attrs.get("textAlign") in ALIGN:
             out["textAlign"] = attrs["textAlign"]
+        if ntype == "paragraph" and attrs.get("firstLineIndent") is True:
+            out["firstLineIndent"] = True
         if ntype == "heading":
             level_path = path + ".attrs.level"
             try:

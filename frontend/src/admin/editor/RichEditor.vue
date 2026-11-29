@@ -1,7 +1,8 @@
 <template>
   <div class="rich-editor">
     <Toolbar :editor="disabled ? null : editor" @pick-media="!disabled && $emit('pick-media', $event)"
-             @page-break="insertPageBreak" @request-link="requestLink" />
+             @page-break="insertPageBreak" @request-link="requestLink" @clear-format="clearFormat" />
+    <slot name="title" />
     <editor-content :editor="editor" class="re-body" :class="{ 'is-empty': editor?.isEmpty }" />
   </div>
 </template>
@@ -17,6 +18,7 @@ import { ElMessage } from 'element-plus'
 import Toolbar from './Toolbar.vue'
 import { Video } from './extensions/Video.js'
 import { PageBreak } from './extensions/PageBreak.js'
+import { FirstLineIndent } from './extensions/FirstLineIndent.js'
 import { toHexColor } from './colors.js'
 import { guardPastedHtml } from './pasteGuard.js'
 
@@ -74,6 +76,7 @@ const editor = useEditor({
   extensions: [
     StarterKit.configure({ code: false, codeBlock: false, heading: { levels: [1, 2, 3, 4] } }),
     TextAlign.configure({ types: ['heading', 'paragraph'] }),
+    FirstLineIndent,
     TextStyle,
     SafeColor,
     SafeBackgroundColor,
@@ -143,7 +146,8 @@ function insertPageBreak() {
   editor.value?.chain().focus().insertContent({ type: 'pageBreak' }).run()
 }
 function clearFormat() {
-  editor.value?.chain().focus().unsetAllMarks().clearNodes().run()
+  if (props.disabled) return
+  editor.value?.chain().focus().unsetAllMarks().resetAttributes('paragraph', ['firstLineIndent']).run()
 }
 function requestLink() {
   if (props.disabled) return
@@ -162,7 +166,6 @@ onBeforeUnmount(() => editor.value?.destroy())
 
 <style scoped>
 .re-body {
-  border-top: 1px solid var(--line);
   padding: 0 clamp(14px, 4vw, 38px);
   background: var(--surface);
 }
@@ -182,5 +185,6 @@ onBeforeUnmount(() => editor.value?.destroy())
   color: var(--muted);
   pointer-events: none;
 }
+.re-body :deep(.tiptap p) { margin: 0 0 .85em; }
 .re-body :deep(img), .re-body :deep(video) { max-width: 100%; height: auto; }
 </style>

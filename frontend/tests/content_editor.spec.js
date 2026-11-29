@@ -49,14 +49,44 @@ async function mountEditor(initial = docOf(para('原文'))) {
   return { wrapper, editor }
 }
 
+it('首行两字可应用于所选段落并撤销，保持标题和正文文字', async () => {
+  const heading = { ...para('标题'), type: 'heading', attrs: { level: 2 } }
+  const { wrapper, editor } = await mountEditor(docOf(para('第一段'), heading, para('第二段')))
+  const toolbar = wrapper.findComponent(Toolbar)
+  const indent = buttonByText(toolbar, '首行两字')
+  const indents = () => editor.getJSON().content.map((node) => !!node.attrs?.firstLineIndent)
+
+  editor.commands.setTextSelection(1)
+  await indent.trigger('click')
+  expect(indents()).toEqual([true, false, false])
+  expect(indent.attributes('aria-pressed')).toBe('true')
+  await buttonByText(toolbar, '撤销').trigger('click')
+  expect(indents()).toEqual([false, false, false])
+
+  editor.commands.selectAll()
+  await indent.trigger('click')
+  expect(indents()).toEqual([true, false, true])
+  expect(editor.getHTML()).toContain('text-indent: 2em')
+  expect(editor.getText()).toBe('第一段\n\n标题\n\n第二段')
+
+  await indent.trigger('click')
+  expect(indents()).toEqual([false, false, false])
+  await indent.trigger('click')
+
+  editor.commands.setTextSelection(1)
+  await buttonByText(toolbar, '清除格式').trigger('click')
+  expect(indents()).toEqual([false, false, true])
+  wrapper.unmount()
+})
+
 describe('工具栏功能清单（AC-110-01 / AC-110-04）', () => {
   it('TC-UNIT-383：提供且仅提供基础格式清单；不含表格、代码块、公式、表情、卡片', async () => {
     const wrapper = mount(Toolbar, { props: { editor: null }, global: { plugins: [ElementPlus] } })
     await flushPromises()
     const labels = wrapper.findAll('button').map((b) => b.text().replace(/\s/g, ''))
     // 加粗/斜体/下划线/删除线、对齐、列表/引用/分割线、撤销/重做/清除格式、图片/视频/分页/链接
-    expect(labels).toEqual(['B', 'I', 'U', 'S', '左', '中', '右', '两端', '无序', '有序', '引用', '分割线',
-      '撤销', '重做', '清除格式', '图片', '视频', '分页', '链接', '清除', '清除'])
+    expect(labels).toEqual(['图片', '视频', '链接', '分割线', '分页', '撤销', '重做', '清除格式',
+      'B', 'I', 'U', 'S', '左', '中', '右', '两端', '首行两字', '无序', '有序', '引用', '清除', '清除'])
     // 标题层级：正文 + 标题1~4（不含 5、6 级）
     const options = wrapper.findAllComponents({ name: 'ElOption' }).map((o) => o.props('label'))
     expect(options).toEqual(['正文', '标题1', '标题2', '标题3', '标题4'])
@@ -91,7 +121,7 @@ describe('取色器（AC-109-01 / ADR-062）', () => {
     const chain = new Proxy({}, {
       get: (_t, name) => (name === 'run' ? () => true : (...args) => { calls.push([name, ...args]); return chain })
     })
-    return { calls, editor: { chain: () => chain, isActive: () => false, getAttributes: () => ({}) } }
+    return { calls, editor: { chain: () => chain, isActive: () => false, getAttributes: () => ({}), on: vi.fn(), off: vi.fn() } }
   }
 
   it('TC-UNIT-385：取色器输出 #hex 直接设置；rgb() 归一化；非法值不设置并清除', async () => {
@@ -204,6 +234,7 @@ describe('清除格式 / 撤销重做 / 链接（AC-110-02、AC-110-03、AC-109-
     editor.commands.insertContent('乙')
     expect(text()).toBe('起点甲乙')
     const toolbar = wrapper.findComponent(Toolbar)
+    await wrapper.vm.$nextTick()
     await buttonByText(toolbar, '撤销').trigger('click')
     expect(text()).toBe('起点甲')
     await buttonByText(toolbar, '重做').trigger('click')

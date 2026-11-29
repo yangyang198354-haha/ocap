@@ -625,6 +625,8 @@ onBeforeUnmount(() => {
 })
 </script>
 
+<style scoped src="./editor/preview-colors.css"></style>
+
 <style scoped>
 .editor-status, .preview-controls {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px;

@@ -136,7 +136,8 @@ html[data-theme="bento"] .auth-card .el-input__inner { color: #303747; }
 html[data-theme="bento"] .auth-card .el-input__inner::placeholder { color: var(--muted); }
 html[data-theme="bento"] .auth-card .el-input__icon { color: #848994; }
 html[data-theme="bento"] .auth-card .el-checkbox__label { color: #606879; }
-html[data-theme="bento"] .auth-card .el-checkbox__inner { background: #fff; border-color: #a6aabc; }
+html[data-theme="bento"] .auth-card .el-checkbox__input:not(.is-checked) .el-checkbox__inner { background: #fff; border-color: #a6aabc; }
+html[data-theme="bento"] .auth-card .el-checkbox__input.is-checked .el-checkbox__inner { background: #5f3de7; border-color: #5f3de7; }
 html[data-theme="bento"] .auth-card a { color: #5f3de7; }
 
 @media (max-width: 1050px) {

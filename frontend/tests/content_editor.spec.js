@@ -56,7 +56,7 @@ describe('工具栏功能清单（AC-110-01 / AC-110-04）', () => {
     const labels = wrapper.findAll('button').map((b) => b.text().replace(/\s/g, ''))
     // 加粗/斜体/下划线/删除线、对齐、列表/引用/分割线、撤销/重做/清除格式、图片/视频/分页/链接
     expect(labels).toEqual(['B', 'I', 'U', 'S', '左', '中', '右', '两端', '无序', '有序', '引用', '分割线',
-      '清除', '清除', '撤销', '重做', '清除格式', '图片', '视频', '分页', '链接'])
+      '撤销', '重做', '清除格式', '图片', '视频', '分页', '链接', '清除', '清除'])
     // 标题层级：正文 + 标题1~4（不含 5、6 级）
     const options = wrapper.findAllComponents({ name: 'ElOption' }).map((o) => o.props('label'))
     expect(options).toEqual(['正文', '标题1', '标题2', '标题3', '标题4'])
@@ -250,13 +250,13 @@ describe('清除格式 / 撤销重做 / 链接（AC-110-02、AC-110-03、AC-109-
 // ---- 页面级：AdminContentEditor ----
 const POST = {
   id: 7, title: '公告', doc: docOf(para('已有正文')), style_key: 'builtin:classic',
-  media_urls: {}, text_confirmed: false
+  media_urls: {}, text_confirmed: false, status: 'DRAFT'
 }
 
-function wireHttp({ patch } = {}) {
+function wireHttp({ patch, post = POST } = {}) {
   adminHttp.get.mockReset(); adminHttp.post.mockReset(); adminHttp.patch.mockReset()
   adminHttp.get.mockImplementation(async (url, arg) => {
-    if (url === '/admin/content/posts/7') return POST
+    if (url === '/admin/content/posts/7') return post
     if (url === '/admin/content/style-templates') return [{ key: 'builtin:classic', name: '经典' }]
     if (url === '/admin/content/llm/options') return []
     if (url === '/admin/content/prompt-templates') return []
@@ -266,7 +266,7 @@ function wireHttp({ patch } = {}) {
     }
     throw new Error(`未预期的 GET ${url} ${JSON.stringify(arg)}`)
   })
-  adminHttp.patch.mockImplementation(patch || (async () => ({ ...POST, warnings: [], warning_total: 0 })))
+  adminHttp.patch.mockImplementation(patch || (async () => ({ ...post, warnings: [], warning_total: 0 })))
   adminHttp.post.mockImplementation(async (url) => ({ ok: true, url }))
 }
 
@@ -284,7 +284,7 @@ describe('保存失败时中止发布 / 确认（GR-C-002-F02）', () => {
       patch: async () => { throw Object.assign(new Error('bad'), { code: 'CONTENT_INVALID_DOC', details: { block_index: 0, block_type: 'paragraph', reason: 'LIMIT' } }) }
     })
     const wrapper = await mountPage()
-    await buttonByText(wrapper, '发布').trigger('click'); await flushPromises()
+    await buttonByText(wrapper, '发布到OCAP').trigger('click'); await flushPromises()
     await buttonByText(wrapper, '确认文案').trigger('click'); await flushPromises()
     expect(adminHttp.patch).toHaveBeenCalledTimes(2)
     expect(postCalls('/publish')).toHaveLength(0)
@@ -295,11 +295,13 @@ describe('保存失败时中止发布 / 确认（GR-C-002-F02）', () => {
 
   it('TC-UNIT-395：保存成功才发布 / 确认；保存带 warnings 时用服务端规范化文档替换并提示', async () => {
     const warning = vi.spyOn(ElMessage, 'warning').mockImplementation(() => {})
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValueOnce('confirm')
     const normalized = docOf(para('已有正文', [{ type: 'textStyle', attrs: { color: '#ff0000' } }]))
     wireHttp({ patch: async () => ({ ...POST, doc: normalized, warnings: [{ block_index: 0, reason: 'COLOR', action: 'NORMALIZED' }], warning_total: 1 }) })
     const wrapper = await mountPage()
-    await buttonByText(wrapper, '发布').trigger('click'); await flushPromises()
+    await buttonByText(wrapper, '发布到OCAP').trigger('click'); await flushPromises()
     expect(postCalls('/publish')).toHaveLength(1)
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('微信小程序'), '发布到 OCAP', expect.any(Object))
     expect(adminHttp.patch.mock.invocationCallOrder[0]).toBeLessThan(adminHttp.post.mock.invocationCallOrder[0])
     expect(warning).toHaveBeenCalledWith(expect.stringContaining('已自动处理/忽略 1 处不支持的格式'))
     expect(JSON.stringify(wrapper.vm.doc)).toContain('#ff0000')   // 编辑器内容已被规范化文档替换
@@ -307,6 +309,37 @@ describe('保存失败时中止发布 / 确认（GR-C-002-F02）', () => {
     expect(postCalls('/confirm-text')).toHaveLength(1)
     wrapper.unmount()
   })
+
+  it('取消发布时只保留修订稿，不发送发布请求', async () => {
+    const post = { ...POST, status: 'PUBLISHED', has_revision: true, updated_at: '2026-11-29T10:00:00Z' }
+    wireHttp({ post })
+    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValueOnce('cancel')
+    const wrapper = await mountPage()
+    await buttonByText(wrapper, '发布更新').trigger('click')
+    await flushPromises()
+    expect(adminHttp.patch).toHaveBeenCalledOnce()
+    expect(postCalls('/publish')).toHaveLength(0)
+    expect(wrapper.text()).toContain('已发布 · 有修订稿')
+    wrapper.unmount()
+  })
+})
+
+it('小程序预览使用结构化正文，并可切换阅读页', async () => {
+  wireHttp()
+  adminHttp.post.mockImplementation(async (_url, payload) => payload.format === 'blocks'
+    ? { pages: ['小程序第一页', '小程序第二页'].map((text) => ({ blocks: [{ type: 'paragraph', inlines: [{ text }] }] })) }
+    : { pages: [{ html: '<p>Web 正文</p>' }] })
+  const wrapper = await mountPage()
+  await buttonByText(wrapper, '预览').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.content-preview-article').text()).toContain('Web 正文')
+  await wrapper.get('input[value="blocks"]').setValue(true)
+  await flushPromises()
+  expect(postCalls('/preview').at(-1)[1].format).toBe('blocks')
+  expect(wrapper.get('.preview-mobile').text()).toContain('小程序第一页')
+  await buttonByText(wrapper, '下一页').trigger('click')
+  expect(wrapper.get('.preview-mobile').text()).toContain('小程序第二页')
+  wrapper.unmount()
 })
 
 describe('放入编辑器的覆盖确认（AC-115-03）', () => {
@@ -332,18 +365,20 @@ describe('放入编辑器的覆盖确认（AC-115-03）', () => {
 
 describe('推送结果中文状态（AC-128-03 / AC-129-01）', () => {
   it('TC-UNIT-397：对话框中的推送结果显示中文状态与失败原因，不出现英文状态码', async () => {
-    wireHttp()
+    wireHttp({ post: { ...POST, status: 'PUBLISHED', published_at: '2026-11-29T10:00:00Z' } })
     const pushes = [
       { id: 1, platform: 'wechat_mp', mode: 'AUTO', status: 'FAILED', error_code: 'AUTH_EXPIRED', error_message: '', unsupported: [] },
       { id: 2, platform: 'xiaohongshu', mode: 'MANUAL', status: 'MANUAL_REQUIRED', error_code: '', error_message: '', unsupported: ['page_break', 'style_not_carried'] }
     ]
     adminHttp.post.mockImplementation(async (url) => (url.endsWith('/drafts') ? { batch_id: 'b', job_id: null, pushes } : {}))
     const wrapper = await mountPage()
-    await buttonByText(wrapper, '一键保存到草稿箱').trigger('click'); await flushPromises()
+    await buttonByText(wrapper, '同步第三方草稿').trigger('click'); await flushPromises()
     wrapper.vm.selectedAccounts = [1, 2]
     await flushPromises()
-    const start = [...document.body.querySelectorAll('button')].find((b) => b.textContent.replace(/\s/g, '') === '开始保存')
+    const start = [...document.body.querySelectorAll('button')].find((b) => b.textContent.replace(/\s/g, '') === '开始同步')
     start.click(); await flushPromises()
+    expect(postCalls('/drafts')[0][1]).toEqual({ account_ids: [1, 2], published_at: '2026-11-29T10:00:00Z' })
+    expect(adminHttp.patch).not.toHaveBeenCalled()
     const text = document.body.textContent
     for (const expected of ['微信公众号', '小红书', '失败', '需人工粘贴', '认证已失效，请重新认证', '分页、版式样式']) {
       expect(text, expected).toContain(expected)
@@ -377,12 +412,12 @@ describe('页面入口与平台账户页（AC-124-07、AC-127-02/03/05、AC-128-
     wrapper.unmount()
   })
 
-  it('TC-UNIT-404：未勾选任何平台时“开始保存”可点击，提示“请至少选择一个平台”且不发起保存（AC-128-04）', async () => {
-    wireHttp()
+  it('TC-UNIT-404：未勾选平台时点击开始同步，提示选择平台且不发起请求（AC-128-04）', async () => {
+    wireHttp({ post: { ...POST, status: 'PUBLISHED' } })
     const warning = vi.spyOn(ElMessage, 'warning').mockImplementation(() => {})
     const wrapper = await mountPage()
-    await buttonByText(wrapper, '一键保存到草稿箱').trigger('click'); await flushPromises()
-    const start = [...document.body.querySelectorAll('button')].find((b) => b.textContent.replace(/\s/g, '') === '开始保存')
+    await buttonByText(wrapper, '同步第三方草稿').trigger('click'); await flushPromises()
+    const start = [...document.body.querySelectorAll('button')].find((b) => b.textContent.replace(/\s/g, '') === '开始同步')
     expect(start.disabled).toBe(false)
     start.click(); await flushPromises()
     expect(warning).toHaveBeenCalledWith('请至少选择一个平台')

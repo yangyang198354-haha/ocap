@@ -1,88 +1,136 @@
 <template>
   <div class="page">
-    <PageHead title="编辑内容">
+    <PageHead title="信息公开 · 编辑内容">
       <el-button @click="$router.push('/admin/content/posts')">返回列表</el-button>
-      <el-button @click="saveDraft" :loading="saving">保存草稿</el-button>
-      <el-button type="primary" @click="publish">发布</el-button>
-      <el-button @click="confirmText">确认文案</el-button>
-      <el-button @click="preview">预览</el-button>
+      <el-button :disabled="!ready || saving || publishing" @click="preview">预览</el-button>
+      <el-button :loading="saving" :disabled="!ready || publishing" @click="saveDraft()">
+        {{ status === 'PUBLISHED' ? '保存修订稿' : '保存草稿' }}
+      </el-button>
+      <el-button type="primary" :loading="publishing" :disabled="!ready || saving || !canPublish" @click="publish">
+        {{ publishLabel }}
+      </el-button>
     </PageHead>
 
-    <el-input v-model="title" placeholder="标题" maxlength="200" show-word-limit style="margin-bottom: 12px" />
-    <div class="row" style="margin-bottom: 12px">
-      <el-select v-model="styleKey" style="width: 220px" placeholder="版式样式">
-        <el-option v-for="item in styles" :key="item.key" :label="item.name" :value="item.key" />
-      </el-select>
-      <el-select v-model="llm" style="width: 220px" placeholder="生成模型" clearable>
-        <el-option v-for="item in llms" :key="item.service_type"
-                   :label="`${item.label}（${item.model}）`" :value="item.service_type" />
-      </el-select>
-      <el-tag v-if="confirmed" type="success">文案已确认</el-tag>
+    <div class="editor-status" role="status">
+      <el-tag>{{ statusLabel }}</el-tag>
+      <span>{{ saveState }}</span>
+      <span v-if="publishedAt">最近发布 {{ formatDateTime(publishedAt) }}</span>
+      <div class="editor-sync">
+        <el-button link :disabled="status !== 'PUBLISHED' || busy" @click="openDrafts">同步第三方草稿</el-button>
+        <el-button link :disabled="!ready" @click="openHistory">同步记录</el-button>
+      </div>
     </div>
 
-    <div class="editor-layout">
-      <div>
-        <RichEditor ref="rich" v-model="doc" :media-urls="mediaUrls"
+    <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" />
+    <div v-else class="editor-layout">
+      <el-button v-if="compact" class="editor-sidebar-trigger" @click="sidebar?.showModal()">版式、素材与 AI</el-button>
+      <section class="editor-canvas" aria-label="正文编辑">
+        <el-input v-model="title" class="editor-title" aria-label="文章标题" placeholder="请输入标题"
+                  maxlength="200" show-word-limit :disabled="!ready || saving || publishing" />
+        <RichEditor ref="rich" v-model="doc" :media-urls="mediaUrls" :disabled="!ready || saving || publishing"
                     @pick-media="openPicker" @paste-dropped="onPasteDropped" />
-      </div>
-      <aside class="side-panel">
-        <h2 class="title">AI 生成</h2>
-        <el-select v-model="promptTemplate" placeholder="提示词模板" clearable style="width: 100%; margin-bottom: 8px"
-                   @change="applyTemplate">
-          <el-option v-for="item in prompts" :key="item.id" :label="item.name" :value="item.id" />
-        </el-select>
-        <el-input v-model="prompt" type="textarea" :rows="4" placeholder="输入提示词" />
-        <div class="row" style="margin-top: 8px">
-          <el-button type="primary" size="small" :disabled="busy" @click="generateText">生成文案</el-button>
-          <el-button size="small" @click="savePrompt">保存为模板</el-button>
+      </section>
+      <component :is="compact ? 'dialog' : 'aside'" ref="sidebar" class="editor-sidebar" aria-label="编辑辅助">
+        <div v-if="compact" class="editor-sidebar-header">
+          <strong>编辑辅助</strong>
+          <el-button text @click="sidebar?.close()">关闭</el-button>
         </div>
-        <div class="row" style="margin-top: 8px">
-          <el-input v-model="imagePrompt" size="small" placeholder="配图描述" />
-          <el-button size="small" :disabled="busy" @click="generateImage">配图</el-button>
-        </div>
-        <div class="row" style="margin-top: 8px">
-          <el-button size="small" :disabled="busy" @click="generateVideo">生成视频</el-button>
-        </div>
-        <el-alert v-if="jobMessage" :title="jobMessage" :type="jobError ? 'error' : 'info'" :closable="false"
-                  style="margin-top: 8px" />
-        <div v-if="generatedText" class="generated">
-          <div class="generated-text">{{ generatedText }}</div>
-          <el-button size="small" type="primary" @click="insertText">放入编辑器</el-button>
-        </div>
-        <div v-if="generatedImages.length" class="generated-images">
-          <div v-for="item in generatedImages" :key="item.id" class="generated-image">
-            <video v-if="item.media_type === 'VIDEO'" :src="item.url" controls />
-            <img v-else :src="item.url" alt="" />
+        <details class="side-panel" open>
+          <summary>版式与素材</summary>
+          <div class="side-content">
+            <label class="control-label">文章版式</label>
+            <el-select v-model="styleKey" placeholder="版式样式" aria-label="文章版式" :disabled="!ready || saving || publishing">
+              <el-option v-for="item in styles" :key="item.key" :label="item.name" :value="item.key" />
+            </el-select>
             <div class="row">
-              <el-button size="small" @click="insertMedia(item.media_type === 'VIDEO' ? 'video' : 'image', item.id, item.url)">插入</el-button>
-              <el-button size="small" @click="saveCandidate(item.id)">存入素材库</el-button>
+              <el-button size="small" :disabled="!ready || saving || publishing" @click="openPicker('image')">插入图片</el-button>
+              <el-button size="small" :disabled="!ready || saving || publishing" @click="openPicker('video')">插入视频</el-button>
             </div>
           </div>
-        </div>
-      </aside>
-    </div>
-
-    <div class="row" style="margin-top: 16px">
-      <el-button type="primary" @click="openDrafts">一键保存到草稿箱</el-button>
-      <el-button @click="openHistory">保存历史</el-button>
+        </details>
+        <details class="side-panel">
+          <summary>AI 助手</summary>
+          <div class="side-content">
+            <label class="control-label">生成模型</label>
+            <el-select v-model="llm" placeholder="选择生成模型" aria-label="生成模型">
+              <el-option v-for="item in llms" :key="item.service_type"
+                         :label="`${item.label}（${item.model}）`" :value="item.service_type" />
+            </el-select>
+            <el-select v-model="promptTemplate" placeholder="提示词模板" clearable
+                       @change="applyTemplate">
+              <el-option v-for="item in prompts" :key="item.id" :label="item.name" :value="item.id" />
+            </el-select>
+            <el-input v-model="prompt" type="textarea" :rows="4" placeholder="输入提示词" />
+            <div class="row">
+              <el-button type="primary" size="small" :disabled="busy || syncing" @click="generateText">生成文案</el-button>
+              <el-button size="small" @click="savePrompt">保存为模板</el-button>
+            </div>
+            <div class="row">
+              <el-input v-model="imagePrompt" size="small" placeholder="配图描述" />
+              <el-button size="small" :disabled="busy || syncing" @click="generateImage">配图</el-button>
+            </div>
+            <div class="row">
+              <el-button size="small" :disabled="!ready || busy || saving || publishing" @click="confirmText">确认文案</el-button>
+              <el-button size="small" :disabled="busy || !confirmed || dirty" @click="generateVideo">生成视频</el-button>
+              <span class="muted">{{ confirmed && !dirty ? '文案已确认' : '生成视频前请确认文案' }}</span>
+            </div>
+            <el-alert v-if="jobMessage && !syncJob" :title="jobMessage" :type="jobError ? 'error' : 'info'" :closable="false"
+                      />
+            <div v-if="generatedText" class="generated">
+              <div class="generated-text">{{ generatedText }}</div>
+              <el-button size="small" type="primary" :disabled="saving || publishing" @click="insertText">放入编辑器</el-button>
+            </div>
+            <div v-if="generatedImages.length" class="generated-images">
+              <div v-for="item in generatedImages" :key="item.id" class="generated-image">
+                <video v-if="item.media_type === 'VIDEO'" :src="item.url" controls />
+                <img v-else :src="item.url" alt="" />
+                <div class="row">
+                  <el-button size="small" @click="insertMedia(item.media_type === 'VIDEO' ? 'video' : 'image', item.id, item.url)">插入</el-button>
+                  <el-button size="small" @click="saveCandidate(item.id)">存入素材库</el-button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+      </component>
     </div>
 
     <MediaPicker ref="picker" @selected="onMedia" />
 
-    <el-dialog v-model="previewVisible" title="预览" width="800px">
-      <div v-for="page in previewPages" :key="page.index" class="preview-page" v-html="page.html" />
+    <el-dialog v-model="previewVisible" title="发布效果预览" width="min(880px, 94vw)">
+      <div class="preview-controls">
+        <el-radio-group :model-value="previewTarget" @change="loadPreview">
+          <el-radio-button value="html">Web 门户</el-radio-button>
+          <el-radio-button value="blocks">微信小程序</el-radio-button>
+        </el-radio-group>
+      </div>
+      <el-alert v-if="previewError || previewWarning" :title="previewError || previewWarning"
+                :type="previewError ? 'error' : 'warning'" :closable="false" />
+      <p v-if="previewLoading" role="status">正在加载预览…</p>
+      <article v-else-if="!previewError" class="content-preview-article" :class="{ 'preview-mobile': previewTarget === 'blocks' }">
+        <h2>{{ title.trim() || '未命名内容' }}</h2>
+        <p v-if="!previewPages.length" class="muted">暂无正文</p>
+        <ContentPreviewBlocks v-else-if="previewTarget === 'blocks'" :blocks="previewPages[previewIndex]?.blocks" />
+        <div v-else v-html="previewPages[previewIndex]?.html" />
+        <nav v-if="previewPages.length > 1" class="preview-controls" aria-label="预览分页">
+          <el-button :disabled="previewIndex === 0" @click="previewIndex--">上一页</el-button>
+          <span>{{ previewIndex + 1 }} / {{ previewPages.length }}</span>
+          <el-button :disabled="previewIndex + 1 >= previewPages.length" @click="previewIndex++">下一页</el-button>
+        </nav>
+      </article>
     </el-dialog>
 
-    <el-dialog v-model="draftVisible" title="一键保存到草稿箱" width="680px">
-      <el-checkbox-group v-model="selectedAccounts">
-        <el-checkbox v-for="item in platforms" :key="item.account?.id"
-                     :value="item.account?.id" :disabled="!item.account">
-          {{ item.label }}{{ item.account ? `（${item.account.display_name}）` : '（未配置账户）' }}
+    <el-dialog v-model="draftVisible" title="同步第三方草稿" width="min(740px, 94vw)">
+      <p>同步版本 {{ formatDateTime(syncVersion) }}，对应当前站内已发布内容。</p>
+      <el-alert v-if="dirty || hasRevision" title="当前修订稿尚未发布，本次同步使用线上版本。" type="info" :closable="false" />
+      <el-checkbox-group v-model="selectedAccounts" class="platform-options">
+        <el-checkbox v-for="item in platforms" :key="item.platform" :value="item.account?.id" :disabled="!item.account">
+          {{ item.label }} · {{ item.capability === 'MANUAL_EXPORT' ? '需人工粘贴' : '保存到平台草稿箱' }} ·
+          {{ item.account?.display_name || '未配置账户' }}
         </el-checkbox>
       </el-checkbox-group>
-      <div class="row" style="margin-top: 12px">
-        <el-button type="primary" @click="pushDrafts">开始保存</el-button>
-      </div>
+      <el-button type="primary" :loading="syncing" :disabled="busy" @click="pushDrafts">开始同步</el-button>
+      <p v-if="syncJob && jobMessage" role="status">{{ jobMessage }}</p>
       <el-table :data="pushResults" border style="margin-top: 12px">
         <el-table-column label="平台" width="120">
           <template #default="{ row }">{{ platformText(row.platform) }}</template>
@@ -95,9 +143,10 @@
         </el-table-column>
         <el-table-column label="操作" width="180">
           <template #default="{ row }">
-            <el-button link v-if="row.status === 'FAILED' || row.status === 'UNKNOWN'" size="small" @click="retry(row)">重试</el-button>
-            <el-button v-if="row.mode === 'MANUAL'" size="small" @click="exportPack(row.platform)">内容包</el-button>
-            <el-button v-if="row.mode === 'MANUAL'" size="small" @click="copyPack(row.platform)">复制</el-button>
+            <el-button v-if="canRetry(row)"
+                       link size="small" :disabled="busy || syncing" @click="retry(row)">重试</el-button>
+            <el-button v-if="row.mode === 'MANUAL'" size="small" @click="exportPack(row)">内容包</el-button>
+            <el-button v-if="row.mode === 'MANUAL'" size="small" @click="copyPack(row)">复制</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -108,7 +157,7 @@
       </div>
     </el-dialog>
 
-    <el-dialog v-model="historyVisible" title="保存历史" width="720px">
+    <el-dialog v-model="historyVisible" title="同步记录" width="min(760px, 94vw)">
       <el-table :data="historyRows" border>
         <el-table-column label="平台" width="120">
           <template #default="{ row }">{{ platformText(row.platform) }}</template>
@@ -116,9 +165,20 @@
         <el-table-column label="结果" width="120">
           <template #default="{ row }">{{ pushStatusText(row.status) }}</template>
         </el-table-column>
+        <el-table-column label="发布版本" width="175">
+          <template #default="{ row }">{{ formatDateTime(row.source_published_at) || '—' }}</template>
+        </el-table-column>
         <el-table-column prop="operator" label="操作人" width="120" />
         <el-table-column label="时间">
           <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
+        </el-table-column>
+        <el-table-column label="原因" min-width="140">
+          <template #default="{ row }">{{ pushErrorText(row) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="100">
+          <template #default="{ row }">
+            <el-button v-if="canRetry(row)" link :disabled="busy || syncing" @click="retry(row)">重试</el-button>
+          </template>
         </el-table-column>
       </el-table>
     </el-dialog>
@@ -127,13 +187,14 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { admin } from '@/shared/api'
 import { formatDateTime } from '@/shared/format'
 import RichEditor from './editor/RichEditor.vue'
 import MediaPicker from './editor/MediaPicker.vue'
+import ContentPreviewBlocks from './editor/ContentPreviewBlocks.vue'
 import {
   featureText, invalidDocMessage, platformText, pushErrorText, pushStatusText, warningsMessage
 } from './editor/contentText.js'
@@ -143,6 +204,10 @@ const route = useRoute()
 const postId = Number(route.params.id)
 const rich = ref(null)
 const picker = ref(null)
+const sidebar = ref(null)
+const editorWidth = window.matchMedia?.('(max-width: 960px)')
+const compact = ref(editorWidth?.matches || false)
+function onEditorWidth(event) { compact.value = event.matches }
 const title = ref('')
 const doc = ref({ type: 'doc', content: [] })
 const styleKey = ref('builtin:classic')
@@ -155,7 +220,6 @@ const prompts = ref([])
 const promptTemplate = ref(null)
 const prompt = ref('')
 const imagePrompt = ref('')
-const savedPrompt = ref({})
 const busy = ref(false)
 const saving = ref(false)
 const jobMessage = ref('')
@@ -164,6 +228,36 @@ const generatedText = ref('')
 const generatedImages = ref([])
 const previewVisible = ref(false)
 const previewPages = ref([])
+const previewTarget = ref('html')
+const previewIndex = ref(0)
+const previewLoading = ref(false)
+const previewWarning = ref('')
+const previewError = ref('')
+let previewRequest = 0
+const ready = ref(false)
+const loadError = ref('')
+const status = ref('DRAFT')
+const hasRevision = ref(false)
+const updatedAt = ref('')
+const publishedAt = ref('')
+const publishing = ref(false)
+const syncing = ref(false)
+const syncJob = ref(false)
+const syncVersion = ref('')
+const saveFailed = ref(false)
+const savedSignature = ref('')
+const signature = computed(() => JSON.stringify([title.value, doc.value, styleKey.value]))
+const dirty = computed(() => ready.value && signature.value !== savedSignature.value)
+const statusLabel = computed(() => ({ DRAFT: '草稿', PUBLISHED: hasRevision.value ? '已发布 · 有修订稿' : '已发布', OFFLINE: '已下线' })[status.value])
+const publishLabel = computed(() => ({ DRAFT: '发布到 OCAP', PUBLISHED: '发布更新', OFFLINE: '重新发布' })[status.value])
+const canPublish = computed(() => status.value !== 'PUBLISHED' || hasRevision.value || dirty.value)
+const saveState = computed(() => {
+  if (!ready.value) return '加载中'
+  if (saving.value) return '正在保存'
+  if (saveFailed.value) return '保存失败'
+  if (dirty.value) return '有未保存改动'
+  return '已保存'
+})
 const draftVisible = ref(false)
 const platforms = ref([])
 const selectedAccounts = ref([])
@@ -171,40 +265,65 @@ const pushResults = ref([])
 const historyVisible = ref(false)
 const historyRows = ref([])
 let pollTimer = null
+let pollVersion = 0
+
+function applyPost(post) {
+  status.value = post.status || status.value
+  hasRevision.value = Boolean(post.has_revision)
+  updatedAt.value = post.updated_at || updatedAt.value
+  publishedAt.value = post.published_at || publishedAt.value
+  confirmed.value = Boolean(post.text_confirmed)
+}
 
 async function load() {
-  const post = await admin.contentPost(postId)
-  title.value = post.title
-  doc.value = post.doc || { type: 'doc', content: [] }
-  styleKey.value = post.style_key
-  mediaUrls.value = post.media_urls || {}
-  confirmed.value = post.text_confirmed
-  styles.value = await admin.styleTemplates()
-  llms.value = await admin.llmOptions()
-  prompts.value = await admin.promptTemplates()
-  if (!llm.value && llms.value.length) llm.value = llms.value[0].service_type
+  try {
+    const post = await admin.contentPost(postId)
+    title.value = post.title === '未命名内容' ? '' : post.title
+    doc.value = post.doc || { type: 'doc', content: [] }
+    styleKey.value = post.style_key
+    mediaUrls.value = post.media_urls || {}
+    applyPost(post)
+    savedSignature.value = signature.value
+    ready.value = true
+  } catch (err) {
+    loadError.value = err.message || '内容加载失败'
+    return
+  }
+  const [styleResult, models, templates] = await Promise.allSettled([
+    admin.styleTemplates(), admin.llmOptions(), admin.promptTemplates()
+  ])
+  if (styleResult.status === 'fulfilled') styles.value = styleResult.value
+  if (models.status === 'fulfilled') {
+    llms.value = models.value
+    llm.value = llms.value[0]?.service_type || ''
+  }
+  if (templates.status === 'fulfilled') prompts.value = templates.value
 }
 function reportError(err, fallback) {
   if (err?.code === 'CONTENT_INVALID_DOC') ElMessage.error(invalidDocMessage(err.details, doc.value))
   else ElMessage.error(err?.message || fallback)
 }
 // 返回是否保存成功；失败时 publish()/confirmText() 必须中止（GR-C-002-F02）
-async function saveDraft() {
+async function saveDraft({ silent = false } = {}) {
+  if (saving.value || !ready.value) return false
   saving.value = true
+  saveFailed.value = false
   try {
     const data = await admin.updateContentPost(postId, {
-      title: title.value, doc: doc.value, style_key: styleKey.value
+      title: title.value, doc: doc.value, style_key: styleKey.value, updated_at: updatedAt.value || undefined
     })
     const note = warningsMessage(data?.warnings, data?.warning_total, doc.value)
     if (note) {
       // 服务端已丢弃/归一化部分格式：让编辑器显示将被保存的结果
       if (data.doc) doc.value = data.doc
       ElMessage.warning(note)
-    } else {
-      ElMessage.success('已保存')
     }
+    if (data) applyPost(data)
+    savedSignature.value = signature.value
+    if (!silent && !note) ElMessage.success(status.value === 'PUBLISHED' ? '修订稿已保存' : '草稿已保存')
     return true
   } catch (err) {
+    saveFailed.value = true
     reportError(err, '保存失败')
     return false
   } finally {
@@ -212,43 +331,71 @@ async function saveDraft() {
   }
 }
 async function publish() {
-  if (!(await saveDraft())) return
+  if (publishing.value || !canPublish.value) return
+  publishing.value = true
   try {
-    await admin.publishContentPost(postId)
-    ElMessage.success('已发布')
+    if (!(await saveDraft({ silent: true }))) return
+    await admin.previewContent({ title: title.value, doc: doc.value, style_key: styleKey.value, check_publish: true })
+    try {
+      await ElMessageBox.confirm(
+        `「${title.value}」将在 Web 门户和微信小程序向所有已登录用户展示。确认${publishLabel.value}？`,
+        publishLabel.value, { type: 'warning', confirmButtonText: publishLabel.value, cancelButtonText: '返回编辑' }
+      )
+    } catch { return }
+    const post = await admin.publishContentPost(postId, updatedAt.value || undefined)
+    if (post) applyPost(post)
+    ElMessage.success('已发布到 OCAP')
   } catch (err) {
-    if (err?.code === 'POST_INCOMPLETE' && err.details?.missing?.includes('title')) {
-      ElMessage.error('请填写标题（默认的“未命名内容”不能直接发布）')
+    if (err?.code === 'POST_INCOMPLETE') {
+      ElMessage.error(err.details?.missing?.includes('title') ? '请填写文章标题' : '请填写正文或插入素材')
     } else {
-      ElMessage.error(err?.message || '发布失败')
+      reportError(err, '发布失败')
     }
+  } finally {
+    publishing.value = false
   }
 }
 async function confirmText() {
-  if (!(await saveDraft())) return
+  if (!(await saveDraft({ silent: true }))) return
   try {
-    await admin.confirmContentText(postId)
+    const post = await admin.confirmContentText(postId, updatedAt.value || undefined)
+    if (post) applyPost(post)
     confirmed.value = true
     ElMessage.success('文案已确认')
   } catch (err) {
     ElMessage.error(err?.message || '确认失败')
   }
 }
-async function preview() {
+function preview() {
+  previewVisible.value = true
+  return loadPreview(previewTarget.value)
+}
+async function loadPreview(target) {
+  const request = ++previewRequest
+  previewTarget.value = target
+  previewIndex.value = 0
+  previewPages.value = []
+  previewLoading.value = true
+  previewError.value = ''
+  previewWarning.value = ''
   try {
-    const data = await admin.previewContent({ doc: doc.value, style_key: styleKey.value })
+    const data = await admin.previewContent({ doc: doc.value, style_key: styleKey.value, format: target })
+    if (request !== previewRequest) return
     previewPages.value = data.pages || []
-    previewVisible.value = true
-    const note = warningsMessage(data.warnings, data.warning_total, doc.value)
-    if (note) ElMessage.warning(note)
+    previewWarning.value = warningsMessage(data.warnings, data.warning_total, doc.value)
   } catch (err) {
-    reportError(err, '预览失败')
+    if (request !== previewRequest) return
+    previewError.value = err?.code === 'CONTENT_INVALID_DOC'
+      ? invalidDocMessage(err.details, doc.value) : err?.message || '预览失败'
+  } finally {
+    if (request === previewRequest) previewLoading.value = false
   }
 }
 function onPasteDropped({ images }) {
   ElMessage.warning(`已忽略 ${images} 张外链图片，请通过素材库或上传插入图片`)
 }
 function openPicker(kind) {
+  if (compact.value) sidebar.value?.close()
   picker.value?.open(kind === 'video' ? 'VIDEO' : 'IMAGE')
 }
 function onMedia(item) {
@@ -295,33 +442,50 @@ async function insertText() {
   }
   doc.value = textToDoc(generatedText.value)
 }
-function poll(jobId, onSuccess) {
+function poll(jobId, onSuccess, { sync = false } = {}) {
+  const version = ++pollVersion
   busy.value = true
+  syncJob.value = sync
   jobError.value = false
-  jobMessage.value = '生成中…'
+  jobMessage.value = sync ? '正在同步…' : '生成中…'
   const started = Date.now()
-  pollTimer = setInterval(async () => {
+  async function refresh() {
     if (Date.now() - started > 10 * 60 * 1000) {
       stopPoll()
       jobError.value = true
-      jobMessage.value = '生成超时，请刷新任务列表查看'
+      jobMessage.value = sync ? '同步仍在处理，请在同步记录中查看结果' : '生成超时，请刷新任务列表查看'
       return
     }
-    const job = await admin.contentJob(jobId)
-    if (job.status === 'SUCCEEDED') {
-      stopPoll()
-      jobMessage.value = '生成成功'
-      onSuccess(job.result || {})
-    } else if (job.status === 'FAILED') {
+    try {
+      const job = await admin.contentJob(jobId)
+      if (version !== pollVersion) return
+      if (job.status === 'SUCCEEDED') {
+        await onSuccess(job.result || {})
+        if (version !== pollVersion) return
+        stopPoll()
+        jobMessage.value = sync ? '同步处理结束，请查看各平台结果' : '生成成功'
+      } else if (job.status === 'FAILED') {
+        stopPoll()
+        jobError.value = true
+        jobMessage.value = `${sync ? '同步' : '生成'}失败：${job.error_message || job.error_code}`
+        if (sync) ElMessage.error(jobMessage.value)
+      } else {
+        pollTimer = setTimeout(refresh, 2000)
+      }
+    } catch {
+      if (version !== pollVersion) return
       stopPoll()
       jobError.value = true
-      jobMessage.value = `生成失败：${job.error_message || job.error_code}`
+      jobMessage.value = '无法查询任务状态，请稍后查看记录'
+      if (sync) ElMessage.warning(jobMessage.value)
     }
-  }, 2000)
+  }
+  pollTimer = setTimeout(refresh, 2000)
 }
 function stopPoll() {
+  pollVersion += 1
   busy.value = false
-  if (pollTimer) clearInterval(pollTimer)
+  if (pollTimer) clearTimeout(pollTimer)
   pollTimer = null
 }
 async function generateText() {
@@ -365,7 +529,15 @@ async function generateVideo() {
   }
 }
 async function openDrafts() {
-  platforms.value = await admin.platformAccounts()
+  if (status.value !== 'PUBLISHED') return
+  try {
+    platforms.value = await admin.platformAccounts()
+  } catch (err) {
+    ElMessage.error(err.message || '无法加载平台账户')
+    return
+  }
+  syncVersion.value = publishedAt.value
+  syncJob.value = false
   pushResults.value = []
   selectedAccounts.value = []
   draftVisible.value = true
@@ -375,55 +547,130 @@ async function pushDrafts() {
     ElMessage.warning('请至少选择一个平台')
     return
   }
+  if (syncing.value || busy.value) return
+  syncing.value = true
   try {
-    const data = await admin.pushDrafts(postId, selectedAccounts.value)
+    const data = await admin.pushDrafts(postId, selectedAccounts.value, syncVersion.value || undefined)
     pushResults.value = data.pushes || []
     if (data.job_id) {
       poll(data.job_id, async () => {
         const history = await admin.draftHistory(postId, { batch_id: data.batch_id })
         pushResults.value = history.results || pushResults.value
-      })
+      }, { sync: true })
     }
   } catch (err) {
-    ElMessage.error(err.message || '保存失败')
+    ElMessage.error(err.message || '同步失败')
+  } finally {
+    syncing.value = false
   }
+}
+function canRetry(row) {
+  return status.value === 'PUBLISHED' && row.mode === 'AUTO' &&
+    ['FAILED', 'UNKNOWN'].includes(row.status) && row.error_code !== 'POST_VERSION_CHANGED' &&
+    (!row.source_published_at || row.source_published_at === publishedAt.value)
 }
 async function retry(row) {
-  const data = await admin.retryDraft(row.id)
-  poll(data.job_id, async () => {
-    const history = await admin.draftHistory(postId)
-    pushResults.value = history.results || pushResults.value
-  })
-}
-async function openHistory() {
-  const data = await admin.draftHistory(postId)
-  historyRows.value = data.results || []
-  historyVisible.value = true
-}
-async function exportPack(platform) {
-  const blob = await admin.exportPack(postId, platform)
-  // 延后 revokeObjectURL，避免下载尚未开始就释放（做法同 registryImport.js）
-  downloadBlob(blob, `content_${postId}_${platform}.zip`)
-}
-async function copyPack(platform) {
-  const data = await admin.copyPack(postId, platform)
+  if (syncing.value || busy.value) return
+  syncing.value = true
   try {
-    await navigator.clipboard.writeText(data.text)
-    ElMessage.success('已复制')
-  } catch {
-    ElMessage.warning('复制失败，请从内容包获取')
+    const data = await admin.retryDraft(row.id)
+    poll(data.job_id, async () => {
+      const history = await admin.draftHistory(postId)
+      if (history.results) {
+        historyRows.value = history.results
+        if (draftVisible.value) pushResults.value = [data.push, ...pushResults.value].map(
+          (item) => history.results.find((result) => result.id === item.id) || item
+        )
+      }
+    }, { sync: true })
+  } catch (err) {
+    ElMessage.error(err.message || '重试失败')
+  } finally {
+    syncing.value = false
   }
 }
-onMounted(load)
-onBeforeUnmount(stopPoll)
+async function openHistory() {
+  try {
+    const data = await admin.draftHistory(postId)
+    historyRows.value = data.results || []
+    historyVisible.value = true
+  } catch (err) {
+    ElMessage.error(err.message || '无法加载同步记录')
+  }
+}
+async function exportPack(row) {
+  try {
+    const blob = await admin.exportPack(postId, row.platform, row.source_published_at || syncVersion.value || undefined)
+    downloadBlob(blob, `content_${postId}_${row.platform}.zip`)
+  } catch (err) {
+    ElMessage.error(err.message || '导出失败')
+  }
+}
+async function copyPack(row) {
+  try {
+    const data = await admin.copyPack(postId, row.platform, row.source_published_at || syncVersion.value || undefined)
+    await navigator.clipboard.writeText(data.text)
+    ElMessage.success('已复制')
+  } catch (err) {
+    ElMessage.warning(err.message || '复制失败，请从内容包获取')
+  }
+}
+onMounted(() => {
+  editorWidth?.addEventListener('change', onEditorWidth)
+  load()
+})
+onBeforeUnmount(() => {
+  editorWidth?.removeEventListener('change', onEditorWidth)
+  stopPoll()
+})
 </script>
 
 <style scoped>
-.editor-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
-.side-panel { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
-.generated { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
-.generated-text { max-height: 180px; overflow: auto; white-space: pre-wrap; font-size: 13px; margin-bottom: 8px; }
-.generated-images { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
+.editor-status, .preview-controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin-bottom: 14px; color: var(--muted);
+}
+.editor-sync { margin-inline-start: auto; }
+.editor-layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px);
+  align-items: start; gap: 18px; max-width: 1400px; margin-inline: auto;
+}
+.editor-sidebar { display: grid; gap: 12px; }
+.editor-sidebar-trigger { justify-self: start; }
+.editor-sidebar-header { display: flex; align-items: center; justify-content: space-between; }
+dialog.editor-sidebar:not([open]) { display: none; }
+dialog.editor-sidebar {
+  position: fixed; inset: 0 0 0 auto; box-sizing: border-box; margin: 0; padding: 16px;
+  width: min(360px, 92vw); max-height: none; height: 100%; align-content: start;
+  border-width: 1px; border-style: solid; border-color: var(--line); background: var(--bg); color: var(--text);
+}
+dialog.editor-sidebar::backdrop { background: var(--el-overlay-color-lighter); }
+.editor-canvas, .side-panel {
+  min-width: 0; border-width: 1px; border-style: solid; border-color: var(--line);
+  border-radius: var(--radius-md); background: var(--surface);
+}
+.editor-canvas { overflow: clip; }
+.editor-title { display: flex; max-width: 820px; padding: 20px clamp(14px, 4vw, 38px) 14px; margin-inline: auto; box-sizing: border-box; }
+.editor-title :deep(.el-input__wrapper) { min-width: 0; font-size: clamp(18px, 2vw, 27px); font-weight: 650; }
+.side-panel { padding: 12px 14px; }
+.side-panel summary { font-weight: 650; cursor: pointer; }
+.side-content { display: grid; gap: 9px; margin-top: 12px; }
+.control-label { color: var(--muted); font-size: 13px; }
+.generated { padding-top: 10px; border-top: 1px solid var(--line); }
+.generated-text { max-height: 240px; overflow: auto; white-space: pre-wrap; font-size: 13px; margin-bottom: 8px; }
+.generated-images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .generated-image img, .generated-image video { width: 100%; height: 90px; object-fit: cover; }
-.preview-page { margin-bottom: 16px; }
+.platform-options { display: grid; margin-block: 12px; }
+.content-preview-article {
+  margin: 14px auto 0; padding: 18px; border-width: 1px; border-style: solid; border-color: var(--line);
+  border-radius: var(--radius-md); background: var(--content-preview-paper); color: var(--content-preview-ink);
+  overflow-wrap: anywhere;
+}
+.content-preview-article h2 { margin: 0 0 16px; }
+.preview-mobile { width: min(375px, 100%); box-sizing: border-box; }
+.preview-controls { margin-top: 12px; }
+.content-preview-article :deep(img), .content-preview-article :deep(video) { max-width: 100%; }
+@media (max-width: 960px) {
+  .editor-layout { grid-template-columns: minmax(0, 1fr); }
+}
 </style>

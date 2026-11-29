@@ -120,7 +120,8 @@ class AiGenerationService:
         if not any(row["service_type"] == "VIDEO_JIMENG" and row["configured"] for row in rows):
             raise ApiError("VIDEO_NOT_CONFIGURED", "请先配置视频生成服务", 409)
         post = PostService.get(post_id)
-        text = render_text(post.doc).strip()
+        doc = PostService.editable(post)["doc"]
+        text = render_text(doc).strip()
         if not PostService.is_text_confirmed(post) or not text:
             AuditService.record(actor=_actor(admin), action="CONTENT_VIDEO_REQUESTED",
                                 object_type="content_post", object_id=str(post.id),
@@ -130,7 +131,7 @@ class AiGenerationService:
             raise ApiError("INVALID_VALUE", "文案过长", 400)
         # 分镜按文档段落切分（ADR-063 第 8 条）；上面的文案校验与 text_sha256 仍用 render_text 口径
         scenes = AiGenerationService.build_scenes(
-            extract_paragraphs(post.doc),
+            extract_paragraphs(doc),
             max_scenes=int(ContentSettings.get("content.video.max_scenes")),
             scene_seconds=int(ContentSettings.get("content.video.scene_seconds")),
             transition=ContentSettings.get("content.video.transition"),

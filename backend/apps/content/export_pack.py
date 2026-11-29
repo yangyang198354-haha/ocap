@@ -11,7 +11,7 @@ from apps.integrations.draft import PLATFORMS, get_draft_adapter
 
 from .conf import ContentSettings
 from .posts import PostService
-from .richtext import render_html, render_text, unsupported_features
+from .richtext import extract_media_ids, render_html, render_text, unsupported_features
 from .styles import StyleService
 
 
@@ -25,8 +25,7 @@ class ExportPackService:
     def _prepare(post, platform):
         if platform not in PLATFORMS:
             raise ApiError("PLATFORM_NOT_SUPPORTED", "不支持的平台", 400)
-        if not PostService.is_confirmed(post):
-            raise ApiError("POST_NOT_CONFIRMED", "请先确认内容", 409)
+        PostService.require_published(post)
         adapter = get_draft_adapter(platform)
         ttl = int(ContentSettings.get("content.media.push_url_ttl_seconds"))
 
@@ -58,7 +57,8 @@ class ExportPackService:
             with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr("content.txt", render_text(post.doc))
                 archive.writestr("content.html", html)
-                for index, link in enumerate(post.media_links.select_related("media"), start=1):
+                links = post.media_links.filter(media_id__in=extract_media_ids(post.doc)).select_related("media")
+                for index, link in enumerate(links, start=1):
                     row = link.media
                     path = os.path.join(settings.MEDIA_ROOT, row.storage_path)
                     if not os.path.exists(path):

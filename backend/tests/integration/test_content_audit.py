@@ -52,7 +52,7 @@ class PostAuditTests(ContentRoundBase):
         self.assertEqual(row.detail, {"title": "公告"})
 
     def test_tc_int_347_update_published_writes_one_audit_draft_writes_none(self):
-        """AC-106-01：已发布内容修改正文 → 门户展示新正文，审计新增 1 条"修改"。"""
+        """AC-106-01：修订稿不更新门户，发布修订后新增 1 条修改审计。"""
         post_id = self.create_post("公告").data["id"]
         before = self.audit_count("CONTENT_POST_UPDATED")
         self.assert_ok(self.api("patch", f"/admin/content/posts/{post_id}",
@@ -63,9 +63,12 @@ class PostAuditTests(ContentRoundBase):
             {"type": "text", "text": "修改后的正文"}]}]}
         self.assert_ok(self.api("patch", f"/admin/content/posts/{post_id}", {"doc": new_doc},
                                 token=self.admin_token))
+        self.assertEqual(self.audit_count("CONTENT_POST_UPDATED"), before)
+        shown = self.api("get", f"/info/posts/{post_id}", token=self.member_token)
+        self.assertNotIn("修改后的正文", shown.data["pages"][0]["html"])
+        self.assert_ok(self.publish(post_id))
         self.assert_new_audit("CONTENT_POST_UPDATED", before, object_type="content_post",
                               object_id=post_id)
-        self.assert_ok(self.publish(post_id))
         shown = self.api("get", f"/info/posts/{post_id}", token=self.member_token)
         self.assertIn("修改后的正文", shown.data["pages"][0]["html"])
         self.assertNotIn(">正文<", shown.data["pages"][0]["html"])

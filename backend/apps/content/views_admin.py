@@ -76,7 +76,7 @@ class PostDetailView(AdminOnly):
             raise ApiError("INVALID_VALUE", "至少需要修改一项", 400)
         post, warnings, warning_total = PostService.update(
             post_id, title=data.get("title"), doc=data.get("doc"),
-            style_key=data.get("style_key"), admin=request.user)
+            style_key=data.get("style_key"), admin=request.user, expected_updated_at=data.get("updated_at"))
         body = post_out(post, include_doc=True)
         body.update({"warnings": warnings, "warning_total": warning_total})
         return Response(body)
@@ -88,7 +88,8 @@ class PostDetailView(AdminOnly):
 
 class PostPublishView(AdminOnly):
     def post(self, request, post_id):
-        return Response(post_out(PostService.publish(post_id, request.user), include_doc=True))
+        post = PostService.publish(post_id, request.user, expected_updated_at=request.data.get("updated_at"))
+        return Response(post_out(post, include_doc=True))
 
 
 class PostOfflineView(AdminOnly):
@@ -98,15 +99,20 @@ class PostOfflineView(AdminOnly):
 
 class PostConfirmView(AdminOnly):
     def post(self, request, post_id):
-        return Response(post_out(PostService.confirm_text(post_id, request.user), include_doc=True))
+        post = PostService.confirm_text(post_id, request.user, expected_updated_at=request.data.get("updated_at"))
+        return Response(post_out(post, include_doc=True))
 
 
 class PreviewView(AdminOnly):
     def post(self, request):
         data = request.data or {}
+        fmt = data.get("format", "html")
+        if fmt not in ("html", "blocks"):
+            raise ApiError("INVALID_VALUE", "预览格式不合法", 400)
+        publish_title = str(data.get("title") or "") if data.get("check_publish") is True else None
         return Response(PostService.render_preview(doc=data.get("doc", {}),
                                                    style_key=data.get("style_key", ""),
-                                                   fmt="html"))
+                                                   fmt=fmt, publish_title=publish_title))
 
 
 class StyleListView(AdminOnly):
@@ -289,7 +295,7 @@ class DraftPushView(AdminOnly):
     def post(self, request, post_id):
         data = request.data or {}
         batch_id, job_id, pushes = DraftPushService.start_batch(
-            post_id, data.get("account_ids") or [], request.user)
+            post_id, data.get("account_ids") or [], request.user, expected_published_at=data.get("published_at"))
         return Response({"batch_id": batch_id, "job_id": job_id, "pushes": pushes}, status=202)
 
 
@@ -309,6 +315,7 @@ class ExportPackView(AdminOnly):
     def get(self, request, post_id):
         platform = request.query_params.get("platform", "")
         post = PostService.get(post_id)
+        PostService.require_published(post, request.query_params.get("published_at"))
         stream, name = ExportPackService.build_zip(post, platform, request.user)
         response = FileResponse(stream, as_attachment=True, filename=name,
                                 content_type="application/zip")
@@ -318,7 +325,9 @@ class ExportPackView(AdminOnly):
 class CopyPackView(AdminOnly):
     def get(self, request, post_id):
         platform = request.query_params.get("platform", "")
-        return Response(ExportPackService.copy_payload(PostService.get(post_id), platform))
+        post = PostService.get(post_id)
+        PostService.require_published(post, request.query_params.get("published_at"))
+        return Response(ExportPackService.copy_payload(post, platform))
 
 
 class SettingsView(AdminOnly):

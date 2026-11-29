@@ -82,14 +82,34 @@ html[data-theme="neon"] .auth-card .el-checkbox__label { color: var(--muted); }
 html[data-theme="terminal"] .auth-card a,
 html[data-theme="neon"] .auth-card a { color: var(--accent-text); }
 
-/* Neon glass: flat violet split, brand on the left, open form on the right. */
-html[data-theme="neon"] .auth-shell { grid-template-columns: 1fr 1fr; gap: 0; background: var(--dark-backdrop), var(--bg); }
-html[data-theme="neon"] .auth-art { display: flex; align-items: center; min-height: 100vh; border-right: 1px solid var(--dark-border); }
-html[data-theme="neon"] .auth-art-copy { padding: clamp(45px, 5vw, 120px); }
-html[data-theme="neon"] .auth-art-copy .brand-mark { width: clamp(120px, 11vw, 220px); height: clamp(120px, 11vw, 220px); margin-bottom: 42px; }
-html[data-theme="neon"] .auth-art-copy h2 { color: #fff; font-size: clamp(44px, 5vw, 106px); line-height: 1.2; font-weight: 800; letter-spacing: -.05em; white-space: nowrap; }
-html[data-theme="neon"] .auth-art-english { margin-top: 12px !important; color: var(--muted); font-size: clamp(30px, 3vw, 64px); }
-html[data-theme="neon"] .auth-art-tagline { margin-top: 34px !important; color: var(--muted); font-size: clamp(20px, 2vw, 42px); }
+/* Neon glass: circuit maple and wordmark share a horizontal lockup. */
+html[data-theme="neon"] .auth-shell { grid-template-columns: minmax(0, 1.6fr) minmax(350px, 1fr); gap: 0; background: var(--dark-backdrop), var(--bg); }
+html[data-theme="neon"] .auth-art { display: flex; align-items: center; min-height: 100vh; border-right: 1px solid var(--dark-border); container-type: inline-size; }
+html[data-theme="neon"] .auth-art-copy { flex-direction: row; align-items: center; justify-content: center; gap: 3cqw; padding: 6cqw; }
+html[data-theme="neon"] .auth-art-copy .brand-mark { flex: none; width: min(26cqw, 240px); height: auto; }
+html[data-theme="neon"] .auth-art-wordmark { text-align: center; }
+html[data-theme="neon"] .auth-art-copy h2 {
+  color: #f1effb; font-size: clamp(22px, 8.5cqw, 106px); line-height: 1.12;
+  font-weight: 900; letter-spacing: -.04em; white-space: nowrap;
+  background: linear-gradient(#fff 28%, #f1effb 52%, #a9a6bd 90%);
+  background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 1px #0009);
+}
+html[data-theme="neon"] .auth-art-copy .brand-at {
+  display: inline-block; margin: 0 .07em;
+  background: conic-gradient(from -60deg, #b282ff, #60edff, #7fffee, #ff79dd, #7c80ff, #b282ff);
+  background-clip: text; filter: drop-shadow(0 0 6px #9c5fff99);
+}
+html[data-theme="neon"] .auth-art-english {
+  display: flex; align-items: center; gap: 2cqw; margin: 1.7cqw 0 .55cqw;
+  color: #f5f3ff; font-size: clamp(13px, 3.6cqw, 45px); font-weight: 750;
+}
+html[data-theme="neon"] .auth-art-english::before,
+html[data-theme="neon"] .auth-art-english::after {
+  content: ""; height: 1px; flex: 1; background: linear-gradient(90deg, transparent, #c483ff);
+}
+html[data-theme="neon"] .auth-art-english::after { transform: scaleX(-1); }
+html[data-theme="neon"] .auth-art-tagline { color: #d3cee4; font-size: clamp(12px, 2.55cqw, 28px); letter-spacing: .18em; }
 html[data-theme="neon"] .auth-panel { display: flex; align-items: center; padding: 40px clamp(50px, 6vw, 190px); background: transparent; }
 html[data-theme="neon"] .auth-card { max-width: 640px; height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 html[data-theme="neon"] .auth-card::after { display: none; }
@@ -164,11 +184,7 @@ html[data-theme="bento"] .auth-card a { color: #5f3de7; }
   html[data-theme="terminal"] .auth-head, html[data-theme="bento"] .auth-head { gap: 6px; margin-bottom: 13px; }
   html[data-theme="terminal"] .auth-head .brand-mark, html[data-theme="bento"] .auth-head .brand-mark { width: 58px; height: 58px; }
   html[data-theme="neon"] .auth-shell { display: block; }
-  html[data-theme="neon"] .auth-art { min-height: 130px; height: auto; border-right: 0; border-bottom: 1px solid var(--dark-border); }
-  html[data-theme="neon"] .auth-art-copy { align-items: center; padding: 12px 16px; text-align: center; }
-  html[data-theme="neon"] .auth-art-copy .brand-mark { width: 60px; height: 60px; margin-bottom: 4px; }
-  html[data-theme="neon"] .auth-art-copy h2 { font-size: clamp(23px, 6vw, 29px); }
-  html[data-theme="neon"] .auth-art-english, html[data-theme="neon"] .auth-art-tagline { display: none; }
+  html[data-theme="neon"] .auth-art { min-height: 0; height: auto; aspect-ratio: 21 / 9; border-right: 0; border-bottom: 1px solid var(--dark-border); }
   html[data-theme="neon"] .auth-panel { padding: 16px 24px 30px; }
   html[data-theme="neon"] .auth-card { min-height: 0; }
   html[data-theme="bento"] .auth-art { min-height: 110px; height: auto; border-radius: 22px; }

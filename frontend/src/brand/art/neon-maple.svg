@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff735f"/>
+      <stop offset="0.37" stop-color="#d42536"/>
+      <stop offset="0.77" stop-color="#7c102b"/>
+      <stop offset="1" stop-color="#f7404a"/>
+    </linearGradient>
+    <path id="leaf" d="M120 13 L134 47 L140 40 L149 60 L162 53 L155 100 L160 104 L183 79 L186 86 L222 68 L210 98 L217 96 L207 115 L221 118 L183 148 L226 167 L201 174 L194 183 L203 188 L171 187 L179 205 L149 195 L125 183 Q125 210 144 222 L140 227 Q120 217 117 183 L89 198 L65 207 L72 189 L41 190 L49 182 L16 169 L55 151 L29 134 L17 120 L30 117 L24 102 L31 104 L16 69 L51 87 L55 80 L78 104 L84 99 L79 54 L92 61 L101 40 L107 47 Z"/>
+    <clipPath id="edge"><use href="#leaf"/></clipPath>
+  </defs>
+  <use href="#leaf" fill="url(#glass)"/>
+  <g clip-path="url(#edge)">
+    <polygon points="16,69 86,105 57,150" fill="#ffb899" opacity=".32"/>
+    <polygon points="79,54 120,13 118,106" fill="#4c102f" opacity=".32"/>
+    <polygon points="118,106 160,52 170,112" fill="#ffb899" opacity=".32"/>
+    <polygon points="169,109 222,68 205,126" fill="#4c102f" opacity=".32"/>
+    <polygon points="15,169 72,158 96,186" fill="#ffb899" opacity=".32"/>
+    <polygon points="125,181 181,152 223,167" fill="#4c102f" opacity=".32"/>
+  </g>
+  <use href="#leaf" fill="none" stroke="#ff9c99" stroke-width="1.2"/>
+  <g fill="none" stroke="#a7fbff" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="119,177 119,49"/>
+    <circle cx="119" cy="49" r="1.7"/>
+    <polyline points="119,130 99,110 99,77"/>
+    <circle cx="99" cy="77" r="1.7"/>
+    <polyline points="119,102 133,88 133,63"/>
+    <circle cx="133" cy="63" r="1.7"/>
+    <polyline points="125,170 125,139 144,120 144,99"/>
+    <circle cx="144" cy="99" r="1.7"/>
+    <polyline points="113,171 113,142 89,118 89,103"/>
+    <circle cx="89" cy="103" r="1.7"/>
+    <polyline points="116,176 90,151 76,151 66,141 49,141"/>
+    <circle cx="49" cy="141" r="1.7"/>
+    <polyline points="119,177 74,132 74,113"/>
+    <circle cx="74" cy="113" r="1.7"/>
+    <polyline points="84,142 51,109"/>
+    <circle cx="51" cy="109" r="1.7"/>
+    <polyline points="110,178 89,166 49,166"/>
+    <circle cx="49" cy="166" r="1.7"/>
+    <polyline points="95,170 73,170 59,181"/>
+    <circle cx="59" cy="181" r="1.7"/>
+    <polyline points="123,177 156,144 173,144 188,130 200,130"/>
+    <circle cx="200" cy="130" r="1.7"/>
+    <polyline points="129,174 171,132 171,110"/>
+    <circle cx="171" cy="110" r="1.7"/>
+    <polyline points="162,141 191,112"/>
+    <circle cx="191" cy="112" r="1.7"/>
+    <polyline points="129,178 154,165 189,165"/>
+    <circle cx="189" cy="165" r="1.7"/>
+    <polyline points="147,169 164,169 179,182"/>
+    <circle cx="179" cy="182" r="1.7"/>
+  </g>
+</svg>

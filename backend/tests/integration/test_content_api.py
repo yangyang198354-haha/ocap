@@ -1,6 +1,7 @@
 """GROUP_D：内容中心集成测试（TC-INT-301~340）。"""
 import io
 import zipfile
+from urllib.parse import urlencode
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
@@ -92,14 +93,26 @@ class PostApiTests(ContentTestBase):
         actions = set(AuditLog.objects.values_list("action", flat=True))
         self.assertTrue({"CONTENT_POST_PUBLISHED", "CONTENT_POST_OFFLINED"} <= actions)
 
-    def test_tc_int_305_update_published_writes_audit(self):
+    def test_tc_int_305_save_revision_retains_live_title_until_publish(self):
         created = self.create_post()
         post_id = created.data["id"]
         self.publish(post_id)
         resp = self.api("patch", f"/admin/content/posts/{post_id}",
                         {"title": "已修改"}, token=self.admin_token)
         self.assert_ok(resp)
+        self.assertTrue(resp.data["has_revision"])
+        shown = self.api("get", f"/info/posts/{post_id}", token=self.member_token)
+        self.assertEqual(shown.data["title"], created.data["title"])
         from apps.core.models import AuditLog
+        self.assertFalse(AuditLog.objects.filter(action="CONTENT_POST_UPDATED", object_id=str(post_id)).exists())
+        self.assert_error(self.api("post", f"/admin/content/posts/{post_id}/publish",
+                                  {"updated_at": created.data["updated_at"]}, token=self.admin_token),
+                          409, "POST_VERSION_CHANGED")
+        published = self.api("post", f"/admin/content/posts/{post_id}/publish",
+                             {"updated_at": resp.data["updated_at"]}, token=self.admin_token)
+        self.assert_ok(published)
+        self.assertFalse(published.data["has_revision"])
+        self.assertEqual(published.data["title"], "已修改")
         self.assertTrue(AuditLog.objects.filter(action="CONTENT_POST_UPDATED",
                                                 object_id=str(post_id)).exists())
 
@@ -189,6 +202,15 @@ class PostApiTests(ContentTestBase):
                         token=self.admin_token)
         self.assert_ok(resp)
         self.assertEqual(resp.data["page_count"], 2)
+        blocks = self.api("post", "/admin/content/preview",
+                          {"format": "blocks", "doc": doc(para("预览"), {"type": "pageBreak"}, para("第二页"))},
+                          token=self.admin_token)
+        self.assert_ok(blocks)
+        self.assertEqual(blocks.data["page_count"], 2)
+        self.assertEqual(blocks.data["pages"][1]["blocks"][0]["inlines"][0]["text"], "第二页")
+        self.assert_error(self.api("post", "/admin/content/preview",
+                                  {"check_publish": True, "title": "预览", "doc": doc()},
+                                  token=self.admin_token), 400, "POST_INCOMPLETE")
         self.assertEqual(MediaItem.objects.count(), before)
 
     def test_tc_int_311_member_blocks_relative_media_src(self):
@@ -421,7 +443,7 @@ class AiAndDraftTests(ContentTestBase):
         self.assertEqual(DraftPush.objects.get(id=batch2.data["pushes"][0]["id"]).status, "FAILED")
         self.assertEqual(PlatformAccount.objects.get(id=account["id"]).auth_status, "EXPIRED")
 
-    def test_tc_int_330_draft_requires_confirmed_and_selection(self):
+    def test_tc_int_330_draft_requires_publication_and_selection(self):
         post_id = self.create_post().data["id"]
         self.assert_error(self.api("post", f"/admin/content/posts/{post_id}/drafts",
                                    {"account_ids": []}, token=self.admin_token),
@@ -430,9 +452,33 @@ class AiAndDraftTests(ContentTestBase):
                            {"platform": "wechat_mp", "display_name": "公众号",
                             "credentials": {"appid": "wxappid001", "appsecret": "secret001"}},
                            token=self.admin_token).data
+        self.assert_ok(self.api("post", f"/admin/content/posts/{post_id}/confirm-text", {}, token=self.admin_token))
         resp = self.api("post", f"/admin/content/posts/{post_id}/drafts",
                         {"account_ids": [account["id"]]}, token=self.admin_token)
-        self.assert_error(resp, 409, "POST_NOT_CONFIRMED")
+        self.assert_error(resp, 409, "POST_NOT_PUBLISHED")
+
+    def test_queued_sync_rejects_replaced_publication(self):
+        from apps.integrations.draft import get_draft_adapter
+        original = get_draft_adapter("wechat_mp")
+        fake = FakeDraftAdapter("wechat_mp")
+        set_draft_adapter("wechat_mp", fake)
+        self.addCleanup(set_draft_adapter, "wechat_mp", original)
+        account = self.api("post", "/admin/content/platform-accounts",
+                           {"platform": "wechat_mp", "display_name": "公众号",
+                            "credentials": {"access_token": "tok-abcdef"}},
+                           token=self.admin_token).data
+        post_id = self.create_post().data["id"]
+        self.assert_ok(self.publish(post_id))
+        batch = self.api("post", f"/admin/content/posts/{post_id}/drafts",
+                         {"account_ids": [account["id"]]}, token=self.admin_token)
+        self.assert_ok(batch, 202)
+        self.assert_ok(self.api("patch", f"/admin/content/posts/{post_id}",
+                                {"title": "另一个发布版本"}, token=self.admin_token))
+        self.assert_ok(self.publish(post_id))
+        DraftPushHandler().run(JobContext(ContentJob.objects.get(id=batch.data["job_id"]), timezone.now()))
+        push = DraftPush.objects.get(id=batch.data["pushes"][0]["id"])
+        self.assertEqual((push.status, push.error_code), ("FAILED", "POST_VERSION_CHANGED"))
+        self.assertEqual(fake.received, [])
 
     def test_tc_int_331_export_pack_contains_text_and_html(self):
         post_id = self.create_post().data["id"]
@@ -447,12 +493,19 @@ class AiAndDraftTests(ContentTestBase):
 
     def test_tc_int_332_copy_payload(self):
         post_id = self.create_post().data["id"]
-        self.publish(post_id)
+        published = self.publish(post_id)
+        self.assert_ok(self.api("patch", f"/admin/content/posts/{post_id}",
+                                {"doc": doc(para("仅修订稿可见"))}, token=self.admin_token))
         resp = self.api("get", f"/admin/content/posts/{post_id}/copy?platform=toutiao",
                         token=self.admin_token)
         self.assert_ok(resp)
         self.assertEqual(resp.data["text"], "正文")
         self.assertIn("style_not_carried", resp.data["unsupported"])
+        self.assert_ok(self.publish(post_id))
+        version = published.data["published_at"]
+        query = urlencode({"platform": "toutiao", "published_at": version.isoformat()})
+        self.assert_error(self.api("get", f"/admin/content/posts/{post_id}/copy?{query}", token=self.admin_token),
+                          409, "POST_VERSION_CHANGED")
 
     def test_tc_int_333_ai_video_requires_confirmation_and_config(self):
         post_id = self.create_post().data["id"]

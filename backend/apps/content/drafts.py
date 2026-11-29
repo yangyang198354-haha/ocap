@@ -33,6 +33,7 @@ def _out(row: DraftPush) -> dict:
         "error_code": row.error_code, "error_message": row.error_message,
         "unsupported": list(row.unsupported or []), "remote_ref": row.remote_ref,
         "created_at": row.created_at, "finished_at": row.finished_at,
+        "source_published_at": row.source_published_at,
         "operator": row.created_by_label,
     }
 
@@ -61,11 +62,12 @@ class DraftPushService:
             return resolve
 
         html = render_html(post.doc, tokens, mode="inline", resolve=make_resolver())
-        media = [_media_file(link.media) for link in post.media_links.select_related("media")]
+        ids = extract_media_ids(post.doc)
+        media = [_media_file(link.media) for link in post.media_links.filter(media_id__in=ids).select_related("media")]
         # 封面候选 = 文档中按出现顺序的第一张图片（设计口径，ADR-061）
         cover = None
         by_id = {item.media_id: item for item in media}
-        for media_id in extract_media_ids(post.doc):
+        for media_id in ids:
             candidate = by_id.get(str(media_id))
             if candidate is not None and candidate.media_type == "IMAGE":
                 cover = candidate
@@ -78,7 +80,8 @@ class DraftPushService:
                             media=tuple(media), html_for=html_for, cover=cover)
 
     @staticmethod
-    def start_batch(post_id: int, account_ids: Sequence[int], admin):
+    @transaction.atomic
+    def start_batch(post_id: int, account_ids: Sequence[int], admin, *, expected_published_at=None):
         ids = []
         for raw in account_ids or []:
             try:
@@ -91,12 +94,11 @@ class DraftPushService:
             raise ApiError("NO_PLATFORM_SELECTED", "请至少选择一个平台", 400)
         if len(ids) > 3:
             raise ApiError("INVALID_VALUE", "一次最多选择 3 个平台", 400)
-        post = PostService.get(post_id)
+        post = PostService.get(post_id, lock=True)
         accounts = list(PlatformAccount.objects.filter(id__in=ids))
         if len(accounts) != len(ids):
             raise ApiError("INVALID_VALUE", "平台账户不存在", 400)
-        if not PostService.is_confirmed(post):
-            raise ApiError("POST_NOT_CONFIRMED", "请先确认内容", 409)
+        PostService.require_published(post, expected_published_at)
 
         batch_id = uuid.uuid4()
         pushes = []
@@ -117,6 +119,7 @@ class DraftPushService:
                     status, mode, finished = "PENDING", "AUTO", None
                 row = DraftPush.objects.create(
                     post=post, account=account, platform=account.platform, batch_id=batch_id,
+                    source_published_at=post.published_at,
                     mode=mode, status=status, unsupported=unsupported,
                     error_code="NO_CREDENTIALS" if status == "FAILED" else "",
                     error_message="未配置认证信息" if status == "FAILED" else "",
@@ -141,16 +144,21 @@ class DraftPushService:
         return str(batch_id), (job.id if job else None), [_out(row) for row in pushes]
 
     @staticmethod
+    @transaction.atomic
     def retry(push_id: int, admin):
         row = DraftPush.objects.filter(id=push_id).first()
         if row is None:
             raise NotFound("推送记录不存在")
         if row.mode != "AUTO" or row.status not in {"FAILED", "UNKNOWN"}:
             raise ApiError("DRAFT_PUSH_STATE_INVALID", "该记录不可重试", 409)
+        post = PostService.get(row.post_id, lock=True)
+        PostService.require_published(post)
+        if row.source_published_at and row.source_published_at != post.published_at:
+            raise ApiError("POST_VERSION_CHANGED", "已发布版本已变化，请发起新的同步", 409)
         batch_id = uuid.uuid4()   # 重试自成新批次，结束时同样写 1 条批次审计
         with transaction.atomic():
             new_row = DraftPush.objects.create(
-                post=row.post, account=row.account, platform=row.platform,
+                post=post, account=row.account, platform=row.platform, source_published_at=post.published_at,
                 batch_id=batch_id, mode="AUTO", status="PENDING",
                 unsupported=list(row.unsupported or []), retry_of=row,
                 created_by_admin_id=getattr(admin, "id", 0),
@@ -226,7 +234,16 @@ class DraftPushHandler:
             try:
                 adapter = get_draft_adapter(row.platform)
                 credentials = PlatformAccountService.credentials_of(account.id) if account else {}
-                payload = DraftPushService.build_payload(row.post, adapter)
+                post = row.post
+                if post.status != "PUBLISHED" or (
+                    row.source_published_at and row.source_published_at != post.published_at
+                ):
+                    DraftPush.objects.filter(id=row.id).update(
+                        status="FAILED", error_code="POST_VERSION_CHANGED",
+                        error_message="发布版本已变化，请发起新的同步", finished_at=timezone.now())
+                    results.append({"platform": row.platform, "status": "FAILED", "error_code": "POST_VERSION_CHANGED"})
+                    continue
+                payload = DraftPushService.build_payload(post, adapter)
                 outcome = adapter.save_draft(payload, credentials,
                                              account_id=account.id if account else None)
             except Exception as exc:  # noqa: BLE001

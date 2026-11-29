@@ -32,6 +32,7 @@ const PUSH_ERROR_TEXT = {
   NETWORK: '网络异常',
   COVER_REQUIRED: '内容中没有可用作封面的图片',
   IMAGE_UPLOAD_FAILED: '图片上传失败',
+  POST_VERSION_CHANGED: '发布版本已变化，请发起新的同步',
   INTERRUPTED: '任务中断',
   UNKNOWN: '结果未知，请到平台草稿箱核对后重试',
   INTERNAL: '内部错误'

@@ -15,7 +15,10 @@
       <el-table :data="items" border empty-text="暂无内容">
         <el-table-column prop="title" label="标题" min-width="220" />
         <el-table-column prop="status" label="状态" width="100">
-          <template #default="{ row }">{{ statusText(row.status) }}</template>
+          <template #default="{ row }">
+            {{ statusText(row.status) }}
+            <div v-if="row.has_revision" class="muted">有修订稿</div>
+          </template>
         </el-table-column>
         <el-table-column label="发布时间" width="180">
           <template #default="{ row }">{{ formatDateTime(row.published_at) }}</template>
@@ -25,9 +28,8 @@
         </el-table-column>
         <el-table-column label="操作" width="260">
           <template #default="{ row }">
-            <el-button size="small" @click="$router.push(`/admin/content/posts/${row.id}`)">编辑</el-button>
-            <el-button v-if="row.status !== 'PUBLISHED'" size="small" type="primary" @click="publish(row)">发布</el-button>
-            <el-button v-else size="small" @click="offline(row)">下线</el-button>
+            <el-button size="small" @click="$router.push(`/admin/content/posts/${row.id}`)">编辑与发布</el-button>
+            <el-button v-if="row.status === 'PUBLISHED'" size="small" @click="offline(row)">下线</el-button>
             <el-button size="small" type="danger" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
@@ -75,15 +77,6 @@ function gotoPage(nextPage) {
 async function create() {
   const post = await admin.createContentPost({ title: '未命名内容', doc: { type: 'doc', content: [] } })
   router.push(`/admin/content/posts/${post.id}`)
-}
-async function publish(row) {
-  try {
-    await admin.publishContentPost(row.id)
-    ElMessage.success('已发布')
-    await load()
-  } catch (err) {
-    ElMessage.error(err.message || '发布失败')
-  }
 }
 async function offline(row) {
   await admin.offlineContentPost(row.id)

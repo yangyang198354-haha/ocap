@@ -123,15 +123,11 @@ html:is([data-theme="neon"], [data-theme="terminal"]) .el-pagination.is-backgrou
   background: var(--accent);
   color: var(--on-accent);
 }
-html:is([data-theme="neon"], [data-theme="terminal"]) .admin-shell .editor-layout :is(.rich-editor, .side-panel) {
+html:is([data-theme="neon"], [data-theme="terminal"]) .admin-shell .editor-layout :is(.editor-canvas, .side-panel) {
   min-width: 0;
   background: var(--dark-data-panel);
   border: 1px solid var(--dark-border);
   border-radius: var(--radius-lg);
-}
-html:is([data-theme="neon"], [data-theme="terminal"]) .admin-shell .editor-layout .re-body {
-  padding: 12px 16px;
-  border-top: 1px solid var(--line);
 }
 html:is([data-theme="neon"], [data-theme="terminal"]) :is(.housing-identity .summary-tag, .housing-identity .housing-role) {
   background: var(--dark-selected);

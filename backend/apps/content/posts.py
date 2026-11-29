@@ -4,6 +4,7 @@ from typing import Mapping
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from apps.core.audit import AuditActor, AuditService
 from apps.core.errors import ApiError, NotFound
@@ -58,6 +59,20 @@ def _resolver(ttl: int | None = None):
     return resolve
 
 
+def _validate_publishable(title, doc):
+    missing = []
+    if not title.strip() or title.strip() == UNTITLED_PLACEHOLDER:
+        missing.append("title")
+    ids = extract_media_ids(doc)
+    if not render_text(doc).strip() and not ids:
+        missing.append("body")
+    if missing:
+        raise ApiError("POST_INCOMPLETE", "内容不完整", 400, {"missing": missing})
+    found = set(MediaItem.objects.filter(id__in=ids).values_list("id", flat=True)) if ids else set()
+    if len(found) != len(ids):
+        raise ApiError("POST_MEDIA_MISSING", "引用的素材不存在", 400)
+
+
 class PostService:
     @staticmethod
     def create(*, title: str, doc: Mapping, style_key: str, admin):
@@ -78,40 +93,49 @@ class PostService:
         return post, list(result.warnings), result.warning_total
 
     @staticmethod
-    def update(post_id: int, *, title=None, doc=None, style_key=None, admin):
+    def editable(post: ContentPost) -> dict:
+        return post.revision or {"title": post.title, "doc": post.doc, "style_key": post.style_key}
+
+    @staticmethod
+    @transaction.atomic
+    def update(post_id: int, *, title=None, doc=None, style_key=None, admin, expected_updated_at=None):
         """返回 (post, warnings, warning_total)（IFC-175 1.1.0）。"""
-        post = PostService.get(post_id)
-        changed = False
+        post = PostService.get(post_id, lock=True)
+        PostService.check_version(post.updated_at, expected_updated_at)
+        previous = PostService.editable(post)
+        editable = dict(previous)
         warnings: list = []
         warning_total = 0
         if title is not None:
             clean_title = str(title).strip()
             if len(clean_title) > 200:
                 raise ApiError("INVALID_VALUE", "标题过长", 400)
-            post.title = clean_title
-            changed = True
+            editable["title"] = clean_title
         if doc is not None:
             result = _validate_doc(doc)
-            post.doc = result.doc
+            editable["doc"] = result.doc
             warnings, warning_total = list(result.warnings), result.warning_total
-            changed = True
         if style_key is not None:
-            post.style_key = _validate_style_key(style_key)
-            changed = True
-        if not changed:
+            editable["style_key"] = _validate_style_key(style_key)
+        if title is None and doc is None and style_key is None:
             raise ApiError("INVALID_VALUE", "至少需要修改一项", 400)
+        if editable == previous:
+            return post, warnings, warning_total
+        if post.status == "PUBLISHED" or post.revision:
+            live = {"title": post.title, "doc": post.doc, "style_key": post.style_key}
+            post.revision = editable if editable != live else None
+        else:
+            post.title, post.doc, post.style_key = editable["title"], editable["doc"], editable["style_key"]
         post.updated_by_admin_id = getattr(admin, "id", 0)
         post.save()
         PostService._sync_media(post)
-        if post.status == "PUBLISHED":
-            AuditService.record(actor=_actor(admin), action="CONTENT_POST_UPDATED",
-                                object_type="content_post", object_id=str(post.id),
-                                result="SUCCESS", detail={"title": post.title})
         return post, warnings, warning_total
 
     @staticmethod
     def _sync_media(post: ContentPost) -> None:
         ids = extract_media_ids(post.doc)
+        if post.revision:
+            ids = set(ids) | set(extract_media_ids(post.revision["doc"]))
         existing = set(MediaItem.objects.filter(id__in=ids).values_list("id", flat=True)) if ids else set()
         ContentPostMedia.objects.filter(post=post).exclude(media_id__in=existing).delete()
         for media_id in existing:
@@ -119,33 +143,32 @@ class PostService:
             MediaItem.objects.filter(id=media_id, state="CANDIDATE").update(state="SAVED")
 
     @staticmethod
-    def publish(post_id: int, admin) -> ContentPost:
-        post = PostService.get(post_id)
-        missing = []
-        if not post.title.strip() or post.title.strip() == UNTITLED_PLACEHOLDER:
-            missing.append("title")
-        text = render_text(post.doc).strip()
-        has_media = bool(extract_media_ids(post.doc))
-        if not text and not has_media:
-            missing.append("body")
-        if missing:
-            raise ApiError("POST_INCOMPLETE", "内容不完整", 400, {"missing": missing})
-        ids = extract_media_ids(post.doc)
-        found = set(MediaItem.objects.filter(id__in=ids).values_list("id", flat=True)) if ids else set()
-        if len(found) != len(ids):
-            raise ApiError("POST_MEDIA_MISSING", "引用的素材不存在", 400)
+    @transaction.atomic
+    def publish(post_id: int, admin, *, expected_updated_at=None) -> ContentPost:
+        post = PostService.get(post_id, lock=True)
+        PostService.check_version(post.updated_at, expected_updated_at)
+        editable = PostService.editable(post)
+        is_update = post.status == "PUBLISHED"
+        post.title, post.doc, post.style_key = editable["title"], editable["doc"], editable["style_key"]
+        _validate_publishable(post.title, post.doc)
+        if is_update and not post.revision:
+            return post
+        post.style_key = _validate_style_key(post.style_key)
+        post.revision = None
         post.status = "PUBLISHED"
         post.published_at = timezone.now()
         post.updated_by_admin_id = getattr(admin, "id", 0)
         post.save()
-        AuditService.record(actor=_actor(admin), action="CONTENT_POST_PUBLISHED",
+        PostService._sync_media(post)
+        AuditService.record(actor=_actor(admin), action="CONTENT_POST_UPDATED" if is_update else "CONTENT_POST_PUBLISHED",
                             object_type="content_post", object_id=str(post.id),
                             result="SUCCESS", detail={"title": post.title})
         return post
 
     @staticmethod
+    @transaction.atomic
     def offline(post_id: int, admin) -> ContentPost:
-        post = PostService.get(post_id)
+        post = PostService.get(post_id, lock=True)
         if post.status != "PUBLISHED":
             raise ApiError("POST_STATE_INVALID", "仅已发布内容可下线", 409)
         post.status = "OFFLINE"
@@ -165,9 +188,11 @@ class PostService:
                             result="SUCCESS", detail={"title": title})
 
     @staticmethod
-    def confirm_text(post_id: int, admin) -> ContentPost:
-        post = PostService.get(post_id)
-        text = render_text(post.doc).strip()
+    @transaction.atomic
+    def confirm_text(post_id: int, admin, *, expected_updated_at=None) -> ContentPost:
+        post = PostService.get(post_id, lock=True)
+        PostService.check_version(post.updated_at, expected_updated_at)
+        text = render_text(PostService.editable(post)["doc"]).strip()
         if not text:
             raise ApiError("POST_INCOMPLETE", "文案为空", 400, {"missing": ["body"]})
         post.text_confirmed_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -177,14 +202,10 @@ class PostService:
 
     @staticmethod
     def is_text_confirmed(post: ContentPost) -> bool:
-        text = render_text(post.doc).strip()
+        text = render_text(PostService.editable(post)["doc"]).strip()
         if not text:
             return False
         return post.text_confirmed_hash == hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-    @staticmethod
-    def is_confirmed(post: ContentPost) -> bool:
-        return post.status in {"PUBLISHED", "OFFLINE"} or PostService.is_text_confirmed(post)
 
     @staticmethod
     def admin_queryset(status=None, q=None):
@@ -196,11 +217,29 @@ class PostService:
         return qs
 
     @staticmethod
-    def get(post_id: int) -> ContentPost:
-        post = ContentPost.objects.filter(id=post_id).first()
+    def get(post_id: int, *, lock=False) -> ContentPost:
+        qs = ContentPost.objects.select_for_update() if lock else ContentPost.objects.all()
+        post = qs.filter(id=post_id).first()
         if post is None:
             raise NotFound("内容不存在")
         return post
+
+    @staticmethod
+    def check_version(actual, expected):
+        if expected is None:
+            return
+        try:
+            parsed = parse_datetime(expected) if isinstance(expected, str) else None
+        except ValueError:
+            parsed = None
+        if actual is None or actual != parsed:
+            raise ApiError("POST_VERSION_CHANGED", "内容版本已变化，请重新打开后确认", 409)
+
+    @staticmethod
+    def require_published(post, expected=None):
+        if post.status != "PUBLISHED":
+            raise ApiError("POST_NOT_PUBLISHED", "请先发布到 OCAP", 409)
+        PostService.check_version(post.published_at, expected)
 
     @staticmethod
     def member_queryset():
@@ -235,9 +274,11 @@ class PostService:
         return result
 
     @staticmethod
-    def render_preview(*, doc: Mapping, style_key: str, fmt: str = "html") -> dict:
+    def render_preview(*, doc: Mapping, style_key: str, fmt: str = "html", publish_title: str | None = None) -> dict:
         result = _validate_doc(doc)
         clean = result.doc
+        if publish_title is not None:
+            _validate_publishable(publish_title, clean)
         tokens = StyleService.resolve_tokens(_validate_style_key(style_key or "builtin:classic"))
         pages = render_pages(clean, tokens, fmt=fmt, resolve=_resolver(),
                              page_chars=int(tokens.get("page_chars") or 1500))

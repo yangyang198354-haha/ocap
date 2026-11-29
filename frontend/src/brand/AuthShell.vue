@@ -9,10 +9,12 @@
           <TerminalCommands />
         </template>
         <template v-else-if="themeKey === 'neon'">
-          <BrandMark :size="160" />
-          <h2><BrandWordmark /></h2>
-          <p class="auth-art-english">Cyber@HFL</p>
-          <p class="auth-art-tagline">AI 驱动的智能社区平台</p>
+          <img class="brand-mark" :src="neonMaple" width="240" height="240" alt="" />
+          <div class="auth-art-wordmark">
+            <h2 class="brand-wordmark"><BrandWordmark /></h2>
+            <p class="auth-art-english">Cyber@HFL</p>
+            <p class="auth-art-tagline">科技驱动社区发展</p>
+          </div>
         </template>
         <template v-else>
           <h2>欢迎回来</h2>
@@ -44,6 +46,7 @@ import BrandWordmark from './BrandWordmark.vue'
 import TerminalCommands from './TerminalCommands.vue'
 import TerminalMatrix from './TerminalMatrix.vue'
 import { artFor } from './art'
+import neonMaple from './art/neon-maple.svg'
 
 const props = defineProps({
   surface: { type: String, default: 'portal' },

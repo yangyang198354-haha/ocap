@@ -2,7 +2,7 @@
 import re
 from typing import Mapping
 
-from django.db.models import Count
+from django.db.models import Q
 
 from apps.core.errors import ApiError
 
@@ -45,17 +45,16 @@ class StyleService:
     @staticmethod
     def list_all() -> list[dict]:
         items = [dict(item) for item in BUILTIN_TEMPLATES.values()]
-        usage = dict(ContentPost.objects.filter(style_key__startswith="custom:")
-                     .values_list("style_key").annotate(n=Count("id")))
         for row in StyleTemplate.objects.order_by("id"):
             key = f"custom:{row.id}"
             items.append({"key": key, "name": row.name, "builtin": False, "tokens": row.tokens,
-                          "id": row.id, "usage_count": usage.get(key, 0)})
+                          "id": row.id, "usage_count": StyleService.usage_count(row.id)})
         return items
 
     @staticmethod
     def usage_count(template_id: int) -> int:
-        return ContentPost.objects.filter(style_key=f"custom:{template_id}").count()
+        key = f"custom:{template_id}"
+        return ContentPost.objects.filter(Q(style_key=key) | Q(revision__style_key=key)).count()
 
     @staticmethod
     def resolve_tokens(style_key: str) -> dict:

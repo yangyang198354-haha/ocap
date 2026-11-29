@@ -21,20 +21,6 @@
       <el-button size="small" @click="run('toggleBlockquote')">引用</el-button>
       <el-button size="small" @click="run('setHorizontalRule')">分割线</el-button>
     </el-button-group>
-    <span class="color-field" title="文字色">
-      <span>文字色</span>
-      <el-color-picker v-model="color" size="small" color-format="hex" :show-alpha="false"
-                       :predefine="palette" @change="setColor" />
-      <el-button size="small" link @click="clearColor">清除</el-button>
-    </span>
-    <span class="color-field" title="背景色">
-      <span>背景色</span>
-      <el-color-picker v-model="background" size="small" color-format="hex" :show-alpha="false"
-                       :predefine="palette" @change="setBackground" />
-      <el-button size="small" link @click="clearBackground">清除</el-button>
-    </span>
-    <el-input v-model.number="fontSize" size="small" style="width: 80px" placeholder="字号" @change="setFontSize" />
-    <el-input v-model.number="lineHeight" size="small" style="width: 80px" placeholder="行距" @change="setLineHeight" />
     <el-button-group>
       <el-button size="small" @click="run('undo')">撤销</el-button>
       <el-button size="small" @click="run('redo')">重做</el-button>
@@ -46,6 +32,25 @@
       <el-button size="small" @click="$emit('page-break')">分页</el-button>
       <el-button size="small" @click="$emit('request-link')">链接</el-button>
     </el-button-group>
+    <details class="toolbar-more">
+      <summary>更多格式</summary>
+      <div class="toolbar-options">
+        <span class="color-field" title="文字色">
+          <span>文字色</span>
+          <el-color-picker v-model="color" size="small" color-format="hex" :show-alpha="false"
+                           :predefine="palette" @change="setColor" />
+          <el-button size="small" link @click="clearColor">清除</el-button>
+        </span>
+        <span class="color-field" title="背景色">
+          <span>背景色</span>
+          <el-color-picker v-model="background" size="small" color-format="hex" :show-alpha="false"
+                           :predefine="palette" @change="setBackground" />
+          <el-button size="small" link @click="clearBackground">清除</el-button>
+        </span>
+        <el-input v-model.number="fontSize" size="small" style="width: 80px" placeholder="字号" @change="setFontSize" />
+        <el-input v-model.number="lineHeight" size="small" style="width: 80px" placeholder="行距" @change="setLineHeight" />
+      </div>
+    </details>
   </div>
 </template>
 
@@ -131,5 +136,13 @@ function setLineHeight(value) {
 </script>
 
 <style scoped>
+.re-toolbar {
+  position: sticky; top: var(--topbar-h); z-index: 2;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 14px; background: var(--surface);
+}
+.toolbar-more[open] { flex-basis: 100%; }
+.toolbar-more summary { cursor: pointer; color: var(--accent-text); font-size: 13px; }
+.toolbar-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .color-field { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 </style>

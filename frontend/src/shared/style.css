@@ -1,6 +1,7 @@
 /* 基础样式表（MOD-025/026/027）：只使用语义变量，变量由 theme/generated/themes.css 按 html[data-theme] 提供。 */
 :root {
   --hit-min: 44px; --tabbar-h: 64px;
+  --content-preview-paper: #fff; --content-preview-ink: #25252d;
   --side-w: clamp(192px, 14vw, 248px); --content-pad: clamp(12px, 1.2vw, 32px); --topbar-h: 56px;
   /* 排版令牌（MOD-221）：全站唯一字号来源，主题只覆盖字族与颜色 */
   --text-page-title: 24px; --leading-page-title: 32px;

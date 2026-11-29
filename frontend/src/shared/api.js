@@ -243,10 +243,10 @@ const admin = {
   createContentPost: (data) => adminHttp.post('/admin/content/posts', data),
   contentPost: (id) => adminHttp.get(`/admin/content/posts/${id}`),
   updateContentPost: (id, data) => adminHttp.patch(`/admin/content/posts/${id}`, data),
-  publishContentPost: (id) => adminHttp.post(`/admin/content/posts/${id}/publish`, {}),
+  publishContentPost: (id, updatedAt) => adminHttp.post(`/admin/content/posts/${id}/publish`, { updated_at: updatedAt }),
   offlineContentPost: (id) => adminHttp.post(`/admin/content/posts/${id}/offline`, {}),
   deleteContentPost: (id) => adminHttp.delete(`/admin/content/posts/${id}`),
-  confirmContentText: (id) => adminHttp.post(`/admin/content/posts/${id}/confirm-text`, {}),
+  confirmContentText: (id, updatedAt) => adminHttp.post(`/admin/content/posts/${id}/confirm-text`, { updated_at: updatedAt }),
   previewContent: (data) => adminHttp.post('/admin/content/preview', data),
   styleTemplates: () => adminHttp.get('/admin/content/style-templates'),
   createStyleTemplate: (data) => adminHttp.post('/admin/content/style-templates', data),
@@ -279,12 +279,14 @@ const admin = {
   createPlatformAccount: (data) => adminHttp.post('/admin/content/platform-accounts', data),
   updatePlatformAccount: (id, data) => adminHttp.patch(`/admin/content/platform-accounts/${id}`, data),
   deletePlatformAccount: (id) => adminHttp.delete(`/admin/content/platform-accounts/${id}`),
-  pushDrafts: (postId, accountIds) => adminHttp.post(`/admin/content/posts/${postId}/drafts`, { account_ids: accountIds }),
+  pushDrafts: (postId, accountIds, publishedAt) =>
+    adminHttp.post(`/admin/content/posts/${postId}/drafts`, { account_ids: accountIds, published_at: publishedAt }),
   retryDraft: (pushId) => adminHttp.post(`/admin/content/drafts/${pushId}/retry`, {}),
   draftHistory: (postId, params) => adminHttp.get(`/admin/content/posts/${postId}/drafts/history`, { params }),
-  exportPack: (postId, platform) =>
-    adminHttp.get(`/admin/content/posts/${postId}/export-pack`, { params: { platform }, responseType: 'blob' }),
-  copyPack: (postId, platform) => adminHttp.get(`/admin/content/posts/${postId}/copy`, { params: { platform } }),
+  exportPack: (postId, platform, publishedAt) =>
+    adminHttp.get(`/admin/content/posts/${postId}/export-pack`, { params: { platform, published_at: publishedAt }, responseType: 'blob' }),
+  copyPack: (postId, platform, publishedAt) =>
+    adminHttp.get(`/admin/content/posts/${postId}/copy`, { params: { platform, published_at: publishedAt } }),
   contentSettings: () => adminHttp.get('/admin/content/settings'),
   updateContentSettings: (values) => adminHttp.put('/admin/content/settings', { values })
 }

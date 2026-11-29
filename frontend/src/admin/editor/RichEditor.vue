@@ -1,8 +1,8 @@
 <template>
   <div class="rich-editor">
-    <Toolbar :editor="editor" @pick-media="$emit('pick-media', $event)"
+    <Toolbar :editor="disabled ? null : editor" @pick-media="!disabled && $emit('pick-media', $event)"
              @page-break="insertPageBreak" @request-link="requestLink" />
-    <editor-content :editor="editor" class="re-body" />
+    <editor-content :editor="editor" class="re-body" :class="{ 'is-empty': editor?.isEmpty }" />
   </div>
 </template>
 
@@ -83,7 +83,10 @@ const editor = useEditor({
     Video,
     PageBreak
   ],
-  editorProps: { transformPastedHTML },
+  editorProps: {
+    attributes: { 'aria-label': '正文', role: 'textbox', 'aria-multiline': 'true' },
+    transformPastedHTML
+  },
   onUpdate: ({ editor: instance }) => emit('update:modelValue', instance.getJSON())
 })
 
@@ -122,13 +125,13 @@ watch(() => props.modelValue, (value) => {
   if (!editor.value) return
   const current = JSON.stringify(editor.value.getJSON())
   if (JSON.stringify(value || {}) !== current) {
-    editor.value.commands.setContent(withMedia(value || { type: 'doc', content: [] }), false)
+    editor.value.commands.setContent(withMedia(value || { type: 'doc', content: [] }), { emitUpdate: false })
     syncMediaSrc()
   }
 }, { deep: true })
 
 function insertMedia(kind, mediaId, url) {
-  if (!editor.value) return
+  if (!editor.value || props.disabled) return
   if (kind === 'video') {
     editor.value.chain().focus().insertContent({ type: 'video', attrs: { mediaId, src: url } }).run()
   } else {
@@ -136,12 +139,14 @@ function insertMedia(kind, mediaId, url) {
   }
 }
 function insertPageBreak() {
+  if (props.disabled) return
   editor.value?.chain().focus().insertContent({ type: 'pageBreak' }).run()
 }
 function clearFormat() {
   editor.value?.chain().focus().unsetAllMarks().clearNodes().run()
 }
 function requestLink() {
+  if (props.disabled) return
   const url = window.prompt('输入链接地址（http/https/mailto/tel）')
   if (url === null) return
   if (!/^(https?:\/\/|mailto:|tel:)/i.test(url)) {
@@ -154,3 +159,28 @@ function requestLink() {
 defineExpose({ insertMedia, insertPageBreak, clearFormat })
 onBeforeUnmount(() => editor.value?.destroy())
 </script>
+
+<style scoped>
+.re-body {
+  border-top: 1px solid var(--line);
+  padding: 0 clamp(14px, 4vw, 38px);
+  background: var(--surface);
+}
+.re-body :deep(.tiptap) {
+  max-width: 744px;
+  min-height: clamp(340px, 55vh, 680px);
+  margin: auto;
+  padding-block: 22px;
+  outline-offset: -2px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.re-body.is-empty :deep(.tiptap > p:first-child)::before {
+  content: '开始输入正文';
+  float: inline-start;
+  height: 0;
+  color: var(--muted);
+  pointer-events: none;
+}
+.re-body :deep(img), .re-body :deep(video) { max-width: 100%; height: auto; }
+</style>

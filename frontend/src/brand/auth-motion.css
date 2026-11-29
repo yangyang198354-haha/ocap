@@ -43,7 +43,20 @@ html[data-theme="neon"] .auth-shell::after {
 html[data-theme="neon"] .auth-art {
   z-index: 1;
   border-right-color: var(--dark-border);
-  background: var(--dark-panel);
+  background:
+    radial-gradient(ellipse at 92% 12%, #164d5d, transparent 48%),
+    radial-gradient(ellipse at 10% 86%, #482369, transparent 55%),
+    linear-gradient(135deg, #110c22, #080b17);
+}
+html[data-theme="neon"] .auth-art::before {
+  content: "";
+  position: absolute; inset: 54% -25% -25%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 35px, #4ce6ff52 36px 37px),
+    repeating-linear-gradient(0deg, transparent 0 24px, #8670f24f 25px 26px);
+  transform: perspective(240px) rotateX(53deg);
+  mask-image: linear-gradient(transparent, #000);
+  pointer-events: none;
 }
 html[data-theme="neon"] .auth-art::after {
   content: "";
@@ -59,7 +72,7 @@ html[data-theme="neon"] .auth-art::after {
   pointer-events: none;
 }
 html[data-theme="neon"] .auth-art-copy .brand-mark {
-  filter: drop-shadow(0 0 10px #e832ef70) drop-shadow(0 0 24px #31e1f78a);
+  filter: drop-shadow(0 0 10px #fb33497f);
   animation: auth-neon-logo 5.5s ease-in-out infinite;
 }
 html[data-theme="neon"] .auth-panel {

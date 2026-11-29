@@ -143,7 +143,7 @@ describe('回流 2 另修的页面：中文与时间格式（REQ-FUNC-158）', (
     wrapper.unmount()
   })
 
-  it('TC-UNIT-595 / AC-167-02、REQ-FUNC-158：AdminContentEditor 的"保存历史"时间为"年-月-日 时:分"，结果中文', async () => {
+  it('TC-UNIT-595 / AC-167-02、REQ-FUNC-158：同步记录时间为"年-月-日 时:分"，结果中文', async () => {
     globalThis.__routeId = '7'
     adminHttp.get.mockImplementation(async (url) => {
       if (url === '/admin/content/posts/7') return { id: 7, title: '公告', doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '正文' }] }] }, style_key: 'builtin:classic', media_urls: {}, text_confirmed: false }
@@ -157,7 +157,7 @@ describe('回流 2 另修的页面：中文与时间格式（REQ-FUNC-158）', (
     })
     const wrapper = mount(AdminContentEditor, { global: { plugins: [ElementPlus], mocks: { $router: { push: vi.fn() } } }, attachTo: document.body })
     await flush()
-    const open = wrapper.findAll('button').find((b) => b.text().replace(/\s/g, '') === '保存历史')
+    const open = wrapper.findAll('button').find((b) => b.text().replace(/\s/g, '') === '同步记录')
     await open.trigger('click')
     await flush()
     const dialogText = document.body.querySelector('.el-dialog__body')?.textContent

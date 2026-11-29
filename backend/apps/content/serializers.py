@@ -10,11 +10,13 @@ def post_out(post: ContentPost, *, include_doc: bool = False) -> dict:
         "style_key": post.style_key, "published_at": post.published_at,
         "created_at": post.created_at, "updated_at": post.updated_at,
         "created_by_label": post.created_by_label,
-        "text_confirmed": PostService.is_confirmed(post),
+        "text_confirmed": PostService.is_text_confirmed(post),
+        "has_revision": bool(post.revision),
     }
     if include_doc:
-        data["doc"] = post.doc
-        data["media_urls"] = PostService.media_url_map(post.doc)
+        editable = PostService.editable(post)
+        data.update(editable)
+        data["media_urls"] = PostService.media_url_map(editable["doc"])
     return data
 
 

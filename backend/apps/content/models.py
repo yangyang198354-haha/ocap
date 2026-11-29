@@ -10,6 +10,7 @@ class ContentPost(models.Model):
     title = models.CharField(max_length=200, blank=True, default="")
     doc = models.JSONField(default=dict, blank=True)
     style_key = models.CharField(max_length=64, default="builtin:classic")
+    revision = models.JSONField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=STATUSES, default="DRAFT")
     published_at = models.DateTimeField(null=True, blank=True)
     text_confirmed_hash = models.CharField(max_length=64, blank=True, default="")
@@ -146,6 +147,7 @@ class ContentJob(models.Model):
 
 
 class DraftPush(models.Model):
+    source_published_at = models.DateTimeField(null=True, blank=True)
     MODES = [("AUTO", "自动"), ("MANUAL", "人工")]
     STATUSES = [("PENDING", "待发送"), ("SENDING", "发送中"), ("SAVED", "已保存"),
                 ("FAILED", "失败"), ("UNKNOWN", "结果未知"), ("MANUAL_REQUIRED", "需人工粘贴")]

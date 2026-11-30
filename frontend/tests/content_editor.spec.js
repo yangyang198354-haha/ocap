@@ -40,7 +40,7 @@ afterEach(() => {
 
 const para = (text, marks) => ({ type: 'paragraph', content: [{ type: 'text', text, ...(marks ? { marks } : {}) }] })
 const docOf = (...blocks) => ({ type: 'doc', content: blocks })
-const buttonByText = (root, text) => root.findAll('button').find((b) => b.text().replace(/\s/g, '') === text)
+const buttonByText = (root, text) => root.findAll('button').find((b) => (b.attributes('aria-label') || b.text().replace(/\s/g, '')) === text)
 
 async function mountEditor(initial = docOf(para('原文'))) {
   const wrapper = mount(RichEditor, { props: { modelValue: initial }, global: { plugins: [ElementPlus] }, attachTo: document.body })
@@ -80,23 +80,42 @@ it('首行两字可应用于所选段落并撤销，保持标题和正文文字'
 })
 
 describe('工具栏功能清单（AC-110-01 / AC-110-04）', () => {
-  it('TC-UNIT-383：提供且仅提供基础格式清单；不含表格、代码块、公式、表情、卡片', async () => {
+  it('工具栏采用有名称的图标，字号和行距使用下拉菜单，并提供表情', async () => {
     const wrapper = mount(Toolbar, { props: { editor: null }, global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const labels = wrapper.findAll('button').map((b) => b.text().replace(/\s/g, ''))
-    // 加粗/斜体/下划线/删除线、对齐、列表/引用/分割线、撤销/重做/清除格式、图片/视频/分页/链接
-    expect(labels).toEqual(['图片', '视频', '链接', '分割线', '分页', '撤销', '重做', '清除格式',
-      'B', 'I', 'U', 'S', '左', '中', '右', '两端', '首行两字', '无序', '有序', '引用', '清除', '清除'])
-    // 标题层级：正文 + 标题1~4（不含 5、6 级）
-    const options = wrapper.findAllComponents({ name: 'ElOption' }).map((o) => o.props('label'))
-    expect(options).toEqual(['正文', '标题1', '标题2', '标题3', '标题4'])
-    // 文字色 / 背景色 = 取色器；字号、行距 = 输入框
+    for (const label of ['撤销', '重做', '清除格式', '加粗', '斜体', '下划线', '删除线', '左对齐', '居中', '右对齐', '两端对齐', '首行两字', '无序列表', '有序列表', '引用', '分割线', '表情']) {
+      const button = buttonByText(wrapper, label)
+      expect(button, label).toBeTruthy()
+      expect(button.find('svg').exists(), label).toBe(true)
+      expect(button.attributes('disabled')).toBeDefined()
+    }
+    const selects = wrapper.findAllComponents({ name: 'ElSelect' })
+    expect(selects.map((s) => s.props('ariaLabel'))).toEqual(['段落样式', '字号', '行距'])
+    expect(wrapper.find('.line-height-select input').attributes('readonly')).toBeDefined()
     expect(wrapper.findAllComponents({ name: 'ElColorPicker' })).toHaveLength(2)
-    const placeholders = wrapper.findAll('input').map((i) => i.attributes('placeholder')).filter(Boolean)
-    expect(placeholders).toEqual(expect.arrayContaining(['字号', '行距']))
-    const text = wrapper.text()
-    for (const banned of ['表格', '代码', '公式', '表情', '卡片']) expect(text).not.toContain(banned)
-    expect(wrapper.html()).not.toMatch(/table|codeBlock|formula|emoji|card/i)
+    wrapper.unmount()
+  })
+
+  it('下拉行距应用于选中文字；表情插在光标处、可撤销且重新载入后保留', async () => {
+    const { wrapper, editor } = await mountEditor(docOf(para('前后')))
+    editor.commands.selectAll()
+    const select = wrapper.findAllComponents({ name: 'ElSelect' }).find((s) => s.props('ariaLabel') === '行距')
+    select.vm.$emit('change', '1.75')
+    await flushPromises()
+    expect(editor.getHTML()).toContain('line-height: 1.75')
+    editor.commands.setTextSelection(2)
+    await buttonByText(wrapper, '表情').trigger('click')
+    await flushPromises()
+    const emoji = document.body.querySelector('button[aria-label="微笑"]')
+    expect(emoji).toBeTruthy()
+    emoji.click()
+    await flushPromises()
+    expect(editor.getText()).toBe('前😀后')
+    const saved = editor.getJSON()
+    editor.commands.undo()
+    expect(editor.getText()).toBe('前后')
+    editor.commands.setContent(saved)
+    expect(editor.getText()).toBe('前😀后')
     wrapper.unmount()
   })
 

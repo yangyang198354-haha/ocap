@@ -82,10 +82,15 @@ class HttpLlmClient:
         if response.status_code >= 400:
             raise LlmError("UPSTREAM_ERROR", f"上游返回 {response.status_code}")
         try:
-            for raw in response.iter_lines(decode_unicode=True):
-                if not raw or not raw.startswith("data:"):
+            # 上游 SSE 常返回不带 charset 的 text/event-stream，requests 会按 ISO-8859-1
+            # 解码导致中文乱码；这里统一按 UTF-8 解码字节流。
+            for raw in response.iter_lines(decode_unicode=False):
+                if not raw:
                     continue
-                data = raw[5:].strip()
+                line = raw.decode("utf-8", "replace")
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
                 if data == "[DONE]":
                     break
                 try:

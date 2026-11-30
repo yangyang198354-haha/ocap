@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="page content-editor-page">
     <PageHead title="信息公开 · 编辑内容">
       <el-button @click="$router.push('/admin/content/posts')">返回列表</el-button>
     </PageHead>
@@ -52,7 +52,7 @@
             </el-select>
           </div>
         </details>
-        <details class="side-panel">
+        <details class="side-panel" open>
           <summary>AI 助手</summary>
           <div class="side-content">
             <label class="control-label">生成模型</label>
@@ -637,16 +637,17 @@ onBeforeUnmount(() => {
 <style scoped src="./editor/preview-colors.css"></style>
 
 <style scoped>
+.page.content-editor-page { padding: 12px; }
 .editor-status, .preview-controls {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
   margin-bottom: 14px; color: var(--muted);
 }
 .editor-sync { margin-inline-start: auto; }
 .editor-layout {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px);
-  align-items: start; gap: 18px; max-width: 1400px; margin-inline: auto;
+  display: grid; grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr);
+  align-items: start; gap: 14px; width: 100%;
 }
-.editor-sidebar { display: grid; gap: 12px; }
+.editor-sidebar { display: grid; gap: 12px; min-width: 0; }
 .editor-sidebar-trigger { justify-self: start; }
 .editor-sidebar-header { display: flex; align-items: center; justify-content: space-between; }
 dialog.editor-sidebar:not([open]) { display: none; }
@@ -661,7 +662,7 @@ dialog.editor-sidebar::backdrop { background: var(--el-overlay-color-lighter); }
   border-radius: var(--radius-md); background: var(--surface);
 }
 .editor-canvas { overflow: clip; }
-.editor-title { display: flex; max-width: 820px; padding: 27px clamp(14px, 4vw, 38px) 0; margin-inline: auto; box-sizing: border-box; }
+.editor-title { display: flex; width: 100%; padding: 24px 20px 0; margin-inline: auto; box-sizing: border-box; }
 .editor-title :deep(.el-input__wrapper) {
   min-width: 0; padding-inline: 0; font-size: clamp(18px, 2vw, 27px); font-weight: 650;
   --editor-title-shadow: none;
@@ -680,7 +681,7 @@ dialog.editor-sidebar::backdrop { background: var(--el-overlay-color-lighter); }
 .side-content { display: grid; gap: 9px; margin-top: 12px; }
 .control-label { color: var(--muted); font-size: 13px; }
 .generated { padding-top: 10px; border-top: 1px solid var(--line); }
-.generated-text { max-height: 240px; overflow: auto; white-space: pre-wrap; font-size: 13px; margin-bottom: 8px; }
+.generated-text { max-height: 60vh; min-height: 240px; overflow: auto; white-space: pre-wrap; font-size: 13px; margin-bottom: 8px; }
 .generated-images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .generated-image img, .generated-image video { width: 100%; height: 90px; object-fit: cover; }
 .platform-options { display: grid; margin-block: 12px; }

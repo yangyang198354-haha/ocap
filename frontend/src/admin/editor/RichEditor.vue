@@ -166,13 +166,14 @@ onBeforeUnmount(() => editor.value?.destroy())
 
 <style scoped>
 .re-body {
-  padding: 0 clamp(14px, 4vw, 38px);
+  padding: 0 20px;
   background: var(--surface);
 }
 .re-body :deep(.tiptap) {
-  max-width: 744px;
+  width: 100%;
+  box-sizing: border-box;
   min-height: clamp(340px, 55vh, 680px);
-  margin: auto;
+  margin: 0;
   padding-block: 22px;
   outline-offset: -2px;
   line-height: 1.8;

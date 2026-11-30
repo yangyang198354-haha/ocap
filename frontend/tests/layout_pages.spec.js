@@ -616,6 +616,36 @@ describe('AdminLayout（US-224、231）', () => {
     return { wrapper, router, pinia }
   }
 
+  it('导航宽度支持拖拽、上下限、键盘调整及收折恢复，并记住设备设置', async () => {
+    window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    localStorage.setItem('ocap_admin_sidebar', JSON.stringify({ width: 220, collapsed: false }))
+    const { wrapper } = await mountAdminLayout()
+    const handle = wrapper.get('.sidebar-resizer')
+    const pointer = (type, x) => new MouseEvent(type, { clientX: x, button: 0, bubbles: true })
+    handle.element.dispatchEvent(pointer('pointerdown', 220))
+    window.dispatchEvent(pointer('pointermove', 300))
+    await flush()
+    expect(handle.attributes('aria-valuenow')).toBe('300')
+    window.dispatchEvent(pointer('pointermove', -1000))
+    await flush()
+    expect(handle.attributes('aria-valuenow')).toBe('180')
+    window.dispatchEvent(pointer('pointerup', -1000))
+    await handle.trigger('keydown', { key: 'End' })
+    expect(handle.attributes('aria-valuenow')).toBe(handle.attributes('aria-valuemax'))
+    const width = Number(handle.attributes('aria-valuenow'))
+    await wrapper.get('.desktop-nav-toggle').trigger('click')
+    expect(wrapper.get('.desktop-nav-toggle').attributes('aria-label')).toBe('展开导航')
+    expect(wrapper.get('.admin-sidebar-frame').attributes('style')).toContain('display: none')
+    expect(wrapper.attributes('style')).toContain('--side-w: 0px')
+    expect(JSON.parse(localStorage.getItem('ocap_admin_sidebar'))).toEqual({ width, collapsed: true })
+    wrapper.unmount()
+    const { wrapper: restored } = await mountAdminLayout()
+    expect(restored.get('.desktop-nav-toggle').attributes('aria-expanded')).toBe('false')
+    await restored.get('.desktop-nav-toggle').trigger('click')
+    expect(restored.attributes('style')).toContain(`--side-w: ${width}px`)
+    restored.unmount()
+  })
+
   it('TC-INT-910 / AC-224-01、AC-223-01：左侧 9 个一级项；品牌位"赛博@红枫岭 · 管理后台"链到 /admin；顶栏无横排导航与"退出"按钮；右上角菜单键仅供窄屏（按钮存在，显隐靠 CSS）', async () => {
     const { wrapper } = await mountAdminLayout()
     expect(wrapper.find('aside.admin-side .side-brand').attributes('aria-label')).toBe('赛博@红枫岭 · 管理后台')

@@ -1,6 +1,7 @@
 """GROUP_D：内容中心核心单元测试（TC-UNIT-321~336）。"""
 import base64
 import unittest
+from unittest.mock import patch
 
 from django.test import TestCase, override_settings
 
@@ -147,6 +148,33 @@ class SceneTests(unittest.TestCase):
         self.assertEqual(messages[0].role, "system")
         self.assertIn("亲切", messages[0].content)
         self.assertEqual(messages[1].content, "写公告")
+
+
+class _FakeStreamResponse:
+    status_code = 200
+    encoding = "ISO-8859-1"
+
+    def __init__(self, lines):
+        self._lines = lines
+
+    def iter_lines(self, decode_unicode=False):
+        self.decode_unicode = decode_unicode
+        return iter(self._lines)
+
+
+class LlmStreamDecodeTests(unittest.TestCase):
+    def test_tc_unit_348_stream_decodes_utf8_regardless_of_header_charset(self):
+        """回归：上游 text/event-stream 无 charset 时不能按 ISO-8859-1 解码成乱码。"""
+        from apps.integrations.llm import ChatMessage, HttpLlmClient
+        body = 'data: {"choices":[{"delta":{"content":"尊重各位业主"}}]}\n\ndata: [DONE]\n\n'
+        fake = _FakeStreamResponse(body.encode("utf-8").split(b"\n"))
+        with patch("apps.integrations.llm.requests.post", return_value=fake):
+            text = HttpLlmClient().generate(
+                service_type="LLM_VOLCANO", api_key="k", model="ep-test",
+                messages=[ChatMessage("user", "hi")],
+                max_tokens=16, temperature=0.7, timeout_seconds=10)
+        self.assertFalse(fake.decode_unicode)
+        self.assertEqual(text, "尊重各位业主")
 
 
 class RangeTests(unittest.TestCase):

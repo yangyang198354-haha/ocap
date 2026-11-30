@@ -85,3 +85,16 @@ html[data-theme="terminal"] {
   --weather-on-accent: var(--on-accent);
   --weather-icon: var(--accent);
 }
+
+/* 欢迎卡片：沿用终端 Web 主题的荧光黄绿、哑光面和小圆角。 */
+html[data-theme="terminal"] .home-grid > .home-hero {
+  --weather-text: var(--text); --weather-muted: var(--muted);
+  --weather-radius: var(--radius-md); --weather-mobile-radius: var(--radius-md);
+  --weather-shadow: none; --weather-blur: 0px;
+  justify-content: space-between; gap: 28px;
+}
+html[data-theme="terminal"] .home-grid > .home-hero .home-greeting,
+html[data-theme="terminal"] .home-grid > .home-hero .home-greeting .grad-text { color: var(--accent); background: none; -webkit-text-fill-color: var(--accent); font-family: var(--mono), var(--font); }
+html[data-theme="terminal"] .home-hero .home-identity { color: var(--muted); }
+html[data-theme="terminal"] .home-calendar-date,
+html[data-theme="terminal"] .home-weather-reading strong { font-family: var(--mono), var(--font); }

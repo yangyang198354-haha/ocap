@@ -36,3 +36,29 @@ export function readCurrentWeather(current) {
     : condition.includes('雨') ? '☂' : '☁'
   return { temperature: current.temperature_2m, condition, icon }
 }
+
+// 欢迎卡日期统一使用中国时区；Intl 不支持农历时仅省略农历行。
+export function welcomeDate(date = new Date()) {
+  const options = { timeZone: 'Asia/Shanghai' }
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('zh-CN', {
+    ...options, year: 'numeric', month: 'numeric', day: 'numeric'
+  }).formatToParts(date).map(({ type, value }) => [type, value]))
+  const key = `${parts.year}-${parts.month.padStart(2, '0')}-${parts.day.padStart(2, '0')}`
+  const solar = `${parts.year}年${parts.month}月${parts.day}日`
+  const weekday = new Intl.DateTimeFormat('zh-CN', { ...options, weekday: 'long' }).format(date)
+  let lunar = ''
+  try {
+    const formatter = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
+      ...options, year: 'numeric', month: 'long', day: 'numeric'
+    })
+    if (formatter.resolvedOptions().calendar === 'chinese') {
+      const values = Object.fromEntries(formatter.formatToParts(date).map(({ type, value }) => [type, value]))
+      const n = Number(values.day)
+      const digits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九']
+      const day = n < 10 ? '初' + digits[n] : n === 10 ? '初十' : n < 20 ? '十' + digits[n - 10]
+        : n === 20 ? '二十' : n < 30 ? '廿' + digits[n - 20] : '三十'
+      if (values.month && n >= 1 && n <= 30) lunar = `农历 ${values.month}${day}${values.yearName ? ` · ${values.yearName}年` : ''}`
+    }
+  } catch { /* 部分旧浏览器没有 Chinese Calendar */ }
+  return { key, solar, weekday, lunar }
+}

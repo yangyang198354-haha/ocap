@@ -566,3 +566,21 @@ html[data-theme="bento"] {
   --weather-on-accent: #36264f;
   --weather-icon: #ffdb8d;
 }
+
+/* 欢迎卡片：已确认的浅色极光样板。 */
+html[data-theme="bento"] .home-grid > .home-hero {
+  --weather-panel: #ffffffb0; --weather-line: #c8c1dd; --weather-text: #45405f; --weather-muted: #6c627e;
+  --weather-icon: #b47a08; --weather-radius: 999px; --weather-mobile-radius: 20px;
+  --weather-shadow: inset 0 1px 4px #fff, 0 10px 30px #54407d14; --weather-blur: 20px;
+  background: radial-gradient(ellipse at 95% 10%,#eda8d094,transparent 55%), radial-gradient(ellipse at 60% 110%,#a9d9ffa8,transparent 60%), linear-gradient(120deg,#f7f5ff,#e0dafa 70%,#f1deed);
+  color: #33314d; border-color: #fff; justify-content: space-between; gap: 28px;
+  box-shadow: inset 0 1px 4px #fff, 0 20px 55px #44347717;
+}
+html[data-theme="bento"] .home-hero::after { background: none; }
+html[data-theme="bento"] .home-hero::before { opacity: .25; }
+html[data-theme="bento"] .home-hero .home-greeting,
+html[data-theme="bento"] .home-hero .home-greeting .grad-text { color: #33314d; background: none; -webkit-text-fill-color: #33314d; }
+html[data-theme="bento"] .home-hero .home-meta,
+html[data-theme="bento"] .home-hero .home-meta .link,
+html[data-theme="bento"] .home-hero .home-meta .el-button { color: #554683; }
+html[data-theme="bento"] .home-hero .home-identity { background: #ffffffb0; border-color: #fff; }

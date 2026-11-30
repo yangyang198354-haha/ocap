@@ -81,3 +81,16 @@ html[data-theme="neon"] {
   --weather-on-accent: #122837;
   --weather-icon: var(--weather-accent);
 }
+
+/* 欢迎卡片：已确认的紫粉玻璃样板。 */
+html[data-theme="neon"] .home-grid > .home-hero {
+  --weather-panel: linear-gradient(125deg, #241d405c, #3b294957);
+  --weather-line: #ffffff66; --weather-text: #fff; --weather-muted: #ece3f5;
+  --weather-icon: #ffcf4a; --weather-radius: 999px; --weather-mobile-radius: 20px;
+  --weather-shadow: inset 0 1px 2px #ffffff60, 0 10px 30px #1e15352b; --weather-blur: 20px;
+  --welcome-hero: radial-gradient(ellipse at 100% 0%, #b94a97a8, transparent 62%), radial-gradient(ellipse at 60% 120%, #74c0edaf, transparent 56%), linear-gradient(130deg, #34294e, #624080 68%, #b77eab);
+  justify-content: space-between; gap: 28px;
+}
+html[data-theme="neon"] .home-hero .home-greeting,
+html[data-theme="neon"] .home-hero .home-greeting .grad-text { color: #fff; background: none; -webkit-text-fill-color: #fff; }
+html[data-theme="neon"] .home-grid > .home-hero .home-identity { color: #352448; background: linear-gradient(125deg,#ffffffc9,#ffffff7a); border-color: #ffffffbb; }

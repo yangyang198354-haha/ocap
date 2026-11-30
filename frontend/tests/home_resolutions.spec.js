@@ -15,6 +15,7 @@ vi.mock('@/shared/http', () => mocked)
 import App from '@/App.vue'
 import Home from '@/portal/Home.vue'
 import HomeWeather from '@/portal/HomeWeather.vue'
+import { welcomeDate } from '../../shared/home-weather.mjs'
 import Reports from '@/portal/Reports.vue'
 import Resolutions from '@/portal/Resolutions.vue'
 import router from '@/router'
@@ -100,12 +101,9 @@ describe('unit', () => {
     vi.stubGlobal('fetch', weather)
     const wrapper = track(mount(HomeWeather))
     await flushPromises()
-    const week = wrapper.findAll('.home-calendar-week time')
-    expect(week).toHaveLength(7)
-    expect(week[0].attributes('datetime')).toBe('2024-12-30')
-    expect(week[6].attributes('datetime')).toBe('2025-01-05')
     expect(wrapper.get('[aria-current="date"]').attributes('datetime')).toBe('2025-01-01')
-    expect(wrapper.get('.home-calendar-date').text()).toContain('星期三')
+    expect(wrapper.get('.home-calendar-weekday').text()).toBe('星期三')
+    expect(wrapper.get('.home-calendar-lunar').text()).toContain('腊月初二')
     expect(summary(wrapper)).toMatch(/成都市成华区.*19°C.*多云/)
     const [url, options] = weather.mock.calls[0]
     expect(url.origin + url.pathname).toBe('https://api.open-meteo.com/v1/forecast')
@@ -114,6 +112,28 @@ describe('unit', () => {
     })
     expect(options).toMatchObject({ credentials: 'omit', referrerPolicy: 'no-referrer' })
     expect(position).not.toHaveBeenCalled()
+  })
+
+  it('旧浏览器不支持农历时只省略农历行，仍保留公历与星期', () => {
+    const unsupported = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ calendar: 'gregory' })
+    try {
+      expect(welcomeDate(new Date('2026-12-01T12:00:00+08:00'))).toEqual({
+        key: '2026-12-01', solar: '2026年12月1日', weekday: '星期二', lunar: ''
+      })
+    } finally { unsupported.mockRestore() }
+  })
+
+  it('中国时区跨日后更新公历与农历', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-01T15:59:50Z'))
+    vi.stubGlobal('fetch', vi.fn(() => reply({ temperature_2m: 11.3, weather_code: 0 })))
+    const wrapper = track(mount(HomeWeather))
+    await flushPromises()
+    expect(wrapper.get('.home-calendar-lunar').text()).toContain('十月廿三')
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(wrapper.get('.home-calendar-date').attributes('datetime')).toBe('2026-12-02')
+    expect(wrapper.get('.home-calendar-lunar').text()).toContain('十月廿四')
+    expect(summary(wrapper)).toContain('11.3°C')
   })
 
   it('TC-UNIT-4201 / AC-374-02 只在用户操作后发送两位小数定位并显示对应数据', async () => {
@@ -151,7 +171,7 @@ describe('unit', () => {
     expect(weather).toHaveBeenCalledOnce()
     expect(summary(wrapper)).toMatch(/成都市成华区.*19°C.*多云/)
     expect(wrapper.text()).toContain('已切回成华区')
-    expect(wrapper.findAll('.home-calendar-week time')).toHaveLength(7)
+    expect(wrapper.get('.home-calendar-date').exists()).toBe(true)
   })
 
   it('TC-UNIT-4206 / AC-374-03 无效温度保留日期并显示天气暂不可用', async () => {
@@ -159,7 +179,7 @@ describe('unit', () => {
     const wrapper = track(mount(HomeWeather))
     await flushPromises()
     expect(summary(wrapper)).toMatch(/成都市成华区.*天气暂不可用/)
-    expect(wrapper.get('.home-calendar-date').text()).toMatch(/星期[一二三四五六日]/)
+    expect(wrapper.get('.home-calendar-weekday').text()).toMatch(/星期[一二三四五六日]/)
   })
 })
 
@@ -253,7 +273,7 @@ describe('e2e', () => {
     installRoutes()
     const wrapper = await homeApp()
     expect(summary(wrapper)).toMatch(/成都市成华区.*19°C.*多云/)
-    expect(wrapper.get('.home-calendar-week [aria-current="date"]').exists()).toBe(true)
+    expect(wrapper.get('.home-calendar [aria-current="date"]').exists()).toBe(true)
     const style = readPortal('Home.vue')
     expect(style).toMatch(/\.home-action:is\(:hover,\s*:focus-visible\)[^{]*\{[^}]*background:\s*var\(--surface-tint/)
     for (const field of ['number', 'balance']) {

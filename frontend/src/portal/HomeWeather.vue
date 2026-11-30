@@ -1,27 +1,29 @@
 <!-- MOD-233：欢迎卡的日历及当前位置天气 -->
 <template>
   <div class="home-weather">
-    <div class="home-calendar" role="group" :aria-label="`${dateLabel}的日历`">
-      <time class="home-calendar-date" :datetime="dateKey(today)">{{ dateLabel }}</time>
-      <ol class="home-calendar-week" aria-label="本周">
-        <li v-for="day in week" :key="day.key">
-          <time :datetime="day.key" :aria-current="day.current ? 'date' : undefined">
-            <span>{{ day.weekday }}</span>
-            <b>{{ day.date }}</b>
-          </time>
-        </li>
-      </ol>
-    </div>
-    <div class="home-weather-panel">
+    <div class="home-weather-capsule" role="group" aria-label="日期、农历与天气">
+      <div class="home-calendar">
+        <div class="home-calendar-main">
+          <time class="home-calendar-date" :datetime="calendar.key" aria-current="date">{{ calendar.solar }}</time>
+          <span class="home-calendar-weekday">{{ calendar.weekday }}</span>
+        </div>
+        <div v-if="calendar.lunar" class="home-calendar-lunar">{{ calendar.lunar }}</div>
+      </div>
       <div class="home-weather-summary" role="status">
-        <span>{{ localWeather ? '当前位置' : '成都市成华区' }}</span>
+        <span class="sr-only">{{ localWeather ? '当前位置' : '成都市成华区' }}</span>
         <div v-if="weather" class="home-weather-reading">
-          <span class="home-weather-icon" aria-hidden="true">{{ weather.icon }}</span>
+          <svg v-if="weather.icon === '☀'" class="home-weather-icon" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+            <circle cx="20" cy="20" r="8" fill="currentColor" stroke="none" />
+            <path d="M20 3v4m0 26v4M3 20h4m26 0h4M8 8l3 3m18 18 3 3M8 32l3-3M29 11l3-3" />
+          </svg>
+          <span v-else class="home-weather-icon" aria-hidden="true">{{ weather.icon }}</span>
           <strong>{{ weather.temperature }}<span>°C</span></strong>
-          <span>{{ weather.condition }}</span>
+          <div class="home-weather-description"><span>{{ weather.condition }}</span><small>{{ localWeather ? '当前位置' : '成都市成华区' }}</small></div>
         </div>
         <span v-else>{{ loading ? '正在获取天气' : '天气暂不可用' }}</span>
       </div>
+    </div>
+    <div class="home-weather-panel">
       <details class="home-weather-details">
         <summary>定位与数据来源</summary>
         <div class="home-weather-actions">
@@ -42,10 +44,12 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import {
   CURRENT_FIELDS, DEFAULT_COORDS, WEATHER_ENDPOINT, WEATHER_TIMEOUT_MS,
-  currentWeek, dateKey, readCurrentWeather
+  welcomeDate, readCurrentWeather
 } from '../../../shared/home-weather.mjs'
 
-const { today, dateLabel, week } = currentWeek()
+const now = ref(new Date())
+const calendar = computed(() => welcomeDate(now.value))
+let dateTimer
 
 const defaultWeather = ref(null)
 const localWeather = ref(null)
@@ -115,6 +119,7 @@ async function useCurrentLocation() {
 }
 
 onMounted(async () => {
+  dateTimer = setInterval(() => { now.value = new Date() }, 30000)
   try {
     const result = await fetchCurrentWeather(DEFAULT_COORDS)
     if (mounted) defaultWeather.value = result
@@ -127,58 +132,40 @@ onMounted(async () => {
 
 onUnmounted(() => {
   mounted = false
+  clearInterval(dateTimer)
   for (const request of requests) request.abort()
 })
 </script>
 
 <style scoped>
-.home-weather {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-  gap: 10px;
-  color: var(--on-hero);
-}
-.home-calendar, .home-weather-panel {
-  min-width: 0;
-  border: 1px solid var(--weather-line);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-  background: var(--weather-panel);
-}
-.home-calendar-date, .home-weather-summary > span:first-child { font-size: 14px; font-weight: 650; }
-.home-calendar-week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
-  list-style: none;
-  padding: 0;
-  margin: 10px 0 0;
-}
-.home-calendar-week time { display: grid; justify-items: center; padding: 4px 0; font-size: 12px; }
-.home-calendar-week time[aria-current="date"] {
-  border-radius: var(--radius-sm);
-  color: var(--weather-on-accent);
-  background: var(--weather-accent);
-}
-.home-weather-summary { display: grid; gap: 4px; font-size: 13px; }
-.home-weather-reading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
-.home-weather-icon { color: var(--weather-icon); font-size: 25px; line-height: 1; }
-.home-weather-reading strong { font-size: 32px; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.home-weather-reading strong span { font-size: 15px; vertical-align: super; }
-.home-weather-details { margin-top: 4px; font-size: 12px; }
-.home-weather-details summary { width: fit-content; cursor: pointer; color: var(--weather-accent); }
-.home-weather-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; }
-.home-weather-actions button, .home-weather-actions a {
-  padding: 3px 0;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
-  border: 0;
-  background: transparent;
-}
+.home-weather { position: relative; z-index: 2; align-self: flex-end; max-width: 100%; margin-top: auto; color: var(--weather-text, var(--on-hero)); }
+.home-weather-capsule { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 16px 24px; padding: 16px 24px; border: 1px solid var(--weather-line); border-radius: var(--weather-radius, 999px); background: var(--weather-panel); box-shadow: var(--weather-shadow, none); backdrop-filter: blur(var(--weather-blur, 0px)); }
+.home-calendar { min-width: 0; }
+.home-calendar-main { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; }
+.home-calendar-date { font-size: clamp(16px, 1.3vw, 23px); font-weight: 550; white-space: nowrap; }
+.home-calendar-weekday { padding-left: 18px; border-left: 1px solid var(--weather-line); font-size: clamp(16px, 1.2vw, 21px); white-space: nowrap; }
+.home-calendar-lunar { font-size: 14px; color: var(--weather-muted, var(--weather-text, var(--on-hero))); margin-top: 4px; }
+.home-weather-summary { font-size: 14px; }
+.home-weather-reading { display: flex; align-items: center; gap: 12px; }
+.home-weather-icon { display: inline-block; width: 34px; height: 34px; color: var(--weather-icon); font-size: 30px; line-height: 34px; text-align: center; flex: none; }
+.home-weather-reading strong { font-size: clamp(25px, 2vw, 34px); line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-weather-reading strong span { font-size: 17px; margin-left: 2px; }
+.home-weather-description { font-size: 18px; }
+.home-weather-description small { display: block; font-size: 13px; color: var(--weather-muted, inherit); }
+.home-weather-panel { margin-top: 6px; text-align: right; font-size: 13px; }
+.home-weather-details summary { cursor: pointer; color: inherit; margin-left: auto; width: fit-content; }
+.home-weather-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+.home-weather-actions button, .home-weather-actions a { padding: 4px 0; color: inherit; font: inherit; text-decoration: underline; border: 0; background: transparent; }
 .home-weather-actions button { cursor: pointer; }
 .home-weather-actions button:disabled { cursor: wait; }
-.home-weather-panel small { display: block; margin-top: 4px; font-size: 11px; }
+.home-weather-panel small { display: block; margin-top: 4px; font-size: 12px; }
+@media (max-width: 600px) {
+  .home-weather { width: 100%; }
+  .home-weather-capsule { padding: 14px 18px; border-radius: var(--weather-mobile-radius, 20px); }
+}
+@media (max-width: 380px) {
+  .home-weather-summary { width: 100%; padding-top: 12px; border-top: 1px solid var(--weather-line); }
+  .home-calendar-main { gap: 10px; }
+  .home-calendar-weekday { padding-left: 10px; }
+}
 </style>

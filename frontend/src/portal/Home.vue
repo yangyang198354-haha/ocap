@@ -7,7 +7,7 @@
         <div class="home-hero-main">
           <template v-if="layoutReady || meError">
             <h2 class="title home-greeting">你好，<span class="grad-text home-caret">{{ auth.me?.profile?.nickname || '业主' }}</span></h2>
-            <p class="muted home-meta">当前身份：{{ identityText }}<el-button v-if="meError" link size="small" @click="retryMe">重试</el-button></p>
+            <p class="muted home-meta home-identity">当前身份：{{ identityText }}<el-button v-if="meError" link size="small" @click="retryMe">重试</el-button></p>
             <p v-if="auth.isGuest" class="muted home-meta"><router-link to="/units/pick" class="link home-action">去认证</router-link></p>
           </template>
           <template v-else>

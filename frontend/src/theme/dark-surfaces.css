@@ -178,7 +178,7 @@ html:is([data-theme="neon"], [data-theme="terminal"]) .home-grid > .home-hero {
   min-height: clamp(180px, 23cqi, 290px);
   overflow: hidden;
   padding: clamp(20px, 2vw, 54px);
-  background: var(--hero);
+  background: var(--welcome-hero, var(--hero));
 }
 html[data-theme="terminal"] .home-grid > .home-hero {
   background: repeating-linear-gradient(0deg, #a8d35c0b 0 1px, transparent 1px 4px), var(--hero);

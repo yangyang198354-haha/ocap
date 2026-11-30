@@ -311,6 +311,19 @@ html[data-theme="neon"] {
   --weather-icon: var(--weather-accent);
 }
 
+/* 欢迎卡片：已确认的紫粉玻璃样板。 */
+html[data-theme="neon"] .home-grid > .home-hero {
+  --weather-panel: linear-gradient(125deg, #241d405c, #3b294957);
+  --weather-line: #ffffff66; --weather-text: #fff; --weather-muted: #ece3f5;
+  --weather-icon: #ffcf4a; --weather-radius: 999px; --weather-mobile-radius: 20px;
+  --weather-shadow: inset 0 1px 2px #ffffff60, 0 10px 30px #1e15352b; --weather-blur: 20px;
+  --welcome-hero: radial-gradient(ellipse at 100% 0%, #b94a97a8, transparent 62%), radial-gradient(ellipse at 60% 120%, #74c0edaf, transparent 56%), linear-gradient(130deg, #34294e, #624080 68%, #b77eab);
+  justify-content: space-between; gap: 28px;
+}
+html[data-theme="neon"] .home-hero .home-greeting,
+html[data-theme="neon"] .home-hero .home-greeting .grad-text { color: #fff; background: none; -webkit-text-fill-color: #fff; }
+html[data-theme="neon"] .home-grid > .home-hero .home-identity { color: #352448; background: linear-gradient(125deg,#ffffffc9,#ffffff7a); border-color: #ffffffbb; }
+
 html[data-theme="bento"] {
   color-scheme: light;
   --bg: #F3F4FA;
@@ -994,6 +1007,24 @@ html[data-theme="bento"] {
   --weather-icon: #ffdb8d;
 }
 
+/* 欢迎卡片：已确认的浅色极光样板。 */
+html[data-theme="bento"] .home-grid > .home-hero {
+  --weather-panel: #ffffffb0; --weather-line: #c8c1dd; --weather-text: #45405f; --weather-muted: #6c627e;
+  --weather-icon: #b47a08; --weather-radius: 999px; --weather-mobile-radius: 20px;
+  --weather-shadow: inset 0 1px 4px #fff, 0 10px 30px #54407d14; --weather-blur: 20px;
+  background: radial-gradient(ellipse at 95% 10%,#eda8d094,transparent 55%), radial-gradient(ellipse at 60% 110%,#a9d9ffa8,transparent 60%), linear-gradient(120deg,#f7f5ff,#e0dafa 70%,#f1deed);
+  color: #33314d; border-color: #fff; justify-content: space-between; gap: 28px;
+  box-shadow: inset 0 1px 4px #fff, 0 20px 55px #44347717;
+}
+html[data-theme="bento"] .home-hero::after { background: none; }
+html[data-theme="bento"] .home-hero::before { opacity: .25; }
+html[data-theme="bento"] .home-hero .home-greeting,
+html[data-theme="bento"] .home-hero .home-greeting .grad-text { color: #33314d; background: none; -webkit-text-fill-color: #33314d; }
+html[data-theme="bento"] .home-hero .home-meta,
+html[data-theme="bento"] .home-hero .home-meta .link,
+html[data-theme="bento"] .home-hero .home-meta .el-button { color: #554683; }
+html[data-theme="bento"] .home-hero .home-identity { background: #ffffffb0; border-color: #fff; }
+
 html[data-theme="terminal"] {
   color-scheme: dark;
   --bg: #0C0F0D;
@@ -1195,6 +1226,19 @@ html[data-theme="terminal"] {
   --weather-on-accent: var(--on-accent);
   --weather-icon: var(--accent);
 }
+
+/* 欢迎卡片：沿用终端 Web 主题的荧光黄绿、哑光面和小圆角。 */
+html[data-theme="terminal"] .home-grid > .home-hero {
+  --weather-text: var(--text); --weather-muted: var(--muted);
+  --weather-radius: var(--radius-md); --weather-mobile-radius: var(--radius-md);
+  --weather-shadow: none; --weather-blur: 0px;
+  justify-content: space-between; gap: 28px;
+}
+html[data-theme="terminal"] .home-grid > .home-hero .home-greeting,
+html[data-theme="terminal"] .home-grid > .home-hero .home-greeting .grad-text { color: var(--accent); background: none; -webkit-text-fill-color: var(--accent); font-family: var(--mono), var(--font); }
+html[data-theme="terminal"] .home-hero .home-identity { color: var(--muted); }
+html[data-theme="terminal"] .home-calendar-date,
+html[data-theme="terminal"] .home-weather-reading strong { font-family: var(--mono), var(--font); }
 
 /* 低端设备降级（ADR-032）：玻璃模糊换为不透明纯色 */
 

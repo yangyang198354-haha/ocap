@@ -311,6 +311,7 @@ html[data-theme="terminal"] .business-page .business-record:focus-within { box-s
 .home-half, .home-full { grid-column: span 2; }
 .home-hero { position: relative; overflow: hidden; min-height: 180px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
 .home-hero-scan { display: none; }
+.home-identity { display: inline-flex; align-items: center; flex-wrap: wrap; padding: 7px 18px; border: 1px solid var(--weather-line); border-radius: var(--weather-radius, 999px); background: var(--weather-panel); }
 .home-hero-main { position: relative; z-index: 1; }
 .home-greeting { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; margin: 8px 0 12px; }
 .home-meta { margin: 2px 0; }

@@ -81,11 +81,12 @@ class PostService:
         if not isinstance(value, dict):
             raise ApiError("INVALID_VALUE", "发布信息格式不合法", 400)
         result = {}
-        for key, limit in (("author", 64), ("location", 128)):
+        for key, limit in (("author", 64),):
             text = value.get(key, "")
             if not isinstance(text, str) or len(text.strip()) > limit:
-                raise ApiError("INVALID_VALUE", "作者或发布地点过长或格式不合法", 400)
+                raise ApiError("INVALID_VALUE", "作者过长或格式不合法", 400)
             result[key] = text.strip()
+        result["location"] = ""  # 城市仅在发布时由服务端按接入 IP 判定。
         cover = value.get("cover_media_id") or ""
         if cover:
             try:
@@ -156,6 +157,7 @@ class PostService:
             editable["style_key"] = _validate_style_key(style_key)
         if publication is not None:
             editable["publication"] = PostService.validate_publication(publication)
+            editable["publication"]["location"] = previous["publication"].get("location", "")
         if title is None and doc is None and style_key is None and publication is None:
             raise ApiError("INVALID_VALUE", "至少需要修改一项", 400)
         if editable == previous:
@@ -188,16 +190,19 @@ class PostService:
 
     @staticmethod
     @transaction.atomic
-    def publish(post_id: int, admin, *, expected_updated_at=None) -> ContentPost:
+    def publish(post_id: int, admin, *, expected_updated_at=None, location=None) -> ContentPost:
         post = PostService.get(post_id, lock=True)
         PostService.check_version(post.updated_at, expected_updated_at)
         editable = PostService.editable(post)
         is_update = post.status == "PUBLISHED"
         post.title, post.doc, post.style_key = editable["title"], editable["doc"], editable["style_key"]
+        previous_location = post.publication.get("location", "")
         post.publication = PostService.validate_publication(editable["publication"])
+        post.publication["location"] = previous_location
         _validate_publishable(post.title, post.doc)
         if is_update and not post.revision:
             return post
+        post.publication["location"] = location or "未知"
         post.style_key = _validate_style_key(post.style_key)
         post.revision = None
         post.status = "PUBLISHED"

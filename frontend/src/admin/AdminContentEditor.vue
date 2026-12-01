@@ -49,9 +49,8 @@
             <label class="control-label" for="post-author">作者</label>
             <el-input id="post-author" v-model="publication.author" maxlength="64" placeholder="留空使用创建者姓名"
                       :disabled="!ready || saving || publishing" />
-            <label class="control-label" for="post-location">发布地点</label>
-            <el-input id="post-location" v-model="publication.location" maxlength="128" placeholder="例如：成都 · 红枫岭"
-                      :disabled="!ready || saving || publishing" />
+            <label class="control-label">发布城市</label>
+            <span class="muted">发布时根据接入 IP 自动识别城市</span>
             <label class="control-label">封面图片</label>
             <CoverImage v-if="coverUrl" class="post-cover-preview" :src="coverUrl" :crop="publication.cover_crop" alt="文章封面预览" />
             <div class="row">

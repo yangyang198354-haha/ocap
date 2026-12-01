@@ -18,6 +18,7 @@ from .media import MediaService
 from .models import ContentPost, DraftPush, MediaItem
 from .platforms import PlatformAccountService
 from .posts import PostService
+from .location import publication_city
 from .prompts import PromptTemplateService
 from .serializers import media_out, post_out
 from .services_config import ServiceConfigService
@@ -90,7 +91,8 @@ class PostDetailView(AdminOnly):
 
 class PostPublishView(AdminOnly):
     def post(self, request, post_id):
-        post = PostService.publish(post_id, request.user, expected_updated_at=request.data.get("updated_at"))
+        post = PostService.publish(post_id, request.user, expected_updated_at=request.data.get("updated_at"),
+                                   location=publication_city(request))
         return Response(post_out(post, include_doc=True))
 
 

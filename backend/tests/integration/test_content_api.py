@@ -68,7 +68,7 @@ class PostApiTests(ContentTestBase):
         saved = self.api("patch", f"/admin/content/posts/{post_id}",
                          {"publication": publication}, token=self.admin_token)
         self.assert_ok(saved)
-        self.assertEqual(saved.data["publication"], publication)
+        self.assertEqual(saved.data["publication"], {**publication, "location": ""})
         self.assertIn(cover, saved.data["media_urls"])
         self.assertTrue(ContentPostMedia.objects.filter(post_id=post_id, media_id=cover).exists())
         self.assert_ok(self.publish(post_id))
@@ -81,7 +81,7 @@ class PostApiTests(ContentTestBase):
             self.assertTrue(live.data["publication"]["cover_url"])
             self.assertEqual(live.data["publication"]["cover_crop"], publication["cover_crop"])
         listing = self.api("get", "/info/posts", token=self.member_token)
-        self.assertEqual(listing.data["results"][0]["publication"]["location"], "成都 · 红枫岭")
+        self.assertEqual(listing.data["results"][0]["publication"]["location"], "未知")
         self.assertTrue(ContentPostMedia.objects.filter(post_id=post_id, media_id=cover).exists())
         self.assert_ok(self.publish(post_id))
         live = self.api("get", f"/info/posts/{post_id}", token=self.member_token)
@@ -99,7 +99,7 @@ class PostApiTests(ContentTestBase):
             response = self.api("patch", f"/admin/content/posts/{post_id}",
                                 {"publication": {"cover_media_id": value}}, token=self.admin_token)
             self.assert_error(response, 400, "INVALID_VALUE")
-        for value in ([], {"author": "a" * 65}, {"location": {"invalid": True}}):
+        for value in ([], {"author": "a" * 65}):
             response = self.api("patch", f"/admin/content/posts/{post_id}",
                                 {"publication": value}, token=self.admin_token)
             self.assert_error(response, 400, "INVALID_VALUE")

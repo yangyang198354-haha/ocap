@@ -11,6 +11,7 @@ from apps.core.audit import AuditActor, AuditService
 from apps.core.errors import ApiError, NotFound
 
 from .conf import ContentSettings
+from .covers import normalize_crop, sign_cover_url
 from .media import sign_media_url
 from .models import ContentPost, ContentPostMedia, MediaItem
 from .richtext import (
@@ -96,13 +97,7 @@ class PostService:
         result["cover_media_id"] = cover
         crop = value.get("cover_crop")
         if crop is not None and cover:
-            if (not isinstance(crop, dict) or set(crop) != {"x", "y", "width", "height"}
-                    or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1
-                           for v in crop.values())
-                    or crop["x"] < 0 or crop["y"] < 0 or crop["width"] <= 0 or crop["height"] <= 0
-                    or crop["x"] + crop["width"] > 1 + 1e-8 or crop["y"] + crop["height"] > 1 + 1e-8):
-                raise ApiError("INVALID_VALUE", "封面裁剪区域不合法", 400)
-            result["cover_crop"] = {key: float(crop[key]) for key in ("x", "y", "width", "height")}
+            result["cover_crop"] = normalize_crop(crop)
         return result
 
     @staticmethod
@@ -111,6 +106,7 @@ class PostService:
         data["author"] = data.get("author") or post.created_by_label
         cover = data.get("cover_media_id")
         data["cover_url"] = sign_media_url(cover) if cover else ""
+        data["cover_thumbnail_url"] = sign_cover_url(cover, data.get("cover_crop")) if cover else ""
         return data
 
     @staticmethod

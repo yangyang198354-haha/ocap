@@ -37,4 +37,5 @@ urlpatterns = [
     path("info/posts", member.InfoListView.as_view()),
     path("info/posts/<int:post_id>", member.InfoDetailView.as_view()),
     path("content/media/<uuid:media_id>/file", member.MediaFileView.as_view()),
+    path("content/media/<uuid:media_id>/cover", member.CoverFileView.as_view()),
 ]

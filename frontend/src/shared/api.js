@@ -1,5 +1,6 @@
 import { adminHttp, http } from './http'
 import { IMPORT_REQUEST_TIMEOUT_MS } from '../admin/registryImport'
+import { compressImage } from './imageCompression'
 
 const get = (url, params) => http.get(url, { params })
 const post = (url, data) => http.post(url, data)
@@ -172,9 +173,11 @@ export const pollApi = {
 }
 
 export const attachmentApi = {
-  upload: (file, purpose) => {
+  upload: async (file, purpose) => {
+    const prepared = purpose === 'AVATAR' ? await compressImage(file, { profile: 'avatar' }) : file
+    if (purpose === 'AVATAR' && prepared.size > 5 * 1024 * 1024) throw new Error('头像处理后仍超过 5 MB，请选择较小的图片')
     const body = new FormData()
-    body.append('file', file)
+    body.append('file', prepared)
     body.append('purpose', purpose)
     return http.post('/attachments', body)
   },
@@ -253,9 +256,10 @@ const admin = {
   updateStyleTemplate: (id, data) => adminHttp.put(`/admin/content/style-templates/${id}`, data),
   deleteStyleTemplate: (id) => adminHttp.delete(`/admin/content/style-templates/${id}`),
   mediaList: (params) => adminHttp.get('/admin/content/media', { params }),
-  uploadMedia: (file, title) => {
+  uploadMedia: async (file, title, { preserveOriginal = false } = {}) => {
+    const prepared = await compressImage(file, { preserveOriginal })
     const body = new FormData()
-    body.append('file', file)
+    body.append('file', prepared)
     if (title) body.append('title', title)
     // 外网经反向代理传输文件，使用独立上传时限。
     return adminHttp.post('/admin/content/media', body, {
@@ -296,7 +300,7 @@ const admin = {
 }
 
 export const infoApi = {
-  // publication 含 author/location/cover_media_id/cover_url，可选 cover_crop 为归一化的 x/y/width/height。
+  // publication 含 cover_url 原图、cover_thumbnail_url 独立小图；小图已应用 cover_crop，不再次裁剪。
   list: (params) => http.get('/info/posts', { params }),
   detail: (id, fmt = 'html') => http.get(`/info/posts/${id}`, { params: { fmt } })
 }

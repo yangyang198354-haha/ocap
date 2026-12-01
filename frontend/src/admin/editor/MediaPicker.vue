@@ -5,9 +5,10 @@
         <el-radio-button label="IMAGE">图片</el-radio-button>
         <el-radio-button v-if="!imagesOnly" label="VIDEO">视频</el-radio-button>
       </el-radio-group>
-      <el-upload :show-file-list="false" :auto-upload="false" :on-change="upload" :accept="imagesOnly ? '.jpg,.jpeg,.png' : undefined">
-        <el-button size="small">上传素材</el-button>
+      <el-upload :show-file-list="false" :auto-upload="false" :on-change="upload" :disabled="uploading" :accept="imagesOnly ? '.jpg,.jpeg,.png' : undefined">
+        <el-button size="small" :loading="uploading">{{ uploading ? '处理并上传中' : '上传素材' }}</el-button>
       </el-upload>
+      <el-checkbox v-if="kind === 'IMAGE'" v-model="preserveOriginal" :disabled="uploading">保留原图（文字、公告截图建议勾选）</el-checkbox>
     </div>
     <el-empty v-if="!items.length" description="素材库为空" />
     <div class="media-grid">
@@ -30,18 +31,24 @@ const emit = defineEmits(['update:modelValue', 'selected'])
 const visible = ref(false)
 const kind = ref(props.type)
 const items = ref([])
+const preserveOriginal = ref(false)
+const uploading = ref(false)
 
 async function load() {
   const data = await admin.mediaList({ media_type: kind.value, page_size: 100 })
   items.value = data.results || []
 }
 async function upload(file) {
+  if (uploading.value) return
+  uploading.value = true
   try {
-    await admin.uploadMedia(file.raw, file.name)
+    await admin.uploadMedia(file.raw, file.name, { preserveOriginal: preserveOriginal.value })
     ElMessage.success('已上传')
     await load()
   } catch (err) {
     ElMessage.error(err.message || '上传失败')
+  } finally {
+    uploading.value = false
   }
 }
 function choose(item) {

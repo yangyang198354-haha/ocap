@@ -66,7 +66,7 @@ export const api = {
   instance: (instanceId) => http.get(`/approval/instances/${instanceId}`),
   reports: (params) => http.get('/ledger/reports', params),
   report: (id) => http.get(`/ledger/reports/${id}`),
-  // publication 附带 author/location/cover_media_id/cover_url 及可选归一化 cover_crop；正文契约不变。
+  // publication 附带 cover_url 原图及 cover_thumbnail_url 小图（已应用 cover_crop），正文契约不变。
   infoPosts: (params) => http.get('/info/posts', params),
   infoPost: (id) => http.get(`/info/posts/${id}`, { fmt: 'blocks' })
 }

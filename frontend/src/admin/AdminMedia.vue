@@ -1,11 +1,12 @@
 <template>
   <div class="page">
     <PageHead title="素材库">
-      <el-upload :show-file-list="false" :auto-upload="false" :on-change="upload">
-        <el-button type="primary">上传素材</el-button>
+      <el-upload :show-file-list="false" :auto-upload="false" :on-change="upload" :disabled="uploading">
+        <el-button type="primary" :loading="uploading">{{ uploading ? '处理并上传中' : '上传素材' }}</el-button>
       </el-upload>
     </PageHead>
     <div class="row" style="margin: 12px 0">
+      <el-checkbox v-model="preserveOriginal" :disabled="uploading">保留原图（文字、公告截图建议勾选）</el-checkbox>
       <el-select v-model="mediaType" placeholder="全部类型" clearable style="width: 140px" @change="load">
         <el-option label="图片" value="IMAGE" />
         <el-option label="视频" value="VIDEO" />
@@ -39,18 +40,24 @@ import { admin } from '@/shared/api'
 const items = ref([])
 const mediaType = ref('')
 const source = ref('')
+const preserveOriginal = ref(false)
+const uploading = ref(false)
 
 async function load() {
   const data = await admin.mediaList({ media_type: mediaType.value || undefined, source: source.value || undefined, page_size: 100 })
   items.value = data.results || []
 }
 async function upload(file) {
+  if (uploading.value) return
+  uploading.value = true
   try {
-    await admin.uploadMedia(file.raw, file.name)
+    await admin.uploadMedia(file.raw, file.name, { preserveOriginal: preserveOriginal.value })
     ElMessage.success('已上传')
     await load()
   } catch (err) {
     ElMessage.error(err.message || '上传失败')
+  } finally {
+    uploading.value = false
   }
 }
 async function rename(item) {

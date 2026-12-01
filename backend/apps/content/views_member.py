@@ -7,6 +7,7 @@ from apps.core.errors import ApiError, NotFound
 from apps.core.permissions import IsMember
 
 from .media import serve_media_file, verify_media_sig
+from .covers import serve_cover, verify_cover_sig
 from .models import MediaItem
 from .posts import PostService
 
@@ -56,3 +57,15 @@ class MediaFileView(APIView):
         if row is None:
             raise NotFound("素材不存在")
         return serve_media_file(request, row)
+
+
+class CoverFileView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, media_id):
+        crop = verify_cover_sig(media_id, request.query_params.get("sig", ""))
+        row = MediaItem.objects.filter(id=media_id).first()
+        if row is None:
+            raise NotFound("素材不存在")
+        return serve_cover(request, row, crop)

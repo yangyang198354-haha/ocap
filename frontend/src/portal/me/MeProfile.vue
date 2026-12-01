@@ -18,10 +18,10 @@
           <p class="muted" style="margin-top: 10px">手机号：{{ profile.phone || '未绑定' }}；邮箱：{{ profile.email || '未填写' }}</p>
           <div class="row" style="margin-top: 8px">
             <AuthImage :src="profile.avatar_url" alt="默认头像" :size="64" />
-            <el-upload :show-file-list="false" :http-request="uploadAvatar" :before-upload="checkAvatar" accept=".jpg,.jpeg,.png">
-              <el-button>更换头像</el-button>
+            <el-upload :show-file-list="false" :http-request="uploadAvatar" :before-upload="checkAvatar" :disabled="avatarUploading" accept=".jpg,.jpeg,.png">
+              <el-button :loading="avatarUploading">{{ avatarUploading ? '处理并上传中' : '更换头像' }}</el-button>
             </el-upload>
-            <span class="muted">jpg/png，不超过 5 MB</span>
+            <span class="muted">jpg/png，自动优化至最大 512×512，处理后不超过 5 MB</span>
           </div>
         </div>
 
@@ -84,7 +84,6 @@ const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 const { profile, loadProfile } = useProfile()
-const AVATAR_MAX_BYTES = 5 * 1024 * 1024
 
 // Tab 与地址一一对应，便于深链与浏览器前进后退（旧地址 /me/phone 等继续可用）
 const TAB_PATHS = {
@@ -95,6 +94,7 @@ const TAB_PATHS = {
   cancel: '/me/cancel'
 }
 const activeTab = ref(TAB_PATHS[props.initialTab] ? props.initialTab : 'profile')
+const avatarUploading = ref(false)
 
 watch(() => props.initialTab, (name) => {
   if (TAB_PATHS[name]) activeTab.value = name
@@ -145,21 +145,19 @@ function openMyProfile() {
   if (profile.id) router.push(`/users/${profile.id}/profile`)
 }
 
-// 上传前预校验类型与大小（服务端校验仍为最终防线，C-18）
+// 先校验类型；尺寸与体积在上传前优化，再检查处理后的文件大小。
 function checkAvatar(file) {
   const okType = ['image/jpeg', 'image/png'].includes(file.type) || /\.(jpe?g|png)$/i.test(file.name || '')
   if (!okType) {
     ElMessage.error('头像仅支持 jpg/png 格式')
     return false
   }
-  if (file.size > AVATAR_MAX_BYTES) {
-    ElMessage.error('头像不能超过 5 MB')
-    return false
-  }
   return true
 }
 
 async function uploadAvatar({ file }) {
+  if (avatarUploading.value) return
+  avatarUploading.value = true
   try {
     const uploaded = await attachmentApi.upload(file, 'AVATAR')
     await meApi.updateProfile({ avatar_attachment_id: uploaded.id })
@@ -168,6 +166,8 @@ async function uploadAvatar({ file }) {
     ElMessage.success('头像已更新')
   } catch (e) {
     ElMessage.error(errorText(e))
+  } finally {
+    avatarUploading.value = false
   }
 }
 </script>

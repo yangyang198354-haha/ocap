@@ -243,6 +243,7 @@ class MediaService:
             def _remove_file() -> None:
                 if os.path.exists(path):
                     os.remove(path)
+                shutil.rmtree(os.path.join(settings.MEDIA_ROOT, "content_covers", str(media_id)), ignore_errors=True)
 
             transaction.on_commit(_remove_file)
 

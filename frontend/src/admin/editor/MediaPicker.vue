@@ -3,9 +3,9 @@
     <div class="row" style="margin-bottom: 12px">
       <el-radio-group v-model="kind" @change="load">
         <el-radio-button label="IMAGE">图片</el-radio-button>
-        <el-radio-button label="VIDEO">视频</el-radio-button>
+        <el-radio-button v-if="!imagesOnly" label="VIDEO">视频</el-radio-button>
       </el-radio-group>
-      <el-upload :show-file-list="false" :auto-upload="false" :on-change="upload">
+      <el-upload :show-file-list="false" :auto-upload="false" :on-change="upload" :accept="imagesOnly ? '.jpg,.jpeg,.png' : undefined">
         <el-button size="small">上传素材</el-button>
       </el-upload>
     </div>
@@ -25,7 +25,7 @@ import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { admin } from '@/shared/api'
 
-const props = defineProps({ modelValue: Boolean, type: { type: String, default: 'IMAGE' } })
+const props = defineProps({ modelValue: Boolean, type: { type: String, default: 'IMAGE' }, imagesOnly: Boolean })
 const emit = defineEmits(['update:modelValue', 'selected'])
 const visible = ref(false)
 const kind = ref(props.type)

@@ -5,7 +5,7 @@
       <el-empty v-if="!items.length" description="暂无公开信息" />
       <article v-for="item in items" :key="item.id" class="list-item info-record">
         <router-link v-if="item.publication?.cover_url" :to="`/info/${item.id}`" class="info-cover-link" tabindex="-1" aria-hidden="true">
-          <img class="info-cover" :src="item.publication.cover_url" alt="" loading="lazy" />
+          <CoverImage class="info-cover" :src="item.publication.cover_url" :crop="item.publication.cover_crop" loading="lazy" />
         </router-link>
         <div class="info-record-body">
           <h2 class="info-record-title"><router-link :to="`/info/${item.id}`">{{ item.title }}</router-link></h2>
@@ -25,6 +25,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import CoverImage from '@/shared/CoverImage.vue'
 import { onMounted, ref } from 'vue'
 import { infoApi } from '@/shared/api'
 import { formatDateTime } from '@/shared/format'

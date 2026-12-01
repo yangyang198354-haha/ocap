@@ -63,7 +63,8 @@ class PostApiTests(ContentTestBase):
 
         cover = self.upload_media(PNG).data["id"]
         post_id = self.create_post().data["id"]
-        publication = {"author": "业委会", "location": "成都 · 红枫岭", "cover_media_id": cover}
+        publication = {"author": "业委会", "location": "成都 · 红枫岭", "cover_media_id": cover,
+                       "cover_crop": {"x": .1, "y": .2, "width": .8, "height": .5}}
         saved = self.api("patch", f"/admin/content/posts/{post_id}",
                          {"publication": publication}, token=self.admin_token)
         self.assert_ok(saved)
@@ -78,6 +79,7 @@ class PostApiTests(ContentTestBase):
             live = self.api("get", f"/info/posts/{post_id}?fmt={fmt}", token=self.member_token)
             self.assertEqual(live.data["publication"]["author"], "业委会")
             self.assertTrue(live.data["publication"]["cover_url"])
+            self.assertEqual(live.data["publication"]["cover_crop"], publication["cover_crop"])
         listing = self.api("get", "/info/posts", token=self.member_token)
         self.assertEqual(listing.data["results"][0]["publication"]["location"], "成都 · 红枫岭")
         self.assertTrue(ContentPostMedia.objects.filter(post_id=post_id, media_id=cover).exists())
@@ -85,6 +87,7 @@ class PostApiTests(ContentTestBase):
         live = self.api("get", f"/info/posts/{post_id}", token=self.member_token)
         self.assertEqual(live.data["publication"]["author"], "新作者")
         self.assertEqual(live.data["publication"]["cover_url"], "")
+        self.assertNotIn("cover_crop", live.data["publication"])
         self.assertFalse(ContentPostMedia.objects.filter(post_id=post_id, media_id=cover).exists())
 
     def test_publication_rejects_missing_video_and_invalid_cover(self):
@@ -100,6 +103,19 @@ class PostApiTests(ContentTestBase):
             response = self.api("patch", f"/admin/content/posts/{post_id}",
                                 {"publication": value}, token=self.admin_token)
             self.assert_error(response, 400, "INVALID_VALUE")
+
+    def test_publication_rejects_invalid_crop_regions(self):
+        cover = self.upload_media(PNG).data["id"]
+        post_id = self.create_post().data["id"]
+        valid = {"x": .1, "y": .2, "width": .8, "height": .5}
+        for crop in ([], {}, {**valid, "x": -.1}, {**valid, "width": 0},
+                     {**valid, "height": .9}, {**valid, "y": True}, {**valid, "x": "0"},
+                     {**valid, "extra": 1}):
+            with self.subTest(crop=crop):
+                response = self.api("patch", f"/admin/content/posts/{post_id}",
+                                    {"publication": {"cover_media_id": cover, "cover_crop": crop}},
+                                    token=self.admin_token)
+                self.assert_error(response, 400, "INVALID_VALUE")
 
     def test_tc_int_301_create_and_list_excludes_doc(self):
         created = self.create_post()

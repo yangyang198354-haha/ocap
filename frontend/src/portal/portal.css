@@ -30,8 +30,7 @@ html .portal-shell .info-record { display: flex; align-items: flex-start; gap: 2
 .info-cover-link { flex: 0 0 clamp(140px, 15vw, 240px); }
 .info-cover { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius-md); }
 .info-detail-meta { margin-bottom: 20px; }
-.info-detail-cover { display: block; width: min(100%, 960px); max-height: 480px; object-fit: contain; margin: 0 auto 24px; border-radius: var(--radius-md); }
-.post-cover-preview { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); }
+.post-cover-preview { width: 100%; aspect-ratio: 16 / 10; border-radius: var(--radius-sm); }
 @media (max-width: 880px) {
   html .portal-shell { display: block; }
   html .portal-shell .topbar-inner { justify-content: flex-start; gap: 8px; }
@@ -43,6 +42,6 @@ html .portal-shell .info-record { display: flex; align-items: flex-start; gap: 2
 @media (max-width: 540px) {
   html .portal-shell .info-record { flex-direction: column; gap: 14px; padding-block: 18px; }
   .info-cover-link { flex: none; width: 100%; }
-  .info-cover { aspect-ratio: 16 / 9; }
+  .info-cover { aspect-ratio: 16 / 10; }
   .info-publication { gap: 4px 14px; }
 }

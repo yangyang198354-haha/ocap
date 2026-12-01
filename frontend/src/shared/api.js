@@ -296,7 +296,7 @@ const admin = {
 }
 
 export const infoApi = {
-  // 列表与详情包含 publication: { author, location, cover_media_id, cover_url }。
+  // publication 含 author/location/cover_media_id/cover_url，可选 cover_crop 为归一化的 x/y/width/height。
   list: (params) => http.get('/info/posts', { params }),
   detail: (id, fmt = 'html') => http.get(`/info/posts/${id}`, { params: { fmt } })
 }

@@ -4,6 +4,7 @@
   --border-none: 0;
   --shadow-none: none;
   --opacity-disabled: .4;
+  --cover-crop-shade: 0 0 0 9999px color-mix(in srgb, var(--bg) 65%, transparent);
   --hit-min: 44px; --tabbar-h: 64px;
   --side-w: clamp(192px, 14vw, 248px); --content-pad: clamp(12px, 1.2vw, 32px); --topbar-h: 56px;
   /* 排版令牌（MOD-221）：全站唯一字号来源，主题只覆盖字族与颜色 */

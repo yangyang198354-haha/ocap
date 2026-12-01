@@ -94,6 +94,15 @@ class PostService:
             if not MediaItem.objects.filter(id=cover, media_type="IMAGE").exists():
                 raise ApiError("INVALID_VALUE", "请选择存在的图片作为封面", 400)
         result["cover_media_id"] = cover
+        crop = value.get("cover_crop")
+        if crop is not None and cover:
+            if (not isinstance(crop, dict) or set(crop) != {"x", "y", "width", "height"}
+                    or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1
+                           for v in crop.values())
+                    or crop["x"] < 0 or crop["y"] < 0 or crop["width"] <= 0 or crop["height"] <= 0
+                    or crop["x"] + crop["width"] > 1 + 1e-8 or crop["y"] + crop["height"] > 1 + 1e-8):
+                raise ApiError("INVALID_VALUE", "封面裁剪区域不合法", 400)
+            result["cover_crop"] = {key: float(crop[key]) for key in ("x", "y", "width", "height")}
         return result
 
     @staticmethod

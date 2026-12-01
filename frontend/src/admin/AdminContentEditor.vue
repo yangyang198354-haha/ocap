@@ -53,10 +53,11 @@
             <el-input id="post-location" v-model="publication.location" maxlength="128" placeholder="例如：成都 · 红枫岭"
                       :disabled="!ready || saving || publishing" />
             <label class="control-label">封面图片</label>
-            <img v-if="coverUrl" class="post-cover-preview" :src="coverUrl" alt="文章封面预览" />
+            <CoverImage v-if="coverUrl" class="post-cover-preview" :src="coverUrl" :crop="publication.cover_crop" alt="文章封面预览" />
             <div class="row">
               <el-button :disabled="!ready || saving || publishing" @click="openPicker('cover')">选择 / 上传封面</el-button>
-              <el-button v-if="publication.cover_media_id" :disabled="!ready || saving || publishing" @click="publication.cover_media_id = ''">移除封面</el-button>
+              <el-button v-if="coverUrl" :disabled="!ready || saving || publishing" @click="recropCover">重新裁剪</el-button>
+              <el-button v-if="publication.cover_media_id" :disabled="!ready || saving || publishing" @click="removeCover">移除封面</el-button>
             </div>
             <label class="control-label">文章版式</label>
             <el-select v-model="styleKey" placeholder="版式样式" aria-label="文章版式" :disabled="!ready || saving || publishing">
@@ -111,7 +112,8 @@
       </component>
     </div>
 
-    <MediaPicker ref="picker" @selected="onMedia" />
+    <MediaPicker ref="picker" :images-only="pickerTarget === 'cover'" @selected="onMedia" />
+    <CoverCropper ref="cropper" @selected="applyCover" />
 
     <el-dialog v-model="previewVisible" title="发布效果预览" width="min(880px, 94vw)">
       <div class="preview-controls">
@@ -210,6 +212,8 @@ import { admin } from '@/shared/api'
 import { formatDateTime } from '@/shared/format'
 import RichEditor from './editor/RichEditor.vue'
 import MediaPicker from './editor/MediaPicker.vue'
+import CoverCropper from './editor/CoverCropper.vue'
+import CoverImage from '@/shared/CoverImage.vue'
 import ContentPreviewBlocks from './editor/ContentPreviewBlocks.vue'
 import {
   featureText, invalidDocMessage, platformText, pushErrorText, pushStatusText, warningsMessage
@@ -264,7 +268,8 @@ const saveFailed = ref(false)
 const savedSignature = ref('')
 const publication = ref({ author: '', location: '', cover_media_id: '' })
 const coverUrl = computed(() => mediaUrls.value[publication.value.cover_media_id] || '')
-let pickerTarget = 'body'
+const pickerTarget = ref('body')
+const cropper = ref(null)
 const signature = computed(() => JSON.stringify([title.value, doc.value, styleKey.value, publication.value]))
 function countText(node) {
   if (node.type === 'text') return Array.from(node.text.replace(/\s/gu, '')).length
@@ -420,21 +425,32 @@ function onPasteDropped({ images }) {
   ElMessage.warning(`已忽略 ${images} 张外链图片，请通过素材库或上传插入图片`)
 }
 function openPicker(kind) {
-  pickerTarget = kind === 'cover' ? 'cover' : 'body'
+  pickerTarget.value = kind === 'cover' ? 'cover' : 'body'
   if (compact.value) sidebar.value?.close()
   picker.value?.open(kind === 'video' ? 'VIDEO' : 'IMAGE')
 }
 function onMedia(item) {
-  if (pickerTarget === 'cover') {
+  if (pickerTarget.value === 'cover') {
     if (item.kind !== 'image') { ElMessage.warning('封面请选择图片'); return }
-    publication.value.cover_media_id = item.mediaId
-    mediaUrls.value[item.mediaId] = item.url
+    cropper.value?.open(item)
     return
   }
   rich.value?.insertMedia(item.kind, item.mediaId, item.url)
 }
 function insertMedia(kind, id, url) {
   rich.value?.insertMedia(kind, id, url)
+}
+function applyCover(item) {
+  publication.value = { ...publication.value, cover_media_id: item.mediaId, cover_crop: item.crop }
+  mediaUrls.value[item.mediaId] = item.url
+}
+function recropCover() {
+  if (compact.value) sidebar.value?.close()
+  cropper.value?.open({ kind: 'image', mediaId: publication.value.cover_media_id, url: coverUrl.value }, publication.value.cover_crop)
+}
+function removeCover() {
+  const { cover_crop, ...rest } = publication.value
+  publication.value = { ...rest, cover_media_id: '' }
 }
 async function saveCandidate(id) {
   await admin.saveMedia(id)

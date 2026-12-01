@@ -18,6 +18,7 @@ import AdminContentEditor from '@/admin/AdminContentEditor.vue'
 import AdminPlatforms from '@/admin/AdminPlatforms.vue'
 import AdminContentPosts from '@/admin/AdminContentPosts.vue'
 import MediaPicker from '@/admin/editor/MediaPicker.vue'
+import CoverCropper from '@/admin/editor/CoverCropper.vue'
 import { guardPastedHtml } from '@/admin/editor/pasteGuard.js'
 import { toHexColor } from '@/admin/editor/colors.js'
 import { pushErrorText, pushStatusText, warningsMessage } from '@/admin/editor/contentText.js'
@@ -337,11 +338,15 @@ it('文章设置保存作者、发布地点和独立封面，不把封面插入�
   await buttonByText(wrapper, '选择/上传封面').trigger('click')
   wrapper.findComponent(MediaPicker).vm.$emit('selected', { kind: 'image', mediaId: 'cover-id', url: '/cover.png' })
   await flushPromises()
-  expect(wrapper.get('.post-cover-preview').attributes('src')).toBe('/cover.png')
+  expect(wrapper.find('.post-cover-preview').exists()).toBe(false)
+  const crop = { x: .1, y: .2, width: .8, height: .5 }
+  wrapper.findComponent(CoverCropper).vm.$emit('selected', { kind: 'image', mediaId: 'cover-id', url: '/cover.png', crop })
+  await flushPromises()
+  expect(wrapper.get('.post-cover-preview img').attributes('src')).toBe('/cover.png')
   await buttonByText(wrapper, '保存草稿').trigger('click')
   await flushPromises()
   const payload = adminHttp.patch.mock.calls.at(-1)[1]
-  expect(payload.publication).toEqual({ author: '业委会', location: '成都 · 红枫岭', cover_media_id: 'cover-id' })
+  expect(payload.publication).toEqual({ author: '业委会', location: '成都 · 红枫岭', cover_media_id: 'cover-id', cover_crop: crop })
   expect(JSON.stringify(payload.doc)).not.toContain('cover-id')
   await buttonByText(wrapper, '移除封面').trigger('click')
   expect(wrapper.find('.post-cover-preview').exists()).toBe(false)

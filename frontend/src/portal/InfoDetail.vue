@@ -11,7 +11,6 @@
         <span>发布地点：{{ publication.location || '未填写' }}</span>
         <time :datetime="publishedAt">发布时间：{{ formatDateTime(publishedAt) }}</time>
       </div>
-      <img v-if="publication.cover_url" class="info-detail-cover" :src="publication.cover_url" alt="文章封面" />
       <div v-html="pageHtml" />
       <div v-if="pageCount > 1" class="row" style="margin-top: 16px">
         <el-button :disabled="pageIndex === 0" @click="pageIndex -= 1">上一页</el-button>

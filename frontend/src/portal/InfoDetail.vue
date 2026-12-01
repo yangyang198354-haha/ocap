@@ -19,9 +19,6 @@
           <el-button :disabled="pageIndex >= pageCount - 1" @click="pageIndex += 1">下一页</el-button>
         </nav>
         <InfoDiscussion v-if="loaded && route.params.id" :key="route.params.id" :post-id="route.params.id" />
-        <footer class="info-reading-footer">
-          <router-link to="/info" class="info-reading-back">← 返回列表</router-link>
-        </footer>
       </template>
     </article>
   </div>

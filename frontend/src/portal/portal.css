@@ -115,8 +115,6 @@ html .portal-shell .info-reading-pagination .muted { color: var(--reader-muted);
   text-decoration: underline;
   text-underline-offset: .2em;
 }
-.info-reading-footer { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--reader-line); }
-.info-reading-footer .info-reading-back { margin-bottom: 0; }
 .info-discussion { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--reader-line); font-size: 15px; line-height: 1.7; }
 .info-discussion h2 { margin: 24px 0 16px; color: var(--reader-heading); font-size: 20px; }
 .info-engagement, .info-comment-toolbar, .info-comment-actions, .info-comment-meta, .info-reply-target { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }

@@ -1,23 +1,25 @@
 <template>
-  <div class="page">
-    <PageHead :title="title || '信息公开'" />
-    <div v-if="failed" class="card info-missing">
-      <p>内容不存在或已下线</p>
-      <router-link to="/info" class="link">返回列表</router-link>
-    </div>
-    <template v-else>
-      <div class="info-publication info-detail-meta">
-        <span>作者：{{ publication.author || '未署名' }}</span>
-        <span>发布地点：{{ publication.location || '未填写' }}</span>
-        <time :datetime="publishedAt">发布时间：{{ formatDateTime(publishedAt) }}</time>
+  <div class="page info-detail-page">
+    <article class="info-reading-sheet" aria-labelledby="info-detail-title">
+      <PageHead id="info-detail-title" :title="title || '信息公开'" />
+      <div v-if="failed" class="card info-missing">
+        <p>内容不存在或已下线</p>
+        <router-link to="/info" class="link">返回列表</router-link>
       </div>
-      <div v-html="pageHtml" />
-      <div v-if="pageCount > 1" class="row" style="margin-top: 16px">
-        <el-button :disabled="pageIndex === 0" @click="pageIndex -= 1">上一页</el-button>
-        <span class="muted">{{ pageIndex + 1 }} / {{ pageCount }}</span>
-        <el-button :disabled="pageIndex >= pageCount - 1" @click="pageIndex += 1">下一页</el-button>
-      </div>
-    </template>
+      <template v-else>
+        <div class="info-publication info-detail-meta">
+          <span>作者：{{ publication.author || '未署名' }}</span>
+          <span>发布地点：{{ publication.location || '未填写' }}</span>
+          <time :datetime="publishedAt">发布时间：{{ formatDateTime(publishedAt) }}</time>
+        </div>
+        <div class="info-reading-body" v-html="pageHtml" />
+        <nav v-if="pageCount > 1" class="row info-reading-pagination" aria-label="文章分页">
+          <el-button :disabled="pageIndex === 0" @click="pageIndex -= 1">上一页</el-button>
+          <span class="muted">{{ pageIndex + 1 }} / {{ pageCount }}</span>
+          <el-button :disabled="pageIndex >= pageCount - 1" @click="pageIndex += 1">下一页</el-button>
+        </nav>
+      </template>
+    </article>
   </div>
 </template>
 

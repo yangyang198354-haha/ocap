@@ -257,7 +257,11 @@ const admin = {
     const body = new FormData()
     body.append('file', file)
     if (title) body.append('title', title)
-    return adminHttp.post('/admin/content/media', body)
+    // 外网经反向代理传输文件，使用独立上传时限。
+    return adminHttp.post('/admin/content/media', body, {
+      timeout: 180000,
+      timeoutErrorMessage: '素材上传超时（已等待3分钟），请检查网络后重试'
+    })
   },
   renameMedia: (id, title) => adminHttp.patch(`/admin/content/media/${id}`, { title }),
   deleteMedia: (id) => adminHttp.delete(`/admin/content/media/${id}`),

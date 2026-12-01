@@ -1,0 +1,54 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import NeonLoginArt from '@/brand/art/NeonLoginArt.vue'
+
+let wrapper, media, change, hidden
+beforeEach(() => {
+  vi.useFakeTimers()
+  hidden = false
+  vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+  media = { matches: false, addEventListener: vi.fn((name, listener) => { change = listener }), removeEventListener: vi.fn() }
+  vi.stubGlobal('matchMedia', vi.fn(() => media))
+  document.documentElement.removeAttribute('data-perf')
+})
+afterEach(() => { wrapper?.unmount(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.documentElement.removeAttribute('data-perf') })
+
+it('品牌使用用户图片与字形 alpha 遮罩，可选星云延后加载', async () => {
+  wrapper = mount(NeonLoginArt)
+  expect(wrapper.get('.neon-wordmark').attributes('viewBox')).toBe('1270 470 1220 440')
+  const maskId = wrapper.get('mask').attributes('id')
+  expect(wrapper.get('g').attributes('mask')).toBe(`url(#${maskId})`)
+  expect(wrapper.get('.brand-mark').attributes('src')).toContain('maple.png')
+  expect(wrapper.find('.neon-nebula').exists()).toBe(false)
+  await vi.advanceTimersByTimeAsync(1600)
+  expect(wrapper.find('.neon-nebula').exists()).toBe(true)
+})
+
+it.each(['reduced', 'low'])('尊重 %s 模式，不请求额外光雾', async mode => {
+  if (mode === 'reduced') media.matches = true
+  else document.documentElement.dataset.perf = 'low'
+  wrapper = mount(NeonLoginArt)
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(wrapper.attributes('data-motion')).toBe('off')
+  expect(wrapper.find('.neon-nebula').exists()).toBe(false)
+})
+
+it('切出页面取消延后加载并暂停动效，恢复后可加载，卸载清理监听和计时器', async () => {
+  wrapper = mount(NeonLoginArt)
+  hidden = true
+  document.dispatchEvent(new Event('visibilitychange'))
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(wrapper.attributes('data-motion')).toBe('off')
+  expect(wrapper.find('.neon-nebula').exists()).toBe(false)
+  hidden = false
+  document.dispatchEvent(new Event('visibilitychange'))
+  await vi.advanceTimersByTimeAsync(1600)
+  expect(wrapper.attributes('data-motion')).toBe('on')
+  expect(wrapper.find('.neon-nebula').exists()).toBe(true)
+  media.matches = true; change()
+  await wrapper.vm.$nextTick()
+  expect(wrapper.attributes('data-motion')).toBe('off')
+  wrapper.unmount(); wrapper = null
+  expect(media.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function))
+  expect(vi.getTimerCount()).toBe(0)
+})

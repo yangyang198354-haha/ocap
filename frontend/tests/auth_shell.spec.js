@@ -89,7 +89,7 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
     expect(artClass).toBeTruthy()
     const htmls = ['neon', 'bento', 'terminal'].map((k) => seen[k].html)
     expect(new Set(htmls).size).toBe(3)
-    expect([...seen.neon][0]).toBe('neon-art')
+    expect([...seen.neon]).toEqual(['neon-wordmark', 'neon-art']) // 登录页使用分层字标，注册页保留原配图。
     expect([...seen.terminal][0]).toBe('terminal-art')
   })
 
@@ -172,7 +172,8 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
       expect(shell.findAll('img.brand-mark'), key).toHaveLength(1)
       const brandArea = key === 'neon' ? '.auth-art' : '.auth-panel'
       expect(shell.find(`${brandArea} img.brand-mark`).exists(), key).toBe(true)
-      expect(shell.find(`${brandArea} .brand-at`).text(), key).toBe('@')
+      if (key === 'neon') expect(shell.find(`${brandArea} .neon-wordmark image`).exists()).toBe(true)
+      else expect(shell.find(`${brandArea} .brand-at`).text(), key).toBe('@')
       expect(m.wrapper.find('.auth-panel h1').text(), key).toBe('赛博@红枫岭')
       m.wrapper.unmount()
     }

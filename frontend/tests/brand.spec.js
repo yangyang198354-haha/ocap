@@ -36,7 +36,7 @@ describe('REQ-NFUNC-041：9 处用户可见产品名位置残留旧名为 0', ()
   it('TC-UNIT-843 / AC-223-02：逐处核对 9 处——Web 登录页、注册页、网页标题、用户端品牌位、管理端品牌位、管理端登录页（经 AuthShell 取 BRAND_NAME）、小程序登录页、小程序首页标题、小程序全局标题', () => {
     const sites = {
       '登录页/注册页/管理端登录页（AuthShell h1）': () => /<h1[^>]*><BrandWordmark\s*\/><\/h1>/.test(read('frontend/src/brand/AuthShell.vue')),
-      '登录页使用 AuthShell': () => read('frontend/src/portal/Login.vue').includes('<AuthShell surface="portal">'),
+      '登录页使用 AuthShell': () => /<AuthShell\b[^>]*surface="portal"[^>]*>/.test(read('frontend/src/portal/Login.vue')),
       '注册页使用 AuthShell': () => read('frontend/src/portal/Register.vue').includes('<AuthShell surface="portal" subtitle="手机号注册">'),
       '管理端登录页使用 AuthShell': () => read('frontend/src/admin/AdminLogin.vue').includes('<AuthShell surface="admin" subtitle="管理后台登录">'),
       '网页标题': () => read('frontend/index.html').includes('<title>赛博@红枫岭</title>'),

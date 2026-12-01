@@ -1,10 +1,12 @@
 <template>
-  <AuthShell surface="portal">
+  <AuthShell surface="portal" neon-artwork>
     <div class="card auth-form-card">
       <el-tabs v-model="tab">
         <el-tab-pane label="验证码" name="code">
           <form v-if="tab === 'code'" id="portal-sms-login" method="post" @submit.prevent="loginCode">
+            <label class="neon-login-field-label" for="portal-sms-phone">手机号</label>
             <el-input id="portal-sms-phone" v-model="form.phone" name="phone" type="tel" autocomplete="tel" placeholder="手机号" aria-label="手机号" maxlength="11" />
+            <label class="neon-login-field-label" for="portal-sms-code">验证码</label>
             <div class="row" style="margin-top: 10px">
               <el-input id="portal-sms-code" v-model="form.code" name="sms_code" inputmode="numeric" autocomplete="one-time-code" placeholder="验证码" aria-label="短信验证码" maxlength="6" style="flex: 1" />
               <el-button :disabled="counting > 0" @click="sendCode">{{ counting ? `${counting}s` : '获取验证码' }}</el-button>
@@ -15,7 +17,9 @@
         </el-tab-pane>
         <el-tab-pane label="密码" name="password">
           <form v-if="tab === 'password'" id="portal-password-login" method="post" @submit.prevent="loginPassword">
+            <label class="neon-login-field-label" for="portal-login-identifier">账号或手机号</label>
             <el-input id="portal-login-identifier" v-model="form.identifier" name="identifier" autocomplete="username" placeholder="账号或手机号" aria-label="账号或手机号" />
+            <label class="neon-login-field-label" for="portal-login-password">密码</label>
             <el-input id="portal-login-password" v-model="form.password" name="password" type="password" autocomplete="current-password" placeholder="密码" aria-label="密码" style="margin-top: 10px" show-password />
             <el-checkbox v-model="form.remember" style="margin-top: 10px">记住我（15 天）</el-checkbox>
             <el-button type="primary" native-type="submit" style="width: 100%; margin-top: 12px" :loading="loading">登录</el-button>
@@ -23,7 +27,9 @@
         </el-tab-pane>
         <el-tab-pane label="邮箱" name="email">
           <form v-if="tab === 'email'" id="portal-email-login" method="post" @submit.prevent="loginEmail">
+            <label class="neon-login-field-label" for="portal-login-email">邮箱</label>
             <el-input id="portal-login-email" v-model="form.email" name="email" inputmode="email" autocomplete="email" placeholder="邮箱" aria-label="邮箱" />
+            <label class="neon-login-field-label" for="portal-email-code">验证码</label>
             <div class="row" style="margin-top: 10px">
               <el-input id="portal-email-code" v-model="form.emailCode" name="email_code" inputmode="numeric" autocomplete="one-time-code" placeholder="验证码" aria-label="邮箱验证码" maxlength="6" style="flex: 1" />
               <el-button :disabled="counting > 0" @click="sendEmailCode">{{ counting ? `${counting}s` : '获取验证码' }}</el-button>

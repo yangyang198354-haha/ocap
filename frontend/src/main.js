@@ -13,6 +13,7 @@ import './brand/brand.css'
 import './brand/auth-layout.css'
 import './brand/auth-motion.css'
 import './shared/buttons.css'
+import './brand/neon-login.css'
 import './portal/portal.css'
 import { detectLowEnd } from './theme/apply'
 

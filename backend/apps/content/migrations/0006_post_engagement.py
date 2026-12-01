@@ -57,5 +57,5 @@ class Migration(migrations.Migration):
             ],
             options={"constraints": [models.UniqueConstraint(fields=("comment", "user"), name="uniq_content_comment_like")]},
         ),
-        migrations.RunPython(ensure_comment_unicode, migrations.RunPython.noop),
+        migrations.RunPython(ensure_comment_unicode, migrations.RunPython.noop, atomic=False),
     ]

@@ -11,6 +11,7 @@ class ContentPost(models.Model):
     doc = models.JSONField(default=dict, blank=True)
     style_key = models.CharField(max_length=64, default="builtin:classic")
     revision = models.JSONField(null=True, blank=True)
+    publication = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=10, choices=STATUSES, default="DRAFT")
     published_at = models.DateTimeField(null=True, blank=True)
     text_confirmed_hash = models.CharField(max_length=64, blank=True, default="")

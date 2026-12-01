@@ -1,0 +1,48 @@
+/* 用户端的字号与布局在所有主题之后统一；大屏保留密度，手机保证可读性。 */
+html .portal-shell {
+  --text-body: clamp(14px, calc(13px + .12vw), 17px);
+  --text-page-title: clamp(22px, calc(20px + .25vw), 28px);
+  --leading-page-title: 1.4;
+  --text-card-title: clamp(17px, calc(16px + .1vw), 20px);
+  --leading-card-title: 1.45;
+  --text-meta: clamp(12px, calc(11px + .1vw), 14px);
+  --text-nav-primary: clamp(15px, calc(14px + .08vw), 17px);
+  --text-nav-secondary: clamp(13px, calc(12px + .08vw), 15px);
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+html .portal-shell .portal-main { font-size: var(--text-body); line-height: 1.6; }
+html .portal-shell .portal-side-brand { padding-inline: 12px; gap: 10px; min-height: 76px; }
+html .portal-shell .portal-side-brand .side-brand-name { font-size: clamp(19px, 10.5cqi, 28px); line-height: 1.25; white-space: normal; }
+html .portal-shell .home-greeting { font-size: clamp(24px, calc(22px + .25vw), 32px); line-height: 1.35; }
+html .portal-shell .home-hero :is(.home-meta, .label) { font-size: var(--text-body); line-height: 1.6; }
+html .portal-shell .home-accounts-total { font-size: clamp(26px, calc(24px + .3vw), 36px); line-height: 1.3; }
+html .portal-shell .home-account-name { font-size: clamp(15px, calc(14px + .12vw), 19px); }
+html .portal-shell .home-account-number { font-size: var(--text-body); }
+html .portal-shell .home-account-balance { font-size: clamp(17px, calc(16px + .15vw), 22px); }
+html .portal-shell :is(.muted, .page-desc, .home-summary-row .muted) { font-size: var(--text-meta); }
+html .portal-shell .info-record { display: flex; align-items: flex-start; gap: 20px; padding: 22px 4px; }
+.info-record + .info-record { border-top: 1px solid var(--line); }
+.info-record-body { flex: 1; min-width: 0; }
+.info-record-title { margin: 0 0 10px; font-size: var(--text-card-title); line-height: 1.5; overflow-wrap: anywhere; }
+.info-publication { display: flex; flex-wrap: wrap; gap: 6px 20px; color: var(--muted); font-size: var(--text-meta); line-height: 1.7; overflow-wrap: anywhere; }
+.info-summary { margin: 12px 0 0; color: var(--muted); line-height: 1.8; overflow-wrap: anywhere; }
+.info-cover-link { flex: 0 0 clamp(140px, 15vw, 240px); }
+.info-cover { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius-md); }
+.info-detail-meta { margin-bottom: 20px; }
+.info-detail-cover { display: block; width: min(100%, 960px); max-height: 480px; object-fit: contain; margin: 0 auto 24px; border-radius: var(--radius-md); }
+.post-cover-preview { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); }
+@media (max-width: 880px) {
+  html .portal-shell { display: block; }
+  html .portal-shell .topbar-inner { justify-content: flex-start; gap: 8px; }
+  html .portal-shell .portal-menu-btn { display: inline-grid; }
+  html .portal-shell .topbar .brand { display: inline-flex; flex: 1; min-width: 0; font-size: clamp(18px, 3vw, 24px); }
+  html .portal-shell .topbar .brand .brand-mark { width: 36px; height: 36px; }
+  html .portal-shell .sub-nav-bar { display: flex; }
+}
+@media (max-width: 540px) {
+  html .portal-shell .info-record { flex-direction: column; gap: 14px; padding-block: 18px; }
+  .info-cover-link { flex: none; width: 100%; }
+  .info-cover { aspect-ratio: 16 / 9; }
+  .info-publication { gap: 4px 14px; }
+}

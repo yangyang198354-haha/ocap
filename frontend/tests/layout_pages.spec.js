@@ -86,6 +86,32 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     return { wrapper, router, pinia }
   }
 
+  it('用户端导航可拖拽、完全收起，重载后恢复宽度和收起状态', async () => {
+    window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    localStorage.setItem('ocap_portal_sidebar', JSON.stringify({ width: 248, collapsed: false }))
+    const { wrapper } = await mountLayout('/')
+    const handle = wrapper.get('.sidebar-resizer')
+    const pointer = (type, x) => new MouseEvent(type, { clientX: x, button: 0, bubbles: true })
+    handle.element.dispatchEvent(pointer('pointerdown', 248))
+    window.dispatchEvent(pointer('pointermove', 300))
+    window.dispatchEvent(pointer('pointerup', 300))
+    await flush()
+    expect(handle.attributes('aria-valuenow')).toBe('300')
+    await handle.trigger('keydown', { key: 'Home' })
+    expect(handle.attributes('aria-valuenow')).toBe('180')
+    await handle.trigger('keydown', { key: 'ArrowRight' })
+    await wrapper.get('.portal-nav-toggle').trigger('click')
+    expect(wrapper.attributes('style')).toContain('--side-w: 0px')
+    expect(wrapper.get('.portal-sidebar-frame').attributes('style')).toContain('display: none')
+    expect(JSON.parse(localStorage.getItem('ocap_portal_sidebar'))).toEqual({ width: 196, collapsed: true })
+    wrapper.unmount()
+    const { wrapper: restored } = await mountLayout('/')
+    expect(restored.get('.portal-nav-toggle').attributes('aria-expanded')).toBe('false')
+    await restored.get('.portal-nav-toggle').trigger('click')
+    expect(restored.attributes('style')).toContain('--side-w: 196px')
+    restored.unmount()
+  })
+
   it('TC-INT-881 / AC-210-01、AC-212-01：业委会成员——左侧品牌位"赛博@红枫岭"链到 /，9 个一级项；顶栏没有横排导航与"退出"按钮，只有右上角用户菜单', async () => {
     const { wrapper } = await mountLayout('/')
     await flush()

@@ -292,6 +292,7 @@ const admin = {
 }
 
 export const infoApi = {
+  // 列表与详情包含 publication: { author, location, cover_media_id, cover_url }。
   list: (params) => http.get('/info/posts', { params }),
   detail: (id, fmt = 'html') => http.get(`/info/posts/${id}`, { params: { fmt } })
 }

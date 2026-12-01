@@ -215,12 +215,12 @@ function setLineHeight(value) {
 .toolbar-label { color: var(--muted); font-size: 12px; margin-inline-end: 8px; }
 .toolbar-format { background: var(--surface); gap: 8px; }
 .toolbar-group { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding-inline-end: 8px; border-inline-end: 1px solid var(--line); }
-.toolbar-group-last { border: 0; padding: 0; }
-.toolbar-row :deep(.el-button) { min-height: 32px; margin: 0; border-radius: 4px; padding: 0 7px; color: var(--text-secondary, #50505a); gap: 6px; }
-.toolbar-row :deep(.el-button.is-disabled) { color: var(--muted); opacity: .4; }
-.toolbar-row :deep(.el-button:not(.is-disabled):hover), .toolbar-row :deep(.el-button[aria-pressed="true"]) { background: var(--surface-tint); color: var(--accent-text); }
-.toolbar-row :deep(.el-select__wrapper) { min-height: 30px; padding-inline: 6px; border-radius: 4px; box-shadow: none; background: transparent; }
-.toolbar-row :deep(.el-select__placeholder) { color: var(--text-secondary, #50505a); }
+.toolbar-group-last { border: var(--border-none); padding: 0; }
+.toolbar-row :deep(.el-button) { min-height: 32px; margin: 0; border-radius: 4px; padding: 0 7px; color: var(--muted); gap: 6px; }
+.toolbar-row :deep(.el-button.is-disabled) { color: var(--muted); opacity: var(--opacity-disabled); }
+.toolbar-row :deep(.el-button:not(.is-disabled):hover), .toolbar-row :deep(.el-button[aria-pressed="true"]) { background: var(--glass); color: var(--accent-text); }
+.toolbar-row :deep(.el-select__wrapper) { min-height: 30px; padding-inline: 6px; border-radius: 4px; box-shadow: var(--shadow-none); background: transparent; }
+.toolbar-row :deep(.el-select__placeholder) { color: var(--muted); }
 .icon-button { width: 32px; }
 .icon-button:has(.dropdown-arrow) { width: 44px; }
 .dropdown-arrow { font-size: 10px; }
@@ -230,7 +230,7 @@ function setLineHeight(value) {
 .color-field { display: flex; align-items: center; gap: 12px; font-size: 13px; }
 .emoji-heading { margin-bottom: 10px; font-size: 13px; color: var(--muted); }
 .emoji-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
-.emoji-grid button { background: transparent; border: 0; border-radius: 4px; min-height: 38px; font-size: 24px; cursor: pointer; }
-.emoji-grid button:hover, .emoji-grid button:focus-visible { background: var(--surface-tint); outline: 2px solid var(--accent-text); }
+.emoji-grid button { background: transparent; border: var(--border-none); border-radius: 4px; min-height: 38px; font-size: 24px; cursor: pointer; }
+.emoji-grid button:hover, .emoji-grid button:focus-visible { background: var(--glass); outline: 2px solid var(--accent-text); }
 @media (pointer: coarse) { .toolbar-row :deep(.el-button), .toolbar-row :deep(.el-select__wrapper), .emoji-grid button { min-height: var(--hit-min); } }
 </style>

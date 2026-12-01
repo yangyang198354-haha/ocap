@@ -58,6 +58,49 @@ class ContentTestBase(ApiTestBase):
 
 
 class PostApiTests(ContentTestBase):
+    def test_publication_cover_revision_and_member_contract(self):
+        from apps.content.models import ContentPostMedia
+
+        cover = self.upload_media(PNG).data["id"]
+        post_id = self.create_post().data["id"]
+        publication = {"author": "业委会", "location": "成都 · 红枫岭", "cover_media_id": cover}
+        saved = self.api("patch", f"/admin/content/posts/{post_id}",
+                         {"publication": publication}, token=self.admin_token)
+        self.assert_ok(saved)
+        self.assertEqual(saved.data["publication"], publication)
+        self.assertIn(cover, saved.data["media_urls"])
+        self.assertTrue(ContentPostMedia.objects.filter(post_id=post_id, media_id=cover).exists())
+        self.assert_ok(self.publish(post_id))
+        revision = {**publication, "author": "新作者", "cover_media_id": ""}
+        self.assert_ok(self.api("patch", f"/admin/content/posts/{post_id}",
+                                {"publication": revision}, token=self.admin_token))
+        for fmt in ("html", "blocks"):
+            live = self.api("get", f"/info/posts/{post_id}?fmt={fmt}", token=self.member_token)
+            self.assertEqual(live.data["publication"]["author"], "业委会")
+            self.assertTrue(live.data["publication"]["cover_url"])
+        listing = self.api("get", "/info/posts", token=self.member_token)
+        self.assertEqual(listing.data["results"][0]["publication"]["location"], "成都 · 红枫岭")
+        self.assertTrue(ContentPostMedia.objects.filter(post_id=post_id, media_id=cover).exists())
+        self.assert_ok(self.publish(post_id))
+        live = self.api("get", f"/info/posts/{post_id}", token=self.member_token)
+        self.assertEqual(live.data["publication"]["author"], "新作者")
+        self.assertEqual(live.data["publication"]["cover_url"], "")
+        self.assertFalse(ContentPostMedia.objects.filter(post_id=post_id, media_id=cover).exists())
+
+    def test_publication_rejects_missing_video_and_invalid_cover(self):
+        import uuid
+
+        video = self.upload_media(MP4, "video.mp4").data["id"]
+        post_id = self.create_post().data["id"]
+        for value in ("bad-id", str(uuid.uuid4()), video):
+            response = self.api("patch", f"/admin/content/posts/{post_id}",
+                                {"publication": {"cover_media_id": value}}, token=self.admin_token)
+            self.assert_error(response, 400, "INVALID_VALUE")
+        for value in ([], {"author": "a" * 65}, {"location": {"invalid": True}}):
+            response = self.api("patch", f"/admin/content/posts/{post_id}",
+                                {"publication": value}, token=self.admin_token)
+            self.assert_error(response, 400, "INVALID_VALUE")
+
     def test_tc_int_301_create_and_list_excludes_doc(self):
         created = self.create_post()
         self.assert_ok(created, 201)

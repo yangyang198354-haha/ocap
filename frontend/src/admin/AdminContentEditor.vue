@@ -46,6 +46,18 @@
         <details class="side-panel" open>
           <summary>文章设置</summary>
           <div class="side-content">
+            <label class="control-label" for="post-author">作者</label>
+            <el-input id="post-author" v-model="publication.author" maxlength="64" placeholder="留空使用创建者姓名"
+                      :disabled="!ready || saving || publishing" />
+            <label class="control-label" for="post-location">发布地点</label>
+            <el-input id="post-location" v-model="publication.location" maxlength="128" placeholder="例如：成都 · 红枫岭"
+                      :disabled="!ready || saving || publishing" />
+            <label class="control-label">封面图片</label>
+            <img v-if="coverUrl" class="post-cover-preview" :src="coverUrl" alt="文章封面预览" />
+            <div class="row">
+              <el-button :disabled="!ready || saving || publishing" @click="openPicker('cover')">选择 / 上传封面</el-button>
+              <el-button v-if="publication.cover_media_id" :disabled="!ready || saving || publishing" @click="publication.cover_media_id = ''">移除封面</el-button>
+            </div>
             <label class="control-label">文章版式</label>
             <el-select v-model="styleKey" placeholder="版式样式" aria-label="文章版式" :disabled="!ready || saving || publishing">
               <el-option v-for="item in styles" :key="item.key" :label="item.name" :value="item.key" />
@@ -250,7 +262,10 @@ const syncJob = ref(false)
 const syncVersion = ref('')
 const saveFailed = ref(false)
 const savedSignature = ref('')
-const signature = computed(() => JSON.stringify([title.value, doc.value, styleKey.value]))
+const publication = ref({ author: '', location: '', cover_media_id: '' })
+const coverUrl = computed(() => mediaUrls.value[publication.value.cover_media_id] || '')
+let pickerTarget = 'body'
+const signature = computed(() => JSON.stringify([title.value, doc.value, styleKey.value, publication.value]))
 function countText(node) {
   if (node.type === 'text') return Array.from(node.text.replace(/\s/gu, '')).length
   return (node.content || []).reduce((count, child) => count + countText(child), 0)
@@ -290,6 +305,7 @@ async function load() {
     title.value = post.title === '未命名内容' ? '' : post.title
     doc.value = post.doc || { type: 'doc', content: [] }
     styleKey.value = post.style_key
+    publication.value = { author: '', location: '', cover_media_id: '', ...post.publication }
     mediaUrls.value = post.media_urls || {}
     applyPost(post)
     savedSignature.value = signature.value
@@ -319,7 +335,7 @@ async function saveDraft({ silent = false } = {}) {
   saveFailed.value = false
   try {
     const data = await admin.updateContentPost(postId, {
-      title: title.value, doc: doc.value, style_key: styleKey.value, updated_at: updatedAt.value || undefined
+      title: title.value, doc: doc.value, style_key: styleKey.value, publication: publication.value, updated_at: updatedAt.value || undefined
     })
     const note = warningsMessage(data?.warnings, data?.warning_total, doc.value)
     if (note) {
@@ -404,10 +420,17 @@ function onPasteDropped({ images }) {
   ElMessage.warning(`已忽略 ${images} 张外链图片，请通过素材库或上传插入图片`)
 }
 function openPicker(kind) {
+  pickerTarget = kind === 'cover' ? 'cover' : 'body'
   if (compact.value) sidebar.value?.close()
   picker.value?.open(kind === 'video' ? 'VIDEO' : 'IMAGE')
 }
 function onMedia(item) {
+  if (pickerTarget === 'cover') {
+    if (item.kind !== 'image') { ElMessage.warning('封面请选择图片'); return }
+    publication.value.cover_media_id = item.mediaId
+    mediaUrls.value[item.mediaId] = item.url
+    return
+  }
   rich.value?.insertMedia(item.kind, item.mediaId, item.url)
 }
 function insertMedia(kind, id, url) {

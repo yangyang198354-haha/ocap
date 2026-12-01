@@ -327,6 +327,27 @@ async function mountPage() {
 }
 const postCalls = (suffix) => adminHttp.post.mock.calls.filter(([url]) => url.endsWith(suffix))
 
+it('文章设置保存作者、发布地点和独立封面，不把封面插入正文', async () => {
+  wireHttp()
+  const get = adminHttp.get.getMockImplementation()
+  adminHttp.get.mockImplementation((url, ...args) => url === '/admin/content/media' ? Promise.resolve({ results: [] }) : get(url, ...args))
+  const wrapper = await mountPage()
+  await wrapper.get('#post-author').setValue('业委会')
+  await wrapper.get('#post-location').setValue('成都 · 红枫岭')
+  await buttonByText(wrapper, '选择/上传封面').trigger('click')
+  wrapper.findComponent(MediaPicker).vm.$emit('selected', { kind: 'image', mediaId: 'cover-id', url: '/cover.png' })
+  await flushPromises()
+  expect(wrapper.get('.post-cover-preview').attributes('src')).toBe('/cover.png')
+  await buttonByText(wrapper, '保存草稿').trigger('click')
+  await flushPromises()
+  const payload = adminHttp.patch.mock.calls.at(-1)[1]
+  expect(payload.publication).toEqual({ author: '业委会', location: '成都 · 红枫岭', cover_media_id: 'cover-id' })
+  expect(JSON.stringify(payload.doc)).not.toContain('cover-id')
+  await buttonByText(wrapper, '移除封面').trigger('click')
+  expect(wrapper.find('.post-cover-preview').exists()).toBe(false)
+  wrapper.unmount()
+})
+
 describe('保存失败时中止发布 / 确认（GR-C-002-F02）', () => {
   it('TC-UNIT-394：保存失败（400 CONTENT_INVALID_DOC）→ 不发布、不确认文案，并给出带位置的提示', async () => {
     const error = vi.spyOn(ElMessage, 'error').mockImplementation(() => {})

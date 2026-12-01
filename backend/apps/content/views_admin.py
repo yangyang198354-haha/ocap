@@ -60,7 +60,8 @@ class PostListView(AdminOnly):
         data = request.data or {}
         post, warnings, warning_total = PostService.create(
             title=data.get("title", ""), doc=data.get("doc", {}),
-            style_key=data.get("style_key", "builtin:classic"), admin=request.user)
+            style_key=data.get("style_key", "builtin:classic"), admin=request.user,
+            publication=data.get("publication"))
         body = post_out(post, include_doc=True)
         body.update({"warnings": warnings, "warning_total": warning_total})
         return Response(body, status=201)
@@ -72,11 +73,12 @@ class PostDetailView(AdminOnly):
 
     def patch(self, request, post_id):
         data = request.data or {}
-        if not any(key in data for key in ("title", "doc", "style_key")):
+        if not any(key in data for key in ("title", "doc", "style_key", "publication")):
             raise ApiError("INVALID_VALUE", "至少需要修改一项", 400)
         post, warnings, warning_total = PostService.update(
             post_id, title=data.get("title"), doc=data.get("doc"),
-            style_key=data.get("style_key"), admin=request.user, expected_updated_at=data.get("updated_at"))
+            style_key=data.get("style_key"), publication=data.get("publication"),
+            admin=request.user, expected_updated_at=data.get("updated_at"))
         body = post_out(post, include_doc=True)
         body.update({"warnings": warnings, "warning_total": warning_total})
         return Response(body)

@@ -26,6 +26,7 @@ class InfoListView(APIView):
             "count": qs.count(), "page": page, "page_size": page_size,
             "results": [{"id": row.id, "title": row.title,
                          "published_at": row.published_at,
+                         "publication": PostService.publication_out(row),
                          "summary": PostService.summary(row)} for row in rows],
         })
 

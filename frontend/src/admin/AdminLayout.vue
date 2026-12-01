@@ -130,7 +130,7 @@ watch(isWide, (wide) => { stopResize(); if (wide) drawerOpen.value = false })
 .admin-side { width: 100%; }
 .sidebar-resizer { position: absolute; inset: 0 -4px 0 auto; width: 8px; z-index: 20; cursor: col-resize; touch-action: none; }
 .sidebar-resizer:hover, .sidebar-resizer:focus-visible, .is-resizing .sidebar-resizer { background: color-mix(in srgb, var(--accent) 40%, transparent); }
-.desktop-nav-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: var(--hit-min); min-height: var(--hit-min); margin-right: auto; cursor: pointer; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-btn); }
+.desktop-nav-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: var(--hit-min); min-height: var(--hit-min); margin-right: auto; cursor: pointer; color: var(--text); background: var(--surface); border: var(--border-control); border-radius: var(--radius-btn); }
 .admin-shell.is-resizing { cursor: col-resize; user-select: none; }
 @media (max-width: 767.98px) { .admin-sidebar-frame, .desktop-nav-toggle { display: none; } }
 

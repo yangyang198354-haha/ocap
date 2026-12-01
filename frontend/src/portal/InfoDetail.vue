@@ -6,7 +6,12 @@
       <router-link to="/info" class="link">返回列表</router-link>
     </div>
     <template v-else>
-      <div class="muted" style="margin-bottom: 12px">{{ formatDateTime(publishedAt) }}</div>
+      <div class="info-publication info-detail-meta">
+        <span>作者：{{ publication.author || '未署名' }}</span>
+        <span>发布地点：{{ publication.location || '未填写' }}</span>
+        <time :datetime="publishedAt">发布时间：{{ formatDateTime(publishedAt) }}</time>
+      </div>
+      <img v-if="publication.cover_url" class="info-detail-cover" :src="publication.cover_url" alt="文章封面" />
       <div v-html="pageHtml" />
       <div v-if="pageCount > 1" class="row" style="margin-top: 16px">
         <el-button :disabled="pageIndex === 0" @click="pageIndex -= 1">上一页</el-button>
@@ -27,6 +32,7 @@ import { formatDateTime } from '@/shared/format'
 const route = useRoute()
 const title = ref('')
 const publishedAt = ref('')
+const publication = ref({})
 const pages = ref([])
 const pageIndex = ref(0)
 const failed = ref(false)
@@ -38,6 +44,7 @@ onMounted(async () => {
     const data = await infoApi.detail(route.params.id, 'html')
     title.value = data.title
     publishedAt.value = data.published_at
+    publication.value = data.publication || {}
     pages.value = data.pages || []
   } catch (e) {
     failed.value = true // 404 或任意错误：显示"内容不存在或已下线"，不留空白（REQ-FUNC-160）

@@ -1,5 +1,6 @@
 """MOD-045：信息公开内容服务（IFC-175）。"""
 import hashlib
+import uuid
 from typing import Mapping
 
 from django.db import transaction
@@ -75,7 +76,36 @@ def _validate_publishable(title, doc):
 
 class PostService:
     @staticmethod
-    def create(*, title: str, doc: Mapping, style_key: str, admin):
+    def validate_publication(value):
+        if not isinstance(value, dict):
+            raise ApiError("INVALID_VALUE", "发布信息格式不合法", 400)
+        result = {}
+        for key, limit in (("author", 64), ("location", 128)):
+            text = value.get(key, "")
+            if not isinstance(text, str) or len(text.strip()) > limit:
+                raise ApiError("INVALID_VALUE", "作者或发布地点过长或格式不合法", 400)
+            result[key] = text.strip()
+        cover = value.get("cover_media_id") or ""
+        if cover:
+            try:
+                cover = str(uuid.UUID(str(cover)))
+            except (ValueError, TypeError, AttributeError):
+                raise ApiError("INVALID_VALUE", "封面素材不合法", 400)
+            if not MediaItem.objects.filter(id=cover, media_type="IMAGE").exists():
+                raise ApiError("INVALID_VALUE", "请选择存在的图片作为封面", 400)
+        result["cover_media_id"] = cover
+        return result
+
+    @staticmethod
+    def publication_out(post):
+        data = dict(post.publication)
+        data["author"] = data.get("author") or post.created_by_label
+        cover = data.get("cover_media_id")
+        data["cover_url"] = sign_media_url(cover) if cover else ""
+        return data
+
+    @staticmethod
+    def create(*, title: str, doc: Mapping, style_key: str, admin, publication=None):
         """返回 (post, warnings, warning_total)（IFC-175 1.1.0）。"""
         result = _validate_doc(doc)
         clean_doc = result.doc
@@ -84,6 +114,7 @@ class PostService:
         if len(clean_title) > 200:
             raise ApiError("INVALID_VALUE", "标题过长", 400)
         post = ContentPost.objects.create(
+            publication=PostService.validate_publication(publication if publication is not None else {}),
             title=clean_title, doc=clean_doc, style_key=key, status="DRAFT",
             created_by_admin_id=getattr(admin, "id", 0),
             created_by_label=getattr(admin, "username", "")[:64],
@@ -94,11 +125,12 @@ class PostService:
 
     @staticmethod
     def editable(post: ContentPost) -> dict:
-        return post.revision or {"title": post.title, "doc": post.doc, "style_key": post.style_key}
+        return {"publication": post.publication, **(post.revision or {
+            "title": post.title, "doc": post.doc, "style_key": post.style_key})}
 
     @staticmethod
     @transaction.atomic
-    def update(post_id: int, *, title=None, doc=None, style_key=None, admin, expected_updated_at=None):
+    def update(post_id: int, *, title=None, doc=None, style_key=None, publication=None, admin, expected_updated_at=None):
         """返回 (post, warnings, warning_total)（IFC-175 1.1.0）。"""
         post = PostService.get(post_id, lock=True)
         PostService.check_version(post.updated_at, expected_updated_at)
@@ -117,15 +149,18 @@ class PostService:
             warnings, warning_total = list(result.warnings), result.warning_total
         if style_key is not None:
             editable["style_key"] = _validate_style_key(style_key)
-        if title is None and doc is None and style_key is None:
+        if publication is not None:
+            editable["publication"] = PostService.validate_publication(publication)
+        if title is None and doc is None and style_key is None and publication is None:
             raise ApiError("INVALID_VALUE", "至少需要修改一项", 400)
         if editable == previous:
             return post, warnings, warning_total
         if post.status == "PUBLISHED" or post.revision:
-            live = {"title": post.title, "doc": post.doc, "style_key": post.style_key}
+            live = {"title": post.title, "doc": post.doc, "style_key": post.style_key, "publication": post.publication}
             post.revision = editable if editable != live else None
         else:
             post.title, post.doc, post.style_key = editable["title"], editable["doc"], editable["style_key"]
+            post.publication = editable["publication"]
         post.updated_by_admin_id = getattr(admin, "id", 0)
         post.save()
         PostService._sync_media(post)
@@ -136,6 +171,10 @@ class PostService:
         ids = extract_media_ids(post.doc)
         if post.revision:
             ids = set(ids) | set(extract_media_ids(post.revision["doc"]))
+        ids = set(ids)
+        for publication in (post.publication, (post.revision or {}).get("publication", {})):
+            if publication.get("cover_media_id"):
+                ids.add(uuid.UUID(publication["cover_media_id"]))
         existing = set(MediaItem.objects.filter(id__in=ids).values_list("id", flat=True)) if ids else set()
         ContentPostMedia.objects.filter(post=post).exclude(media_id__in=existing).delete()
         for media_id in existing:
@@ -150,6 +189,7 @@ class PostService:
         editable = PostService.editable(post)
         is_update = post.status == "PUBLISHED"
         post.title, post.doc, post.style_key = editable["title"], editable["doc"], editable["style_key"]
+        post.publication = PostService.validate_publication(editable["publication"])
         _validate_publishable(post.title, post.doc)
         if is_update and not post.revision:
             return post
@@ -268,6 +308,7 @@ class PostService:
             for page in pages:
                 _strip(page.get("blocks", []))
         result = {"id": post.id, "title": post.title,
+                  "publication": PostService.publication_out(post),
                   "published_at": post.published_at, "page_count": len(pages), "pages": pages}
         if fmt == "blocks":
             result["theme"] = tokens

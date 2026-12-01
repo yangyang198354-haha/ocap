@@ -62,6 +62,20 @@ describe('内容中心管理端调用', () => {
 })
 
 describe('内容中心用户端调用', () => {
+  it('文章阅读、点赞、留言和回复的请求契约', async () => {
+    await infoApi.engagement(5)
+    expect(http.get).toHaveBeenLastCalledWith('/info/posts/5/engagement')
+    await infoApi.read(5)
+    expect(http.post).toHaveBeenLastCalledWith('/info/posts/5/read')
+    await infoApi.like(5, true)
+    expect(http.put).toHaveBeenLastCalledWith('/info/posts/5/like', { liked: true })
+    await infoApi.comments(5, { thread_id: 8, page: 2 })
+    expect(http.get).toHaveBeenLastCalledWith('/info/posts/5/comments', { params: { thread_id: 8, page: 2 } })
+    await infoApi.comment(5, '支持😊', 8)
+    expect(http.post).toHaveBeenLastCalledWith('/info/posts/5/comments', { body: '支持😊', parent_id: 8 })
+    await infoApi.likeComment(5, 9, false)
+    expect(http.put).toHaveBeenLastCalledWith('/info/posts/5/comments/9/like', { liked: false })
+  })
   it('TC-UNIT-343 列表与详情使用用户端 http 且 fmt 参数正确', async () => {
     http.get.mockResolvedValueOnce({ results: [] })
     await infoApi.list({ page: 1 })

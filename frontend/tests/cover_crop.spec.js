@@ -9,7 +9,11 @@ import CoverCropper from '@/admin/editor/CoverCropper.vue'
 import CoverImage from '@/shared/CoverImage.vue'
 import { COVER_ASPECT, fitCrop, isValidCrop, moveCrop, resizeCrop, scaleCrop } from '@/shared/coverCrop'
 
-vi.mock('@/shared/api', () => ({ infoApi: { detail: vi.fn(), list: vi.fn() } }))
+vi.mock('@/shared/api', () => ({ infoApi: {
+  detail: vi.fn(), list: vi.fn(),
+  read: vi.fn().mockResolvedValue({ read_count: 1, like_count: 0, comment_count: 0, liked: false }),
+  comments: vi.fn().mockResolvedValue({ count: 0, results: [] })
+} }))
 
 afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = '' })
 

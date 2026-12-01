@@ -169,11 +169,14 @@ class MemberEndpointScanTests(PermissionScanBase):
         """未登录可访问的内容路由仅限带签名的媒体文件；无 / 错误签名 403，过期签名 403。"""
         public = [str(p.pattern) for p in content_urls.urlpatterns
                   if getattr(p.callback.view_class, "authentication_classes", None) == []]
-        self.assertEqual(public, ["content/media/<uuid:media_id>/file"])
+        self.assertCountEqual(public, ["content/media/<uuid:media_id>/file", "content/media/<uuid:media_id>/cover"])
         base = f"/api/v1/content/media/{self.media_id}/file"
         client = self.client_for()
         self.assertEqual(client.get(base).status_code, 403)
         self.assertEqual(client.get(base + "?sig=bogus").status_code, 403)
+        cover = f"/api/v1/content/media/{self.media_id}/cover"
+        self.assertEqual(client.get(cover).status_code, 403)
+        self.assertEqual(client.get(cover + "?sig=bogus").status_code, 403)
         other = uuid.uuid4()
         signed = self.api("get", "/admin/content/media", token=self.admin_token).data["results"][0]["url"]
         self.assertEqual(client.get(signed.replace(str(self.media_id), str(other))).status_code, 403)

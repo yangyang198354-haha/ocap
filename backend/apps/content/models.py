@@ -27,6 +27,46 @@ class ContentPost(models.Model):
         ordering = ["-updated_at", "-id"]
 
 
+class PostRead(models.Model):
+    post = models.ForeignKey(ContentPost, on_delete=models.CASCADE, related_name="reads")
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["post", "user"], name="uniq_content_post_read")]
+
+
+class PostLike(models.Model):
+    post = models.ForeignKey(ContentPost, on_delete=models.CASCADE, related_name="likes")
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["post", "user"], name="uniq_content_post_like")]
+
+
+class PostComment(models.Model):
+    post = models.ForeignKey(ContentPost, on_delete=models.CASCADE, related_name="comments")
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="+")
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.CASCADE, related_name="replies")
+    root = models.ForeignKey("self", null=True, blank=True, on_delete=models.CASCADE, related_name="thread_replies")
+    body = models.TextField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+        indexes = [models.Index(fields=["post", "root", "id"], name="content_comment_thread_idx")]
+
+
+class CommentLike(models.Model):
+    comment = models.ForeignKey(PostComment, on_delete=models.CASCADE, related_name="likes")
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["comment", "user"], name="uniq_content_comment_like")]
+
+
 class MediaItem(models.Model):
     MEDIA_TYPES = [("IMAGE", "图片"), ("VIDEO", "视频")]
     SOURCES = [("UPLOAD", "上传"), ("AI_GENERATED", "AI 生成")]

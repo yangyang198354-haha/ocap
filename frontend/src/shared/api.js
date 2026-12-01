@@ -302,7 +302,13 @@ const admin = {
 export const infoApi = {
   // publication 含 cover_url 原图、cover_thumbnail_url 独立小图；小图已应用 cover_crop，不再次裁剪。
   list: (params) => http.get('/info/posts', { params }),
-  detail: (id, fmt = 'html') => http.get(`/info/posts/${id}`, { params: { fmt } })
+  detail: (id, fmt = 'html') => http.get(`/info/posts/${id}`, { params: { fmt } }),
+  engagement: (id) => http.get(`/info/posts/${id}/engagement`),
+  read: (id) => http.post(`/info/posts/${id}/read`),
+  like: (id, liked) => http.put(`/info/posts/${id}/like`, { liked }),
+  comments: (id, params) => http.get(`/info/posts/${id}/comments`, { params }),
+  comment: (id, body, parentId = null) => http.post(`/info/posts/${id}/comments`, { body, parent_id: parentId }),
+  likeComment: (id, commentId, liked) => http.put(`/info/posts/${id}/comments/${commentId}/like`, { liked })
 }
 
 export { admin }

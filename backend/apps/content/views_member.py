@@ -10,6 +10,7 @@ from .media import serve_media_file, verify_media_sig
 from .covers import serve_cover, verify_cover_sig
 from .models import MediaItem
 from .posts import PostService
+from . import engagement
 
 
 class InfoListView(APIView):
@@ -43,6 +44,65 @@ class InfoDetailView(APIView):
         if post is None:
             raise NotFound("内容不存在")
         return Response(PostService.render_for_member(post, fmt))
+
+
+def interaction_data(request):
+    if not isinstance(request.data, dict):
+        raise ApiError("INVALID_VALUE", "请求内容必须是对象", 400)
+    return request.data
+
+
+class InfoEngagementView(APIView):
+    permission_classes = [IsMember]
+
+    def get(self, request, post_id):
+        return Response(engagement.summary(engagement.published_post(post_id), request.user))
+
+
+class InfoReadView(APIView):
+    permission_classes = [IsMember]
+
+    def post(self, request, post_id):
+        return Response(engagement.record_read(post_id, request.user))
+
+
+class InfoLikeView(APIView):
+    permission_classes = [IsMember]
+
+    def put(self, request, post_id):
+        liked = engagement.require_liked(interaction_data(request))
+        return Response(engagement.like_post(post_id, request.user, liked))
+
+
+class InfoCommentsView(APIView):
+    permission_classes = [IsMember]
+
+    def get(self, request, post_id):
+        post = engagement.published_post(post_id)
+        try:
+            page = max(1, int(request.query_params.get("page", 1)))
+            page_size = min(50, max(1, int(request.query_params.get("page_size", 20))))
+        except (ValueError, TypeError):
+            raise ApiError("INVALID_QUERY", "分页参数不合法", 400)
+        thread_id = request.query_params.get("thread_id")
+        if thread_id is not None:
+            thread_id = engagement.integer_id(thread_id, "thread_id")
+            if not post.comments.filter(id=thread_id, parent__isnull=True).exists():
+                raise NotFound("留言主题不存在")
+        qs = engagement.comments_query(post, request.user).filter(root_id=thread_id)
+        return Response({"count": qs.count(), "page": page, "page_size": page_size,
+                         "results": [engagement.comment_out(row) for row in qs[(page-1)*page_size:page*page_size]]})
+
+    def post(self, request, post_id):
+        return Response(engagement.create_comment(post_id, request.user, interaction_data(request)), status=201)
+
+
+class InfoCommentLikeView(APIView):
+    permission_classes = [IsMember]
+
+    def put(self, request, post_id, comment_id):
+        liked = engagement.require_liked(interaction_data(request))
+        return Response(engagement.like_comment(post_id, comment_id, request.user, liked))
 
 
 class MediaFileView(APIView):

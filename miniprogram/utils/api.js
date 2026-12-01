@@ -68,7 +68,13 @@ export const api = {
   report: (id) => http.get(`/ledger/reports/${id}`),
   // publication 附带 cover_url 原图及 cover_thumbnail_url 小图（已应用 cover_crop），正文契约不变。
   infoPosts: (params) => http.get('/info/posts', params),
-  infoPost: (id) => http.get(`/info/posts/${id}`, { fmt: 'blocks' })
+  infoPost: (id) => http.get(`/info/posts/${id}`, { fmt: 'blocks' }),
+  infoEngagement: (id) => http.get(`/info/posts/${id}/engagement`),
+  infoRead: (id) => http.post(`/info/posts/${id}/read`),
+  infoLike: (id, liked) => http.put(`/info/posts/${id}/like`, { liked }),
+  infoComments: (id, params) => http.get(`/info/posts/${id}/comments`, params),
+  infoComment: (id, body, parentId = null) => http.post(`/info/posts/${id}/comments`, { body, parent_id: parentId }),
+  infoLikeComment: (id, commentId, liked) => http.put(`/info/posts/${id}/comments/${commentId}/like`, { liked })
 }
 
 export { setToken, getToken }

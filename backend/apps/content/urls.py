@@ -36,6 +36,11 @@ urlpatterns = [
     path("admin/content/settings", admin.SettingsView.as_view()),
     path("info/posts", member.InfoListView.as_view()),
     path("info/posts/<int:post_id>", member.InfoDetailView.as_view()),
+    path("info/posts/<int:post_id>/engagement", member.InfoEngagementView.as_view()),
+    path("info/posts/<int:post_id>/read", member.InfoReadView.as_view()),
+    path("info/posts/<int:post_id>/like", member.InfoLikeView.as_view()),
+    path("info/posts/<int:post_id>/comments", member.InfoCommentsView.as_view()),
+    path("info/posts/<int:post_id>/comments/<int:comment_id>/like", member.InfoCommentLikeView.as_view()),
     path("content/media/<uuid:media_id>/file", member.MediaFileView.as_view()),
     path("content/media/<uuid:media_id>/cover", member.CoverFileView.as_view()),
 ]

@@ -8,6 +8,15 @@ class ContentConfig(AppConfig):
 
     def ready(self):
         from django.conf import settings
+        from functools import partial
+        from apps.core.user_refs import register_user_reference
+        from .models import CommentLike, PostComment, PostLike, PostRead
+        from .engagement import merge_reactions
+
+        register_user_reference(PostComment, "user", on_conflict="move_all")
+        for model, target in ((PostRead, "post_id"), (PostLike, "post_id"), (CommentLike, "comment_id")):
+            register_user_reference(model, "user", on_conflict="custom",
+                                    handler=partial(merge_reactions, model, target))
 
         def check_key(app_configs, **kwargs):
             if not getattr(settings, "CONTENT_CRED_ENC_KEY", ""):

@@ -1,5 +1,5 @@
 <template>
-  <AuthShell surface="portal" neon-artwork>
+  <AuthShell surface="portal" neon-artwork aurora-artwork>
     <div class="card auth-form-card">
       <el-tabs v-model="tab">
         <el-tab-pane label="验证码" name="code">

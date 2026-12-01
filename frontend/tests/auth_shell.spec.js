@@ -159,7 +159,7 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
     }
   })
 
-  it('TC-INT-868：三套登录页只放一枚枫叶，霓虹在品牌区，极光和终端在表单区', async () => {
+  it('TC-INT-868：三套登录页只放一枚枫叶，霓虹和极光在品牌区，终端在表单区', async () => {
     const orders = []
     for (const key of ['neon', 'bento', 'terminal']) {
       document.body.innerHTML = ''
@@ -170,9 +170,9 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
       const shell = m.wrapper.find('.auth-shell')
       orders.push([...shell.element.children].map((c) => c.className.split(' ')[0]))
       expect(shell.findAll('img.brand-mark'), key).toHaveLength(1)
-      const brandArea = key === 'neon' ? '.auth-art' : '.auth-panel'
+      const brandArea = key !== 'terminal' ? '.auth-art' : '.auth-panel'
       expect(shell.find(`${brandArea} img.brand-mark`).exists(), key).toBe(true)
-      if (key === 'neon') expect(shell.find(`${brandArea} .neon-wordmark image`).exists()).toBe(true)
+      if (key !== 'terminal') expect(shell.find(`${brandArea} .${key === 'neon' ? 'neon' : 'aurora'}-wordmark image`).exists()).toBe(true)
       else expect(shell.find(`${brandArea} .brand-at`).text(), key).toBe('@')
       expect(m.wrapper.find('.auth-panel h1').text(), key).toBe('赛博@红枫岭')
       m.wrapper.unmount()

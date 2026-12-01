@@ -32,24 +32,16 @@ html .portal-shell .info-record { display: flex; align-items: flex-start; gap: 2
 .info-detail-meta { margin-bottom: 20px; }
 /* 正文使用不透明的阅读面板，隔开主题网格；固定印刷色不适用于深色屏幕。 */
 html .portal-shell .info-detail-page {
-  --reader-bg: #fffefa;
-  --reader-text: #303641;
-  --reader-heading: #202630;
-  --reader-muted: #626b78;
-  --reader-line: #dce0e5;
-  --reader-link: #245db0;
+  --reader-bg: var(--surface);
+  --reader-text: var(--text);
+  --reader-heading: var(--text);
+  --reader-muted: var(--muted);
+  --reader-line: var(--line);
+  --reader-link: var(--accent-text);
   --reader-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   max-width: 1040px;
   margin-inline: auto;
   padding: clamp(12px, 2.4vw, 36px);
-}
-html:is([data-theme="neon"], [data-theme="terminal"]) .portal-shell .info-detail-page {
-  --reader-bg: #1b222c;
-  --reader-text: #d8dfe8;
-  --reader-heading: #edf1f7;
-  --reader-muted: #a9b5c5;
-  --reader-line: #394453;
-  --reader-link: #9dc5ff;
 }
 html .portal-shell .info-reading-sheet {
   padding: clamp(20px, 4vw, 56px);
@@ -113,6 +105,18 @@ html .portal-shell .info-reading-sheet .info-detail-meta {
 .info-reading-body pre { white-space: pre-wrap; }
 .info-reading-pagination { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--reader-line); flex-wrap: wrap; }
 html .portal-shell .info-reading-pagination .muted { color: var(--reader-muted); }
+.info-reading-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit-min);
+  margin-bottom: 16px;
+  color: var(--reader-link);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.info-reading-footer { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--reader-line); }
+.info-reading-footer .info-reading-back { margin-bottom: 0; }
 .post-cover-preview { width: 100%; aspect-ratio: 16 / 10; border-radius: var(--radius-sm); }
 @media (max-width: 880px) {
   html .portal-shell { display: block; }

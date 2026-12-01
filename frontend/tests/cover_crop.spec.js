@@ -85,7 +85,10 @@ it('封面按保存的选区展示在列表，文章详情只保留作者等信�
   const publication = { author: '业委会', location: '成都', cover_url: '/cover.jpg', cover_crop: crop }
   infoApi.list.mockResolvedValue({ count: 1, results: [{ id: 1, title: '公告', publication }] })
   infoApi.detail.mockResolvedValue({ title: '公告', publication, pages: [{ html: '<p>正文</p><img src="/body.jpg" alt="正文配图">' }] })
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/info/:id', component: { template: '<i />' } }] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [
+    { path: '/info/:id', component: { template: '<i />' } },
+    { path: '/info', component: { template: '<p>信息公开列表</p>' } }
+  ] })
   await router.push('/info/1')
   await router.isReady()
   const list = mount(InfoList, { global: { plugins: [router, ElementPlus] } })
@@ -105,5 +108,9 @@ it('封面按保存的选区展示在列表，文章详情只保留作者等信�
   expect(detail.find('img[src="/cover.jpg"]').exists()).toBe(false)
   expect(detail.get('img[src="/body.jpg"]').exists()).toBe(true)
   expect(detail.text()).toContain('作者：业委会')
+  expect(detail.findAll('a.info-reading-back')).toHaveLength(2)
+  await detail.get('.info-reading-footer a').trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.path).toBe('/info')
   detail.unmount()
 })

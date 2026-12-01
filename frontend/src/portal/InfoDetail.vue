@@ -1,10 +1,10 @@
 <template>
   <div class="page info-detail-page">
     <article class="info-reading-sheet" aria-labelledby="info-detail-title">
+      <router-link to="/info" class="info-reading-back">← 返回列表</router-link>
       <PageHead id="info-detail-title" :title="title || '信息公开'" />
       <div v-if="failed" class="card info-missing">
         <p>内容不存在或已下线</p>
-        <router-link to="/info" class="link">返回列表</router-link>
       </div>
       <template v-else>
         <div class="info-publication info-detail-meta">
@@ -18,6 +18,9 @@
           <span class="muted">{{ pageIndex + 1 }} / {{ pageCount }}</span>
           <el-button :disabled="pageIndex >= pageCount - 1" @click="pageIndex += 1">下一页</el-button>
         </nav>
+        <footer class="info-reading-footer">
+          <router-link to="/info" class="info-reading-back">← 返回列表</router-link>
+        </footer>
       </template>
     </article>
   </div>

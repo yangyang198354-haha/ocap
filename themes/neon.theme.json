@@ -4,8 +4,16 @@
   "name": "霓虹玻璃",
   "order": 1,
   "scheme": "dark",
-  "swatch": ["#7C5CFF", "#22D3EE", "#07080F"],
-  "webSwatch": ["#48EEFF", "#AD76FF", "#0B101C"],
+  "swatch": [
+    "#7C5CFF",
+    "#22D3EE",
+    "#07080F"
+  ],
+  "webSwatch": [
+    "#48EEFF",
+    "#AD76FF",
+    "#0B101C"
+  ],
   "webTokens": {
     "bg": "#0B101C",
     "surface": "#152032",
@@ -32,11 +40,36 @@
     "blur": "blur(8px)"
   },
   "webContrast": [
-    { "fg": "text", "bg": "#20233C", "min": 10, "label": "Web 玻璃面正文" },
-    { "fg": "muted", "bg": "#20233C", "min": 6, "label": "Web 玻璃面辅助文字" },
-    { "fg": "accentText", "bg": "#20233C", "min": 7, "label": "Web 青色链接" },
-    { "fg": "onAccent", "bg": "#48EEFF", "min": 8, "label": "Web 主操作青色端" },
-    { "fg": "onAccent", "bg": "#BB9BFF", "min": 6, "label": "Web 主操作紫色端" }
+    {
+      "fg": "text",
+      "bg": "#20233C",
+      "min": 10,
+      "label": "Web 玻璃面正文"
+    },
+    {
+      "fg": "muted",
+      "bg": "#20233C",
+      "min": 6,
+      "label": "Web 玻璃面辅助文字"
+    },
+    {
+      "fg": "accentText",
+      "bg": "#20233C",
+      "min": 7,
+      "label": "Web 青色链接"
+    },
+    {
+      "fg": "onAccent",
+      "bg": "#48EEFF",
+      "min": 8,
+      "label": "Web 主操作青色端"
+    },
+    {
+      "fg": "onAccent",
+      "bg": "#BB9BFF",
+      "min": 6,
+      "label": "Web 主操作紫色端"
+    }
   ],
   "tokens": {
     "bg": "#07080F",
@@ -78,27 +111,171 @@
     "decor": "1"
   },
   "native": {
-    "tabBar": { "color": "#A3A9C2", "selectedColor": "#A996FF", "backgroundColor": "#0B0C16", "borderStyle": "white" },
-    "navBar": { "frontColor": "#ffffff", "backgroundColor": "#07080F" },
-    "windowBackground": "#07080F"
+    "tabBar": {
+      "color": "#B0BFD6",
+      "selectedColor": "#6DE1FF",
+      "backgroundColor": "#0A1023",
+      "borderStyle": "white"
+    },
+    "navBar": {
+      "frontColor": "#ffffff",
+      "backgroundColor": "#0A1023"
+    },
+    "windowBackground": "#0A1023"
   },
   "contrast": [
-    { "fg": "text", "bg": "#25224A", "min": 12.9, "label": "正文 / 玻璃卡片（最坏情况）" },
-    { "fg": "muted", "bg": "#25224A", "min": 6.4, "label": "次要文字 / 玻璃卡片" },
-    { "fg": "accentText", "bg": "#25224A", "min": 6.0, "label": "强调文字 / 玻璃卡片" },
-    { "fg": "onAccent", "bg": "#6A4CFF", "min": 5.13, "label": "主按钮白字 / 渐变最暗端" },
-    { "fg": "onAccent", "bg": "#0E7490", "min": 5.3, "label": "主按钮白字 / 渐变最亮端" },
-    { "fg": "text", "bg": "#1B1C34", "min": 4.5, "label": "低端设备降级：正文 / 不透明纯色" },
-    { "fg": "muted", "bg": "#1B1C34", "min": 4.5, "label": "低端设备降级：次要文字 / 不透明纯色" },
-    { "fg": "success", "bg": "#10302B", "min": 4.5, "label": "成功标签" },
-    { "fg": "warning", "bg": "#33290F", "min": 4.5, "label": "警示标签" },
-    { "fg": "danger", "bg": "#3A1823", "min": 4.5, "label": "危险标签" },
-    { "fg": "muted", "bg": "#14152A", "min": 7.69, "label": "侧栏次要文字 / 侧栏底" },
-    { "fg": "accentText", "bg": "#2C2C3F", "min": 5.51, "label": "侧栏当前项文字 / 当前项底（玻璃叠加后的等效色）" },
-    { "fg": "text", "bg": "#14152A", "min": 15.5, "label": "管理端顶栏用户菜单文字 / 顶栏底" },
-    { "fg": "text", "bg": "#07080F", "min": 17.3, "label": "登录页品牌标题 / 页面底" },
-    { "fg": "muted", "bg": "#07080F", "min": 8.57, "label": "登录页副标题 / 页面底" },
-    { "fg": "onHero", "bg": "#302563", "min": 11.57, "label": "Hero 文字 / 渐变起点（叠在页面底上的等效色）" },
-    { "fg": "onHero", "bg": "#0A202A", "min": 14.5, "label": "Hero 文字 / 渐变终点（叠在页面底上的等效色）" }
+    {
+      "fg": "text",
+      "bg": "#25224A",
+      "min": 12.9,
+      "label": "正文 / 玻璃卡片（最坏情况）"
+    },
+    {
+      "fg": "muted",
+      "bg": "#25224A",
+      "min": 6.4,
+      "label": "次要文字 / 玻璃卡片"
+    },
+    {
+      "fg": "accentText",
+      "bg": "#25224A",
+      "min": 6.0,
+      "label": "强调文字 / 玻璃卡片"
+    },
+    {
+      "fg": "onAccent",
+      "bg": "#6A4CFF",
+      "min": 5.13,
+      "label": "主按钮白字 / 渐变最暗端"
+    },
+    {
+      "fg": "onAccent",
+      "bg": "#0E7490",
+      "min": 5.3,
+      "label": "主按钮白字 / 渐变最亮端"
+    },
+    {
+      "fg": "text",
+      "bg": "#1B1C34",
+      "min": 4.5,
+      "label": "低端设备降级：正文 / 不透明纯色"
+    },
+    {
+      "fg": "muted",
+      "bg": "#1B1C34",
+      "min": 4.5,
+      "label": "低端设备降级：次要文字 / 不透明纯色"
+    },
+    {
+      "fg": "success",
+      "bg": "#10302B",
+      "min": 4.5,
+      "label": "成功标签"
+    },
+    {
+      "fg": "warning",
+      "bg": "#33290F",
+      "min": 4.5,
+      "label": "警示标签"
+    },
+    {
+      "fg": "danger",
+      "bg": "#3A1823",
+      "min": 4.5,
+      "label": "危险标签"
+    },
+    {
+      "fg": "muted",
+      "bg": "#14152A",
+      "min": 7.69,
+      "label": "侧栏次要文字 / 侧栏底"
+    },
+    {
+      "fg": "accentText",
+      "bg": "#2C2C3F",
+      "min": 5.51,
+      "label": "侧栏当前项文字 / 当前项底（玻璃叠加后的等效色）"
+    },
+    {
+      "fg": "text",
+      "bg": "#14152A",
+      "min": 15.5,
+      "label": "管理端顶栏用户菜单文字 / 顶栏底"
+    },
+    {
+      "fg": "text",
+      "bg": "#07080F",
+      "min": 17.3,
+      "label": "登录页品牌标题 / 页面底"
+    },
+    {
+      "fg": "muted",
+      "bg": "#07080F",
+      "min": 8.57,
+      "label": "登录页副标题 / 页面底"
+    },
+    {
+      "fg": "onHero",
+      "bg": "#302563",
+      "min": 11.57,
+      "label": "Hero 文字 / 渐变起点（叠在页面底上的等效色）"
+    },
+    {
+      "fg": "onHero",
+      "bg": "#0A202A",
+      "min": 14.5,
+      "label": "Hero 文字 / 渐变终点（叠在页面底上的等效色）"
+    }
+  ],
+  "mpTokens": {
+    "bg": "#0A1023",
+    "surface": "#101C32",
+    "overlay": "#142039",
+    "text": "#F0F5FF",
+    "muted": "#B0BFD6",
+    "line": "#36435E",
+    "accent": "#6DE1FF",
+    "accent2": "#AD76FF",
+    "accentText": "#6DE1FF",
+    "onAccent": "#081225",
+    "accentBg": "#6DE1FF",
+    "hero": "linear-gradient(135deg, #142C45, #1D2040)",
+    "onHero": "#F0F5FF",
+    "radiusSm": "8px",
+    "radiusMd": "12px",
+    "radiusLg": "18px",
+    "radiusBtn": "9px",
+    "glass": "#192B43",
+    "glassLowEnd": "#101C32",
+    "borderStrong": "#526886",
+    "surfaceTint": "#182940",
+    "shadowRest": "inset 0 1px 0 #B6EAFF12, 0 14px 34px -20px #020819CC",
+    "shadowHover": "0 0 20px -10px #6DE1FF66"
+  },
+  "mpContrast": [
+    {
+      "fg": "text",
+      "bg": "#101C32",
+      "min": 4.5,
+      "label": "正文"
+    },
+    {
+      "fg": "muted",
+      "bg": "#101C32",
+      "min": 4.5,
+      "label": "辅助文字"
+    },
+    {
+      "fg": "accentText",
+      "bg": "#101C32",
+      "min": 4.5,
+      "label": "链接"
+    },
+    {
+      "fg": "onAccent",
+      "bg": "#6DE1FF",
+      "min": 4.5,
+      "label": "主按钮"
+    }
   ]
 }

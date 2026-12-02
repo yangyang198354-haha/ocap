@@ -25,21 +25,10 @@
             <el-button type="primary" native-type="submit" style="width: 100%; margin-top: 12px" :loading="loading">登录</el-button>
           </form>
         </el-tab-pane>
-        <el-tab-pane label="邮箱" name="email">
-          <form v-if="tab === 'email'" id="portal-email-login" method="post" @submit.prevent="loginEmail">
-            <label class="neon-login-field-label" for="portal-login-email">邮箱</label>
-            <el-input id="portal-login-email" v-model="form.email" name="email" inputmode="email" autocomplete="email" placeholder="邮箱" aria-label="邮箱" />
-            <label class="neon-login-field-label" for="portal-email-code">验证码</label>
-            <div class="row" style="margin-top: 10px">
-              <el-input id="portal-email-code" v-model="form.emailCode" name="email_code" inputmode="numeric" autocomplete="one-time-code" placeholder="验证码" aria-label="邮箱验证码" maxlength="6" style="flex: 1" />
-              <el-button :disabled="counting > 0" @click="sendEmailCode">{{ counting ? `${counting}s` : '获取验证码' }}</el-button>
-            </div>
-            <el-button type="primary" native-type="submit" style="width: 100%; margin-top: 12px" :loading="loading">登录</el-button>
-          </form>
-        </el-tab-pane>
       </el-tabs>
       <div class="row" style="justify-content: space-between; margin-top: 14px">
         <router-link to="/register">用户注册</router-link>
+        <router-link to="/forgot-password">忘记密码</router-link>
         <a v-if="wechatUrl" :href="wechatUrl">微信扫码登录</a>
       </div>
     </div>
@@ -64,7 +53,7 @@ const tab = ref('code')
 const loading = ref(false)
 const counting = ref(0)
 const wechatUrl = ref('')
-const form = reactive({ phone: '', code: '', identifier: '', password: '', email: '', emailCode: '', remember: false })
+const form = reactive({ phone: '', code: '', identifier: '', password: '', remember: false })
 
 function tick() {
   counting.value = Number(sessionStorage.getItem('ocap_code_countdown') || 0)
@@ -82,15 +71,6 @@ async function sendCode() {
     counting.value = 60
     sessionStorage.setItem('ocap_code_countdown', '60')
     tick()
-    ElMessage.success('验证码已发送')
-  } catch (e) {
-    ElMessage.error(errorText(e))
-  }
-}
-
-async function sendEmailCode() {
-  try {
-    await authApi.sendCode(form.email, 'EMAIL_LOGIN', 'EMAIL')
     ElMessage.success('验证码已发送')
   } catch (e) {
     ElMessage.error(errorText(e))
@@ -125,7 +105,6 @@ function loginPassword(event) {
   const password = fields?.get('password') ?? form.password
   return run(() => authApi.loginByPassword(identifier, password, form.remember))
 }
-const loginEmail = () => run(() => authApi.loginByEmail(form.email, form.emailCode, form.remember))
 
 onMounted(async () => {
   tick()

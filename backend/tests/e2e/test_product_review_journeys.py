@@ -243,7 +243,7 @@ class SessionJourneyTests(ApiTestBase):
         user.save()
         token = self.api("post", "/auth/login/password", {"identifier": user.account_no,
                                                           "password": "Passw0rd123",
-                                                          "client": "miniapp"}).data["token"]
+                                                          "client": "miniapp", "privacy_agreed": True, "privacy_version": "2026-12-02"}).data["token"]
         row = AuthToken.objects.get(key_hash=_sha256(token))
         AuthToken.objects.filter(pk=row.pk).update(last_active_at=timezone.now() - timedelta(minutes=31))
         self.assert_ok(self.api("get", "/me", token=token))

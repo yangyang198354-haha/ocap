@@ -1,5 +1,5 @@
 <template>
-  <view class="theme-root" :class="`theme-${theme.current}`" :style="theme.cssVarsText">
+  <view class="theme-root" :class="[`theme-${theme.current}`, { 'theme-root--auth': auth }]" :style="theme.cssVarsText">
     <slot />
   </view>
 </template>
@@ -10,6 +10,7 @@ import { onMounted, watch } from 'vue'
 import { useThemeStore } from '@/store/theme'
 
 const theme = useThemeStore()
+defineProps({ auth: { type: Boolean, default: false } })
 
 onMounted(() => theme.applyNative(theme.current))
 watch(() => theme.current, (key) => theme.applyNative(key))

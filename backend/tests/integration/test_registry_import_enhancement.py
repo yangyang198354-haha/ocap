@@ -760,7 +760,7 @@ class AutoBindTests(RegistryImportTestBase):
         """TC-INT-155 / AC-239-05、AC-242-04（旧 AC-102-06）：微信用户首次绑定清册手机号后引导确认，确认后认证。"""
         unit = self.make_registry_unit()
         self.add_owner(unit, "张伟", ["13800000036"])
-        wx = self.api("post", "/auth/wechat/miniapp", {"code": "wx-registry-bind"})
+        wx = self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "wx-registry-bind"})
         self.assert_ok(wx)
         code = self.request_me_code(wx.data["token"], "BIND_PHONE", target="13800000036")
         bound = self.api("post", "/me/phone/bind", {"phone": "13800000036", "code": code},
@@ -779,7 +779,7 @@ class AutoBindTests(RegistryImportTestBase):
         """TC-INT-156 / AC-240-05（旧 AC-102-07）：同住人在确认后升级为产权业主。"""
         unit = self.make_registry_unit()
         self.add_owner(unit, "张伟", ["13800000037"])
-        wx = self.api("post", "/auth/wechat/miniapp", {"code": "wx-registry-resident"})
+        wx = self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "wx-registry-resident"})
         self.assert_ok(wx)
         user_id = wx.data["user"]["id"]
         Membership.objects.create(user_id=user_id, unit=unit, role="RESIDENT",

@@ -1,43 +1,26 @@
-/* 小程序风格 C：直角、编号入口、扫描线（静态）、等宽数据；不设循环动画 */
-.theme-terminal .card, .theme-terminal .home-q { border-radius: 4px; }
-.theme-terminal .home-q-key { display: block; }
-.theme-terminal .home-q-label, .theme-terminal .title, .theme-terminal .label { font-family: var(--mono); letter-spacing: 1px; }
-.theme-terminal .home-hero-scan { display: block; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(0deg, rgba(198,255,61,.05) 0 1px, transparent 1px 4px); }
-.theme-terminal .stat-value { font-family: var(--mono); }
-.theme-terminal .vote-disagree { background: var(--accent-2); }
-.theme-terminal .vote-bar { border-radius: 0; }
-/* 登录页配图：扫描线 + 终端边框发光 + 静态方块光标 + 等宽字符块 */
+/* 与登录页同源的 terminal 材质；页面内容区保持静态，避免装饰干扰阅读。 */
+.theme-terminal.theme-root { background: linear-gradient(180deg, #16200E55, transparent 380rpx), var(--bg); }
+.theme-terminal { --mp-button-primary-fill: var(--accent); --mp-button-primary-shadow: none; --weather-panel: var(--surface); --weather-line: var(--line); --weather-accent: var(--accent-text); --weather-on-accent: var(--on-accent); --weather-icon: var(--accent-text); }
+.theme-terminal .card { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-rest); }
+.theme-terminal .page-head { border-bottom: 1px solid var(--line); }
+.theme-terminal .page-title { color: var(--text); }
+.theme-terminal .page-eyebrow { color: var(--accent-text); }
+.theme-terminal .home-hero { background-color: var(--surface); background-image: linear-gradient(100deg, #0B0E0BEF, #0B0E0BAA), url('/static/login/terminal-scene.jpg'); background-size: cover; background-position: center 65%; color: var(--on-hero); border-color: var(--border-strong); }
+.theme-terminal .home-hero .chip { background: var(--glass); color: var(--on-hero); border-color: var(--border-strong); }
+.theme-terminal .home-grid .card:not(.home-hero) { border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-rest); }
+.theme-terminal .home-q { background: var(--surface); border-color: var(--line); }
+.theme-terminal .home-manage-item::before { border-color: var(--border-strong); background: var(--glass); }
+.theme-terminal .home-accounts .stat-value { color: var(--accent-text); }
+.theme-terminal .vote-disagree { background: var(--danger); }
+.theme-terminal .vote-abstain { background: var(--muted); }
 .theme-terminal .auth-art { border-radius: 4px; background: var(--bg); }
 .theme-terminal .auth-art .art-a { left: 0; right: 0; top: 0; bottom: 0; opacity: .1; background: repeating-linear-gradient(0deg, var(--accent) 0 1px, transparent 1px 4px); }
 .theme-terminal .auth-art .art-b { left: 40rpx; right: 40rpx; top: 40rpx; bottom: 40rpx; border: 2rpx solid var(--accent); box-shadow: 0 0 16rpx var(--accent); }
 .theme-terminal .auth-art .art-c { left: 80rpx; bottom: 76rpx; width: 20rpx; height: 36rpx; background: var(--accent); }
 .theme-terminal .auth-art .art-d { left: 80rpx; top: 76rpx; color: var(--accent); font-family: var(--mono); font-size: 28rpx; }
 .theme-terminal .auth-art .art-d::before { content: "> 01 10 11 _"; }
-
-/* 角色化首页 2.0：荧光三色分区 + 终端卡片 */
-.theme-terminal .home-housing { --card-accent: #C6FF3D; --card-tint: rgba(198,255,61,.05); }
-.theme-terminal .home-review { --card-accent: #FFC53D; --card-tint: rgba(255,197,61,.05); }
-.theme-terminal .home-votes { --card-accent: #FF3DBB; --card-tint: rgba(255,61,187,.05); }
-.theme-terminal .home-accounts { --card-accent: #C6FF3D; --card-tint: rgba(198,255,61,.04); }
-.theme-terminal .home-management { --card-accent: #FF3DBB; --card-tint: rgba(255,61,187,.04); }
-.theme-terminal .home-poll { --card-accent: #C6FF3D; --card-tint: rgba(198,255,61,.04); }
-.theme-terminal .home-latest { --card-accent: #FF3DBB; --card-tint: rgba(255,61,187,.04); }
-.theme-terminal .home-info { --card-accent: #FFC53D; --card-tint: rgba(255,197,61,.04); }
-.theme-terminal .home-grid .card:not(.home-hero) {
-  background: linear-gradient(180deg, var(--card-tint, transparent), transparent 46%), var(--surface);
-  border-left: 6rpx solid var(--card-accent, var(--accent));
-}
-.theme-terminal .home-accounts .stat-value { color: var(--accent); text-shadow: 0 0 20rpx rgba(198,255,61,.45); font-family: var(--mono); }
-.theme-terminal .page-head { border-bottom: 0; position: relative; }
-.theme-terminal .page-head::after { content: ""; position: absolute; left: 24rpx; right: 24rpx; bottom: 0; height: 4rpx; background: repeating-linear-gradient(90deg, var(--accent) 0 24rpx, transparent 24rpx 36rpx, #FF3DBB 36rpx 60rpx, transparent 60rpx 72rpx); }
-.theme-terminal .page-title { font-family: var(--mono); letter-spacing: 1rpx; }
-.theme-terminal .page-title::before { content: "> "; color: var(--accent); }
-.theme-terminal .page-eyebrow { font-family: var(--mono); letter-spacing: 4rpx; color: var(--accent); }
-
-.theme-terminal {
-  --weather-panel: var(--surface);
-  --weather-line: var(--line);
-  --weather-accent: var(--accent);
-  --weather-on-accent: var(--on-accent);
-  --weather-icon: var(--accent);
-}
+.theme-terminal .page-eyebrow, .theme-terminal .stat-value, .theme-terminal .res-idx { font-family: var(--mono); }
+.theme-terminal .page-title::before { content: '> '; color: var(--accent-text); }
+.theme-terminal .card { border-top-color: var(--border-strong); }
+.theme-terminal .home-q, .theme-terminal .vote-bar { border-radius: var(--radius-sm); }
+.theme-terminal .home-hero-scan { display: block; position: absolute; inset: 0; pointer-events: none; opacity: .35; background: repeating-linear-gradient(0deg, #D5FF6308 0 1px, transparent 1px 5px); }

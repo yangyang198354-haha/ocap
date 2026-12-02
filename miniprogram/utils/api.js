@@ -1,14 +1,23 @@
 import { http, setToken, getToken, upload } from '@/utils/http'
+import { PRIVACY_VERSION } from '@/utils/privacy'
+
+const loginOptions = (rememberMe, privacyAgreed) => ({
+  client: 'miniapp', remember_me: rememberMe === true,
+  privacy_agreed: privacyAgreed === true, privacy_version: PRIVACY_VERSION
+})
 
 export const api = {
   sendCode: (target, purpose, targetType = 'PHONE') =>
     http.post('/auth/codes', { target, purpose, target_type: targetType }),
-  // client: 'miniapp'：所有小程序登录方式均为 7 天会话（IFC-268 / REQ-FUNC-147）
-  loginByCode: (phone, code) => http.post('/auth/login/code', { phone, code, client: 'miniapp' }),
+  // 勾选记住我为 15 天；三种登录方式均提交隐私同意。
+  loginByCode: (phone, code, rememberMe = false, privacyAgreed = false) =>
+    http.post('/auth/login/code', { phone, code, ...loginOptions(rememberMe, privacyAgreed) }),
   // 密码登录：identifier 为账号或手机号（REQ-FUNC-003 / AC-003-02）
-  loginByPassword: (identifier, password) =>
-    http.post('/auth/login/password', { identifier, password, client: 'miniapp' }),
-  loginByWechat: (code) => http.post('/auth/wechat/miniapp', { code }),
+  loginByPassword: (identifier, password, rememberMe = false, privacyAgreed = false) =>
+    http.post('/auth/login/password', { identifier, password, ...loginOptions(rememberMe, privacyAgreed) }),
+  loginByWechat: (code, rememberMe = false, privacyAgreed = false) =>
+    http.post('/auth/wechat/miniapp', { code, ...loginOptions(rememberMe, privacyAgreed) }),
+  logout: () => http.post('/auth/logout', {}),
   me: () => http.get('/me'),
   // 我的房屋聚合（IFC-261）与当前规则限制（IFC-272）
   housing: () => http.get('/me/housing'),

@@ -100,8 +100,8 @@ describe('小程序“我的”页入口与个人资料/系统设置页（US-305
   }
 
   it('TC-UNIT-1101 / AC-305-01、AC-305-02、AC-309-01：入口常量为“个人资料/系统设置”，账号功能为个人资料页 4 个 Tab，无“设置密码”', () => {
-    expect(MP_USER_ENTRIES.map((i) => i.label)).toEqual(['个人资料', '系统设置'])
-    expect(MP_USER_ENTRIES.map((i) => i.url)).toEqual(['/pages/account/index', '/pages/settings/index'])
+    expect(MP_USER_ENTRIES.map((i) => i.label)).toEqual(['个人资料', '系统设置', '隐私保护指引'])
+    expect(MP_USER_ENTRIES.map((i) => i.url)).toEqual(['/pages/account/index', '/pages/settings/index', '/pages/privacy/index'])
     expect(MP_ACCOUNT_TABS.map((t) => t.label)).toEqual(['个人资料', '绑定手机', '邮箱验证', '账号注销'])
     expect(MP_ACCOUNT_TABS.map((t) => t.label)).not.toContain('设置密码')
     expect(MP_HOUSING_TABS.map((t) => t.label)).toEqual(['我的身份与房屋', '我的认证与申述', '我的同住人申请'])
@@ -111,10 +111,11 @@ describe('小程序“我的”页入口与个人资料/系统设置页（US-305
     respondWith(meTable)
     const { wrapper } = await mountPage(Me)
     const settingLabels = wrapper.findAll('.settings-item').map((i) => i.find('text').text())
-    expect(settingLabels).toEqual(['个人资料', '系统设置'])
+    expect(settingLabels).toEqual(['个人资料', '系统设置', '隐私保护指引'])
     for (const [label, url] of [
       ['个人资料', '/pages/account/index'],
-      ['系统设置', '/pages/settings/index']
+      ['系统设置', '/pages/settings/index'],
+      ['隐私保护指引', '/pages/privacy/index']
     ]) {
       uni.navigateTo.mockClear()
       await byText(wrapper, '.settings-item', label).trigger('click')

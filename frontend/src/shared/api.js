@@ -8,11 +8,12 @@ const post = (url, data) => http.post(url, data)
 export const authApi = {
   sendCode: (target, purpose, targetType = 'PHONE') =>
     post('/auth/codes', { target, purpose, target_type: targetType }),
-  register: (phone, code) => post('/auth/register', { phone, code }),
+  register: (phone, code, email) => post('/auth/register', { phone, code, email }),
   loginByCode: (phone, code, rememberMe) => post('/auth/login/code', { phone, code, remember_me: rememberMe }),
   loginByPassword: (identifier, password, rememberMe) =>
     post('/auth/login/password', { identifier, password, remember_me: rememberMe }),
-  loginByEmail: (email, code, rememberMe) => post('/auth/login/email', { email, code, remember_me: rememberMe }),
+  resetPassword: (email, code, password, confirmPassword) =>
+    post('/auth/password/reset', { email, code, password, confirm_password: confirmPassword }),
   logout: () => post('/auth/logout', {}),
   wechatWebParams: () => get('/auth/wechat/web/params'),
   wechatExchange: (ticket) => post('/auth/wechat/web/exchange', { ticket })

@@ -1,4 +1,4 @@
-<!-- MOD-180 / IFC-399：小程序“我的”页；入口收敛为“个人资料/系统设置”两项（ADR-169、REQ-FUNC-313）
+<!-- MOD-180 / IFC-399：小程序“我的”页；入口包含个人资料、系统设置与隐私保护指引（ADR-169、REQ-FUNC-313）
      绑定手机/邮箱验证/账号注销在个人资料页内以 Tab 呈现，界面风格在系统设置页内以 Tab 呈现 -->
 <template>
   <ThemeRoot>
@@ -101,9 +101,13 @@ async function load() {
   }
 }
 
-function logout() {
-  auth.clear()
-  uni.reLaunch({ url: '/pages/login/index' })
+async function logout() {
+  try { await api.logout() }
+  catch (e) { /* 网络异常也清除本机登录状态。 */ }
+  finally {
+    auth.clear()
+    uni.reLaunch({ url: '/pages/login/index' })
+  }
 }
 
 onShow(load)

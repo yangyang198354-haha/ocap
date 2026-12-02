@@ -264,10 +264,10 @@ class MiniappSessionTests(ApiTestBase):
         self.assertEqual(self._kind(self.api("post", "/auth/login/password", body)), "IDLE")
         self.assertEqual(self._kind(self.api("post", "/auth/login/password", {**body, "client": "web"})),
                          "IDLE")
-        self.assertEqual(self._kind(self.api("post", "/auth/login/password", {**body, "client": "miniapp"})),
+        self.assertEqual(self._kind(self.api("post", "/auth/login/password", {**body, "client": "miniapp", "privacy_agreed": True, "privacy_version": "2026-12-02"})),
                          "EXTENDED")
         code = self.request_code(user.phone, "LOGIN")
-        resp = self.api("post", "/auth/login/code", {"phone": user.phone, "code": code, "client": "miniapp"})
+        resp = self.api("post", "/auth/login/code", {"phone": user.phone, "code": code, "client": "miniapp", "privacy_agreed": True, "privacy_version": "2026-12-02"})
         self.assertEqual(self._kind(resp), "EXTENDED")
 
     def test_invalid_client_rejected_and_admin_unchanged(self):
@@ -279,7 +279,7 @@ class MiniappSessionTests(ApiTestBase):
             self.assert_error(resp, 400, "INVALID_VALUE")
         admin, _ = self.make_admin("adm1", "Admin12345")
         resp = self.api("post", "/admin/auth/login", {"username": "adm1", "password": "Admin12345",
-                                                      "client": "miniapp"})
+                                                      "client": "miniapp", "privacy_agreed": True, "privacy_version": "2026-12-02"})
         self.assertEqual(AuthToken.objects.get(key_hash=_sha256(resp.data["token"])).session_kind, "IDLE")
 
     def test_extended_token_survives_31_minutes_but_not_7_days(self):
@@ -288,7 +288,7 @@ class MiniappSessionTests(ApiTestBase):
 
         user = self._user_with_password()
         resp = self.api("post", "/auth/login/password",
-                        {"identifier": user.phone, "password": "Passw0rd123", "client": "miniapp"})
+                        {"identifier": user.phone, "password": "Passw0rd123", "client": "miniapp", "privacy_agreed": True, "privacy_version": "2026-12-02"})
         token = resp.data["token"]
         now = timezone.now()
         self.assertIsNotNone(AccountService.authenticate_token(token, now=now + timedelta(minutes=31)))

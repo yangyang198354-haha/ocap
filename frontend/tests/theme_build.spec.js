@@ -7,15 +7,31 @@ import { checkScopedCss, loadThemeFiles, run } from '../../scripts/themes/build.
 import { THEMES as WEB_THEMES } from '../src/theme/generated/registry.js'
 import { THEMES as MINI_THEMES } from '../../miniprogram/theme/generated/registry.js'
 import { contrastRatio } from '../../scripts/themes/schema.mjs'
+import { validateTheme } from '../../scripts/themes/schema.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const entries = loadThemeFiles(path.join(ROOT, 'themes'))
 
 describe('风格生成物与源一致', () => {
-  it('Web 专用色板同步到样式选择器，小程序继续从基础令牌生成', () => {
+  it('小程序独立色板符合正文、辅助文字、链接和主按钮的对比度阈值', () => {
+    for (const { def } of entries) {
+      for (const { fg, bg, min } of def.mpContrast ?? []) {
+        expect(contrastRatio(def.mpTokens?.[fg] ?? def.tokens[fg], bg), `${def.key} ${fg}`).toBeGreaterThanOrEqual(min)
+      }
+    }
+  })
+  it('拒绝未知的小程序覆盖令牌和不可读的色板', () => {
+    const def = structuredClone(entries[0].def)
+    def.mpTokens = { ...def.mpTokens, unknownColor: '#FFFFFF' }
+    expect(validateTheme(def, `${def.key}.theme.json`).join('\n')).toContain('mpTokens.unknownColor')
+    delete def.mpTokens.unknownColor
+    def.mpTokens.text = def.mpTokens.surface
+    expect(validateTheme(def, `${def.key}.theme.json`).join('\n')).toContain('mpContrast')
+  })
+  it('Web 专用色板同步到样式选择器，小程序使用独立覆盖令牌', () => {
     for (const { def } of entries.filter(({ def }) => def.webTokens)) {
       expect(WEB_THEMES.find(({ key }) => key === def.key).swatch).toEqual(def.webSwatch)
-      expect(MINI_THEMES.find(({ key }) => key === def.key).tokens['--accent']).toBe(def.tokens.accent)
+      expect(MINI_THEMES.find(({ key }) => key === def.key).tokens['--accent']).toBe(def.mpTokens?.accent ?? def.tokens.accent)
       for (const { fg, bg, min } of def.webContrast) {
         expect(contrastRatio(def.webTokens[fg] ?? def.tokens[fg] ?? fg, bg)).toBeGreaterThanOrEqual(min)
       }

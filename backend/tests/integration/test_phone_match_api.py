@@ -81,7 +81,7 @@ class BindChangeMergeTests(PhoneMatchBase):
         self.addCleanup(set_wechat_client, None)
 
     def _wechat_user(self, code="wx-identity-property"):
-        wx = self.assert_ok(self.api("post", "/auth/wechat/miniapp", {"code": code}))
+        wx = self.assert_ok(self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": code}))
         return wx.data["user"]["id"], wx.data["token"]
 
     def test_tc_int_935_wechat_first_bind_triggers_and_no_phone_no_match(self):

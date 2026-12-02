@@ -5,10 +5,11 @@ export const MP_HOUSING_TABS = [
   { key: 'applications', label: '我的同住人申请' }
 ]
 
-// “我的”页只保留两个入口；账号相关功能收敛到“个人资料”页内 Tab，界面风格收敛到“系统设置”页内 Tab。
+// 账号、系统设置及随时可读的隐私保护指引。
 export const MP_USER_ENTRIES = [
   { key: 'profile', label: '个人资料', url: '/pages/account/index' },
-  { key: 'system', label: '系统设置', url: '/pages/settings/index' }
+  { key: 'system', label: '系统设置', url: '/pages/settings/index' },
+  { key: 'privacy', label: '隐私保护指引', url: '/pages/privacy/index' }
 ]
 
 export const MP_ACCOUNT_TABS = [

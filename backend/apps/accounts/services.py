@@ -216,27 +216,46 @@ class AccountService:
         return user
 
     @classmethod
-    def login_by_email_code(cls, *, email: str, code: str) -> User:
-        if not EMAIL_RE.match(email):
+    def reset_password_by_email(cls, *, email: str, code: str, password: str,
+                                confirm: str | None) -> None:
+        if len(email) > 254 or not EMAIL_RE.match(email):
             raise ApiError("INVALID_TARGET", "邮箱格式不正确")
-        cls.verify_code(target=email, purpose="EMAIL_LOGIN", code=code)
-        verified = User.objects.filter(verified_email=email, status="ACTIVE").first()
-        if verified is not None:
-            _touch_login(verified)
-            return verified
-        candidates = list(User.objects.filter(email=email, status="ACTIVE"))
-        if not candidates:
-            raise ApiError("EMAIL_NOT_LINKED", "该邮箱未关联任何账号", 404)
-        if len(candidates) > 1 or any(u.email_state != "UNVERIFIED_REG" for u in candidates):
-            raise ApiError("EMAIL_LOGIN_NOT_ALLOWED", "该邮箱须在登录后验证", 403)
-        user = candidates[0]
+        if confirm is None or password != confirm:
+            raise ApiError("PASSWORD_MISMATCH", "两次输入的密码不一致")
+        validate_password(password)
+        # 锁住验证码，确保并发请求也只能成功一次；错误次数必须提交。
+        error = None
         with transaction.atomic():
-            User.objects.filter(verified_email=email).exclude(id=user.id).update(verified_email=None)
-            user.verified_email = email
-            user.email_state = "VERIFIED"
-            user.save(update_fields=["verified_email", "email_state"])
-        _touch_login(user)
-        return user
+            list(VerificationCode.objects.select_for_update().filter(
+                target=email, purpose="PASSWORD_RESET").order_by("pk"))
+            try:
+                cls.verify_code(target=email, purpose="PASSWORD_RESET", code=code)
+            except ApiError as exc:
+                error = exc
+            if error is None:
+                candidates = list(User.objects.select_for_update().filter(
+                    email=email, status="ACTIVE"))
+                verified = [u for u in candidates if u.verified_email == email]
+                user = verified[0] if verified else (candidates[0] if len(candidates) == 1
+                    and candidates[0].email_state == "UNVERIFIED_REG" else None)
+                if user is None:
+                    error = ApiError("EMAIL_RECOVERY_NOT_ALLOWED", "该邮箱无法找回密码，请使用手机号验证码登录后检查邮箱", 400)
+                else:
+                    try:
+                        validate_password(password, user=user)
+                    except ApiError as exc:
+                        error = exc
+                    if error is None:
+                        user.password = make_password(password)
+                        user.save(update_fields=["password"])
+                        AuthToken.objects.filter(user=user).delete()
+                        VerificationCode.objects.filter(target=email, purpose="PASSWORD_RESET",
+                            consumed_at__isnull=True).update(consumed_at=timezone.now())
+                        RateLimiter.reset(f"pwfail:{user.account_no}")
+                        if user.phone:
+                            RateLimiter.reset(f"pwfail:{user.phone}")
+        if error is not None:
+            raise error
 
     @staticmethod
     def get_or_create_wechat_user(*, channel: str, openid: str, unionid: str | None,

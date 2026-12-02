@@ -35,7 +35,7 @@ describe('pages.json 标题（US-208）', () => {
     expect(titleOf('pages/polls/index')).toBe('投票/调查')
     expect(titleOf('pages/claims/index')).toBe('报销/备用金')
     expect(titleOf('pages/me/index')).toBe('我的')
-    expect(pagesJson.pages).toHaveLength(20)
+    expect(pagesJson.pages).toHaveLength(21)
     // 其余页面标题没有被误改为品牌名
     const branded = pagesJson.pages.filter((p) => p.style.navigationBarTitleText.includes('赛博@'))
     expect(branded.map((p) => p.path)).toEqual(['pages/index/index'])
@@ -56,12 +56,12 @@ describe('登录页品牌头与配图（US-208、US-228）', () => {
       expect(wrapper.find('.auth-brand-name').text(), key).toBe('赛博@红枫岭')
       expect(wrapper.find('.auth-brand-sub').exists(), key).toBe(false)
       expect(wrapper.text(), key).not.toContain('业主委员会')
-      expect(wrapper.find('.brand-mark').exists(), key).toBe(true)
+      expect(wrapper.find('.login-leaf').exists(), key).toBe(true)
       wrapper.unmount()
     }
   })
 
-  it('TC-UNIT-885 / AC-228-01：三种风格各渲染在对应 theme-<key> 根容器下，配图为 4 个空 view（art-a~d），无文本', async () => {
+  it('TC-UNIT-885 / AC-228-01：三种风格各渲染在对应 theme-<key> 根容器下，配图使用与 Web 同源的场景、枫叶和字标', async () => {
     for (const key of KEYS) {
       uni.setStorageSync('ocap_theme', key)
       const { wrapper } = await mountPage(Login, { token: '' })
@@ -70,8 +70,10 @@ describe('登录页品牌头与配图（US-208、US-228）', () => {
       const art = root.find('.auth-art')
       expect(art.exists(), key).toBe(true)
       expect(art.attributes('aria-hidden')).toBe('true')
-      expect(art.findAll('view').map((v) => v.classes()[0]), key).toEqual(['art-a', 'art-b', 'art-c', 'art-d'])
-      expect(art.text(), key).toBe('')
+      expect(art.find('.login-leaf').attributes('src')).toBe(`/static/login/${key}-maple.png`)
+      expect(art.find('.login-wordmark').attributes('src')).toBe(`/static/login/${key}-wordmark.png`)
+      expect(wrapper.find('.login-scene').attributes('src')).toBe(`/static/login/${key}-scene.jpg`)
+      expect(wrapper.find('.login-title').text()).toBe(key === 'terminal' ? '欢迎接入' : '欢迎回家')
       wrapper.unmount()
     }
   })
@@ -100,13 +102,13 @@ describe('登录页品牌头与配图（US-208、US-228）', () => {
     const buttons = wrapper.findAll('button')
     const code = buttons.find((button) => button.text() === '验证码登录')
     const password = buttons.find((button) => button.text() === '密码登录')
-    expect(code.attributes('aria-pressed')).toBe('true')
-    expect(password.classes()).toContain('btn--secondary')
+    expect(code.attributes('aria-selected')).toBe('true')
+    expect(password.classes()).not.toContain('is-active')
     expect(buttons.find((button) => button.text() === '微信一键登录').classes()).toContain('btn--secondary')
     expect(buttons.filter((button) => button.text() === '登录')).toHaveLength(1)
     await password.trigger('click')
-    expect(password.attributes('aria-pressed')).toBe('true')
-    expect(code.classes()).toContain('btn--secondary')
+    expect(password.attributes('aria-selected')).toBe('true')
+    expect(code.classes()).not.toContain('is-active')
     expect(wrapper.find('input[placeholder="账号 / 手机号"]').exists()).toBe(true)
     expect(wrapper.find('input[placeholder="密码"]').exists()).toBe(true)
   })
@@ -127,17 +129,20 @@ describe('登录页品牌头与配图（US-208、US-228）', () => {
     const { wrapper } = await mountPage(Login, { token: '' })
     wrapper.vm.phone = '13800000000'
     wrapper.vm.code = '123456'
+    wrapper.vm.privacyAgreed = true
     await wrapper.vm.loginCode()
     wrapper.vm.identifier = 'alice'
     wrapper.vm.password = 'Ocap2026pass'
+    wrapper.vm.privacyAgreed = true
     await wrapper.vm.loginPassword()
     uni.login = vi.fn(({ success }) => success({ code: 'WXCODE' }))
+    wrapper.vm.privacyAgreed = true
     wrapper.vm.loginWechat()
     await flushPromises()
     const posts = requests().filter((r) => r.method === 'POST')
-    expect(posts.find((r) => r.path === '/auth/login/code').data).toEqual({ phone: '13800000000', code: '123456', client: 'miniapp' })
-    expect(posts.find((r) => r.path === '/auth/login/password').data).toEqual({ identifier: 'alice', password: 'Ocap2026pass', client: 'miniapp' })
-    expect(posts.find((r) => r.path === '/auth/wechat/miniapp').data).toEqual({ code: 'WXCODE' })
+    expect(posts.find((r) => r.path === '/auth/login/code').data).toEqual({ phone: '13800000000', code: '123456', client: 'miniapp', remember_me: false, privacy_agreed: true, privacy_version: '2026-12-02' })
+    expect(posts.find((r) => r.path === '/auth/login/password').data).toEqual({ identifier: 'alice', password: 'Ocap2026pass', client: 'miniapp', remember_me: false, privacy_agreed: true, privacy_version: '2026-12-02' })
+    expect(posts.find((r) => r.path === '/auth/wechat/miniapp').data).toEqual({ code: 'WXCODE', client: 'miniapp', remember_me: false, privacy_agreed: true, privacy_version: '2026-12-02' })
     expect(uni.reLaunch).toHaveBeenCalledWith({ url: '/pages/index/index' })
   })
 
@@ -149,6 +154,7 @@ describe('登录页品牌头与配图（US-208、US-228）', () => {
     const { wrapper } = await mountPage(Login, { token: '' })
     wrapper.vm.identifier = 'alice'
     wrapper.vm.password = 'bad'
+    wrapper.vm.privacyAgreed = true
     await wrapper.vm.loginPassword()
     await flushPromises()
     expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '账号或密码错误' }))
@@ -204,7 +210,7 @@ describe('三版 CSS 配图（themes/*.mp.css 与生成的 themes.scss）', () =
   it('霓虹主题只为主按钮提供发光，次要、危险及禁用状态使用各自配色', () => {
     const neon = read('themes/neon.mp.css')
     const app = read('miniprogram/App.vue')
-    expect(neon).toMatch(/\.theme-neon\s*\{\s*--mp-button-primary-shadow:/)
+    expect(neon).toMatch(/\.theme-neon\s*\{[^}]*--mp-button-primary-shadow:/)
     expect(neon).not.toMatch(/\.theme-neon\s+\.btn\s*\{/)
     expect(app).toMatch(/\.btn--secondary, \.btn--danger, \.btn\[disabled\]\s*\{\s*box-shadow: none;/)
   })

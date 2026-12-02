@@ -14,6 +14,7 @@ export const TOKEN_SPEC = {
 }
 
 const isStr = (v) => typeof v === 'string' && v.trim() !== ''
+const OPTIONAL_TOKEN_SPEC = { borderStrong: 'str', surfaceTint: 'str', shadowRest: 'str', shadowHover: 'str', insetHighlight: 'str', motionBase: 'str', motionEase: 'str' }
 
 /** 返回错误字符串数组（空 = 合规）；每条形如 `themes/<file>:<字段路径>: <原因>`（AC-080-03） */
 export function validateTheme(def, file) {
@@ -79,17 +80,20 @@ export function validateTheme(def, file) {
     })
   }
   validateContrast(def.contrast, tokens, 'contrast')
-  if (def.webTokens !== undefined) {
-    if (!def.webTokens || typeof def.webTokens !== 'object' || Array.isArray(def.webTokens)) {
-      err('webTokens', '必须是对象')
+  for (const platform of ['web', 'mp']) {
+    const overrideKey = `${platform}Tokens`
+    const contrastKey = `${platform}Contrast`
+    if (def[overrideKey] === undefined) continue
+    if (!def[overrideKey] || typeof def[overrideKey] !== 'object' || Array.isArray(def[overrideKey])) {
+      err(overrideKey, '必须是对象')
     } else {
-      for (const [name, value] of Object.entries(def.webTokens)) {
-        const kind = Object.hasOwn(TOKEN_SPEC, name) ? TOKEN_SPEC[name] : undefined
-        if (!kind) err(`webTokens.${name}`, '不是可覆盖的主题令牌')
-        else if (kind === 'hex' ? !HEX_RE.test(value ?? '') : !isStr(value)) err(`webTokens.${name}`, '格式与基础令牌不符')
+      for (const [name, value] of Object.entries(def[overrideKey])) {
+        const kind = TOKEN_SPEC[name] || OPTIONAL_TOKEN_SPEC[name]
+        if (!kind) err(`${overrideKey}.${name}`, '不是可覆盖的主题令牌')
+        else if (kind === 'hex' ? !HEX_RE.test(value ?? '') : !isStr(value)) err(`${overrideKey}.${name}`, '格式与基础令牌不符')
       }
     }
-    validateContrast(def.webContrast, { ...tokens, ...def.webTokens }, 'webContrast')
+    validateContrast(def[contrastKey], { ...tokens, ...def[overrideKey] }, contrastKey)
   }
   return errors
 }

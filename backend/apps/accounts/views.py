@@ -54,11 +54,28 @@ def _check_client(payload) -> str:
 
 def _session_kind(payload, *, default: str = "IDLE") -> str:
     client = _check_client(payload)
-    if bool(payload.get("remember_me")):
-        return "EXTENDED" if client == "miniapp" else "REMEMBER"
+    if "remember_me" in payload:
+        if not isinstance(payload["remember_me"], bool):
+            raise ApiError("INVALID_VALUE", "remember_me 须为布尔值")
+        return "REMEMBER" if payload["remember_me"] else default
     if client == "miniapp" and SystemConfig.get("session.miniapp_extended"):
         return "EXTENDED"
     return default
+
+
+MINIAPP_PRIVACY_VERSION = "2026-12-02"
+
+
+def _check_miniapp_privacy(data):
+    if data.get("privacy_agreed") is not True or data.get("privacy_version") != MINIAPP_PRIVACY_VERSION:
+        raise ApiError("PRIVACY_CONSENT_REQUIRED", "请阅读并同意《隐私保护指引》")
+
+
+def _record_miniapp_privacy(request, user):
+    AuditService.record(actor=AuditActor(type="MEMBER", id=user.id, label=user.identity_label),
+                        action="PRIVACY_ACCEPTED", object_type="User", object_id=str(user.id),
+                        result="SUCCESS", detail={"version": MINIAPP_PRIVACY_VERSION,
+                        "client": "miniapp"}, ip=client_ip(request))
 
 
 class CodeRequestView(APIView):
@@ -67,11 +84,11 @@ class CodeRequestView(APIView):
         target = str(data.get("target", ""))
         target_type = data.get("target_type", "PHONE")
         purpose = data.get("purpose", "")
-        if purpose not in {"REGISTER", "LOGIN", "EMAIL_LOGIN"}:
+        if purpose not in {"REGISTER", "LOGIN", "PASSWORD_RESET"}:
             raise ApiError("INVALID_VALUE", "purpose 不合法")
-        if purpose == "EMAIL_LOGIN" and target_type != "EMAIL":
-            raise ApiError("INVALID_VALUE", "邮箱登录验证码须发往邮箱")
-        if purpose != "EMAIL_LOGIN" and target_type != "PHONE":
+        if purpose == "PASSWORD_RESET" and target_type != "EMAIL":
+            raise ApiError("INVALID_VALUE", "找回密码验证码须发往邮箱")
+        if purpose != "PASSWORD_RESET" and target_type != "PHONE":
             raise ApiError("INVALID_VALUE", "该用途验证码须发往手机号")
         if purpose == "REGISTER" and User.objects.filter(phone=target).exists():
             raise ApiError("PHONE_ALREADY_REGISTERED", "该手机号已注册", 409)
@@ -129,9 +146,14 @@ class LoginByCodeView(APIView):
     def post(self, request):
         data = request.data or {}
         _check_client(data)
+        if data.get("client") == "miniapp":
+            _check_miniapp_privacy(data)
+        kind = _session_kind(data)
         user = AccountService.login_by_phone_code(phone=str(data.get("phone", "")),
                                                   code=str(data.get("code", "")))
-        token = AccountService.issue_token(user, session_kind=_session_kind(data))
+        if data.get("client") == "miniapp":
+            _record_miniapp_privacy(request, user)
+        token = AccountService.issue_token(user, session_kind=kind)
         return Response(auth_result(user, token))
 
 
@@ -139,25 +161,28 @@ class LoginByPasswordView(APIView):
     def post(self, request):
         data = request.data or {}
         _check_client(data)
+        if data.get("client") == "miniapp":
+            _check_miniapp_privacy(data)
+        kind = _session_kind(data)
         identifier = str(data.get("identifier", ""))
         password = str(data.get("password", ""))
         if len(identifier) > 32 or len(password) > 128:
             raise ApiError("LOGIN_FAILED", "账号或密码错误；若从未设置过密码，请使用验证码登录")
         user = AccountService.login_by_password(identifier=identifier, password=password)
-        token = AccountService.issue_token(user, session_kind=_session_kind(data))
+        if data.get("client") == "miniapp":
+            _record_miniapp_privacy(request, user)
+        token = AccountService.issue_token(user, session_kind=kind)
         return Response(auth_result(user, token))
 
 
-class LoginByEmailView(APIView):
+class PasswordResetView(APIView):
     def post(self, request):
         data = request.data or {}
-        _check_client(data)
-        if "password" in data:
-            raise ApiError("PASSWORD_NOT_SUPPORTED_FOR_EMAIL", "邮箱登录不支持密码")
-        user = AccountService.login_by_email_code(email=str(data.get("email", "")),
-                                                  code=str(data.get("code", "")))
-        token = AccountService.issue_token(user, session_kind=_session_kind(data))
-        return Response(auth_result(user, token))
+        AccountService.reset_password_by_email(
+            email=str(data.get("email", "")), code=str(data.get("code", "")),
+            password=str(data.get("password", "")), confirm=data.get("confirm_password"),
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class LogoutView(APIView):
@@ -171,6 +196,8 @@ class LogoutView(APIView):
 class MiniappLoginView(APIView):
     def post(self, request):
         data = request.data or {}
+        _check_miniapp_privacy(data)
+        kind = _session_kind({**data, "client": "miniapp"})
         code = str(data.get("code", ""))
         if not code or len(code) > 128:
             raise ApiError("WECHAT_CODE_INVALID", "微信登录凭证无效")
@@ -181,7 +208,8 @@ class MiniappLoginView(APIView):
         user, is_new = AccountService.get_or_create_wechat_user(
             channel="MINIAPP", openid=session.openid, unionid=session.unionid,
         )
-        token = AccountService.issue_token(user, session_kind="EXTENDED")
+        _record_miniapp_privacy(request, user)
+        token = AccountService.issue_token(user, session_kind=kind)
         return Response(auth_result(user, token, is_new=is_new))
 
 

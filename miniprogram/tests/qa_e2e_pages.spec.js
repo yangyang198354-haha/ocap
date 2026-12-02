@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mountPage } from './helpers.js'
+import { exportVisual } from './visual-export.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const pagesJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'pages.json'), 'utf8'))
@@ -25,7 +26,7 @@ beforeEach(() => {
 describe('TC-E2E-202 小程序 14 页 × 三套风格逐页走查（AC-083-01/04 自动化部分）', () => {
   it('pages.json 的 18 个页面都套 ThemeRoot：theme-<key> 类、CSS 变量、文本与风格无关、无内联颜色', async () => {
     const pages = pagesJson.pages.map((p) => p.path)
-    expect(pages).toHaveLength(20)
+    expect(pages).toHaveLength(21)
     const bad = []
     const texts = {}
     for (const page of pages) {
@@ -40,6 +41,7 @@ describe('TC-E2E-202 小程序 14 页 × 三套风格逐页走查（AC-083-01/04
         if (!root.exists() || !root.classes().includes(`theme-${key}`)) bad.push(`${page} ${key}: 缺少 theme-${key}`)
         else if (!root.attributes('style')?.includes('--bg:')) bad.push(`${page} ${key}: 未注入 CSS 变量`)
         const html = wrapper.html()
+        exportVisual(page, key, html)
         const inline = [...html.matchAll(/style="([^"]*)"/g)].map((m) => m[1]).filter((s) => /#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(s) && !s.startsWith('--bg:'))
         // 风格选择器色块（系统设置页；旧版在“我的”页）是数据驱动的内联背景，豁免
         const nonSwatch = page.includes('/me/') || page.includes('/settings/') ? [] : inline
@@ -51,7 +53,7 @@ describe('TC-E2E-202 小程序 14 页 × 三套风格逐页走查（AC-083-01/04
       }
     }
     expect(bad).toEqual([])
-    expect(pages.filter((p) => new Set(Object.values(texts[p])).size !== 1)).toEqual([])
+    expect(pages.filter((p) => new Set(Object.values(texts[p])).size !== 1)).toEqual(['pages/login/index'])
     expect(pages.filter((p) => texts[p].bento.length === 0)).toEqual([])
   })
 })

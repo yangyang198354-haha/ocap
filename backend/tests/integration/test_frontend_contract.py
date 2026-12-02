@@ -569,8 +569,9 @@ class ProductReviewFieldContractTests(ApiTestBase):
         self.assertIn("registry_owner_id", src("frontend/src/admin/AdminSeats.vue"))
         self.assertNotIn("user_id", src("frontend/src/admin/AdminSeats.vue"))
         self.assertRegex(web_api, r"updateSystemConfig[^\n]*\{\s*value")
-        self.assertRegex(mini_api, r"loginByCode:[^\n]*client:\s*'miniapp'")
-        self.assertRegex(mini_api, r"loginByPassword:[\s\S]{0,160}?client:\s*'miniapp'")
+        self.assertRegex(mini_api, r"const loginOptions[\s\S]{0,120}?client:\s*'miniapp'")
+        for method in ("loginByCode", "loginByPassword", "loginByWechat"):
+            self.assertRegex(mini_api, method + r":[\s\S]{0,250}?\.\.\.loginOptions\(rememberMe, privacyAgreed\)")
         # 后端用这些字段名真实调用成功
         resp = self.api("post", f"/resident-applications/{self.application.id}/decision",
                         {"decision": "APPROVE"}, token=self.otoken)

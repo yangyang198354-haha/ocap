@@ -161,7 +161,7 @@ class SingleAccountAcrossEntriesTests(ApiTestBase):
 
     def test_wechat_bind_phone_then_wechat_and_phone_logins_same_account(self):
         """AC-010-02：微信登录（新建账号）→ 绑定未被占用手机号 → 再微信登录 / 手机号登录 → 同一账号。"""
-        first = self.api("post", "/auth/wechat/miniapp", {"code": "wx-code-a"})
+        first = self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "wx-code-a"})
         self.assert_ok(first)
         self.assertTrue(first.data["is_new"])
         user_id = first.data["user"]["id"]
@@ -171,7 +171,7 @@ class SingleAccountAcrossEntriesTests(ApiTestBase):
                          token=first.data["token"])
         self.assert_ok(bound)
         self.assertFalse(bound.data["merged"])
-        again = self.api("post", "/auth/wechat/miniapp", {"code": "wx-code-a"})
+        again = self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "wx-code-a"})
         self.assert_ok(again)
         self.assertFalse(again.data["is_new"])
         self.assertEqual(again.data["user"]["id"], user_id)
@@ -186,7 +186,7 @@ class SingleAccountAcrossEntriesTests(ApiTestBase):
         resp = self.api("post", "/auth/codes", {"target": user.phone, "target_type": "PHONE",
                                                 "purpose": "REGISTER"})
         self.assert_error(resp, 409, "PHONE_ALREADY_REGISTERED")
-        wx = self.api("post", "/auth/wechat/miniapp", {"code": "wx-code-b"})
+        wx = self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "wx-code-b"})
         self.assert_ok(wx)
         before = User.objects.filter(phone=user.phone, status="ACTIVE").count()
         code = self.request_me_code(wx.data["token"], "BIND_PHONE", target=user.phone)
@@ -200,12 +200,12 @@ class SingleAccountAcrossEntriesTests(ApiTestBase):
     # ---- US-070 后端部分 ----
     def test_first_wechat_login_is_new_then_not_new_and_profile_kept(self):
         """AC-070-01/02：首次小程序微信登录 is_new=true；保存昵称后再次微信登录 is_new=false，昵称保持用户最后设置的值。"""
-        first = self.api("post", "/auth/wechat/miniapp", {"code": "wx-code-c"})
+        first = self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "wx-code-c"})
         self.assert_ok(first)
         self.assertTrue(first.data["is_new"])
         saved = self.api("patch", "/me/profile", {"nickname": "我的昵称"}, token=first.data["token"])
         self.assert_ok(saved)
-        second = self.api("post", "/auth/wechat/miniapp", {"code": "wx-code-c"})
+        second = self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "wx-code-c"})
         self.assert_ok(second)
         self.assertFalse(second.data["is_new"])
         me = self.api("get", "/me", token=second.data["token"])

@@ -27,6 +27,7 @@ async function loginWith(account, device) {
   wrapper.vm.mode = 'password'
   wrapper.vm.identifier = 'acc'
   wrapper.vm.password = 'pw'
+  wrapper.vm.privacyAgreed = true
   await wrapper.vm.loginPassword()
   await flushPromises()
   return wrapper

@@ -1,0 +1,80 @@
+/* 与 Web <=800px 登录布局对齐；终端主题采用轻量 CSS 数字流。 */
+.login-aligned { --login-bg: #f4f4fa; --login-ink: #282c3d; --login-muted: #626b81; --login-accent: #6547c7; --login-line: #dcd9ea; --login-card: rgba(255,255,255,.91); position: relative; z-index: 0; box-sizing: border-box; min-height: 100vh; padding: 28rpx 36rpx calc(24rpx + env(safe-area-inset-bottom)); background: var(--login-bg); color: var(--login-ink); }
+.login-neon { --login-bg: #0a1023; --login-ink: #f0f5ff; --login-muted: #b0bfd6; --login-accent: #6de1ff; --login-line: #36435e; --login-card: rgba(14,24,47,.91); }
+.login-terminal { --login-bg: #0b0e0b; --login-ink: #edf4dc; --login-muted: #b0ba9e; --login-accent: #d5ff63; --login-line: #3a482c; --login-card: rgba(18,24,16,.94); font-family: monospace; }
+.login-aligned .login-scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: .75; }
+.login-binary-flow { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.login-binary-column { position: absolute; top: 0; left: var(--flow-x); width: 1em; font-family: monospace; font-size: 24rpx; line-height: 1.8; word-break: break-all; white-space: normal; color: var(--login-accent); opacity: .22; text-shadow: 0 0 12rpx #b7ff604d; animation: login-binary-drift var(--flow-time) linear var(--flow-delay) infinite; }
+.login-binary-column:nth-child(3n) { opacity: .12; font-size: 20rpx; }
+.login-binary-column:nth-child(4n) { opacity: .3; }
+.login-aligned .auth-art, .login-aligned .login-card { position: relative; z-index: 1; }
+@keyframes login-binary-drift { from { transform: translateY(-110%); } to { transform: translateY(100vh); } }
+@media (prefers-reduced-motion: reduce) { .login-binary-flow { display: none; } }
+.login-aligned .auth-art { position: relative; height: auto; margin: 0 auto 24rpx; padding: 0; width: 100%; max-width: 1020rpx; border: 0; border-radius: 0; background: transparent; }
+.login-aligned .auth-art view { position: relative; }
+.login-eyebrow { display: block; font-size: 18rpx; letter-spacing: 4rpx; color: var(--login-muted); margin-bottom: 36rpx; }
+.login-brand-art { display: flex; align-items: center; gap: 20rpx; }
+.login-leaf { width: 26%; height: 110rpx; flex: none; }
+.login-wordmark { width: 71%; height: 110rpx; }
+.login-rule { height: 1px; margin: 34rpx 0 26rpx; background: var(--login-line); }
+.login-note { display: block; text-align: center; font-size: 24rpx; color: var(--login-muted); }
+.login-console { border: 1px solid var(--login-line); padding: 20rpx; margin-bottom: 24rpx; }
+.login-console text { display: block; font-size: 20rpx; line-height: 1.8; color: var(--login-accent); }
+.login-aligned .auth-brand { position: absolute; width: 1px; height: 1px; overflow: hidden; padding: 0; }
+.login-aligned .login-card { box-sizing: border-box; max-width: 800rpx; margin: 0 auto; padding: 28rpx 32rpx; border: 1px solid var(--login-line); border-radius: 36rpx; background: var(--login-card); box-shadow: 0 24rpx 72rpx #00000018; }
+.login-intro { margin-bottom: 16rpx; }
+.login-kicker { display: block; color: var(--login-accent); font-size: 20rpx; letter-spacing: 2rpx; }
+.login-title { display: block; font-size: 40rpx; font-weight: 700; line-height: 1.4; margin: 0; }
+.login-description { display: block; font-size: 24rpx; color: var(--login-muted); }
+.login-aligned .btn { background: var(--login-accent); color: var(--login-bg); border: 1px solid transparent; border-radius: 18rpx; }
+.login-aligned .btn--secondary { background: transparent; color: var(--login-ink); border-color: var(--login-line); }
+.login-aligned .login-wechat { gap: 14rpx; }
+.login-wechat-icon { width: 40rpx; height: 40rpx; flex: none; }
+.login-options { display: flex; flex-direction: column; gap: 4rpx; margin: 8rpx 0; }
+.login-check { display: flex; align-items: center; min-height: 88rpx; font-size: 24rpx; color: var(--login-muted); }
+.login-check checkbox { flex: none; transform: scale(.8); transform-origin: left center; margin-right: -6rpx; }
+.login-privacy-row { display: flex; align-items: center; flex-wrap: wrap; }
+.login-aligned .login-privacy-link { display: inline-flex; align-items: center; min-height: 88rpx; margin: 0; padding: 0 4rpx; background: transparent; color: var(--login-accent); font-size: 24rpx; line-height: 1.5; border: 0; border-radius: 0; }
+.login-privacy-link::after { border: 0; }
+.login-aligned .field { background: transparent; color: var(--login-ink); border: 1px solid var(--login-line); border-radius: 16rpx; }
+.login-aligned .muted { color: var(--login-muted); font-size: 22rpx; line-height: 1.7; }
+.login-terminal .login-card, .login-terminal .btn, .login-terminal .field { border-radius: 6rpx; }
+@media (max-width: 380px) { .login-aligned { padding-left: 34rpx; padding-right: 34rpx; } .login-aligned .login-card { padding-left: 28rpx; padding-right: 28rpx; } }
+
+/* 小程序优先展示登录操作，装饰标题与终端控制台不占用首屏。 */
+.login-aligned .login-eyebrow, .login-aligned .login-rule,
+.login-aligned .login-console, .login-aligned .login-note,
+.login-aligned .login-kicker, .login-aligned .login-description { display: none; }
+.login-tabs { display: flex; gap: 40rpx; border-bottom: 1px solid var(--login-line); margin-bottom: 24rpx; }
+.login-aligned .login-tab { position: relative; display: flex; align-items: center; justify-content: center; min-height: 88rpx; padding: 0 4rpx; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--login-muted); font-size: 28rpx; line-height: 1.4; font-weight: 400; }
+.login-aligned .login-tab::after { display: none; }
+.login-aligned .login-tab.is-active { color: var(--login-accent); font-weight: 600; }
+.login-tab.is-active::before { content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 4rpx; background: var(--login-accent); border-radius: 4rpx; }
+/* 内容整体按可用高度居中，长屏增加品牌与表单呼吸空间，保持自然滚动。 */
+.login-aligned { display: flex; flex-direction: column; justify-content: center; }
+.login-aligned .auth-art, .login-aligned .login-card { flex: none; }
+.login-aligned .login-card { width: 100%; }
+@media (min-height: 680px) {
+  .login-leaf, .login-wordmark { height: 140rpx; }
+  .login-aligned .auth-art { margin-bottom: 40rpx; }
+  .login-aligned .login-card { padding-top: 40rpx; padding-bottom: 40rpx; }
+  .login-aligned .login-description { display: block; margin-top: 8rpx; }
+  .login-intro { margin-bottom: 24rpx; }
+}
+@media (min-height: 760px) {
+  .login-leaf, .login-wordmark { height: 164rpx; }
+  .login-aligned .auth-art { margin-bottom: 56rpx; }
+  .login-aligned .login-card { padding-top: 48rpx; padding-bottom: 48rpx; }
+  .login-intro { margin-bottom: 32rpx; }
+}
+@media (max-height: 600px) {
+  .login-aligned { padding-top: 12rpx; }
+  .login-aligned .auth-art { margin-bottom: 16rpx; }
+  .login-leaf, .login-wordmark { height: 86rpx; }
+}
+
+.theme-root .login-aligned .login-tab { padding: 0 4rpx; background: transparent; border: 0; border-radius: 0; color: var(--login-muted); box-shadow: none; }
+.theme-root .login-aligned .login-tab.is-active { color: var(--login-accent); }
+.theme-root .login-aligned .login-privacy-link { padding: 0 4rpx; border: 0; border-radius: 0; background: transparent; color: var(--login-accent); }
+.theme-root .login-aligned .field { padding: 16rpx; min-height: 44px; background: transparent; border-color: var(--login-line); }
+.theme-root .login-aligned .login-card > .btn { margin-top: 0; }

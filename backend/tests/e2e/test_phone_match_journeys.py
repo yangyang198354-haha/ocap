@@ -106,7 +106,7 @@ class DismissAndWechatJourneyTests(PhoneMatchBase):
         再登录不再引导 → 仍可用姓名手动认证成功（认证规则不变，C-71）。"""
         phone = next_phone()
         unit = self.reg_unit([phone], name=OWNER_NAME)
-        wx = self.assert_ok(self.api("post", "/auth/wechat/miniapp", {"code": "wx-ip-e2e-903"}))
+        wx = self.assert_ok(self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "wx-ip-e2e-903"}))
         token, uid = wx.data["token"], wx.data["user"]["id"]
         code = self.request_me_code(token, "BIND_PHONE", target=phone)
         bound = self.assert_ok(self.api("post", "/me/phone/bind", {"phone": phone, "code": code}, token=token))

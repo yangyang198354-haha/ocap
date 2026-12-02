@@ -6,6 +6,7 @@
         <el-input v-model="form.code" placeholder="验证码" maxlength="6" style="flex: 1" />
         <el-button :disabled="left > 0" @click="send">{{ left ? `${left}s` : '获取验证码' }}</el-button>
       </div>
+      <el-input v-model="form.email" type="email" autocomplete="email" placeholder="邮箱（选填，用于找回密码）" aria-label="找回密码邮箱" style="margin-top: 10px" />
       <el-button type="primary" style="width: 100%; margin-top: 14px" :loading="loading" @click="submit">注册并登录</el-button>
       <div class="row" style="justify-content: space-between; margin-top: 12px">
         <router-link to="/login">返回登录</router-link>
@@ -28,7 +29,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const loading = ref(false)
 const left = ref(0)
-const form = reactive({ phone: '', code: '' })
+const form = reactive({ phone: '', code: '', email: '' })
 
 async function send() {
   try {
@@ -47,7 +48,7 @@ async function send() {
 async function submit() {
   loading.value = true
   try {
-    const result = await authApi.register(form.phone, form.code)
+    const result = await authApi.register(form.phone, form.code, form.email || undefined)
     auth.setAuth(result.token, result.user)
     await auth.ensureMe().catch(() => null)
     await useThemeStore().reconcileAfterLogin()

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { api, setToken, getToken } from '@/utils/api'
+import { setRememberedSession } from '@/utils/http'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({ token: getToken(), me: null, loading: false }),
@@ -17,10 +18,11 @@ export const useAuthStore = defineStore('auth', {
     identitySummary: (s) => s.me?.identities?.summary ?? { code: 'GUEST', label: (s.me?.identities?.labels || []).join('、') || '游客' }
   },
   actions: {
-    setAuth(token, user) {
+    setAuth(token, user, rememberMe) {
       this.token = token
       this.me = user || null
       setToken(token)
+      if (rememberMe !== undefined) setRememberedSession(rememberMe)
     },
     async fetchMe() {
       if (!this.token) return null
@@ -28,6 +30,9 @@ export const useAuthStore = defineStore('auth', {
       try {
         this.me = await api.me()
         return this.me
+      } catch (e) {
+        if (!getToken()) this.clear()
+        throw e
       } finally {
         this.loading = false
       }

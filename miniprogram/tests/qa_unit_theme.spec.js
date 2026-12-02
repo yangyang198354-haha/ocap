@@ -48,7 +48,7 @@ describe('TC-UNIT-202 底部标签栏（AC-083-02、AC-077-01）', () => {
     expect([tb.color, tb.selectedColor, tb.backgroundColor, tb.borderStyle]).toEqual([n.color, n.selectedColor, n.backgroundColor, n.borderStyle])
   })
   it('页面清单为 18 页（含个人资料、系统设置、报表明细、邮箱验证与账号注销）', () => {
-    expect(pagesJson().pages).toHaveLength(20)
+    expect(pagesJson().pages).toHaveLength(21)
   })
 })
 
@@ -82,9 +82,9 @@ describe('TC-UNIT-203 风格 store 规则（AC-079-04、AC-086-01）', () => {
   it('cssVarsText 含当前风格的变量，随 current 变化', () => {
     setActivePinia(createPinia())
     const store = useThemeStore()
-    expect(store.cssVarsText).toContain('--bg:#F3F4FA')
+    expect(store.cssVarsText).toContain('--bg:#F4F4FA')
     store.current = 'terminal'
-    expect(store.cssVarsText).toContain('--accent:#C6FF3D')
+    expect(store.cssVarsText).toContain('--accent:#D5FF63')
   })
 })
 

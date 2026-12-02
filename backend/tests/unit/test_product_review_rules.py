@@ -100,7 +100,7 @@ class SessionKindTests(TestCase):
         self.assertEqual(_session_kind({}, default="EXTENDED"), "EXTENDED")
         SystemConfig.set("session.miniapp_extended", False, None)
         self.assertEqual(_session_kind({"client": "miniapp"}), "IDLE")
-        self.assertEqual(_session_kind({"client": "miniapp", "remember_me": True}), "EXTENDED")
+        self.assertEqual(_session_kind({"client": "miniapp", "remember_me": True}), "REMEMBER")
 
 
 class IdentityRulesTests(TestCase):

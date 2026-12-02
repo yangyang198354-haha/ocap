@@ -32,12 +32,3 @@ import { MP_ACCOUNT_TABS } from '@/utils/menu'
 
 const tab = ref('profile')
 </script>
-
-<style scoped>
-.account-tabs { display: flex; gap: 8rpx; margin-bottom: 16rpx; }
-.account-tab {
-  flex: 1; padding: 16rpx 8rpx; text-align: center; font-size: 26rpx; border: 1px solid var(--line);
-  border-radius: var(--radius-btn); background: var(--surface); color: var(--muted);
-}
-.account-tab.is-active { color: var(--accent-text); font-weight: 650; border-color: currentColor; }
-</style>

@@ -262,7 +262,7 @@ class ClaimsAndSessionTests(PRBase):
         """TC-INT-439 / AC-155-01：小程序手机号验证码登录，闲置 31 分钟后经 HTTP 请求仍成功（真实路由，改令牌活动时间）。"""
         user, _ = self.make_user()
         code = self.request_code(user.phone, "LOGIN")
-        resp = self.api("post", "/auth/login/code", {"phone": user.phone, "code": code, "client": "miniapp"})
+        resp = self.api("post", "/auth/login/code", {"phone": user.phone, "code": code, "client": "miniapp", "privacy_agreed": True, "privacy_version": "2026-12-02"})
         token = resp.data["token"]
         AuthToken.objects.filter(key_hash=_sha256(token)).update(
             last_active_at=timezone.now() - timedelta(minutes=31))

@@ -1,0 +1,44 @@
+/* 全页共享的布局与控件：主题材质在 themes/*.mp.css，颜色来自当前主题。 */
+.theme-root { line-height: 1.6; padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
+.theme-root .page-head { padding: 28rpx 28rpx 24rpx; margin-bottom: 8rpx; }
+.theme-root .page-title { font-size: 44rpx; line-height: 1.4; letter-spacing: 0; }
+.theme-root .page-desc { line-height: 1.6; }
+.theme-root .card { margin: 24rpx; padding: 28rpx; overflow-wrap: break-word; }
+.theme-root .title { font-size: 32rpx; line-height: 1.5; color: var(--text); font-weight: 600; }
+.theme-root .muted { line-height: 1.65; }
+.theme-root button { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 88rpx; margin-left: 0; margin-right: 0; padding: 16rpx 24rpx; border: 1px solid var(--border-strong); border-radius: var(--radius-btn); background: var(--surface); color: var(--text); font-size: 28rpx; line-height: 1.4; font-weight: 500; }
+.theme-root button::after { border: 0; }
+.theme-root .btn { background: var(--accent-bg); color: var(--on-accent); border-color: transparent; box-shadow: none; font-weight: 600; }
+.theme-root .btn--secondary { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+.theme-root .btn--danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
+.theme-root button[disabled] { background: var(--glass); border-color: var(--line); color: var(--muted); box-shadow: none; opacity: .65; }
+.theme-root .btn--compact, .theme-root button[size="mini"] { min-height: 80rpx; padding: 12rpx 20rpx; font-size: 24rpx; flex: none; }
+.theme-root .field { width: 100%; min-height: 88rpx; border-color: var(--border-strong); background: var(--surface-tint); border-radius: var(--radius-sm); font-size: 28rpx; padding: 18rpx 20rpx; line-height: 1.5; }
+.theme-root .row { gap: 16rpx; }
+.theme-root .row > .field { flex: 1; width: 0; min-width: 0; }
+.theme-root textarea.field { min-height: 180rpx; }
+.theme-root picker { display: block; margin: 16rpx 0; padding: 20rpx; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-tint); }
+.theme-root picker .muted { color: var(--text); }
+.theme-root .list-item { padding: 24rpx 0; border-bottom-color: var(--line); line-height: 1.7; }
+.theme-root .list-item:last-child { border-bottom: 0; }
+.theme-root .tag { padding: 6rpx 16rpx; font-weight: 500; line-height: 1.5; border-radius: var(--radius-sm); }
+.theme-root .account-tabs, .theme-root .housing-tabs, .theme-root .settings-tabs { display: flex; flex-wrap: wrap; gap: 16rpx; margin: 8rpx 24rpx 24rpx; border-bottom: 1px solid var(--line); }
+.theme-root .account-tab, .theme-root .housing-tab, .theme-root .settings-tab { position: relative; display: flex; align-items: center; justify-content: center; flex: 1; min-height: 88rpx; padding: 12rpx 4rpx; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-size: 24rpx; text-align: center; line-height: 1.4; }
+.theme-root .account-tab.is-active, .theme-root .housing-tab.is-active, .theme-root .settings-tab.is-active { color: var(--accent-text); font-weight: 600; }
+.theme-root .account-tab.is-active::after, .theme-root .housing-tab.is-active::after, .theme-root .settings-tab.is-active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 4rpx; background: var(--accent); }
+.theme-root .type-card.is-selected, .theme-root .theme-option.is-selected { border-color: var(--accent); background: var(--glass); }
+.theme-root .type-card, .theme-root .theme-option { border-radius: var(--radius-md); }
+.theme-root .money-input { border-color: var(--border-strong); background: var(--surface-tint); }
+.theme-root .money-field { min-width: 0; width: 0; background: transparent; border: 0; padding: 0; }
+.theme-root .card > .btn { width: 100%; margin-top: 20rpx; }
+.theme-root .money-field, .theme-root .stat-value { font-variant-numeric: tabular-nums; }
+.theme-root .home-manage-item { border: 0; background: transparent; padding: 20rpx 16rpx; justify-content: flex-start; box-shadow: none; }
+.theme-root .home-manage-item:active, .theme-root .settings-item:active { background: var(--glass); }
+.theme-root .settings-item { padding: 16rpx 0; }
+.theme-root .page > .list-item { margin: 20rpx 24rpx; padding: 28rpx; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-rest); }
+.theme-root .page > .list-item text { display: block; }
+.theme-root .page > .muted { margin: 24rpx; padding: 48rpx 24rpx; text-align: center; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); }
+.theme-root .rich-blocks { font-size: 28rpx; line-height: 1.85; overflow-wrap: break-word; }
+.theme-root .rich-blocks image, .theme-root .rich-blocks video { max-width: 100%; border-radius: var(--radius-sm); }
+/* 登录页已独立定义布局，外壳不追加底部留白。 */
+.theme-root.theme-root--auth { padding-bottom: 0; }

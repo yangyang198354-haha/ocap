@@ -166,9 +166,13 @@ export function generate(entries) {
 
   const meta = (def, swatch = def.swatch) => ({ key: def.key, name: def.name, order: def.order, scheme: def.scheme, swatch })
   const webRegistry = `// ${GENERATED_NOTE}\nexport const THEMES = ${JSON.stringify(valid.map(({ def }) => meta(def, def.webSwatch)), null, 2)}\nexport const DEFAULT_THEME = '${DEFAULT_THEME}'\n`
-  const mpThemes = valid.map((e) => ({ ...meta(e.def), tokens: businessVars(e.def), native: e.def.native }))
+  const mpThemes = valid.map(({ def }) => {
+    const tokens = { ...def.tokens, ...def.mpTokens }
+    return { ...meta(def, def.mpTokens ? [tokens.accent, tokens.accent2, tokens.bg] : def.swatch),
+      tokens: businessVars({ ...def, tokens }), native: def.native }
+  })
   const mpRegistry = `// ${GENERATED_NOTE}\nexport const THEMES = ${JSON.stringify(mpThemes, null, 2)}\nexport const DEFAULT_THEME = '${DEFAULT_THEME}'\n`
-  const scss = [`/* ${GENERATED_NOTE} */`, `page {\n${decl(businessVars(bento.def))}\n}`]
+  const scss = [`/* ${GENERATED_NOTE} */`, `page {\n${decl(businessVars({ ...bento.def, tokens: { ...bento.def.tokens, ...bento.def.mpTokens } }))}\n}`]
   for (const { def, mpCss } of valid) if (mpCss.trim()) scss.push(`/* themes/${def.key}.mp.css */\n${mpCss.trim()}`)
 
   return {

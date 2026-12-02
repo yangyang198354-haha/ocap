@@ -82,12 +82,3 @@ onLoad((query) => {
 
 onShow(loadHousing)
 </script>
-
-<style scoped>
-.housing-tabs { display: flex; gap: 8rpx; margin-bottom: 16rpx; }
-.housing-tab {
-  flex: 1; text-align: center; padding: 18rpx 0; font-size: 26rpx; color: var(--muted);
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md);
-}
-.housing-tab.is-active { color: var(--accent-text); font-weight: 650; border-color: currentColor; }
-</style>

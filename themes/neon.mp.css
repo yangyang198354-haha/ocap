@@ -1,42 +1,22 @@
-/* 小程序风格 A：Hero 描边与辉光；不用 backdrop-filter，不设循环动画 */
-.theme-neon .home-hero { border: 1px solid rgba(169,150,255,.35); }
-.theme-neon { --mp-button-primary-shadow: 0 10rpx 30rpx rgba(124,92,255,.4); }
-.theme-neon .home-q:nth-child(2n) { border-color: rgba(34,211,238,.35); }
-.theme-neon .vote-agree { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
-/* 登录页配图：网格线条 + 发光圆环 + 玻璃方块（半透明纯色，不用 backdrop-filter）+ 光点 */
+/* 与登录页同源的 neon 材质；页面内容区保持静态，避免装饰干扰阅读。 */
+.theme-neon.theme-root { background: radial-gradient(ellipse at 88% 0, #AD76FF16, transparent 45%), radial-gradient(ellipse at 0 22%, #6DE1FF10, transparent 46%), var(--bg); }
+.theme-neon { --mp-button-primary-fill: var(--accent); --mp-button-primary-shadow: none; --weather-panel: var(--surface); --weather-line: var(--line); --weather-accent: var(--accent-text); --weather-on-accent: var(--on-accent); --weather-icon: var(--accent-text); }
+.theme-neon .card { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-rest); }
+.theme-neon .page-head { border-bottom: 1px solid var(--line); }
+.theme-neon .page-title { color: var(--text); }
+.theme-neon .page-eyebrow { color: var(--accent-text); }
+.theme-neon .home-hero { background-color: var(--surface); background-image: linear-gradient(100deg, #0A1023E8, #0A102399), url('/static/login/neon-scene.jpg'); background-size: cover; background-position: center 65%; color: var(--on-hero); border-color: var(--border-strong); }
+.theme-neon .home-hero .chip { background: var(--glass); color: var(--on-hero); border-color: var(--border-strong); }
+.theme-neon .home-grid .card:not(.home-hero) { border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-rest); }
+.theme-neon .home-q { background: var(--surface); border-color: var(--line); }
+.theme-neon .home-manage-item::before { border-color: var(--border-strong); background: var(--glass); }
+.theme-neon .home-accounts .stat-value { color: var(--accent-text); }
+.theme-neon .vote-disagree { background: var(--danger); }
+.theme-neon .vote-abstain { background: var(--muted); }
 .theme-neon .auth-art { background: var(--bg); border: 1px solid rgba(169,150,255,.35); }
 .theme-neon .auth-art .art-a { left: 0; right: 0; bottom: 0; height: 56%; opacity: .4; background-image: linear-gradient(var(--accent) 1px, transparent 1px), linear-gradient(90deg, var(--accent) 1px, transparent 1px); background-size: 48rpx 48rpx; }
 .theme-neon .auth-art .art-b { right: 80rpx; top: 40rpx; width: 150rpx; height: 150rpx; border: 4rpx solid var(--accent-2); border-radius: 50%; box-shadow: 0 0 24rpx var(--accent-2); }
 .theme-neon .auth-art .art-c { left: 90rpx; top: 56rpx; width: 120rpx; height: 120rpx; border: 2rpx solid var(--accent); border-radius: 24rpx; background: var(--glass); }
 .theme-neon .auth-art .art-d { left: 52%; top: 48rpx; width: 12rpx; height: 12rpx; border-radius: 50%; background: var(--accent-2); box-shadow: -130rpx 90rpx 0 var(--accent), 100rpx 120rpx 0 var(--accent-2); }
-
-/* 角色化首页 2.0：玻璃卡 + 每卡霓虹主色（静态，无循环动画） */
-.theme-neon .home-housing { --card-accent: #7C5CFF; --card-glow: rgba(124,92,255,.45); --card-tint: rgba(124,92,255,.10); }
-.theme-neon .home-review { --card-accent: #FBBF24; --card-glow: rgba(251,191,36,.35); --card-tint: rgba(251,191,36,.08); }
-.theme-neon .home-votes { --card-accent: #22D3EE; --card-glow: rgba(34,211,238,.40); --card-tint: rgba(34,211,238,.09); }
-.theme-neon .home-accounts { --card-accent: #34D399; --card-glow: rgba(52,211,153,.35); --card-tint: rgba(52,211,153,.08); }
-.theme-neon .home-management { --card-accent: #A996FF; --card-glow: rgba(169,150,255,.40); --card-tint: rgba(169,150,255,.09); }
-.theme-neon .home-poll { --card-accent: #FB7185; --card-glow: rgba(251,113,133,.38); --card-tint: rgba(251,113,133,.08); }
-.theme-neon .home-latest { --card-accent: #60A5FA; --card-glow: rgba(96,165,250,.38); --card-tint: rgba(96,165,250,.08); }
-.theme-neon .home-info { --card-accent: #22D3EE; --card-glow: rgba(34,211,238,.35); --card-tint: rgba(34,211,238,.07); }
-.theme-neon .home-grid .card:not(.home-hero) {
-  background: linear-gradient(160deg, var(--card-tint, rgba(255,255,255,.06)), rgba(255,255,255,.015) 52%), var(--surface);
-  border-color: var(--card-glow, rgba(255,255,255,.12));
-  box-shadow: 0 0 0 1rpx var(--card-glow, rgba(255,255,255,.12)), 0 0 36rpx -18rpx var(--card-glow, rgba(124,92,255,.35));
-}
-.theme-neon .home-accounts .stat-value {
-  background: linear-gradient(120deg, #C4B5FD, #22D3EE 50%, #F0ABFC);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  text-shadow: 0 0 20rpx rgba(34,211,238,.35);
-}
-.theme-neon .page-head { border-bottom: 0; position: relative; }
-.theme-neon .page-head::after { content: ""; position: absolute; left: 24rpx; right: 24rpx; bottom: 0; height: 4rpx; border-radius: 999px; background: linear-gradient(90deg, #7C5CFF, #22D3EE 55%, transparent); box-shadow: 0 0 18rpx rgba(34,211,238,.45); }
-.theme-neon .page-title { background: linear-gradient(120deg, #ECEEFA, #A996FF 45%, #22D3EE); -webkit-background-clip: text; background-clip: text; color: transparent; }
-
-.theme-neon {
-  --weather-panel: rgba(16, 21, 43, .8);
-  --weather-line: #84dfff50;
-  --weather-accent: #a3f1ff;
-  --weather-on-accent: #122837;
-  --weather-icon: var(--weather-accent);
-}
+.theme-neon .home-hero { box-shadow: inset 0 1px 0 #B6EAFF22, 0 20rpx 48rpx -24rpx #020819BB; }
+.theme-neon .page-head { background: linear-gradient(100deg, #6DE1FF08, transparent); }

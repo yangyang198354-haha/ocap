@@ -102,7 +102,7 @@ class RegistrationAndLoginTests(ApiTestBase):
         self.assert_error(self.api("get", "/me", token=token), 401)
 
     def test_miniapp_login_unavailable_without_sdk(self):
-        resp = self.api("post", "/auth/wechat/miniapp", {"code": "mock-mini-001"})
+        resp = self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "mock-mini-001"})
         self.assert_error(resp, 503, "WECHAT_UNAVAILABLE")
 
 
@@ -132,7 +132,7 @@ class ProfileTests(ApiTestBase):
         resp = self.upload("/me/avatar", {"file": bad}, token=token)
         self.assert_error(resp, 400)
 
-    def test_email_verify_and_login_by_email(self):
+    def test_email_verify_and_recover_password(self):
         user, token, _ = self.register(email="owner@example.com")
         code = self.request_me_code(token, "EMAIL_VERIFY")
         resp = self.api("post", "/me/email/verify", {"email": "owner@example.com", "code": code},
@@ -142,15 +142,15 @@ class ProfileTests(ApiTestBase):
 
         RateLimit.objects.filter(key__contains="owner@example.com").delete()
         resp = self.api("post", "/auth/codes", {"target": "owner@example.com",
-                                                "target_type": "EMAIL", "purpose": "EMAIL_LOGIN"})
+                                                "target_type": "EMAIL", "purpose": "PASSWORD_RESET"})
         self.assert_ok(resp, 202)
         body = mail.outbox[-1].body
         import re
 
         email_code = re.search(r"(\d{6})", body).group(1)
-        resp = self.api("post", "/auth/login/email", {"email": "owner@example.com", "code": email_code})
-        self.assert_ok(resp)
-        self.assertEqual(resp.data["user"]["id"], user["id"])
+        resp = self.api("post", "/auth/password/reset", {"email": "owner@example.com", "code": email_code,
+                        "password": "Recovered12345", "confirm_password": "Recovered12345"})
+        self.assert_ok(resp, 204)
 
     def test_cancel_account_requires_code(self):
         user, token = self.make_user()

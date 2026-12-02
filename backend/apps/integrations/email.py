@@ -17,6 +17,9 @@ class DjangoEmailGateway:
     def send_code(self, email: str, code: str, purpose: str, ttl_minutes: int) -> None:
         subject = "ocap 验证码"
         body = f"您的验证码是 {code}，{ttl_minutes} 分钟内有效。如非本人操作请忽略。"
+        if purpose == "PASSWORD_RESET":
+            subject = "赛博@红枫岭 · 找回密码"
+            body = f"您正在找回密码，验证码是 {code}，{ttl_minutes} 分钟内有效。请勿将验证码告知他人。如非本人操作请忽略。"
         try:
             send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
         except Exception as exc:

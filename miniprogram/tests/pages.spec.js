@@ -267,6 +267,7 @@ describe('登录（CR-020）', () => {
     await flushPromises()
     wrapper.vm.identifier = 'acc'
     wrapper.vm.password = 'pw'
+    wrapper.vm.privacyAgreed = true
     await wrapper.vm.loginPassword()
     expect(requests()[0]).toMatchObject({ path: '/auth/login/password', data: { identifier: 'acc', password: 'pw' } })
     expect(uni.getStorageSync('ocap_token')).toBe('T')
@@ -281,6 +282,7 @@ describe('登录（CR-020）', () => {
     const { wrapper } = await mountPage(Login, { token: '' })
     wrapper.vm.phone = '13800000001'
     wrapper.vm.code = '123456'
+    wrapper.vm.privacyAgreed = true
     await wrapper.vm.loginCode()
     expect(requests()[0]).toMatchObject({ path: '/auth/login/code', data: { phone: '13800000001', code: '123456' } })
     expect(uni.reLaunch).toHaveBeenCalledWith({ url: '/pages/profile-setup/index' })
@@ -322,6 +324,7 @@ describe('首次微信登录后设置头像昵称（US-070）', () => {
     const { wrapper } = await mountPage(Login, { token: '' })
     wrapper.vm.phone = '13800000009'
     wrapper.vm.code = '123456'
+    wrapper.vm.privacyAgreed = true
     await wrapper.vm.loginCode()
     expect(uni.reLaunch).toHaveBeenCalledWith({ url: '/pages/index/index' })
     expect(uni.reLaunch).not.toHaveBeenCalledWith({ url: '/pages/profile-setup/index' })

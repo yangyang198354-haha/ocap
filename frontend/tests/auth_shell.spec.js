@@ -184,11 +184,11 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
 })
 
 describe('表单字段与流程不变（AC-207-01、AC-207-02、AC-209-06、AC-227-03）', () => {
-  it('TC-INT-869：/login 含三种登录方式和「用户注册」入口，无重复登录标题', async () => {
+  it('TC-INT-869：/login 含验证码、密码登录和「用户注册」入口，无重复登录标题', async () => {
     const { wrapper } = await mountPage(Login)
     await flush()
     const tabs = wrapper.findAll('.el-tabs__item').map((t) => t.text())
-    expect(tabs).toEqual(['验证码', '密码', '邮箱'])
+    expect(tabs).toEqual(['验证码', '密码'])
     expect(wrapper.findAll('a').find((a) => a.text() === '用户注册').attributes('href')).toBe('/register')
     expect(wrapper.find('.auth-sub').exists()).toBe(false)
     expect(wrapper.text()).toContain('赛博@红枫岭')

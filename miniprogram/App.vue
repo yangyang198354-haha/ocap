@@ -8,6 +8,7 @@ export default {
 
 <style>
 @import './theme/generated/themes.scss';
+@import './theme/components.css';
 page { background: var(--bg); color: var(--text); font-size: 28rpx; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 32rpx; margin: 24rpx; box-shadow: var(--inset-highlight, none), var(--shadow-rest, var(--shadow)); }
 .page-head { padding: 8rpx 24rpx 24rpx; border-bottom: 1px solid var(--line); margin-bottom: 24rpx; }

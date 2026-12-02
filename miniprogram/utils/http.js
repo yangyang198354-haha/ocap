@@ -1,5 +1,6 @@
 const BASE = import.meta.env.VITE_API_BASE || '/api/v1'
 export const TOKEN_KEY = 'ocap_token'
+export const REMEMBER_UNTIL_KEY = 'ocap_remember_until'
 
 export function mediaUrl(path) {
   if (!path) return ''
@@ -8,12 +9,29 @@ export function mediaUrl(path) {
 }
 
 export function getToken() {
+  const until = Number(uni.getStorageSync(REMEMBER_UNTIL_KEY))
+  if (until && Date.now() >= until) {
+    setToken('')
+    return ''
+  }
   return uni.getStorageSync(TOKEN_KEY) || ''
+}
+
+export function isRememberedSession() {
+  return !!getToken() && Number(uni.getStorageSync(REMEMBER_UNTIL_KEY)) > Date.now()
+}
+
+export function setRememberedSession(rememberMe) {
+  if (rememberMe) uni.setStorageSync(REMEMBER_UNTIL_KEY, Date.now() + 15 * 24 * 3600 * 1000)
+  else uni.removeStorageSync(REMEMBER_UNTIL_KEY)
 }
 
 export function setToken(token) {
   if (token) uni.setStorageSync(TOKEN_KEY, token)
-  else uni.removeStorageSync(TOKEN_KEY)
+  else {
+    uni.removeStorageSync(TOKEN_KEY)
+    uni.removeStorageSync(REMEMBER_UNTIL_KEY)
+  }
 }
 
 function handleFailure(resp, reject) {

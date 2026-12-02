@@ -147,7 +147,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     await go('/login')
     expect(html().getAttribute('data-theme')).toBe('neon')
     expect(wrapper.find('h1.auth-brand').text()).toBe('赛博@红枫岭')
-    expect(wrapper.find('.auth-art svg').classes()).toContain('neon-art')
+    expect(wrapper.find('.auth-art .neon-login-art').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('业主委员会 · 登录')
     expect(wrapper.find('[role=radio]').exists()).toBe(false)
     expect(wrapper.findAll('.el-tabs__item').map((t) => t.text())).toEqual(['验证码', '密码', '邮箱'])
@@ -258,7 +258,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     await settle()
     expect(localStorage.getItem('ocap_token')).toBeNull()
     expect(localStorage.getItem('ocap_theme')).toBe('terminal')
-    expect(wrapper.find('.auth-art svg').classes()).toContain('terminal-art')
+    expect(wrapper.find('.auth-art .terminal-art').exists()).toBe(true)
     await go('/units')
     expect(router.currentRoute.value.path).toBe('/login')
     expect(router.currentRoute.value.query.redirect).toBe('/units')
@@ -350,7 +350,7 @@ describe('TC-E2E-803 管理端旅程', () => {
     expect(html().getAttribute('data-surface')).toBe('admin')
     expect(wrapper.find('h1.auth-brand').text()).toBe('赛博@红枫岭')
     expect(wrapper.find('.auth-sub').text()).toBe('管理后台登录')
-    expect(wrapper.find('.auth-art svg').classes()).toContain('terminal-art')
+    expect(wrapper.find('.auth-art .terminal-art').exists()).toBe(true)
     expect(wrapper.find('[role=radio]').exists()).toBe(false)
 
     // 2 错误密码：服务端文案、不保存令牌（AC-227-03）

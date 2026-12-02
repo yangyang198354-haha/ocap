@@ -12,6 +12,8 @@ const mocked = await vi.hoisted(async () => {
   return createHttpMock()
 })
 vi.mock('@/shared/http', () => mocked)
+// 此处检查请求契约；图片解码和压缩由 image_compression.spec.js 覆盖。
+vi.mock('@/shared/imageCompression', () => ({ compressImage: vi.fn(async (file) => file) }))
 
 import * as api from '@/shared/api'
 

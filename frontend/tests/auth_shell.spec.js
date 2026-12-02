@@ -80,7 +80,10 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
         expect(w.find('.auth-brand').classes()).toContain('brand-wordmark')
         expect(w.find('h1 .brand-at').text()).toBe('@')
         if (name === 'login') expect(w.find('.auth-sub').exists()).toBe(false)
-        else expect(w.find('.auth-sub').text()).toBe('手机号注册')
+        else {
+          expect(w.find('.auth-sub').text()).toBe('手机号注册')
+          expect(w.find('.terminal-login-art').exists()).toBe(false)
+        }
         ;(seen[key] ||= new Set()).add(artClass(w))
         seen[key].html = w.find('.auth-art').html()
         w.unmount()
@@ -90,7 +93,7 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
     const htmls = ['neon', 'bento', 'terminal'].map((k) => seen[k].html)
     expect(new Set(htmls).size).toBe(3)
     expect([...seen.neon]).toEqual(['neon-wordmark', 'neon-art']) // 登录页使用分层字标，注册页保留原配图。
-    expect([...seen.terminal][0]).toBe('terminal-art')
+    expect([...seen.terminal]).toEqual(['terminal-wordmark', 'terminal-art'])
   })
 
   it('TC-INT-864 / AC-209-02：无风格记忆或记忆值不在注册表中——/login 显示 bento 版；页面没有 [role=radio] 与"界面风格"入口', async () => {
@@ -159,7 +162,7 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
     }
   })
 
-  it('TC-INT-868：三套登录页只放一枚枫叶，霓虹和极光在品牌区，终端在表单区', async () => {
+  it('TC-INT-868：三套登录页的分层品牌区各包含一枚枫叶', async () => {
     const orders = []
     for (const key of ['neon', 'bento', 'terminal']) {
       document.body.innerHTML = ''
@@ -170,10 +173,9 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
       const shell = m.wrapper.find('.auth-shell')
       orders.push([...shell.element.children].map((c) => c.className.split(' ')[0]))
       expect(shell.findAll('img.brand-mark'), key).toHaveLength(1)
-      const brandArea = key !== 'terminal' ? '.auth-art' : '.auth-panel'
+      const brandArea = '.auth-art'
       expect(shell.find(`${brandArea} img.brand-mark`).exists(), key).toBe(true)
-      if (key !== 'terminal') expect(shell.find(`${brandArea} .${key === 'neon' ? 'neon' : 'aurora'}-wordmark image`).exists()).toBe(true)
-      else expect(shell.find(`${brandArea} .brand-at`).text(), key).toBe('@')
+      expect(shell.find(`${brandArea} .${key === 'bento' ? 'aurora' : key}-wordmark image`).exists()).toBe(true)
       expect(m.wrapper.find('.auth-panel h1').text(), key).toBe('赛博@红枫岭')
       m.wrapper.unmount()
     }

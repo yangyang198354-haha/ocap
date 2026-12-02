@@ -15,11 +15,11 @@ html[data-theme="terminal"] .auth-shell--layered-terminal .auth-panel::after { d
 html[data-theme="terminal"] .auth-shell--layered-terminal .auth-art { position: static; display: block; min-height: 0; height: auto; overflow: visible; border: 0; background: none; container-type: normal; }
 .terminal-login-art { display: contents; }
 .terminal-login-scene { position: fixed; inset: 0; z-index: -1; isolation: isolate; overflow: hidden; background: #080c08; pointer-events: none; }
-.terminal-landscape { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: .8; }
+.terminal-landscape { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: .62; }
 .terminal-nebula { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; mix-blend-mode: screen; opacity: .13; animation: terminal-circuit-pulse 8s ease-in-out infinite; }
 .terminal-login-scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #04090425, transparent 58%, #060b0666), linear-gradient(180deg, #03060333, transparent 40%, #0509058c); }
-.terminal-matrix { position: absolute; inset: 0; overflow: hidden; opacity: .7; mask-image: linear-gradient(90deg, #0009, transparent 36%, transparent 66%, #0008); }
-.terminal-matrix-column { position: absolute; left: var(--matrix-x); top: -650px; white-space: pre; font: 13px/27px Consolas, monospace; color: #a0dc64; opacity: var(--matrix-opacity); text-shadow: 0 0 5px #a5ff6066; animation: terminal-matrix-fall var(--matrix-time) linear var(--matrix-delay) infinite; }
+.terminal-matrix { position: absolute; inset: 0; overflow: hidden; opacity: .7; mask-image: linear-gradient(90deg, #000, #0002 36%, #0002 66%, #000); }
+.terminal-matrix-column { position: absolute; left: var(--matrix-x); top: -728px; white-space: pre; font: 16px/28px Consolas, monospace; color: #a0dc64; opacity: var(--matrix-opacity); text-shadow: 0 0 5px #a5ff6066; animation: terminal-matrix-fall var(--matrix-time) linear var(--matrix-delay) infinite; }
 .terminal-scanlines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent 0 3px, #c7ff8006 3px 4px); opacity: .4; }
 .terminal-circuit-flow { position: absolute; inset: 0; mask-size: cover; mask-position: center; mask-repeat: no-repeat; background: linear-gradient(105deg, transparent 35%, #b1ffbd99 48%, #edffd2 50%, transparent 55%); background-size: 300% 100%; opacity: .23; animation: terminal-circuit-flow 14s linear infinite; }
 .terminal-login-hero { position: relative; z-index: 1; min-width: 0; }
@@ -86,7 +86,7 @@ html[data-theme="terminal"] .auth-shell--layered-terminal .auth-form-card a { co
 html[data-perf="low"] .auth-shell--layered-terminal .auth-card { background: #11170f; backdrop-filter: none; -webkit-backdrop-filter: none; }
 html[data-perf="low"] .auth-shell--layered-terminal .terminal-login-art * { animation: none !important; }
 html[data-perf="low"] .auth-shell--layered-terminal .terminal-letter-sweep { display: none; }
-@keyframes terminal-matrix-fall { to { transform: translateY(calc(100vh + 900px)); } }
+@keyframes terminal-matrix-fall { to { transform: translateY(calc(100vh + 1456px)); } }
 @keyframes terminal-circuit-flow { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 @keyframes terminal-cursor { 0%, 45% { opacity: 1; } 46%, 100% { opacity: 0; } }
 @keyframes terminal-circuit-pulse { 0%, 100% { opacity: .07; } 50% { opacity: .17; } }

@@ -44,8 +44,8 @@ const maskId = `terminal-ink-${id}`, sweepId = `terminal-sweep-${id}`, pulseId =
 const visible = ref(true), ambient = ref(false)
 const columns = Array.from({ length: 24 }, (_, n) => ({ id: n,
   text: Array.from({ length: 26 }, (_, i) => (i * 7 + n * 3) % 11 < 5 ? '0' : '1').join('\n'),
-  style: { '--matrix-x': `${(n * 43.7) % 100}%`, '--matrix-time': `${17 + n % 12}s`,
-    '--matrix-delay': `-${n * 1.37}s`, '--matrix-opacity': .08 + (n % 5) * .025 }
+  style: { '--matrix-x': `${(n * 43.7) % 100}%`, '--matrix-time': `${22 + n % 12}s`,
+    '--matrix-delay': `-${n * 1.37}s`, '--matrix-opacity': .38 + (n % 5) * .035 }
 }))
 let timer, media
 function syncMotion() {

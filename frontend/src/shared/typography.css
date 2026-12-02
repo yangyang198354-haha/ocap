@@ -1,0 +1,17 @@
+/* 两端共用响应式排版，在主题样式之后加载。 */
+html .shell, html .admin-drawer {
+  --text-body: clamp(14px, calc(13px + .12vw), 17px);
+  --text-page-title: clamp(22px, calc(20px + .25vw), 28px);
+  --leading-page-title: 1.4;
+  --text-card-title: clamp(17px, calc(16px + .1vw), 20px);
+  --leading-card-title: 1.45;
+  --text-meta: clamp(12px, calc(11px + .1vw), 14px);
+  --text-nav-primary: clamp(15px, calc(14px + .08vw), 17px);
+  --text-nav-secondary: clamp(13px, calc(12px + .08vw), 15px);
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+html .shell .layout-main { font-size: var(--text-body); line-height: 1.6; }
+html .shell .side-brand, html .admin-drawer .side-brand { padding-inline: 12px; gap: 10px; min-height: 76px; }
+html .shell .side-brand .side-brand-name, html .admin-drawer .side-brand .side-brand-name { font-size: clamp(19px, 10.5cqi, 28px); line-height: 1.25; white-space: normal; }
+html .shell :is(.muted, .page-desc), html .admin-drawer :is(.muted, .page-desc) { font-size: var(--text-meta); }

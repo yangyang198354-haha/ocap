@@ -3,7 +3,7 @@
     <div v-show="!collapsed" class="admin-sidebar-frame">
     <aside class="side admin-side">
       <router-link to="/admin" class="side-brand admin-brand" :aria-label="ADMIN_BRAND_TITLE">
-        <BrandMark :size="28" />
+        <BrandMark :size="40" />
         <span class="admin-brand-copy">
           <BrandWordmark class="side-brand-name brand-wordmark" />
           <span class="admin-brand-label">管理后台</span>
@@ -39,7 +39,7 @@
     </div>
     <el-drawer v-model="drawerOpen" direction="ltr" :with-header="false" size="min(280px, 85vw)" class="admin-drawer">
       <router-link to="/admin" class="side-brand admin-brand" :aria-label="ADMIN_BRAND_TITLE">
-        <BrandMark :size="28" />
+        <BrandMark :size="40" />
         <span class="admin-brand-copy">
           <BrandWordmark class="side-brand-name brand-wordmark" />
           <span class="admin-brand-label">管理后台</span>
@@ -70,7 +70,7 @@ let saved = {}
 try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {} } catch { /* 使用默认布局 */ }
 function maxSidebarWidth() { return Math.max(180, Math.min(400, Math.floor(window.innerWidth * .35))) }
 function clampWidth(width) { return Math.round(Math.max(180, Math.min(maxSidebarWidth(), width))) }
-const sidebarWidth = ref(clampWidth(Number.isFinite(saved.width) ? saved.width : Math.max(192, Math.min(248, window.innerWidth * .14))))
+const sidebarWidth = ref(clampWidth(Number.isFinite(saved.width) ? saved.width : Math.max(248, Math.min(300, window.innerWidth * .17))))
 const collapsed = ref(saved.collapsed === true)
 const resizing = ref(false)
 let dragStart = 0
@@ -136,6 +136,5 @@ watch(isWide, (wide) => { stopResize(); if (wide) drawerOpen.value = false })
 
 .admin-brand { container-type: inline-size; }
 .admin-brand-copy { display: grid; gap: 3px; min-width: 0; line-height: 1.15; }
-.admin-brand-copy .side-brand-name { font-size: clamp(16px, 11.7cqi, 22px); }
 .admin-brand-label { color: var(--muted); font-size: 12px; font-weight: 500; }
 </style>

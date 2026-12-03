@@ -150,7 +150,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     expect(wrapper.find('.auth-art .neon-login-art').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('业主委员会 · 登录')
     expect(wrapper.find('[role=radio]').exists()).toBe(false)
-    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text())).toEqual(['验证码', '密码', '邮箱'])
+    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text())).toEqual(['验证码', '密码'])
 
     // 2 登录 → 主页：9 个一级、全部二级收起、右上角昵称（US-210/211/212/216，AC-210-01、AC-216-01、AC-212-01）
     await loginAs(wrapper, 'alice')
@@ -200,9 +200,10 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     // 6 右上角菜单：个人资料 + 系统设置 + 退出登录；个人资料页内以 Tab 呈现账号相关功能（US-212/213、AC-302-01、AC-212-05、AC-213-01）
     await wrapper.find('header.topbar button.user-menu-trigger').trigger('click')
     await settle()
-    expect([...document.body.querySelectorAll('.el-dropdown-menu__item')].map((e) => e.textContent.trim())).toEqual(
+    expect([...document.body.querySelectorAll('.el-dropdown-menu__item')].map((e) => e.textContent.trim().replace(/\s*\d+$/, ''))).toEqual(
       ['个人资料', '我的身份与房屋', '我的认证与申诉', '我的同住人申请', '系统设置', '退出登录']
     )
+    expect(dropdownItem('我的身份与房屋').querySelector('.side-badge').textContent).toBe('1')
     dropdownItem('个人资料').click()
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/me/profile'))
     await settle()
@@ -250,7 +251,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     await settle()
     expect(localStorage.getItem('ocap_token')).toBeNull()
     expect(localStorage.getItem('ocap_theme')).toBe('terminal')
-    expect(wrapper.find('.auth-art .terminal-art').exists()).toBe(true)
+    expect(wrapper.find('.auth-art .terminal-login-art').exists()).toBe(true)
     await go('/units')
     expect(router.currentRoute.value.path).toBe('/login')
     expect(router.currentRoute.value.query.redirect).toBe('/units')
@@ -340,7 +341,7 @@ describe('TC-E2E-803 管理端旅程', () => {
     expect(html().getAttribute('data-surface')).toBe('admin')
     expect(wrapper.find('h1.auth-brand').text()).toBe('赛博@红枫岭')
     expect(wrapper.find('.auth-sub').text()).toBe('管理后台登录')
-    expect(wrapper.find('.auth-art .terminal-art').exists()).toBe(true)
+    await vi.waitFor(() => expect(wrapper.find('.auth-art .terminal-art').exists()).toBe(true))
     expect(wrapper.find('[role=radio]').exists()).toBe(false)
 
     // 2 错误密码：服务端文案、不保存令牌（AC-227-03）

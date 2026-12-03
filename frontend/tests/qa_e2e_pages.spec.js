@@ -50,7 +50,7 @@ async function visit(wrapper, p) {
   expect(router.currentRoute.value.path, `未能进入 ${p}`).toBe(p)
   // 风格选择器与登录页左侧品牌文案随风格变化；只比较表单等业务文本
   const clone = wrapper.element.cloneNode(true)
-  clone.querySelectorAll('.theme-picker, .auth-art, .neon-login-intro, .aurora-login-intro').forEach((n) => n.remove())
+  clone.querySelectorAll('.theme-picker, .auth-art, .neon-login-intro, .aurora-login-intro, .terminal-login-intro').forEach((n) => n.remove())
   return clone.textContent.replace(/\s+/g, ' ').trim()
 }
 function mountApp() {

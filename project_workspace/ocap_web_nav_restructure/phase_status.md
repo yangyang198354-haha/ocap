@@ -1,4 +1,4 @@
-<phase_status project="ocap_web_nav_restructure" mode="INCREMENTAL" created="2026-12-03T22:02:36+08:00" updated="2026-12-03T23:08:30+08:00">
+<phase_status project="ocap_web_nav_restructure" mode="INCREMENTAL" created="2026-12-03T22:02:36+08:00" updated="2026-12-03T23:30:18+08:00">
   <request>整理一下web 的 导航栏菜单：1.决议改为 “业委会决议”， 2.增加一级导航栏菜单财务公开。 “财务报表”作为第一个二级菜单，“报销/备用金”作为第二个二级菜单，它下面的我提交的和 待我审批作为报销/备用金页面的两个tab，如果有待审批，tab 上显示一个数字。显示方式和同住人审批一样。3.收入表作为第三个二级菜单。4.我的房屋下的三个二级菜单显示到 右上角我的下面，在个人资料和系统设置之间。5。导航栏里面的待办下放到管理快捷里面，不再 导航栏显示。  这个调整对窄屏浏览器（手机浏览器）显示同样适用。 先整理我的需求，拆分呈用户故事。我确认后开始开发。</request>
   <profile version="1.3.0" />
   <groups>
@@ -23,8 +23,8 @@
       <phase id="PHASE_10" status="APPROVED" />
       <phase id="PHASE_11a" status="APPROVED" />
     </group>
-    <group id="GROUP_E2" agent="devops-engineer" status="PENDING" gate_decision="PENDING" retries="0" authorization="NOT_GRANTED">
-      <phase id="PHASE_11b" status="PENDING" />
+    <group id="GROUP_E2" agent="devops-engineer" status="APPROVED" gate_decision="PASS" retries="0" authorization="GRANTED">
+      <phase id="PHASE_11b" status="APPROVED" />
     </group>
     <group id="GROUP_Z" agent="kb-curator" status="APPROVED" gate_decision="PASS" retries="0">
       <phase id="PHASE_12" status="APPROVED" />
@@ -46,6 +46,7 @@
     <artifact path="project_workspace/ocap_web_nav_restructure/testing/e2e_test_report.md" version="1.0.0" status="APPROVED" group="GROUP_D" />
     <artifact path="project_workspace/ocap_web_nav_restructure/deployment/cicd_pipeline.md" version="1.0.0" status="APPROVED" group="GROUP_E1" />
     <artifact path="project_workspace/ocap_web_nav_restructure/deployment/deployment_plan.md" version="1.0.0" status="APPROVED" group="GROUP_E1" />
+    <artifact path="project_workspace/ocap_web_nav_restructure/deployment/deployment_report.md" version="1.0.0" status="APPROVED" group="GROUP_E2" />
     <artifact path="project_workspace/ocap_web_nav_restructure/knowledge_distillation_report.md" version="1.0.0" status="APPROVED" group="GROUP_Z" />
     <artifact path="project_workspace/ocap_web_nav_restructure/delivery_report.md" version="1.0.0" status="APPROVED" group="GROUP_Z" />
   </artifacts>
@@ -57,6 +58,7 @@
     <invocation id="ocap-web-nav-GROUP_C-001" agent="software-developer" start="2026-12-03T22:11:32+08:00" status="SUCCESS" end="2026-12-03T22:34:30+08:00" />
     <invocation id="ocap-web-nav-GROUP_D-001" agent="test-engineer" start="2026-12-03T22:36:32+08:00" status="SUCCESS" end="2026-12-03T23:03:30+08:00" />
     <invocation id="ocap-web-nav-GROUP_E1-001" agent="devops-engineer" start="2026-12-03T23:04:52+08:00" status="SUCCESS" end="2026-12-03T23:06:30+08:00" />
+    <invocation id="ocap-web-nav-GROUP_E2-001" agent="devops-engineer" start="2026-12-03T23:26:00+08:00" status="SUCCESS" end="2026-12-03T23:30:18+08:00" />
   </invocations>
   <gate_reviews>
     <gate_review id="GR-A-001" invocation_id="ocap-web-nav-GROUP_A-001" decision="PASS" time="2026-12-03T22:05:08+08:00">
@@ -147,6 +149,14 @@ npx vitest run -> Test Files 2 failed | 75 passed (77), Tests 3 failed | 741 pas
       <criterion id="C-未执行" result="SATISFIED">无 ssh/scp/部署动作；git status 无新增部署产物；E2 等待用户授权</criterion>
       <verification><![CDATA[Read 两份部署文档；git status --short .github 输出为空；Get-Date 2026-12-03T23:06:39+08:00]]></verification>
     </gate_review>
+    <gate_review id="GR-E2-001" invocation_id="ocap-web-nav-GROUP_E2-001" decision="PASS" time="2026-12-03T23:30:18+08:00">
+      <reviewed_files><file path="project_workspace/ocap_web_nav_restructure/deployment/deployment_report.md" version="1.0.0" /></reviewed_files>
+      <criterion id="C-授权" result="SATISFIED">用户当轮明确授权部署及外部 SSH/SCP；invocation 含 PRODUCTION_DEPLOY_CONFIRM=true；环境名与画像一致</criterion>
+      <criterion id="C-版本" result="SATISFIED">HEAD=origin/main=0a112904c8eadf9094e25c76b88e70ea22f35748</criterion>
+      <criterion id="C-执行" result="SATISFIED">DEPLOY-001~004 全成功；上传包两端 SHA256 一致；静态目录原子替换，锚点 20261203232749</criterion>
+      <criterion id="C-验证" result="SATISFIED">内外网首页/静态/两个 SPA 深链/Freeark 均 200；后端与 nginx active；无新错误日志与 failed unit</criterion>
+      <verification><![CDATA[最终状态 DEPLOYED_SUCCESSFULLY；总步骤 4/4，失败 0；未执行回滚]]></verification>
+    </gate_review>
   </gate_reviews>
   <clarifications>
     <clarification id="CL-001" time="2026-12-03T22:01:00+08:00" answerer="用户">我的房屋三个二级菜单移入右上角后，左侧一级导航移除「我的房屋」（用户选择：移除，只保留右上角三项）</clarification>
@@ -171,5 +181,6 @@ npx vitest run -> Test Files 2 failed | 75 passed (77), Tests 3 failed | 741 pas
     <event time="2026-12-03T23:04:52+08:00" type="GATE" actor="pm-orchestrator">GR-D-001 decision=PASS；新增 16 例，unit 54/54、集成 156/156、全量 741/744（3 个既有失败）；critical path 7/7；开始 GROUP_E1（E2 未授权）</event>
     <event time="2026-12-03T23:06:39+08:00" type="GATE" actor="pm-orchestrator">GR-E1-001 decision=PASS；CI 无需修改；部署计划 4 DEPLOY/4 ROLLBACK、0 不可逆；E2 保持 NOT_AUTHORIZED，未执行任何部署</event>
     <event time="2026-12-03T23:08:30+08:00" type="DELIVERY" actor="pm-orchestrator">PHASE_12 完成：7 条经验晋升（M-RA-014/015、M-SA-033、M-SD-049、M-TE-051/052、M-DE-054）；delivery_report 1.0.0；E2 仍待用户授权</event>
+    <event time="2026-12-03T23:30:18+08:00" type="DEPLOY" actor="pm-orchestrator">用户授权后提交 0a11290 并推送；GR-E2-001 PASS，测试环境 DEPLOYED_SUCCESSFULLY；锚点 20261203232749，4/4 步骤成功</event>
   </audit_log>
 </phase_status>

@@ -152,13 +152,26 @@ class ApprovalEngine:
                                      flow_id=flow_id, submitter=submitter, revision=revision + 1)
 
     @staticmethod
-    def decide(instance_id: int, actor, action: str, comment: str = "") -> ApprovalInstance:
+    @transaction.atomic
+    def decide(instance_id: int, actor, action: str, comment: str = "", *,
+               signature: dict | None = None, template_version: str | None = None,
+               signature_confirmed: bool = False, save_signature: bool = False,
+               save_expected_version: str | None = None,
+               step_order: int | None = None) -> ApprovalInstance:
         if action not in {"APPROVE", "REJECT"}:
             raise ApiError("INVALID_VALUE", "action 不合法")
         comment = str(comment or "")
         if len(comment) > 500:
             raise ApiError("INVALID_VALUE", "审批意见最多 500 字")
         from apps.committee.services import CommitteeQuery
+        from apps.accounts.models import User
+        from .documents import capture_subject_document
+        from .signatures import (check_template_version, current_template,
+                                 save_template_locked, validate_drawing)
+
+        if not isinstance(actor, User) or actor.status != "ACTIVE":
+            raise ApiError("FORBIDDEN", "仅有效用户可审批", 403)
+        User.objects.select_for_update().get(id=actor.id)
 
         with transaction.atomic():
             instance = (ApprovalInstance.objects.select_for_update()
@@ -184,8 +197,35 @@ class ApprovalEngine:
                                              action__in=["APPROVE", "REJECT"]).exists():
                 raise ApiError("ALREADY_DECIDED", "你已处理过该步骤", 409)
 
+            if signature_confirmed is not True:
+                raise ApiError("SIGNATURE_REQUIRED", "请确认本次审批签字")
+            if type(step_order) is not int or step_order != step.step_order:
+                raise ApiError("APPROVAL_CONTEXT_CHANGED", "审批步骤已变化，请重新查看并确认", 409)
+            if signature is None and template_version is None:
+                raise ApiError("SIGNATURE_REQUIRED", "请手写签字或选择本人保存的签字")
+            if signature is not None and template_version is not None:
+                raise ApiError("INVALID_SIGNATURE", "请选择一种签字方式")
+            if type(save_signature) is not bool:
+                raise ApiError("INVALID_SIGNATURE", "保存签字选项无效")
+            if template_version is not None:
+                if not isinstance(template_version, str) or save_signature:
+                    raise ApiError("INVALID_SIGNATURE", "复用签字参数无效")
+                template = current_template(actor.id)
+                check_template_version(template, template_version)
+                drawing = validate_drawing(template.drawing)
+            else:
+                drawing = validate_drawing(signature)
+            if save_signature:
+                save_template_locked(actor.id, drawing, save_expected_version)
+            if instance.document_snapshot is None:
+                instance.document_snapshot = capture_subject_document(instance)
+                instance.save(update_fields=["document_snapshot"])
+            from apps.accounts.directory import person_refs
+            label = (person_refs([actor.id]).get(actor.id) or {}).get("display_name") or actor.identity_label
+
             ApprovalAction.objects.create(instance=instance, actor=actor, action=action,
-                                          comment=comment, step_state=step, step_order=step.step_order)
+                                          comment=comment, step_state=step, step_order=step.step_order,
+                                          signature=drawing, signed_actor_label=label[:128])
             approvals, rejects = _step_actions(step)
             approver_ids = set(step.approver_ids or [])
             step_passed = False
@@ -278,10 +318,12 @@ class ApprovalEngine:
 
     @staticmethod
     def can_view(instance: ApprovalInstance, viewer) -> bool:
-        from apps.accounts.models import AdminAccount
+        from apps.accounts.models import AdminAccount, User
 
-        if isinstance(viewer, AdminAccount) and viewer.is_active:
-            return True
+        if isinstance(viewer, AdminAccount):
+            return viewer.is_active
+        if not isinstance(viewer, User) or viewer.status != "ACTIVE":
+            return False
         if viewer.id == instance.submitter_id:
             return True
         if viewer.id in (instance.flow_snapshot.get("approver_ids") or []):
@@ -296,6 +338,7 @@ class ApprovalEngine:
     @staticmethod
     def timeline(instance_id: int, viewer) -> dict:
         from apps.accounts.directory import person_refs
+        from .signatures import signature_preview
 
         instance = (ApprovalInstance.objects.select_related("submitter")
                     .filter(id=instance_id).first())
@@ -315,22 +358,31 @@ class ApprovalEngine:
         approver_ids = {uid for step in steps for uid in (step.get("approver_ids") or [])}
         refs = person_refs({instance.submitter_id} | actor_ids | approver_ids)
         grouped: dict[int, list] = {}
+        action_views = []
         for row in actions:
             order = row.step_order or (steps[0]["order"] if steps else 1)
             actor = refs.get(row.actor_id) or {
                 "id": row.actor_id, "display_name": f"用户#{row.actor_id}",
                 "real_name": "", "avatar_url": None, "account_no": "",
             }
-            grouped.setdefault(order, []).append({
+            view = {
+                "id": row.id, "step_order": row.step_order,
                 "actor_id": row.actor_id,
-                "actor_label": actor["display_name"],
+                "actor_label": row.signed_actor_label or actor["display_name"],
                 "actor_avatar_url": actor["avatar_url"],
                 "actor_account_no": actor["account_no"],
                 "action": row.action,
                 "comment": row.comment,
                 "acted_at": row.acted_at,
                 "legacy": row.step_state_id is None,
-            })
+                "signature": row.signature,
+                "signature_preview": signature_preview(row.signature) if row.signature else None,
+                "signature_status": ("SIGNED" if row.signature else "LEGACY_UNSIGNED"
+                                     if row.action in {"APPROVE", "REJECT"} else "NOT_REQUIRED"),
+                "signed_actor_label": row.signed_actor_label,
+            }
+            grouped.setdefault(order, []).append(view)
+            action_views.append(view)
         for step in steps:
             step["approvers"] = [refs.get(uid) or {
                 "id": uid, "display_name": f"用户#{uid}", "real_name": "",
@@ -341,14 +393,25 @@ class ApprovalEngine:
             "id": instance.submitter_id, "display_name": f"用户#{instance.submitter_id}",
             "real_name": "", "avatar_url": None, "account_no": "",
         }
+        from apps.accounts.models import User
+        from apps.committee.services import CommitteeQuery
+        current = next((s for s in steps if s["order"] == instance.current_step_order), None)
+        can_decide = (isinstance(viewer, User) and viewer.status == "ACTIVE"
+                      and instance.status == "PENDING" and current is not None
+                      and viewer.id in current["approver_ids"] and CommitteeQuery.is_member(viewer.id)
+                      and not (instance.scope in {"EXPENSE", "INCOME"} and viewer.id == instance.submitter_id)
+                      and not any(a["actor_id"] == viewer.id and a["action"] in {"APPROVE", "REJECT"}
+                                  and a["step_order"] == current["order"] for a in action_views))
         return {
             "id": instance.id, "scope": instance.scope, "subject_type": instance.subject_type,
-            "subject_id": instance.subject_id, "subject_title": subject_title(instance.subject_type,
-                                                                              instance.subject_id),
+            "subject_id": instance.subject_id, "subject_title": (instance.document_snapshot or {}).get("title")
+                or subject_title(instance.subject_type, instance.subject_id),
             "submitter": submitter, "submitter_label": submitter["display_name"],
             "status": instance.status, "current_step_order": instance.current_step_order,
             "submitted_at": instance.submitted_at, "decided_at": instance.decided_at,
-            "steps": steps,
+            "steps": steps, "revision": instance.revision,
+            "can_decide": bool(can_decide), "actions": action_views,
+            "has_signatures": any(a["signature_status"] == "SIGNED" for a in action_views),
         }
 
 

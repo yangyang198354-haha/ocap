@@ -86,6 +86,7 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 MEDIA_ROOT = BASE_DIR / "var" / "attachments"
+APPROVAL_PDF_FONT_PATH = os.environ.get("APPROVAL_PDF_FONT_PATH", "")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.authentication.TokenAuthentication"],

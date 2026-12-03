@@ -30,9 +30,12 @@ function makeClient(admin) {
   })
   client.interceptors.response.use(
     (resp) => resp.data,
-    (error) => {
+    async (error) => {
       const status = error.response?.status
-      const body = error.response?.data || {}
+      let body = error.response?.data || {}
+      if (typeof Blob !== 'undefined' && body instanceof Blob) {
+        try { body = JSON.parse(await body.text()) } catch { body = {} }
+      }
       if (status === 401) {
         setToken('', admin)
         const loginPath = admin ? `${BASE}admin/login` : `${BASE}login`

@@ -86,6 +86,7 @@
     </el-dialog>
 
     <el-dialog v-model="showDetailDialog" title="收入表明细" width="640px">
+      <ApprovalTimeline v-if="detail?.approval_instance_id" :key="detail.approval_instance_id" :instance-id="detail.approval_instance_id" />
       <p v-if="detail?.status === 'REJECTED'" class="muted">该收入表已结束（审批未通过），如需再次提交请新建。</p>
       <p v-if="detail?.origin_id" class="muted">重新发起自 #{{ detail.origin_id }}</p>
       <p v-if="detail?.reopened_by_id" class="muted">已由 #{{ detail.reopened_by_id }} 重新发起</p>
@@ -113,6 +114,7 @@ import PagerBar from '@/shared/PagerBar.vue'
 import AccountSelect from '@/shared/AccountSelect.vue'
 import { errorText, moneyText } from '@/shared/format'
 import StatusTag from './StatusTag.vue'
+import ApprovalTimeline from './ApprovalTimeline.vue'
 import { confirmDanger } from '@/shared/confirm'
 import { usePaging } from '@/shared/usePaging'
 

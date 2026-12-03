@@ -121,7 +121,10 @@ class ApiSmokeTest(TestCase):
         self.assertEqual(tasks.json()["count"], 1)
         instance_id = tasks.json()["results"][0]["instance_id"]
         decision = self.client.post(f"/api/v1/approval/instances/{instance_id}/decision", {
-            "action": "APPROVE",
+            "action": "APPROVE", "signature_confirmed": True,
+            "step_order": tasks.json()["results"][0]["step_order"],
+            "drawing": {"version": 1, "width": 600, "height": 240,
+                        "strokes": [[[30, 40], [80, 90], [150, 45]]]},
         }, format="json")
         self.assertEqual(decision.status_code, 200, decision.content)
         detail = self.client.get(f"/api/v1/resolutions/{resolution_id}")
@@ -162,7 +165,10 @@ class ApiSmokeTest(TestCase):
         tasks = self.client.get("/api/v1/approval/tasks?scope=INCOME").json()
         instance_id = tasks["results"][0]["instance_id"]
         decided = self.client.post(f"/api/v1/approval/instances/{instance_id}/decision",
-                                   {"action": "APPROVE"}, format="json")
+                                   {"action": "APPROVE", "signature_confirmed": True,
+                                    "step_order": tasks["results"][0]["step_order"],
+                                    "drawing": {"version": 1, "width": 600, "height": 240,
+                                                "strokes": [[[30, 40], [80, 90], [150, 45]]]}}, format="json")
         self.assertEqual(decided.status_code, 200, decided.content)
         detail = self.client.get(f"/api/v1/income/sheets/{sheet_id}")
         self.assertEqual(detail.status_code, 200)

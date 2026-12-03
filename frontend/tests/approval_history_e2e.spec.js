@@ -48,6 +48,7 @@ describe('审批历史 critical path', () => {
       my_comment: '同意，预算清晰', my_step_order: 1, my_step_name: '财务初审'
     }
     http.get.mockImplementation(async (url, config = {}) => {
+      if (url === '/approval/signature-template') return { version: 'test-template', drawing: null, preview: 'data:image/png;base64,' }
       if (url === '/approval/tasks') {
         if (config.params.view === 'handled') {
           return { count: acted ? 1 : 0, page: 1, page_size: 20, results: acted ? [handledRow] : [] }
@@ -55,7 +56,7 @@ describe('审批历史 critical path', () => {
         return { count: acted ? 0 : 1, page: 1, page_size: 20, results: acted ? [] : [todoRow] }
       }
       if (url === '/approval/instances/7') return {
-        id: 7, subject_title: '更换电梯', status: 'PENDING', current_step_order: 2,
+        id: 7, subject_title: '更换电梯', status: 'PENDING', current_step_order: acted ? 2 : 1, can_decide: !acted, revision: 1,
         submitted_at: '2026-11-27T08:00:00+08:00', submitter: { display_name: '提交人' },
         steps: [
           { order: 1, name: '财务初审', strategy: 'ANY', status: 'APPROVED', reached_at: '2026-11-27T08:00:00+08:00',
@@ -70,7 +71,7 @@ describe('审批历史 critical path', () => {
     })
     http.post.mockImplementation(async (url, data) => {
       expect(url).toBe('/approval/instances/7/decision')
-      expect(data).toEqual({ action: 'APPROVE', comment: '同意，预算清晰' })
+      expect(data).toEqual({ action: 'APPROVE', comment: '同意，预算清晰', signature_confirmed: true, step_order: 1, template_version: 'test-template' })
       acted = true
       return handledRow
     })
@@ -83,6 +84,10 @@ describe('审批历史 critical path', () => {
     const textarea = document.querySelector('.el-dialog textarea')
     textarea.value = '同意，预算清晰'
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+    dialogButton('使用本人保存的签字').click()
+    await flush()
+    ;[...document.querySelectorAll('.el-dialog input[type=checkbox]')].at(-1).click()
     await flush()
     await dialogButton('确认通过').click()
     await flush()

@@ -352,3 +352,6 @@
 | 2026-11-25T14:26:00+08:00 | ocap_role_home-GROUP_E2-002-2 | 晋升→M-DE-053 | committed |
 | 2026-11-29T16:41:15.9570774+08:00 | ocap_home_resolutions-DEF-4200 | 待应用晋升→M-SD-048 | pending |
 | 2026-11-29T16:41:15.9570774+08:00 | ocap_home_resolutions-IFC-465 | 待应用晋升→M-SA-032 | pending |
+| 2026-12-03T16:35:58.1889374+08:00 | signature-review-snapshot | 晋升→M-SD-049（直接评审证据，ocap_approval_signature） | committed |
+| 2026-12-03T16:35:58.1889374+08:00 | signature-review-raw-client | 晋升→M-TE-051（直接评审证据，ocap_approval_signature） | committed |
+| 2026-12-03T16:35:58.1889374+08:00 | signature-review-mini-build | 晋升→M-DE-054（直接评审证据，ocap_approval_signature） | committed |

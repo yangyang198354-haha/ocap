@@ -308,14 +308,8 @@ async function loadMoreTasks() {
   }
 }
 
-async function decide(task, action) {
-  try {
-    await api.decide(task.instance_id, action)
-    uni.showToast({ title: '已处理', icon: 'none' })
-    load()
-  } catch (e) {
-    uni.showToast({ title: e.message, icon: 'none' })
-  }
+function decide(task, action) {
+  uni.navigateTo({ url: `/pages/approvals/detail?id=${task.instance_id}&action=${action}` })
 }
 
 onShow(load)

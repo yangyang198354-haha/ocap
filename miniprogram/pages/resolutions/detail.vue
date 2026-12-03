@@ -5,6 +5,7 @@
       <view class="title">{{ item.title }}</view>
       <view class="muted"><StatusTag :status="item.status" /> · {{ item.approval_mode }}</view>
       <view style="margin-top: 16rpx; white-space: pre-wrap">{{ item.content }}</view>
+      <button v-if="item.approval_instance_id" class="btn" @click="openApproval">审批过程</button>
       <view v-if="item.status === 'PENDING' && item.approval_mode === 'HALF_MAJORITY'" class="row" style="margin-top: 24rpx">
         <button size="mini" @click="vote('AGREE')">同意</button>
         <button size="mini" @click="vote('DISAGREE')">反对</button>
@@ -27,6 +28,7 @@ import { api } from '@/utils/api'
 
 const item = ref(null)
 const id = ref('')
+function openApproval() { uni.navigateTo({ url: `/pages/approvals/detail?id=${item.value.approval_instance_id}` }) }
 
 async function load() {
   try {

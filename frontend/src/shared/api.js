@@ -73,8 +73,12 @@ export const unitApi = {
 export const approvalApi = {
   flows: (scope) => get('/approval/flows', scope ? { scope } : undefined),
   tasks: (scope, params) => get('/approval/tasks', scope || params ? { ...(scope ? { scope } : {}), ...params } : undefined),
-  decide: (instanceId, action, comment) => post(`/approval/instances/${instanceId}/decision`, { action, comment }),
-  instance: (instanceId) => get(`/approval/instances/${instanceId}`)
+  decide: (instanceId, action, comment, signature = {}) => post(`/approval/instances/${instanceId}/decision`, { action, comment, ...signature }),
+  instance: (instanceId, options = {}) => (options.admin ? adminHttp : http).get(`/approval/instances/${instanceId}`),
+  signatureTemplate: () => get('/approval/signature-template'),
+  saveSignatureTemplate: (drawing, expectedVersion) => http.put('/approval/signature-template', { drawing, expected_version: expectedVersion }),
+  deleteSignatureTemplate: (expectedVersion) => http.delete('/approval/signature-template', { data: { expected_version: expectedVersion } }),
+  pdf: (instanceId, options = {}) => (options.admin ? adminHttp : http).get(`/approval/instances/${instanceId}/pdf`, { responseType: 'blob', timeout: 120000 })
 }
 
 export const resolutionApi = {

@@ -68,6 +68,7 @@
       <view v-for="item in items" :key="item.id" class="list-item">
         <text>{{ label(item.type) }} ¥{{ item.amount }}</text>
         <StatusTag class="muted-gap" :status="item.status" />
+        <button class="btn btn--compact" @click="openApproval(item)">审批过程</button>
         <button v-if="item.status === 'PENDING'" class="btn btn--compact btn--danger" style="margin-left: 12rpx" @click="withdraw(item.id)">撤回</button>
       </view>
       <button v-if="hasMore" style="margin-top: 16rpx" @click="more">加载更多</button>
@@ -87,6 +88,13 @@ import { usePaging } from '@/utils/paging'
 import { useAuthStore } from '@/store/auth'
 
 const typeLabels = ['报销', '备用金预借']
+async function openApproval(item) {
+  try {
+    const detail = await api.claim(item.id)
+    if (!detail.approval_instance_id) { uni.showToast({ title: '尚无审批过程', icon: 'none' }); return }
+    uni.navigateTo({ url: `/pages/approvals/detail?id=${detail.approval_instance_id}` })
+  } catch (e) { uni.showToast({ title: e.message, icon: 'none' }) }
+}
 const typeHints = ['已垫付费用，凭票报销', '先借后用，事后核销']
 const typeIndex = ref(0)
 const flows = ref([])

@@ -3,10 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "dev:h5": "uni",
-    "dev:mp-weixin": "uni -p mp-weixin",
-    "build:h5": "uni build",
-    "build:mp-weixin": "uni build -p mp-weixin",
+    "dev:h5": "node scripts/uni.cjs",
+    "dev:mp-weixin": "node scripts/uni.cjs -p mp-weixin",
+    "build:h5": "node scripts/uni.cjs build",
+    "build:mp-weixin": "node scripts/uni.cjs build -p mp-weixin",
     "test": "vitest run"
   },
   "dependencies": {

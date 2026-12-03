@@ -47,7 +47,7 @@ def claim_view(claim: Claim, *, with_approval: bool = True) -> dict:
 class ClaimSerializer:
     def __init__(self, rows, many=False, context=None):
         rows = rows if many else [rows]
-        self.data = [claim_view(r, with_approval=False) for r in rows]
+        self.data = [claim_view(r, with_approval=bool((context or {}).get("with_approval"))) for r in rows]
 
 
 def _parse_amount(raw, limit: Decimal | None = None) -> Decimal:
@@ -341,4 +341,4 @@ class AdminClaimListView(APIView):
             value = request.query_params.get(param)
             if value:
                 qs = qs.filter(**{param: value})
-        return page_response(qs, request, ClaimSerializer)
+        return page_response(qs, request, ClaimSerializer, with_approval=True)

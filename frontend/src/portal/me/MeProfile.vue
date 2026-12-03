@@ -35,6 +35,7 @@
           </div>
         </div>
 
+        <SignatureManager />
         <div class="card">
           <h2 class="title">实名展示</h2>
           <div class="row">
@@ -77,6 +78,7 @@ import MePhone from './MePhone.vue'
 import MePassword from './MePassword.vue'
 import MeEmail from './MeEmail.vue'
 import MeCancel from './MeCancel.vue'
+import SignatureManager from '../SignatureManager.vue'
 
 const props = defineProps({ initialTab: { type: String, default: 'profile' } })
 

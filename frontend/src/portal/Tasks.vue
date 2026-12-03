@@ -43,16 +43,8 @@
       <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" />
     </section>
 
-    <el-dialog v-model="showDecide" :title="pendingAction === 'APPROVE' ? '通过审批' : '拒绝审批'" width="480px">
-      <p v-if="currentTask" class="muted">{{ currentTask.subject_title }} · 第 {{ currentTask.step_order }} 步 {{ currentTask.step_name }}</p>
-      <el-input v-model="comment" type="textarea" :rows="3" maxlength="500" show-word-limit
-                placeholder="审批意见（可选，最多 500 字）" />
-      <template #footer>
-        <el-button @click="showDecide = false">取消</el-button>
-        <el-button :type="pendingAction === 'APPROVE' ? 'success' : 'danger'" @click="submitDecision">
-          {{ pendingAction === 'APPROVE' ? '确认通过' : '确认拒绝' }}
-        </el-button>
-      </template>
+    <el-dialog v-model="showDecide" :title="pendingAction === 'APPROVE' ? '通过审批并签字' : '拒绝审批并签字'" width="min(640px, 94vw)" :close-on-click-modal="!deciding" :close-on-press-escape="!deciding" :show-close="!deciding">
+      <ApprovalSignature v-if="showDecide && currentTask" :key="`${currentTask.instance_id}-${pendingAction}`" :instance-id="currentTask.instance_id" :action="pendingAction" @busy="deciding = $event" @cancel="showDecide = false" @done="decisionDone" />
     </el-dialog>
 
     <el-dialog v-model="showTimeline" title="审批过程" width="640px">
@@ -67,6 +59,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { approvalApi } from '@/shared/api'
 import ApprovalTimeline from './ApprovalTimeline.vue'
+import ApprovalSignature from './ApprovalSignature.vue'
 import AuthImage from './parts/AuthImage.vue'
 import PagerBar from '@/shared/PagerBar.vue'
 import { errorText, formatDateTime } from '@/shared/format'
@@ -84,7 +77,7 @@ const showDecide = ref(false)
 const showTimeline = ref(false)
 const currentTask = ref(null)
 const pendingAction = ref('APPROVE')
-const comment = ref('')
+const deciding = ref(false)
 const timelineId = ref(null)
 
 async function load() {
@@ -114,7 +107,6 @@ async function gotoPage(n) {
 function openDecide(task, action) {
   currentTask.value = task
   pendingAction.value = action
-  comment.value = ''
   showDecide.value = true
 }
 
@@ -123,15 +115,10 @@ function openTimeline(task) {
   showTimeline.value = true
 }
 
-async function submitDecision() {
-  try {
-    await approvalApi.decide(currentTask.value.instance_id, pendingAction.value, comment.value)
+function decisionDone() {
     showDecide.value = false
     ElMessage.success('已处理')
     load()
-  } catch (e) {
-    ElMessage.error(errorText(e))
-  }
 }
 
 onMounted(load)

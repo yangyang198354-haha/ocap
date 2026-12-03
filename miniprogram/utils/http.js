@@ -2,6 +2,8 @@ const BASE = import.meta.env.VITE_API_BASE || '/api/v1'
 export const TOKEN_KEY = 'ocap_token'
 export const REMEMBER_UNTIL_KEY = 'ocap_remember_until'
 
+export function apiUrl(path) { return `${BASE}${path}` }
+
 export function mediaUrl(path) {
   if (!path) return ''
   if (/^https?:\/\//i.test(path)) return path
@@ -43,6 +45,7 @@ function handleFailure(resp, reject) {
   const err = new Error(body.message || '请求失败')
   err.code = body.code || 'HTTP_ERROR'
   err.details = body.details || {}
+  err.status = resp.statusCode
   reject(err)
 }
 

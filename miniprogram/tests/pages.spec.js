@@ -63,7 +63,7 @@ describe('首页身份显示（CR-012）', () => {
     expect(wrapper.text()).toContain('管理快捷')
   })
 
-  it('TC-MP-016 审批待办“同意”：POST /approval/instances/{id}/decision { action: APPROVE }', async () => {
+  it('TC-MP-016 审批待办同意进入详情签字，不在首页直接审批', async () => {
     respondWith({
       'GET /me': MEMBER_ME,
       'GET /approval/tasks': { results: [{ instance_id: 3, scope: 'EXPENSE', subject_title: '报销#1' }] },
@@ -73,8 +73,8 @@ describe('首页身份显示（CR-012）', () => {
     const { wrapper } = await mountPage(Index)
     await byText(wrapper, 'button', '同意').trigger('click')
     await flushPromises()
-    const post = requests().find((r) => r.method === 'POST')
-    expect(post).toMatchObject({ path: '/approval/instances/3/decision', data: { action: 'APPROVE' } })
+    expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/approvals/detail?id=3&action=APPROVE' })
+    expect(requests().find((r) => r.method === 'POST')).toBeUndefined()
   })
 })
 

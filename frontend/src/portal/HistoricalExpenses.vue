@@ -83,6 +83,7 @@
 
     <el-dialog v-model="showDetail" title="历史支出批次明细" width="860px">
       <template v-if="detail">
+        <ApprovalTimeline v-if="detail.approval_instance_id" :key="detail.approval_instance_id" :instance-id="detail.approval_instance_id" />
         <p class="muted">
           {{ detail.file_name }} · {{ datetime(detail.created_at) }} · 操作人 {{ detail.imported_by_label }}
           · 账户 {{ detail.account_name || '默认账户' }} · 状态 {{ statusText(detail.status) }}
@@ -121,6 +122,7 @@
 </template>
 
 <script setup>
+import ApprovalTimeline from './ApprovalTimeline.vue'
 import PageHead from '@/shared/PageHead.vue'
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'

@@ -25,6 +25,7 @@
           </div>
           <div class="row">
             <StatusTag :status="item.status" />
+            <el-button size="small" @click="openApproval(item)">审批过程</el-button>
             <el-button type="danger" v-if="scope === 'mine' && item.status === 'PENDING'" size="small" @click="withdraw(item.id)">撤回</el-button>
             <el-button v-if="scope === 'mine' && item.status === 'REJECTED' && item.type !== 'SETTLEMENT'" size="small" @click="openReissue(item)">重新发起</el-button>
           </div>
@@ -165,6 +166,9 @@
         </div>
       </template>
     </el-dialog>
+    <el-dialog v-model="showApproval" title="审批过程" width="min(700px, 94vw)">
+      <ApprovalTimeline v-if="approvalId" :instance-id="approvalId" />
+    </el-dialog>
   </div>
 </template>
 
@@ -177,6 +181,7 @@ import StatusTag from './StatusTag.vue'
 import UiIcon from './UiIcon.vue'
 import PagerBar from '@/shared/PagerBar.vue'
 import AccountSelect from '@/shared/AccountSelect.vue'
+import ApprovalTimeline from './ApprovalTimeline.vue'
 import { useAuthStore } from '@/stores/auth'
 import { errorText, moneyText } from '@/shared/format'
 import { confirmDanger } from '@/shared/confirm'
@@ -203,6 +208,15 @@ const advances = ref([])
 const reimbursements = ref([])
 const showCreate = ref(false)
 const showSettle = ref(false)
+const showApproval = ref(false), approvalId = ref(null)
+async function openApproval(item) {
+  try {
+    const detail = await claimApi.detail(item.id)
+    approvalId.value = detail.approval_instance_id
+    if (!approvalId.value) { ElMessage.info('尚无审批过程'); return }
+    showApproval.value = true
+  } catch (e) { ElMessage.error(errorText(e)) }
+}
 const originId = ref(null)
 const form = reactive({
   type: 'REIMBURSEMENT', amount: '', reason: '', occurred_on: '',

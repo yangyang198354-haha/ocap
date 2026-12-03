@@ -8,6 +8,7 @@
       <view class="muted" style="margin-top: 16rpx">手机号：{{ phone || '未绑定' }}</view>
       <view class="muted">邮箱：{{ email || '未填写' }}</view>
     </view>
+    <SignatureManager />
   </view>
 </template>
 
@@ -15,6 +16,7 @@
 import { onMounted, ref } from 'vue'
 import { api } from '@/utils/api'
 import { useAuthStore } from '@/store/auth'
+import SignatureManager from '@/components/SignatureManager.vue'
 
 const auth = useAuthStore()
 const nickname = ref('')

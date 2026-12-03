@@ -8,13 +8,32 @@ class ApprovalConfig(AppConfig):
     def ready(self) -> None:
         from apps.core.user_refs import register_user_reference
 
-        from .models import ApprovalAction, ApprovalInstance, FlowApprover, StepApprover
+        from .models import (ApprovalAction, ApprovalInstance, ApprovalSignatureTemplate,
+                             FlowApprover, StepApprover)
 
         register_user_reference(FlowApprover, "user", on_conflict="custom", handler=_merge_flow_approvers)
         register_user_reference(StepApprover, "user", on_conflict="custom", handler=_merge_step_approvers)
         for field in ("submitter", "decided_by"):
             register_user_reference(ApprovalInstance, field, on_conflict="move_all")
         register_user_reference(ApprovalAction, "actor", on_conflict="move_all")
+        register_user_reference(ApprovalSignatureTemplate, "user", on_conflict="custom",
+                                handler=_merge_signature_templates)
+
+
+def _merge_signature_templates(primary_id: int, secondary_id: int) -> list[str]:
+    import uuid
+    from .models import ApprovalSignatureTemplate
+
+    secondary = ApprovalSignatureTemplate.objects.filter(user_id=secondary_id).first()
+    if secondary is None:
+        return []
+    if ApprovalSignatureTemplate.objects.filter(user_id=primary_id).exists():
+        secondary.delete()
+        return ["drop:approval_signature_template"]
+    secondary.user_id = primary_id
+    secondary.version = uuid.uuid4()
+    secondary.save(update_fields=["user", "version", "updated_at"])
+    return ["move:approval_signature_template"]
 
 
 def _merge_step_approvers(primary_id: int, secondary_id: int) -> list[str]:

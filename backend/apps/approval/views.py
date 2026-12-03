@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 
 from apps.core.audit import AuditActor, AuditService
 from apps.core.errors import ApiError
-from apps.core.permissions import IsAdmin, IsCommitteeMember, IsMemberOrAdmin
+from apps.core.permissions import IsAdmin, IsCommitteeMember, IsMember, IsMemberOrAdmin
 from apps.core.serializers import page_response
 
 from .models import ApprovalAction, ApprovalFlow, ApprovalInstance, ApprovalStep, StepApprover
@@ -316,13 +316,61 @@ class InstanceDecisionView(APIView):
 
     def post(self, request, instance_id: int):
         data = request.data or {}
+        if not isinstance(data, dict):
+            raise ApiError("INVALID_SIGNATURE", "审批签字参数须为对象")
+        if data.get("save_signature") is True and "save_expected_version" not in data:
+            raise ApiError("INVALID_SIGNATURE", "请重新读取保存的签字后确认")
         ApprovalEngine.decide(instance_id, request.user, data.get("action"),
-                              str(data.get("comment", "")))
-        return Response(ApprovalEngine.timeline(instance_id, request.user))
+                              str(data.get("comment", "")), signature=data.get("drawing"),
+                              template_version=data.get("template_version"),
+                              signature_confirmed=data.get("signature_confirmed", False),
+                              save_signature=data.get("save_signature", False),
+                              save_expected_version=data.get("save_expected_version"),
+                              step_order=data.get("step_order"))
+        return Response(ApprovalEngine.timeline(instance_id, request.user), headers={"Cache-Control": "no-store"})
 
 
 class InstanceDetailView(APIView):
     permission_classes = [IsMemberOrAdmin]
 
     def get(self, request, instance_id: int):
-        return Response(ApprovalEngine.timeline(instance_id, request.user))
+        return Response(ApprovalEngine.timeline(instance_id, request.user), headers={"Cache-Control": "no-store"})
+
+
+class SignatureTemplateView(APIView):
+    permission_classes = [IsMember]
+
+    def get(self, request):
+        from .signatures import current_template, template_view
+        return Response(template_view(current_template(request.user.id)), headers={"Cache-Control": "no-store"})
+
+    def put(self, request):
+        from .signatures import save_template, template_view
+        if not isinstance(request.data, dict):
+            raise ApiError("INVALID_SIGNATURE", "签字参数须为对象")
+        if "expected_version" not in request.data:
+            raise ApiError("INVALID_SIGNATURE", "缺少签字版本，请重新读取")
+        row = save_template(request.user.id, request.data.get("drawing"), request.data["expected_version"])
+        return Response(template_view(row), headers={"Cache-Control": "no-store"})
+
+    def delete(self, request):
+        from .signatures import delete_template
+        if not isinstance(request.data, dict):
+            raise ApiError("INVALID_SIGNATURE", "签字参数须为对象")
+        delete_template(request.user.id, request.data.get("expected_version"))
+        return Response(status=204, headers={"Cache-Control": "no-store"})
+
+
+class InstancePdfView(APIView):
+    permission_classes = [IsMemberOrAdmin]
+
+    def get(self, request, instance_id: int):
+        from django.http import FileResponse
+        from .pdf import build_approval_document, render_approval_pdf
+        document = build_approval_document(instance_id, request.user)
+        stream = render_approval_pdf(document)
+        response = FileResponse(stream, content_type="application/pdf", as_attachment=True,
+                                filename=f"approval-{instance_id}-r{document['revision']}.pdf")
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response

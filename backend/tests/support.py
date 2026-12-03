@@ -49,6 +49,16 @@ class ApiTestBase(APITestCase):
         return client
 
     def api(self, method: str, path: str, data=None, token=None, **extra):
+        # 既有业务旅程的“审批”夹具适配必签契约。新签字负例显式给
+        # signature_confirmed=False（或用APIClient原始请求），不会由夹具补签。
+        match = re.fullmatch(r"/approval/instances/(\d+)/decision", path)
+        if method.lower() == "post" and match and isinstance(data, dict) and "signature_confirmed" not in data:
+            from apps.approval.models import ApprovalInstance
+            instance = ApprovalInstance.objects.filter(id=int(match.group(1))).first()
+            data = {"signature_confirmed": True,
+                    "step_order": instance.current_step_order if instance else 1,
+                    "drawing": {"version": 1, "width": 600, "height": 240,
+                                "strokes": [[[30, 40], [80, 90], [150, 45]]]}, **data}
         client = self.client_for(token)
         return getattr(client, method)(f"/api/v1{path}", data if data is not None else {},
                                        format="json", **extra)

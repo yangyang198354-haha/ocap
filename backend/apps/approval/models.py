@@ -1,4 +1,6 @@
 """审批壳（MOD-008）。"""
+import uuid
+
 from django.db import models
 
 
@@ -81,6 +83,7 @@ class ApprovalInstance(models.Model):
                                    related_name="approval_decisions")
     pending_slot = models.SmallIntegerField(null=True, blank=True, default=1)
     current_step_order = models.PositiveSmallIntegerField(null=True, blank=True)
+    document_snapshot = models.JSONField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -100,3 +103,13 @@ class ApprovalAction(models.Model):
     step_state = models.ForeignKey(ApprovalStepState, on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name="actions")
     step_order = models.PositiveSmallIntegerField(null=True, blank=True)
+    signature = models.JSONField(null=True, blank=True)
+    signed_actor_label = models.CharField(max_length=128, blank=True, default="")
+
+
+class ApprovalSignatureTemplate(models.Model):
+    user = models.OneToOneField("accounts.User", on_delete=models.CASCADE,
+                                related_name="approval_signature_template")
+    drawing = models.JSONField()
+    version = models.UUIDField(default=uuid.uuid4, editable=False)
+    updated_at = models.DateTimeField(auto_now=True)

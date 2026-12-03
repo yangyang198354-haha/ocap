@@ -13,7 +13,8 @@ const mocked = vi.hoisted(() => ({
   approvalApi: {
     tasks: vi.fn(),
     decide: vi.fn(),
-    instance: vi.fn()
+    instance: vi.fn(),
+    signatureTemplate: vi.fn()
   }
 }))
 vi.mock('@/shared/api', () => mocked)
@@ -175,6 +176,8 @@ describe('Tasks（US-313 / AC-322-01、AC-332-02）', () => {
       }]
     })
     approvalApi.decide.mockResolvedValue({})
+    approvalApi.instance.mockResolvedValue({ id: 7, subject_title: '报销单', revision: 1, current_step_order: 1, can_decide: true })
+    approvalApi.signatureTemplate.mockResolvedValue({ version: 'test-template', preview: 'data:image/png;base64,', drawing: null })
     const { wrapper } = await mountPage(Tasks)
     await flush()
     expect(wrapper.text()).toContain('财务初审')
@@ -187,9 +190,16 @@ describe('Tasks（US-313 / AC-322-01、AC-332-02）', () => {
     const textarea = document.querySelector('.el-dialog textarea')
     textarea.value = '票据齐全'
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    const reuse = [...document.querySelectorAll('.el-dialog button')].find((b) => b.textContent.includes('使用本人保存的签字'))
+    reuse.click()
+    await flush()
+    const confirmed = [...document.querySelectorAll('.el-dialog input[type=checkbox]')].at(-1)
+    confirmed.click()
     const confirm = [...document.querySelectorAll('.el-dialog button')].find((b) => b.textContent.trim() === '确认通过')
     confirm.click()
     await flush()
-    expect(approvalApi.decide).toHaveBeenCalledWith(7, 'APPROVE', '票据齐全')
+    expect(approvalApi.decide).toHaveBeenCalledWith(7, 'APPROVE', '票据齐全', {
+      signature_confirmed: true, step_order: 1, template_version: 'test-template'
+    })
   })
 })

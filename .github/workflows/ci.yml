@@ -32,10 +32,12 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
 
-      - name: Install MySQL client build dependencies
+      - name: Install MySQL client build dependencies and PDF CJK font
         run: |
           sudo apt-get update
-          sudo apt-get install -y default-libmysqlclient-dev pkg-config
+          sudo apt-get install -y default-libmysqlclient-dev pkg-config fonts-noto-cjk
+          test -r /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+          echo "APPROVAL_PDF_FONT_PATH=/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc" >> "$GITHUB_ENV"
 
       - name: Install Python dependencies
         run: |
@@ -44,6 +46,11 @@ jobs:
 
       - name: Django system checks
         run: python manage.py check --settings=config.test_settings
+
+      - name: Verify declared Django version and PDF CJK font
+        run: |
+          python -c "import django; assert django.VERSION[:2] == (5, 2), django.get_version(); print('Django', django.get_version())"
+          python manage.py shell --settings=config.test_settings -c "from apps.approval.pdf import resolve_pdf_font; print(resolve_pdf_font())"
 
       - name: Run all backend tests
         run: python manage.py test --settings=config.test_settings -v 2
@@ -81,7 +88,7 @@ jobs:
         run: npm run build -- --base=/ocap/
 
   miniprogram:
-    name: Mini program (vitest)
+    name: Mini program (vitest + build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -100,3 +107,6 @@ jobs:
 
       - name: Run tests (skipped when no spec files)
         run: npx vitest run --passWithNoTests
+
+      - name: Build WeChat mini program
+        run: npm run build:mp-weixin

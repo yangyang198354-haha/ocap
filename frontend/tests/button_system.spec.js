@@ -34,7 +34,10 @@ describe('Web button design system', () => {
     const finalAction = buttons.nodes.find((node) => node.selector?.includes('.button-confirm-danger'))
     expect(value(finalAction, '--button-fill')).toBe('var(--button-danger-fill)')
     expect(read('../src/shared/confirm.js')).toContain("confirmButtonClass: 'button-confirm-danger'")
-    expect(read('../src/portal/Tasks.vue')).toContain("pendingAction === 'APPROVE' ? '确认通过' : '确认拒绝'")
+    expect(read('../src/portal/Tasks.vue')).toContain('<ApprovalSignature')
+    const signing = read('../src/portal/ApprovalSignature.vue')
+    expect(signing).toContain("action === 'APPROVE' ? '确认通过' : '确认拒绝'")
+    expect(signing).toContain(":type=\"action === 'APPROVE' ? 'success' : 'danger'\"")
     expect(read('../src/portal/units/UnitsReview.vue')).toContain('type="success"')
   })
 

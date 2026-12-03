@@ -57,11 +57,10 @@ describe('PortalUserMenu（US-212）', () => {
     expect(trigger.text()).toBe('小明')
     await trigger.trigger('click')
     await flush()
-    // 改写（MOD-178）：绑定手机/设置密码/邮箱验证/账号注销/界面风格下沉为页内 Tab
-    expect(itemTexts()).toEqual(['个人资料', '系统设置', '退出登录'])
+    // 改写（REQ-FUNC-411）：我的房屋三项移入右上角，位于个人资料与系统设置之间
+    expect(itemTexts()).toEqual(['个人资料', '我的身份与房屋', '我的认证与申诉', '我的同住人申请', '系统设置', '退出登录'])
     expect(itemTexts()).not.toContain('手机号')
-    expect(itemTexts()).not.toContain('我的身份与房屋')
-    expect(items()).toHaveLength(3)
+    expect(items()).toHaveLength(6)
     expect(items().at(-1).textContent).toContain('退出登录')
     // 不再有分组标题
     expect(document.body.querySelectorAll('.user-menu-group-title')).toHaveLength(0)
@@ -75,11 +74,11 @@ describe('PortalUserMenu（US-212）', () => {
     wrapper.unmount()
   })
 
-  it('TC-INT-843 / AC-212-04：昵称为空显示"业主"；me 未返回同样显示"业主"；菜单项仍为 3 项可用', async () => {
+  it('TC-INT-843 / AC-212-04：昵称为空显示"业主"；me 未返回同样显示"业主"；菜单项仍为 6 项可用', async () => {
     const empty = await mountMenu(PortalUserMenu, { me: ME('') })
     expect(empty.wrapper.find('.user-menu-name').text()).toBe('业主')
     expect(empty.wrapper.find('button.user-menu-trigger').attributes('title')).toBe('业主')
-    expect(items()).toHaveLength(3)
+    expect(items()).toHaveLength(6)
     empty.wrapper.unmount()
     document.body.innerHTML = ''
     const none = await mountMenu(PortalUserMenu, { me: null })

@@ -40,6 +40,14 @@ async function go(p) {
 const side = (wrapper) => wrapper.find('aside.side')
 const subLabels = (wrapper) => side(wrapper).findAll('.side-sub-item').map((a) => a.text().replace(/\d+$/, '').trim())
 const toggle = (wrapper, label) => side(wrapper).findAll('button.side-group-toggle').find((b) => b.text().includes(label))
+// REQ-FUNC-411：我的房屋三项移到右上角用户菜单
+async function openUserMenu(wrapper) {
+  if (!document.body.querySelector('.el-dropdown-menu__item')) {
+    await wrapper.find('button.user-menu-trigger').trigger('click')
+    await settle()
+  }
+  return [...document.body.querySelectorAll('.el-dropdown-menu__item')]
+}
 const buttonOf = (wrapper, text) => wrapper.findAll('button').find((b) => b.text().includes(text))
 const mainTitles = (wrapper) => wrapper.find('main').findAll('h1, h2.title').map((h) => h.text().replace(/\s*\d+$/, ''))
 const tabLabels = (wrapper) => wrapper.find('main').findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))
@@ -142,9 +150,11 @@ describe('TC-E2E-910 手机号注册 → 引导 → 确认 → 我的身份与�
     await settle()
     expect(S.confirms).toEqual([{ unit_ids: pool.slice(0, 10).map((u) => u.unit_id) }])
     expect(wrapper.find('.registry-match').exists()).toBe(false)
-    // 左侧二级菜单 3 项（ocap_navigation_ia ADR-166），且无"选择房屋"/"认证产权"（当前在 /units/pick，"我的房屋"已自动展开）
-    if (toggle(wrapper, '我的房屋').attributes('aria-expanded') !== 'true') await toggle(wrapper, '我的房屋').trigger('click')
-    expect(subLabels(wrapper)).toEqual(['我的身份与房屋', '我的认证与申诉', '我的同住人申请'])
+    // 改写（REQ-FUNC-411）：三项房屋入口移到右上角用户菜单；左侧已无“我的房屋”一级项
+    const userItems = await openUserMenu(wrapper)
+    const userLabels = userItems.map((e) => e.textContent.replace(/\s+/g, '').replace(/\d+$/, ''))
+    expect(userLabels).toEqual(expect.arrayContaining(['我的身份与房屋', '我的认证与申诉', '我的同住人申请']))
+    expect(subLabels(wrapper)).toEqual([])
     // 两个地址同页：10 行，含类型与面积，产权业主页内有“待我审批”Tab
     for (const p of ['/me/identity', '/units']) {
       await go(p)
@@ -156,8 +166,6 @@ describe('TC-E2E-910 手机号注册 → 引导 → 确认 → 我的身份与�
       expect(rows[0].text()).toContain('车位')
       expect(rows[0].text()).toContain('10.00 ㎡')
       expect(wrapper.find('main').text()).not.toContain('您还没有认证任何专有部分')
-      expect(side(wrapper).findAll('.side-sub-item.is-active')).toHaveLength(1)
-      expect(side(wrapper).find('.side-sub-item.is-active').text()).toContain('我的身份与房屋')
     }
     wrapper.unmount()
   })
@@ -236,9 +244,9 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     await go('/')
     const link = wrapper.find('main').findAll('a').find((a) => a.text().includes('去处理'))
     expect(link.attributes('href')).toBe('/units?tab=review')
-    await toggle(wrapper, '我的房屋').trigger('click')
-    expect(side(wrapper).find('.side-sub-item .side-badge').text()).toBe('1')
-    expect(side(wrapper).find('.side-sub-item .side-badge').element.closest('a').textContent).toContain('我的身份与房屋')
+    // 改写（REQ-FUNC-411）：角标显示在右上角“我的身份与房屋”菜单项
+    const badgeItem = () => openUserMenu(wrapper).then((items) => items.find((e) => e.textContent.includes('我的身份与房屋')))
+    expect((await badgeItem()).querySelector('.side-badge').textContent).toBe('1')
     await link.trigger('click')
     await vi.waitFor(() => {
       expect(router.currentRoute.value.fullPath).toBe('/units?tab=review')
@@ -253,7 +261,7 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     await settle()
     expect(http.post).toHaveBeenCalledWith('/resident-applications/8/decision', { decision: 'APPROVE' })
     expect(wrapper.find('#review').text()).toContain('暂无待审批的同住人申请')
-    expect(side(wrapper).find('.side-sub-item .side-badge').exists()).toBe(false)
+    expect((await badgeItem()).querySelector('.side-badge')).toBeNull()
     wrapper.unmount()
     document.body.innerHTML = ''
 
@@ -265,9 +273,10 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     expect(resident.find('#review').exists()).toBe(false)
     await go('/')
     expect(resident.find('main').text()).not.toContain('待我处理')
-    expect(toggle(resident, '我的房屋')).toBeTruthy()
-    await toggle(resident, '我的房屋').trigger('click')
-    expect(side(resident).findAll('.side-badge')).toHaveLength(0)
+    expect(toggle(resident, '我的房屋')).toBeUndefined()
+    const residentItem = (await openUserMenu(resident)).find((e) => e.textContent.includes('我的身份与房屋'))
+    expect(residentItem).toBeTruthy()
+    expect(residentItem.querySelector('.side-badge')).toBeNull()
     resident.unmount()
   })
 })

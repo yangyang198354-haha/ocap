@@ -4,6 +4,7 @@
 > 只允许 agent 自己追加「待验证」区；「已验证」「用户偏好与禁止项」由 kb-curator 维护。
 
 ## 已验证
+- [M-SA-033] 导航类增量改造优先"单棵菜单配置 + 递归可见性过滤"，避免侧栏/抽屉/页顶切换条三处重复过滤；Tab 与 URL 用 query 参数保持刷新与深链一致 — conf 0.7 · 证据 ocap-web-nav-GROUP_B-001 / GR-B-001 / ADR-214/215 · 首见 2026-12-03 · 命中 1
 - [M-SA-004] DRF 查询参数不要用 `format`（会被渲染器后缀拦截），文件类型参数用 `file_type` — conf 0.6 · 证据 GR-B-001 / module_design IFC-158 / TC-INT-105 · 首见 2026-11-10 · 命中 1
 - [M-SA-005] Django `bulk_create` 在 MySQL 不回填主键，需按业务键回查；`bulk_update` 不刷新 auto_now — conf 0.6 · 证据 GR-B-001 / apps/registry/importing.py 计划与应用实现 · 首见 2026-11-10 · 命中 1
 - [M-SA-006] `Membership.source` 仅 12 字符，新来源值须 ≤12，否则把来源放进审计 detail — conf 0.6 · 证据 GR-B-001 / apps/residency/models.py:16 · 首见 2026-11-10 · 命中 1

@@ -84,9 +84,11 @@ describe('props.section（AC-214-02、AC-215-01、AC-225-02/03）', () => {
     expect(recordOf('/units/appeals').last.redirect).toBeTruthy()
   })
 
-  it('TC-INT-825 / AC-215-01、AC-215-02：决议 public/mine/todo 与报销 mine/todo', () => {
+  it('TC-INT-825 / REQ-FUNC-408、REQ-NFUNC-088：决议 public/mine/todo；报销/备用金合并为双 Tab，旧 /claims/todo 重定向到 ?tab=todo', () => {
     expect([sectionOf('/resolutions'), sectionOf('/resolutions/mine'), sectionOf('/resolutions/todo')]).toEqual(['public', 'mine', 'todo'])
-    expect([sectionOf('/claims'), sectionOf('/claims/todo')]).toEqual(['mine', 'todo'])
+    expect(recordOf('/claims').last.path).toBe('/claims')
+    expect(recordOf('/claims').last.redirect).toBeUndefined()
+    expect(recordOf('/claims/todo').last.redirect).toBeTruthy()
   })
 
   it('TC-INT-826 / AC-225-02、AC-225-03：管理端 4 页分区的 section', () => {

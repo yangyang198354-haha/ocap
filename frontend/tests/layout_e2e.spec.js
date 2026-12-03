@@ -157,14 +157,14 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     expect(router.currentRoute.value.path).toBe('/')
     expect(S.logins).toEqual([{ identifier: 'alice', password: 'Ocap2026pass', remember_me: false }])
     expect(side(wrapper).find('.side-brand').text()).toBe('赛博@红枫岭')
-    expect(topLabels(wrapper)).toEqual(['主页', '我的房屋', '决议', '投票/调查', '报销/备用金', '收入表', '财务报表', '待办', '信息公开'])
+    expect(topLabels(wrapper)).toEqual(['主页', '业委会决议', '投票/调查', '财务公开', '信息公开'])
     expect(side(wrapper).findAll('ul.side-sub')).toHaveLength(0)
     expect(wrapper.find('header.topbar .user-menu-name').text()).toBe('小明')
     expect(wrapper.find('header.topbar .topnav').exists()).toBe(false)
     expect(document.title).not.toContain('业主委员会')
 
-    // 3 决议：点击展开不导航 → 我发起的（scope=mine）→ 详情页仍高亮"决议"且二级无高亮（US-215、AC-216-02、AC-215-01/04）
-    await toggle(wrapper, '决议').trigger('click')
+    // 3 业委会决议：点击展开不导航 → 我发起的（scope=mine）→ 详情页仍高亮"业委会决议"且二级无高亮（REQ-FUNC-405）
+    await toggle(wrapper, '业委会决议').trigger('click')
     expect(router.currentRoute.value.path).toBe('/')
     expect(side(wrapper).findAll('.side-sub-item')).toHaveLength(3)
     await sub(wrapper, '我发起的').trigger('click')
@@ -175,28 +175,20 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     expect(wrapper.find('.el-radio-group').exists()).toBe(false)
     expect(side(wrapper).find('.side-sub-item.is-active').text()).toContain('我发起的')
     await go('/resolutions/12')
-    expect(side(wrapper).findAll('.side-item.is-active .side-label').map((e) => e.text())).toEqual(['决议'])
+    expect(side(wrapper).findAll('.side-item.is-active .side-label').map((e) => e.text())).toEqual(['业委会决议'])
     expect(side(wrapper).findAll('.side-sub-item.is-active')).toHaveLength(0)
 
-    // 4 我的房屋：同时只展开一个（AC-216-03）；二级项 3 个（AC-299-01）；"我的身份与房屋"项带角标 2，页面内含待审批 Tab；通过一条后角标变 1
-    // 改写（ocap_navigation_ia ADR-166/167）：移除“认证产权”，待审批改为页内 Tab
-    await toggle(wrapper, '我的房屋').trigger('click')
-    expect(toggle(wrapper, '决议').attributes('aria-expanded')).toBe('false')
-    expect(side(wrapper).findAll('.side-sub-item')).toHaveLength(3)
-    expect(sub(wrapper, '待我审批')).toBeUndefined()
-    // 注：刚登录时侧栏角标数据尚未取到，进入任一 /units* 页前不显示——该缺陷见 TC-INT-914（DEF-002），此处按"进入后"断言
-    await sub(wrapper, '我的身份与房屋').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units'))
+    // 4 我的房屋移入右上角：左侧不再有该项；直达 /units 内容与审批行为不变（REQ-FUNC-411）
+    expect(side(wrapper).text()).not.toContain('我的房屋')
+    await go('/units')
     await settle()
     expect(wrapper.find('.el-tabs__item.is-active').text()).toContain('我的身份与房屋')
-    expect(sub(wrapper, '我的身份与房屋').find('.side-badge').text()).toBe('2')
     expect(wrapper.find('main').text()).toContain('小王 → 1栋1单元3层301号')
-    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['我的身份与房屋', '待我审批的同住人申请']) // 待审批为页内第二个 Tab（AC-300-02）
+    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['我的身份与房屋', '待我审批的同住人申请'])
     const approve = wrapper.findAll('button').find((b) => b.text() === '通过')
     await approve.trigger('click')
     await settle()
     expect(http.post).toHaveBeenCalledWith('/resident-applications/8/decision', { decision: 'APPROVE' })
-    expect(sub(wrapper, '我的身份与房屋').find('.side-badge').text()).toBe('1')
 
     // 5 信息公开：无二级项一次点击直达（US-229、AC-229-01、AC-217-01）
     await side(wrapper).findAll('a.side-item').find((a) => a.text().includes('信息公开')).trigger('click')
@@ -209,7 +201,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     await wrapper.find('header.topbar button.user-menu-trigger').trigger('click')
     await settle()
     expect([...document.body.querySelectorAll('.el-dropdown-menu__item')].map((e) => e.textContent.trim())).toEqual(
-      ['个人资料', '系统设置', '退出登录']
+      ['个人资料', '我的身份与房屋', '我的认证与申诉', '我的同住人申请', '系统设置', '退出登录']
     )
     dropdownItem('个人资料').click()
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/me/profile'))
@@ -267,35 +259,33 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
 })
 
 describe('TC-E2E-802 用户端旅程：非业委会成员与窄屏', () => {
-  it('非成员只见 6 项菜单且直达 /claims 不白屏；窄屏 /me 进"我的"总览，2 项入口 + 退出登录，一次点击进入个人资料页', async () => {
+  it('非成员只见 5 项菜单且直达 /claims 不白屏；窄屏 /me 进"我的"总览，5 项入口 + 退出登录，一次点击进入个人资料页', async () => {
     const accounts = { bob: { id: 2, token: 'TB', committee: false } }
     installPortalServer(accounts)
     setViewport(false) // 窄屏（<768px）：jsdom 无 matchMedia，按窄屏
     const wrapper = await mountApp()
     await loginAs(wrapper, 'bob')
     // 1 非业委会成员（US-211、AC-211-01）
-    expect(topLabels(wrapper)).toEqual(['主页', '我的房屋', '决议', '投票/调查', '财务报表', '信息公开'])
+    expect(topLabels(wrapper)).toEqual(['主页', '业委会决议', '投票/调查', '财务公开', '信息公开'])
     expect(wrapper.find('nav.tabbar').exists()).toBe(true)
-    expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '决议', '投票', '我的']) // 非成员无"报销"（AC-220-01）
+    expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '业委会决议', '投票', '我的']) // 非成员无"报销"（AC-220-01）
     // 2 直达 /claims 行为与改动前一致：页面能渲染，不出现新增按钮（AC-211-03）
     await go('/claims')
     expect(router.currentRoute.value.path).toBe('/claims')
     expect(wrapper.find('h1').text()).toBe('报销/备用金')
     expect(wrapper.findAll('button').find((b) => b.text().includes('新建申请'))).toBeUndefined()
-    // 3 窄屏二级切换条：我的房屋 3 项（AC-299-01/04），点"我的认证与申诉"只显示该项（US-230、AC-230-01）
-    await go('/units')
+    // 3 窄屏二级切换条：业委会决议 3 项（REQ-FUNC-405），点"我发起的"切换
+    await go('/resolutions')
     expect(wrapper.findAll('nav.sub-nav-bar .sub-nav-item')).toHaveLength(3)
-    expect(wrapper.find('nav.sub-nav-bar').text()).not.toContain('选择房屋')
-    await wrapper.findAll('nav.sub-nav-bar a').find((a) => a.text() === '我的认证与申诉').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units/appeal'))
+    await wrapper.findAll('nav.sub-nav-bar a').find((a) => a.text() === '我发起的').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/resolutions/mine'))
     await settle()
-    expect(wrapper.find('main').findAll('h1').map((h) => h.text())).toEqual(['我的认证与申诉'])
-    expect(wrapper.find('nav.sub-nav-bar .sub-nav-item.is-active').text()).toBe('我的认证与申诉')
-    // 4 底部"我的" → /me 总览（窄屏不重定向）：个人资料 + 系统设置 + 退出登录（US-220、AC-302-01）
+    expect(wrapper.find('nav.sub-nav-bar .sub-nav-item.is-active').text()).toBe('我发起的')
+    // 4 底部"我的" → /me 总览（窄屏不重定向）：5 项入口 + 退出登录（US-220、AC-302-01、REQ-FUNC-411）
     await wrapper.findAll('nav.tabbar a').find((a) => a.text() === '我的').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/me'))
     await settle()
-    expect(wrapper.findAll('nav.me-overview a')).toHaveLength(2)
+    expect(wrapper.findAll('nav.me-overview a')).toHaveLength(5)
     expect(wrapper.findAll('.section-title')).toHaveLength(0)
     // 5 进入个人资料独立页，再点底部"我的"回到总览（AC-220-03）
     await wrapper.findAll('nav.me-overview a').find((a) => a.text().includes('个人资料')).trigger('click')

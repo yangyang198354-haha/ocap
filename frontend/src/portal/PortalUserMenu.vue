@@ -17,7 +17,12 @@
     </button>
     <template #dropdown>
       <el-dropdown-menu>
-        <el-dropdown-item v-for="item in PORTAL_USER_MENU" :key="item.key" :command="item.to">{{ item.label }}</el-dropdown-item>
+        <el-dropdown-item v-for="item in PORTAL_USER_MENU" :key="item.key" :command="item.to">
+          <span class="user-menu-item">
+            <span>{{ item.label }}</span>
+            <span v-if="badgeCount(item) > 0" class="side-badge">{{ badgeCount(item) }}</span>
+          </span>
+        </el-dropdown-item>
         <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
       </el-dropdown-menu>
     </template>
@@ -35,7 +40,15 @@ import AuthImage from './parts/AuthImage.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
+const housing = useHousingStore()
 const allowedCommands = new Set(PORTAL_USER_MENU.map((item) => item.to))
+
+// MOD-241 / REQ-FUNC-414：我的身份与房屋保留同住人待审批角标，0 不显示
+const BADGE_STORE_KEY = { pendingReview: 'pendingReviewCount' }
+const badgeCount = (item) => {
+  if (!item.badge) return 0
+  return Number(housing[BADGE_STORE_KEY[item.badge] || item.badge]) || 0
+}
 
 // 昵称为空显示"业主"；超过 12 个字截断，完整名放 title（AC-212-04）
 const fullName = computed(() => auth.me?.profile?.nickname || '业主')
@@ -44,7 +57,7 @@ const displayName = computed(() => truncateLabel(fullName.value, 12))
 async function onCommand(command) {
   if (command === 'logout') {
     await auth.logout()
-    useHousingStore().$reset()
+    housing.$reset()
     router.replace('/login')
     return
   }
@@ -57,4 +70,5 @@ async function onCommand(command) {
 <style scoped>
 .user-menu-trigger { display: inline-flex; align-items: center; gap: 8px; }
 .user-menu-avatar { flex: none; }
+.user-menu-item { display: inline-flex; align-items: center; gap: 6px; }
 </style>

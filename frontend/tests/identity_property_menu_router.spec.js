@@ -15,51 +15,45 @@ import router from '@/router'
 import { PORTAL_MENU, PORTAL_USER_MENU, nextOpenKey, resolveActive, visibleMenu } from '@/layout/menus'
 
 const { http, adminHttp } = mocked
-const UNITS = PORTAL_MENU.find((n) => n.key === 'units')
+const UNITS_USER = PORTAL_USER_MENU.find((n) => n.key === 'me.units')
 const recordOf = (path) => {
   const r = router.resolve(path)
   return { r, last: r.matched[r.matched.length - 1] }
 }
 
 describe('菜单配置与高亮（unit）', () => {
-  it('TC-UNIT-930 / AC-233-05：/me/identity 与 /units 都使"我的房屋"展开、仅二级项"我的身份与房屋"高亮（Q-IP-16=A）', () => {
+  it('TC-UNIT-930 / AC-233-05（改写 REQ-FUNC-411）：左侧不再有“我的房屋”一级项；/units 仍不打开任何侧栏分组，右上角提供“我的身份与房屋”入口', () => {
     for (const p of ['/units', '/me/identity']) {
-      const active = resolveActive(visibleMenu(PORTAL_MENU, { isCommittee: true }), p)
-      expect(active.leaf.label, p).toBe('我的身份与房屋')
-      expect(active.node.key, p).toBe('units')
-      expect(nextOpenKey(PORTAL_MENU, p), p).toBe('units')
+      expect(resolveActive(PORTAL_MENU, p).node, p).toBe(null)
+      expect(nextOpenKey(PORTAL_MENU, p), p).toBe(null)
     }
-    // 其他二级路径不会误高亮"我的身份与房屋"（/units/pick 已无独立二级项，leaf 为 null）
+    expect(PORTAL_MENU.find((n) => n.key === 'units')).toBeUndefined()
+    expect(UNITS_USER.to).toBe('/units')
     for (const p of ['/units/pick', '/units/appeal', '/units/applications']) {
-      expect(resolveActive(PORTAL_MENU, p).leaf?.label, p).not.toBe('我的身份与房屋')
+      expect(resolveActive(PORTAL_MENU, p).node, p).toBe(null)
     }
-    // 旧地址 /units/appeals 仍可路由到申诉页，但菜单不再有独立项（AC-291-03 / D-01）
-    expect(resolveActive(PORTAL_MENU, '/units/appeals').leaf).toBe(null)
   })
 
-  it('TC-UNIT-931 / AC-236-01、AC-233-01、REQ-NFUNC-045：菜单文案残留数为 0——无"选择房屋""待我审批的同住人申请""认证产权"二级项，无恰为"我的身份"的项', () => {
+  it('TC-UNIT-931 / AC-236-01、AC-233-01、REQ-NFUNC-045：菜单文案残留数为 0——无“选择房屋”“待我审批的同住人申请”“认证产权”项，无恰为“我的身份”的项', () => {
     const labels = [...PORTAL_MENU.flatMap((n) => [n.label, ...(n.children || []).map((c) => c.label)]), ...PORTAL_USER_MENU.map((i) => i.label)]
     expect(labels.filter((l) => l === '选择房屋')).toEqual([])
     expect(labels.filter((l) => l === '我的身份')).toEqual([])
     expect(labels.filter((l) => l === '待我审批的同住人申请')).toEqual([])
     expect(labels.filter((l) => l === '认证产权')).toEqual([])
-    expect(labels.filter((l) => l === '我的身份与房屋')).toHaveLength(1) // 仅左侧二级项；右上角菜单已移除该项
-    expect(UNITS.children.map((c) => c.to)).toEqual(['/units', '/units/appeal', '/units/applications'])
+    expect(labels.filter((l) => l === '我的身份与房屋')).toHaveLength(1) // 仅右上角菜单
+    expect(PORTAL_USER_MENU.map((i) => i.to)).toEqual(expect.arrayContaining(['/units', '/units/appeal', '/units/applications']))
   })
 
-  it('TC-UNIT-932 / AC-302-02：右上角菜单不再含"我的身份与房屋"；左侧二级项保留并兼容 /me/identity 高亮', () => {
-    const userItem = PORTAL_USER_MENU.find((i) => i.key === 'me.identity')
-    const sideItem = UNITS.children.find((c) => c.key === 'units.identity')
-    expect(userItem).toBeUndefined()
-    expect(sideItem.to).toBe('/units')
-    expect(sideItem.activeOn).toEqual(['/me/identity'])
+  it('TC-UNIT-932 / AC-302-02（改写 REQ-FUNC-411）：右上角菜单含“我的身份与房屋”；左侧一级项不再包含', () => {
+    expect(UNITS_USER).toBeTruthy()
+    expect(UNITS_USER.to).toBe('/units')
+    expect(PORTAL_MENU.some((n) => n.key === 'units')).toBe(false)
   })
 
-  it('TC-UNIT-933 / AC-235-01、AC-234-04：仅"我的身份与房屋"二级项带 pendingReview 角标；对所有受众可见（游客与非产权业主也看得到菜单，页面内容由权限控制）', () => {
-    const guestMenu = visibleMenu(PORTAL_MENU, { isCommittee: false })
-    const children = guestMenu.find((n) => n.key === 'units').children
-    expect(children).toHaveLength(3)
-    expect(children.filter((c) => c.badge).map((c) => c.label)).toEqual(['我的身份与房屋'])
+  it('TC-UNIT-933 / AC-235-01、AC-234-04：仅“我的身份与房屋”菜单项带 pendingReview 角标；对所有受众可见（游客与非产权业主也看得到入口，页面内容由权限控制）', () => {
+    const badged = PORTAL_USER_MENU.filter((c) => c.badge)
+    expect(badged.map((c) => c.label)).toEqual(['我的身份与房屋'])
+    expect(UNITS_USER.audience).toBeUndefined()
   })
 })
 

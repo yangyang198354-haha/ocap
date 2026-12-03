@@ -54,9 +54,9 @@ beforeEach(() => {
 })
 
 describe('菜单常量与动效参数（US-302/308/309）', () => {
-  it('TC-UNIT-1101 / AC-309-01、AC-302-01、AC-302-02、AC-303-01：右上角仅“个人资料/系统设置”两项，业务项下沉为页内 Tab，无“手机号/认证申诉”', () => {
-    expect(PORTAL_USER_MENU.map((i) => i.label)).toEqual(['个人资料', '系统设置'])
-    expect(PORTAL_USER_MENU.map((i) => i.to)).toEqual(['/me/profile', '/me/settings'])
+  it('TC-UNIT-1101 / AC-309-01、AC-302-01、AC-302-02、AC-303-01：右上角为个人资料与系统设置夹住三项房屋入口，业务项下沉为页内 Tab，无“手机号/认证申诉”', () => {
+    expect(PORTAL_USER_MENU.map((i) => i.label)).toEqual(['个人资料', '我的身份与房屋', '我的认证与申诉', '我的同住人申请', '系统设置'])
+    expect(PORTAL_USER_MENU.map((i) => i.to)).toEqual(['/me/profile', '/units', '/units/appeal', '/units/applications', '/me/settings'])
     const allLabels = [
       ...PORTAL_MENU.flatMap((n) => [n.label, ...(n.children || []).map((c) => c.label)]),
       ...PORTAL_USER_MENU.map((i) => i.label)

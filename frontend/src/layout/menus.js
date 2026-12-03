@@ -4,16 +4,7 @@
 export const PORTAL_MENU = [
   { key: 'home', label: '主页', audience: 'all', match: ['/'], to: '/' },
   {
-    key: 'units', label: '我的房屋', audience: 'all', match: ['/units', '/me/identity'],
-    children: [
-      // ADR-166/ADR-167：二级项收敛为 3 项；待审批改为身份页页内 Tab，角标仍挂在此项
-      { key: 'units.identity', label: '我的身份与房屋', to: '/units', activeOn: ['/me/identity'], badge: 'pendingReview' },
-      { key: 'units.appeal', label: '我的认证与申诉', to: '/units/appeal' },
-      { key: 'units.applications', label: '我的同住人申请', to: '/units/applications' }
-    ]
-  },
-  {
-    key: 'resolutions', label: '决议', audience: 'all', match: ['/resolutions'],
+    key: 'resolutions', label: '业委会决议', audience: 'all', match: ['/resolutions'],
     children: [
       { key: 'resolutions.public', label: '公开决议', to: '/resolutions' },
       { key: 'resolutions.mine', label: '我发起的', to: '/resolutions/mine' },
@@ -21,23 +12,24 @@ export const PORTAL_MENU = [
     ]
   },
   { key: 'polls', label: '投票/调查', audience: 'all', match: ['/polls'], to: '/polls' },
+  // MOD-238：财务公开一级项全员可见，子项按身份过滤（财务报表全员；报销/备用金、收入表仅业委会）
   {
-    key: 'claims', label: '报销/备用金', audience: 'committee', match: ['/claims'],
+    key: 'portal.finance', label: '财务公开', audience: 'all', match: ['/reports', '/claims', '/income'],
     children: [
-      { key: 'claims.mine', label: '我提交的', to: '/claims' },
-      { key: 'claims.todo', label: '待我审批', to: '/claims/todo' }
+      { key: 'portal.finance.reports', label: '财务报表', audience: 'all', to: '/reports' },
+      { key: 'portal.finance.claims', label: '报销/备用金', audience: 'committee', to: '/claims' },
+      { key: 'portal.finance.income', label: '收入表', audience: 'committee', to: '/income' }
     ]
   },
-  { key: 'income', label: '收入表', audience: 'committee', match: ['/income'], to: '/income' },
-  { key: 'reports', label: '财务报表', audience: 'all', match: ['/reports'], to: '/reports' },
-  { key: 'tasks', label: '待办', audience: 'committee', match: ['/tasks'], to: '/tasks' },
   { key: 'info', label: '信息公开', audience: 'all', match: ['/info'], to: '/info' }
 ]
 
-// MOD-174 / IFC-393：右上角菜单只保留两个入口；绑定手机/设置密码/邮箱验证/账号注销
-// 改为“个人资料”页内的 Tab，界面风格改为“系统设置”页内的 Tab，不再直接出现在下拉菜单。
+// MOD-241 / REQ-FUNC-411、REQ-FUNC-414：我的房屋三项移入右上角菜单，位于个人资料与系统设置之间。
 export const PORTAL_USER_MENU = [
   { key: 'me.profile', label: '个人资料', to: '/me/profile' },
+  { key: 'me.units', label: '我的身份与房屋', to: '/units', badge: 'pendingReview' },
+  { key: 'me.appeal', label: '我的认证与申诉', to: '/units/appeal' },
+  { key: 'me.applications', label: '我的同住人申请', to: '/units/applications' },
   { key: 'me.settings', label: '系统设置', to: '/me/settings' }
 ]
 
@@ -96,9 +88,14 @@ export function isPathMatch(path, pattern) {
 }
 
 // auth.me 未加载时 isCommittee 为 false，先显示全员项（AC-211-04）；不置灰
+// MOD-238：子项同样按 audience 递归过滤（如财务公开下仅业委会成员可见报销/备用金与收入表）
 export function visibleMenu(menu, ctx) {
   const isCommittee = Boolean(ctx?.isCommittee)
-  return (menu || []).filter((node) => node.audience !== 'committee' || isCommittee)
+  const visible = (node) => node.audience !== 'committee' || isCommittee
+  return (menu || []).filter(visible).map((node) => {
+    if (!node.children) return node
+    return { ...node, children: visibleMenu(node.children, ctx) }
+  })
 }
 
 export function resolveActive(menu, path) {

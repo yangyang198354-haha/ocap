@@ -51,7 +51,7 @@ import { useRoute } from 'vue-router'
 import { nextOpenKey, resolveActive } from './menus'
 import UiIcon from '@/portal/UiIcon.vue'
 
-const ICONS = { home: 'home', units: 'home', resolutions: 'doc', polls: 'vote', claims: 'receipt', income: 'income', reports: 'chart', tasks: 'task', info: 'doc', registry: 'doc', appeals: 'task', memberships: 'home', seats: 'user', flows: 'chart', finance: 'wallet', users: 'user', content: 'doc', audit: 'task' }
+const ICONS = { home: 'home', units: 'home', resolutions: 'doc', polls: 'vote', claims: 'receipt', income: 'income', reports: 'chart', tasks: 'task', info: 'doc', registry: 'doc', appeals: 'task', memberships: 'home', seats: 'user', flows: 'chart', finance: 'wallet', 'portal.finance': 'wallet', users: 'user', content: 'doc', audit: 'task' }
 const iconFor = (key) => ICONS[key] || 'doc'
 
 const props = defineProps({

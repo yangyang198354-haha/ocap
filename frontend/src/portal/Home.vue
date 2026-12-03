@@ -156,6 +156,11 @@
               <span class="home-manage-text"><b>历史支出导入</b><small>批量导入</small></span>
               <span class="home-manage-arrow">→</span>
             </router-link>
+            <router-link to="/tasks" class="home-manage-item home-action">
+              <span class="home-manage-icon"><UiIcon name="task" /></span>
+              <span class="home-manage-text"><b>待办<span v-if="tasksCount > 0" class="count-pill">{{ tasksCount }}</span></b><small>审批与表决任务</small></span>
+              <span class="home-manage-arrow">→</span>
+            </router-link>
           </div>
         </section>
 

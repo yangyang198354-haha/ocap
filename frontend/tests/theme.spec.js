@@ -193,18 +193,18 @@ describe('底部标签栏与导航高亮（AC-084-01、AC-085-01/02）', () => {
     useAuthStore().me = { identities: { committee: { position: 'MEMBER' } } }
     const wrapper = await mountBar('/')
     const links = wrapper.findAll('a')
-    expect(links.map((a) => a.text())).toEqual(['首页', '决议', '投票', '报销', '我的'])
+    expect(links.map((a) => a.text())).toEqual(['首页', '业委会决议', '投票', '报销', '我的'])
     expect(links.map((a) => a.attributes('href'))).toEqual(['/', '/resolutions', '/polls', '/claims', '/me'])
     expect(wrapper.findAll('svg')).toHaveLength(5)
   })
   it('非业委会成员不显示“报销”（REQ-FUNC-146 / 157）', async () => {
     setActivePinia(createPinia())
     const wrapper = await mountBar('/')
-    expect(wrapper.findAll('a').map((a) => a.text())).toEqual(['首页', '决议', '投票', '我的'])
+    expect(wrapper.findAll('a').map((a) => a.text())).toEqual(['首页', '业委会决议', '投票', '我的'])
   })
-  it('决议详情页仅高亮“决议”；切到投票页高亮项数量恒为 1', async () => {
+  it('决议详情页仅高亮“业委会决议”；切到投票页高亮项数量恒为 1', async () => {
     let wrapper = await mountBar('/resolutions/12')
-    expect(wrapper.findAll('a.is-active').map((a) => a.text())).toEqual(['决议'])
+    expect(wrapper.findAll('a.is-active').map((a) => a.text())).toEqual(['业委会决议'])
     wrapper = await mountBar('/polls')
     expect(wrapper.findAll('a.is-active').map((a) => a.text())).toEqual(['投票'])
     wrapper = await mountBar('/')

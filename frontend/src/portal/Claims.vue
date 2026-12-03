@@ -6,7 +6,17 @@
     </PageHead>
     <div class="card">
       <p class="muted">报销凭发票；备用金为预借现金，办完后核销，实际支出再凭票报销；核销按差额调整支出，多退少补。</p>
-      <p class="section-title">{{ scope === 'todo' ? '待我审批' : '我提交的' }}</p>
+      <el-tabs v-model="activeTab" class="claims-tabs">
+        <el-tab-pane label="我提交的" name="mine" />
+        <el-tab-pane name="todo">
+          <template #label>
+            <span class="claims-tab-label">
+              待我审批
+              <el-badge v-if="pendingTodoCount > 0" :value="pendingTodoCount" />
+            </span>
+          </template>
+        </el-tab-pane>
+      </el-tabs>
     </div>
     <div class="card">
       <el-empty v-if="!items.length" description="暂无申请" />
@@ -175,6 +185,7 @@
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { approvalApi, attachmentApi, claimApi, meApi } from '@/shared/api'
 import StatusTag from './StatusTag.vue'
@@ -187,11 +198,37 @@ import { errorText, moneyText } from '@/shared/format'
 import { confirmDanger } from '@/shared/confirm'
 import { usePaging } from '@/shared/usePaging'
 
-// 分区由路由 props 决定（MOD-124 / IFC-324）：mine 我提交的 / todo 待我审批
+// MOD-242 / IFC-471：分区由 URL query 决定（tab=mine|todo）；兼容旧 props.section（/claims/todo 重定向为 ?tab=todo）
 const props = defineProps({ section: { type: String, default: 'mine' } })
 const auth = useAuthStore()
-const scope = computed(() => (props.section === 'todo' ? 'todo' : 'mine'))
+const route = useRoute()
+const router = useRouter()
+const tabFromRoute = () => {
+  const tab = route?.query?.tab
+  if (tab === 'todo') return 'todo'
+  if (tab === 'mine') return 'mine'
+  return props.section === 'todo' ? 'todo' : 'mine'
+}
+const localTab = ref(tabFromRoute())
+const activeTab = computed({
+  get: () => (route ? tabFromRoute() : localTab.value),
+  set: (tab) => {
+    if (router) router.replace({ path: '/claims', query: tab === 'todo' ? { tab: 'todo' } : {} })
+    else localTab.value = tab
+  }
+})
+const scope = computed(() => activeTab.value)
 const filters = computed(() => ({ scope: scope.value }))
+// IFC-472 / REQ-FUNC-409：待我审批角标数量复用列表 total，失败静默按 0（REQ-NFUNC-090）
+const pendingTodoCount = ref(0)
+async function loadPendingTodoCount() {
+  try {
+    const data = await claimApi.list({ scope: 'todo', page_size: 1 })
+    pendingTodoCount.value = Number(data?.total) || 0
+  } catch (e) {
+    pendingTodoCount.value = 0
+  }
+}
 const { items, total, page, pageSize, reload, goto, resetAndLoad: pagingReset } = usePaging({
   fetch: (params) => claimApi.list(params), filters
 })
@@ -250,6 +287,7 @@ async function load() {
   } catch (e) {
     ElMessage.error(errorText(e))
   }
+  loadPendingTodoCount()
 }
 
 async function resetAndLoad() {
@@ -258,6 +296,7 @@ async function resetAndLoad() {
   } catch (e) {
     ElMessage.error(errorText(e))
   }
+  loadPendingTodoCount()
 }
 
 async function gotoPage(n) {

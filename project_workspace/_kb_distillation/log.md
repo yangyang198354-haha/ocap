@@ -356,3 +356,10 @@
 | 2026-12-03T16:35:58.1889374+08:00 | signature-review-raw-client | 晋升→M-TE-051（直接评审证据，ocap_approval_signature） | committed |
 | 2026-12-03T16:35:58.1889374+08:00 | signature-review-mini-build | 晋升→M-DE-054（直接评审证据，ocap_approval_signature） | committed |
 | 2026-12-03T21:23:09.4266231+08:00 | ocap-signature-GROUP_E2-002-1 | 晋升→M-DE-055（ocap_approval_signature；conf 0.6，通用资格未满足） | committed |
+| 2026-12-03T23:07:30+08:00 | ocap-web-nav-GROUP_A-001-1 | 晋升→M-RA-014 | committed |
+| 2026-12-03T23:07:30+08:00 | ocap-web-nav-GROUP_A-002-1 | 晋升→M-RA-015 | committed |
+| 2026-12-03T23:07:30+08:00 | ocap-web-nav-GROUP_B-001-1 | 晋升→M-SA-033 | committed |
+| 2026-12-03T23:07:30+08:00 | ocap-web-nav-GROUP_C-001-1 | 晋升→M-SD-049 | committed |
+| 2026-12-03T23:07:30+08:00 | ocap-web-nav-GROUP_D-001-1 | 晋升→M-TE-051 | committed |
+| 2026-12-03T23:07:30+08:00 | ocap-web-nav-GROUP_D-001-2 | 晋升→M-TE-052 | committed |
+| 2026-12-03T23:07:30+08:00 | ocap-web-nav-GROUP_E1-001-1 | 晋升→M-DE-054 | committed |

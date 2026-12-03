@@ -317,14 +317,14 @@ describe('SideNav：二级菜单展开/收起过渡与降级（US-253）', () =>
   const defineHeight = (h) => Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => h })
   const resetHeight = () => { delete HTMLElement.prototype.scrollHeight }
 
-  it('TC-UNIT-1340 / AC-253-01：点击一级项"我的房屋"→ 立即展开二级项（aria-expanded=true）；二级 ul 带高度过渡（0 → 实际高度，内联 height 过渡 280ms，≤400ms），结束后清理内联样式；再次点击收起同样有过渡', async () => {
+  it('TC-UNIT-1340 / AC-253-01：点击一级项"业委会决议"→ 立即展开二级项（aria-expanded=true）；二级 ul 带高度过渡（0 → 实际高度，内联 height 过渡 280ms，≤400ms），结束后清理内联样式；再次点击收起同样有过渡', async () => {
     vi.useFakeTimers()
     defineHeight(120)
     try {
       const { w } = await mountNav()
-      await toggleOf(w, '我的房屋').trigger('click')
-      expect(toggleOf(w, '我的房屋').attributes('aria-expanded')).toBe('true')
-      const ul = w.find('#side-sub-units')
+      await toggleOf(w, '业委会决议').trigger('click')
+      expect(toggleOf(w, '业委会决议').attributes('aria-expanded')).toBe('true')
+      const ul = w.find('#side-sub-resolutions')
       expect(ul.exists()).toBe(true)
       expect(ul.attributes('style')).toContain('height: 120px')
       expect(ul.element.style.height).toBe('120px')
@@ -332,13 +332,13 @@ describe('SideNav：二级菜单展开/收起过渡与降级（US-253）', () =>
       await vi.advanceTimersByTimeAsync(300)
       expect(ul.element.style.height).toBe('')
       // 收起：先过渡到 0，结束后移除
-      await toggleOf(w, '我的房屋').trigger('click')
-      expect(toggleOf(w, '我的房屋').attributes('aria-expanded')).toBe('false')
-      const leaving = w.find('#side-sub-units')
+      await toggleOf(w, '业委会决议').trigger('click')
+      expect(toggleOf(w, '业委会决议').attributes('aria-expanded')).toBe('false')
+      const leaving = w.find('#side-sub-resolutions')
       if (leaving.exists()) expect(leaving.element.style.height).toBe('0px')
       await vi.advanceTimersByTimeAsync(300)
       await flushPromises()
-      expect(w.find('#side-sub-units').exists()).toBe(false)
+      expect(w.find('#side-sub-resolutions').exists()).toBe(false)
     } finally {
       resetHeight()
     }
@@ -349,15 +349,15 @@ describe('SideNav：二级菜单展开/收起过渡与降级（US-253）', () =>
     globalThis.matchMedia = vi.fn(() => ({ matches: true }))
     try {
       const { w } = await mountNav()
-      await toggleOf(w, '我的房屋').trigger('click')
-      const ul = w.find('#side-sub-units')
+      await toggleOf(w, '业委会决议').trigger('click')
+      const ul = w.find('#side-sub-resolutions')
       expect(ul.exists()).toBe(true)
       expect(ul.element.style.transition).toBe('')
       expect(ul.element.style.height).toBe('')
       expect(globalThis.matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)')
-      await toggleOf(w, '我的房屋').trigger('click')
+      await toggleOf(w, '业委会决议').trigger('click')
       await flushPromises()
-      expect(w.find('#side-sub-units').exists()).toBe(false)
+      expect(w.find('#side-sub-resolutions').exists()).toBe(false)
     } finally {
       resetHeight()
     }
@@ -365,10 +365,10 @@ describe('SideNav：二级菜单展开/收起过渡与降级（US-253）', () =>
 
   it('TC-UNIT-1342 / AC-253-02、AC-253-05：同时至多展开一个；选中二级项仅 1 个带 is-active 且 aria-current；二级项带错峰序号 --i；Esc 收起并把焦点还给一级按钮（既有行为不变）', async () => {
     const { w, router } = await mountNav()
-    await toggleOf(w, '我的房屋').trigger('click')
-    await toggleOf(w, '决议').trigger('click')
+    await toggleOf(w, '业委会决议').trigger('click')
+    await toggleOf(w, '财务公开').trigger('click')
     expect(w.findAll('.side-sub')).toHaveLength(1)
-    expect(toggleOf(w, '我的房屋').attributes('aria-expanded')).toBe('false')
+    expect(toggleOf(w, '业委会决议').attributes('aria-expanded')).toBe('false')
     await router.push('/resolutions/mine')
     await flushPromises()
     const active = w.findAll('.side-sub-item.is-active')

@@ -247,13 +247,13 @@ describe('TC-INT-105 布局：导航高亮与底部 5 标签（AC-084-01、AC-08
     await flushPromises()
     return { wrapper, r }
   }
-  it('决议列表与详情页：左侧导航一级项仅“决议”高亮；切到投票后高亮项变为“投票”，任一时刻数量 = 1', async () => {
+  it('决议列表与详情页：左侧导航一级项仅“业委会决议”高亮；切到投票后高亮项变为“投票”，任一时刻数量 = 1', async () => {
     const { wrapper, r } = await layoutAt('/resolutions')
     const active = () => wrapper.findAll('.side-nav .side-item.is-active .side-label').map((a) => a.text())
-    expect(active()).toEqual(['决议'])
+    expect(active()).toEqual(['业委会决议'])
     await r.push('/resolutions/7')
     await flushPromises()
-    expect(active()).toEqual(['决议'])
+    expect(active()).toEqual(['业委会决议'])
     await r.push('/polls')
     await flushPromises()
     expect(active()).toEqual(['投票/调查'])
@@ -263,7 +263,7 @@ describe('TC-INT-105 布局：导航高亮与底部 5 标签（AC-084-01、AC-08
     const { wrapper } = await layoutAt('/', {
       ...ME, identities: { ...ME.identities, committee: { position: 'MEMBER', term_end: '2027-01-01' } }
     })
-    expect(wrapper.findAll('.tabbar a').map((a) => a.text())).toEqual(['首页', '决议', '投票', '报销', '我的'])
+    expect(wrapper.findAll('.tabbar a').map((a) => a.text())).toEqual(['首页', '业委会决议', '投票', '报销', '我的'])
     expect(wrapper.find('.side-nav').exists()).toBe(true)
     expect(wrapper.find('.topnav').exists()).toBe(false)
   })

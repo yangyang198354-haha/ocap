@@ -311,11 +311,13 @@ describe('登录页、导航与内容详情', () => {
       return wrapper.find('nav.side-nav').text()
     }
     const plain = await nav(null)
-    for (const t of ['我的房屋', '决议', '投票/调查', '财务报表']) expect(plain).toContain(t)
+    for (const t of ['业委会决议', '投票/调查', '财务公开']) expect(plain).toContain(t)
     expect(plain).not.toContain('个人中心')
-    for (const t of ['报销/备用金', '收入表', '待办']) expect(plain).not.toContain(t)
+    for (const t of ['我的房屋', '待办']) expect(plain).not.toContain(t)
     const member = await nav('MEMBER')
-    for (const t of ['报销/备用金', '收入表', '待办']) expect(member).toContain(t)
+    expect(member).toContain('财务公开')
+    expect(member).not.toContain('我的房屋')
+    expect(member).not.toContain('待办')
   })
 
   it('TC-UNIT-536 / AC-169-02：详情失败时提示"内容不存在或已下线"，"返回列表"链接指向信息公开列表', async () => {

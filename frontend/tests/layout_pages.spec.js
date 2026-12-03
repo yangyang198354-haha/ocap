@@ -112,13 +112,13 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     restored.unmount()
   })
 
-  it('TC-INT-881 / AC-210-01、AC-212-01：业委会成员——左侧品牌位"赛博@红枫岭"链到 /，9 个一级项；顶栏没有横排导航与"退出"按钮，只有右上角用户菜单', async () => {
+  it('TC-INT-881 / REQ-FUNC-405/406：业委会成员——左侧品牌位"赛博@红枫岭"链到 /，5 个一级项；顶栏没有横排导航与"退出"按钮，只有右上角用户菜单', async () => {
     const { wrapper } = await mountLayout('/')
     await flush()
     expect(wrapper.find('aside.side .side-brand').text()).toBe('赛博@红枫岭')
     expect(wrapper.find('aside.side .side-brand').attributes('href')).toBe('/')
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
-      ['主页', '我的房屋', '决议', '投票/调查', '报销/备用金', '收入表', '财务报表', '待办', '信息公开']
+      ['主页', '业委会决议', '投票/调查', '财务公开', '信息公开']
     )
     expect(wrapper.find('header.topbar nav').exists()).toBe(false)
     expect(wrapper.find('.topnav').exists()).toBe(false)
@@ -127,30 +127,29 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     wrapper.unmount()
   })
 
-  it('TC-INT-882 / AC-211-01：产权业主（非业委会成员）——一级菜单恰 6 项，窄屏底栏 4 项（无"报销"）', async () => {
+  it('TC-INT-882 / REQ-NFUNC-089：产权业主（非业委会成员）——一级菜单 5 项，窄屏底栏 4 项（无"报销"）', async () => {
     const { wrapper } = await mountLayout('/', { me: ME(null, [HEAD_UNIT]) })
     await flush()
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
-      ['主页', '我的房屋', '决议', '投票/调查', '财务报表', '信息公开']
+      ['主页', '业委会决议', '投票/调查', '财务公开', '信息公开']
     )
-    expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '决议', '投票', '我的'])
+    expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '业委会决议', '投票', '我的'])
     wrapper.unmount()
   })
 
-  it('TC-INT-883 / AC-211-04：/me 尚未返回时先显示全员 6 项，不闪现业委会专属项；返回后补充为 9 项', async () => {
+  it('TC-INT-883 / REQ-NFUNC-089：/me 尚未返回时先显示全员一级项，返回后保持 5 项且财务公开子项按身份变化', async () => {
     let release
     const gate = new Promise((r) => { release = r })
     const { wrapper } = await mountLayout('/', { meDelay: gate })
     await flushPromises()
-    expect(wrapper.findAll('aside.side .side-nav .side-item')).toHaveLength(6)
-    for (const t of ['报销/备用金', '收入表', '待办']) expect(wrapper.find('aside.side').text()).not.toContain(t)
+    expect(wrapper.findAll('aside.side .side-nav .side-item')).toHaveLength(5)
     release()
     await flush()
-    expect(wrapper.findAll('aside.side .side-nav .side-item')).toHaveLength(9)
+    expect(wrapper.findAll('aside.side .side-nav .side-item')).toHaveLength(5)
     wrapper.unmount()
   })
 
-  it('TC-INT-884 / AC-211-04：/me 请求失败时保持全员 6 项，页面不白屏', async () => {
+  it('TC-INT-884 / REQ-NFUNC-089：/me 请求失败时保持全员 5 项，页面不白屏', async () => {
     http.get.mockImplementation(async (url) => { if (url === '/me') throw new Error('offline'); return { count: 0, results: [] } })
     const pinia = createPinia()
     setActivePinia(pinia)
@@ -159,28 +158,27 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     await router.isReady()
     const wrapper = mount(PortalLayout, { global: { plugins: [pinia, router, ElementPlus] }, attachTo: document.body })
     await flush()
-    expect(wrapper.findAll('aside.side .side-nav .side-item')).toHaveLength(6)
+    expect(wrapper.findAll('aside.side .side-nav .side-item')).toHaveLength(5)
     expect(wrapper.find('header.topbar .user-menu-name').text()).toBe('业主')
     wrapper.unmount()
   })
 
-  it('TC-INT-885 / AC-235-01（旧 AC-214-03、AC-230-04）：产权业主有 2 条待审批——/units 下侧栏"我的身份与房屋"显示角标 2，窄屏切换条同项同值；首页链接 /units#review 的角标数据来自同一仓库', async () => {
-    // 改写：角标由已取消的"待我审批的同住人申请"项移到"我的身份与房屋"项
+  it('TC-INT-885 / REQ-FUNC-414：产权业主有 2 条待审批——右上角"我的身份与房屋"显示角标 2，侧栏不再显示该角标', async () => {
     const { wrapper, pinia } = await mountLayout('/units', { me: ME('MEMBER', [HEAD_UNIT]) })
     await flush()
     expect(useHousingStore(pinia).pendingReviewCount).toBe(2)
-    const sideBadge = wrapper.find('aside.side .side-sub-item .side-badge')
-    expect(sideBadge.text()).toBe('2')
-    expect(wrapper.find('aside.side .side-sub-item .side-badge').element.closest('a').textContent).toContain('我的身份与房屋')
-    expect(wrapper.find('aside.side').text()).not.toContain('待我审批的同住人申请')
-    expect(wrapper.find('nav.sub-nav-bar .side-badge').text()).toBe('2')
+    expect(wrapper.findAll('aside.side .side-badge')).toHaveLength(0)
+    await wrapper.find('header.topbar button.user-menu-trigger').trigger('click')
+    await flush()
+    const item = [...document.body.querySelectorAll('.el-dropdown-menu__item')]
+      .find((e) => e.textContent.includes('我的身份与房屋'))
+    expect(item.textContent).toContain('2')
     wrapper.unmount()
   })
 
   // DEF-002：登录后 auth.me 先是登录响应里的 user 简要对象（无 identities，backend user_brief），PortalLayout.onMounted 因 me 非空不再 fetchMe，
-  // 首页随后自己 fetchMe 补全身份，但侧栏角标只在挂载时和进入 /units* 路由时刷新——此时身份尚无房屋，角标被置 0；
-  // 用户展开"我的房屋"看到的二级菜单没有角标，直到进入任一 /units* 页。AC-214-03 要求"存在待审批时查看二级菜单显示角标"。
-  it('TC-INT-914 / AC-235-01（旧 AC-214-03）：刚登录（auth.me 为登录响应的简要对象）→ 首页补全身份后展开"我的房屋"，"我的身份与房屋"应显示角标 2（无需先进入 /units*）', async () => {
+  // 首页随后自己 fetchMe 补全身份；角标改由右上角菜单展示，同样要求身份补全后即可见。
+  it('TC-INT-914 / REQ-FUNC-414：刚登录（auth.me 为登录响应的简要对象）→ 首页补全身份后打开右上角菜单，"我的身份与房屋"应显示角标 2（无需先进入 /units*）', async () => {
     http.get.mockImplementation(fakeGet({
       '/me': ME('MEMBER', [HEAD_UNIT]),
       '/me/housing': { summary: { code: 'HEAD', label: '户主' }, units: [], pending_review_count: 2 }
@@ -195,12 +193,11 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     await flush()
     await useAuthStore(pinia).fetchMe() // 首页 onMounted 的 auth.fetchMe()
     await flush()
-    await wrapper.findAll('button.side-group-toggle').find((b) => b.text().includes('我的房屋')).trigger('click')
+    await wrapper.find('header.topbar button.user-menu-trigger').trigger('click')
     await flush()
-    const badge = wrapper.find('aside.side .side-sub-item .side-badge')
-    expect(badge.exists()).toBe(true)
-    expect(badge.text()).toBe('2')
-    expect(badge.element.closest('a').textContent).toContain('我的身份与房屋')
+    const item = [...document.body.querySelectorAll('.el-dropdown-menu__item')]
+      .find((e) => e.textContent.includes('我的身份与房屋'))
+    expect(item.textContent).toContain('2')
     wrapper.unmount()
   })
 
@@ -235,7 +232,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     wrapper.unmount()
   })
 
-  it('TC-INT-888 / AC-220-01、AC-230-01、AC-230-02、AC-299-01：窄屏结构——布局始终渲染底栏 5 项（成员）、品牌文字 .brand、二级切换条（我的房屋 3 项、决议 3 项、报销 2 项、其他一级无切换条）；显隐由 CSS 控制', async () => {
+  it('TC-INT-888 / REQ-FUNC-413：窄屏结构——布局始终渲染底栏 5 项（成员）、品牌文字 .brand、二级切换条（业委会决议 3 项、财务公开 3 项、其他无子项一级无切换条）；显隐由 CSS 控制', async () => {
     const barItems = async (p) => {
       const { wrapper, router } = await mountLayout(p)
       await flush()
@@ -246,13 +243,13 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
       void router
       return out
     }
-    const units = await barItems('/units/appeal')
-    expect(units.items).toEqual(['我的身份与房屋', '我的认证与申诉', '我的同住人申请'])
-    expect(units.tabs).toEqual(['首页', '决议', '投票', '报销', '我的'])
-    expect(units.brand).toBe('赛博@红枫岭')
+    const claims = await barItems('/claims')
+    expect(claims.items).toEqual(['财务报表', '报销/备用金', '收入表'])
+    expect(claims.tabs).toEqual(['首页', '业委会决议', '投票', '报销', '我的'])
+    expect(claims.brand).toBe('赛博@红枫岭')
     expect((await barItems('/resolutions/todo')).items).toEqual(['公开决议', '我发起的', '待我表决'])
-    expect((await barItems('/claims')).items).toEqual(['我提交的', '待我审批'])
-    for (const p of ['/', '/polls', '/reports', '/info', '/tasks', '/income']) expect((await barItems(p)).items, p).toEqual([])
+    expect((await barItems('/units/appeal')).items).toEqual([])
+    for (const p of ['/', '/polls', '/info', '/tasks']) expect((await barItems(p)).items, p).toEqual([])
   }, 30000) // 同一用例内挂载布局 9 次，全量并发运行时需放宽默认 5s
 
   it('TC-INT-889 / AC-229-03、AC-356-01、AC-368、AC-379-01：首页信息公开指向 /info；待我处理直达待审批；游客去认证指向 /units/pick', async () => {
@@ -382,7 +379,7 @@ describe('决议、报销二级分区（US-215）', () => {
     expect(seen).toEqual({ CHAIR: true, VICE_CHAIR: true, MEMBER: false, null: false })
   })
 
-  it('TC-INT-896 / AC-215-02、AC-211-03：报销页按 section 请求 scope（mine/todo）、无 radio 切换条；业委会成员保留"新建申请""备用金核销"；非成员直接访问不白屏且不显示这两个按钮', async () => {
+  it('TC-INT-896 / REQ-FUNC-408：报销页按 section 请求 scope（mine/todo）、无 radio 切换条、以 Tab 呈现当前分区；业委会成员保留"新建申请""备用金核销"；非成员直接访问不白屏且不显示这两个按钮', async () => {
     http.get.mockImplementation(fakeGet({ '/me': ME('MEMBER') }))
     for (const [section, scope, title] of [['mine', 'mine', '我提交的'], ['todo', 'todo', '待我审批']]) {
       document.body.innerHTML = ''
@@ -391,7 +388,7 @@ describe('决议、报销二级分区（US-215）', () => {
       await flush()
       expect(getsOf(http, '/claims')[0][1].params.scope).toBe(scope)
       expect(wrapper.find('.el-radio-group').exists()).toBe(false)
-      expect(wrapper.find('.section-title').text()).toBe(title)
+      expect(wrapper.find('.el-tabs__item.is-active').text()).toContain(title)
       expect(Boolean(buttonOf(wrapper, '新建申请')), section).toBe(true)
       expect(Boolean(buttonOf(wrapper, '备用金核销')), section).toBe(true)
       wrapper.unmount()
@@ -535,8 +532,8 @@ describe('个人中心各页（US-212/213/220）', () => {
     await flush()
     const links = wrapper.findAll('nav.me-overview a')
     // 改写（MOD-178）：5 项个人设置 + 界面风格下沉为页内 Tab，总览页只留 2 个入口
-    expect(links.map((a) => a.find('span').text())).toEqual(['个人资料', '系统设置'])
-    expect(links.map((a) => a.attributes('href'))).toEqual(['/me/profile', '/me/settings'])
+    expect(links.map((a) => a.find('span').text())).toEqual(['个人资料', '我的身份与房屋', '我的认证与申诉', '我的同住人申请', '系统设置'])
+    expect(links.map((a) => a.attributes('href'))).toEqual(['/me/profile', '/units', '/units/appeal', '/units/applications', '/me/settings'])
     expect(wrapper.findAll('.section-title')).toHaveLength(0)
     expect(wrapper.find('button.me-logout').text()).toBe('退出登录')
     await wrapper.find('button.me-logout').trigger('click')

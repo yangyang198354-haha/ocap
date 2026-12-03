@@ -1,4 +1,4 @@
-<phase_status project="ocap_approval_signature" mode="INCREMENTAL" created="2026-12-03T11:57:05+08:00" updated="2026-12-03T16:53:45+08:00" delivery_status="DELIVERED_WITH_ISSUES">
+<phase_status project="ocap_approval_signature" mode="INCREMENTAL" created="2026-12-03T11:57:05+08:00" updated="2026-12-03T21:25:00+08:00" delivery_status="DELIVERED_WITH_ISSUES">
   <request>新需求：1. 在执行需要负责人审批的流程时。除了点击确认按钮，还需要签字。 在web 端和weixin你小程序端都应该弹出签字界面手写输入名字。签字会保留在审批的单子上。 用户可以保留自己的签字，以后复用。 签字的审批单可以以pdf 的形式下载和 打印。先整理需求和用户故事。我确认后开始开发</request>
   <profile version="1.3.0" />
   <groups>
@@ -23,8 +23,8 @@
       <phase id="PHASE_10" status="APPROVED" />
       <phase id="PHASE_11a" status="APPROVED" />
     </group>
-    <group id="GROUP_E2" agent="devops-engineer" status="IN_PROGRESS" environment="test-raspberrypi" gate_decision="PENDING">
-      <phase id="PHASE_11b" status="IN_PROGRESS" />
+    <group id="GROUP_E2" agent="devops-engineer" status="APPROVED" environment="测试" gate_decision="PASS_WITH_CONDITIONS" retries="1">
+      <phase id="PHASE_11b" status="APPROVED" />
     </group>
     <group id="GROUP_Z" agent="kb-curator" status="APPROVED">
       <phase id="PHASE_12" status="APPROVED" />
@@ -49,8 +49,11 @@
     <artifact path="project_workspace/ocap_approval_signature/testing/e2e_test_report.md" version="1.0.0" status="APPROVED" group="GROUP_D" />
     <artifact path="project_workspace/ocap_approval_signature/deployment/cicd_pipeline.md" version="1.0.0" status="APPROVED" group="GROUP_E1" />
     <artifact path="project_workspace/ocap_approval_signature/deployment/deployment_plan.md" version="1.0.0" status="APPROVED" group="GROUP_E1" />
-    <artifact path="project_workspace/ocap_approval_signature/delivery_report.md" version="1.0.0" status="APPROVED" group="PM" />
+    <artifact path="project_workspace/ocap_approval_signature/delivery_report.md" version="1.0.0" status="SUPERSEDED" group="PM" />
     <artifact path="project_workspace/_kb_distillation/distill_20261203_approval_signature.md" version="0.1.0" status="DRAFT" group="GROUP_Z" />
+    <artifact path="project_workspace/ocap_approval_signature/delivery_report.md" version="2.0.0" status="APPROVED" group="PM" />
+    <artifact path="project_workspace/ocap_approval_signature/deployment/deployment_report.md" version="1.0.0" status="APPROVED" group="GROUP_E2" />
+    <artifact path="project_workspace/_kb_distillation/distill_20261203_approval_signature_deploy.md" version="0.1.0" status="DRAFT" group="GROUP_Z" />
   </artifacts>
   <legacy_baseline />
   <invocations>
@@ -63,6 +66,9 @@
     <invocation id="ocap-signature-GROUP_D-002" agent="test-engineer" start="2026-12-03T16:00:20+08:00" status="SUCCESS" end="2026-12-03T16:24:11+08:00" />
     <invocation id="ocap-signature-GROUP_E1-001" agent="devops-engineer" start="2026-12-03T16:24:11+08:00" status="SUCCESS" end="2026-12-03T16:31:57+08:00" />
     <invocation id="ocap-signature-GROUP_Z-001" agent="kb-curator" start="2026-12-03T16:33:26+08:00" status="SUCCESS" end="2026-12-03T16:37:41+08:00" />
+    <invocation id="ocap-signature-GROUP_E2-001" agent="devops-engineer" start="2026-12-03T16:55:45+08:00" status="FAILURE" environment="测试" revision="974919e93595a026dda111af89b65336a7d01536" PRODUCTION_DEPLOY_CONFIRM="true" end="2026-12-03T21:03:57+08:00" />
+    <invocation id="ocap-signature-GROUP_E2-002" agent="devops-engineer" start="2026-12-03T21:03:57+08:00" status="PARTIAL_SUCCESS" environment="测试" revision="974919e93595a026dda111af89b65336a7d01536" PRODUCTION_DEPLOY_CONFIRM="true" end="2026-12-03T21:21:43+08:00" />
+    <invocation id="ocap-signature-GROUP_Z-002" agent="kb-curator" start="2026-12-03T21:22:27+08:00" status="SUCCESS" end="2026-12-03T21:25:00+08:00" />
   </invocations>
   <gate_reviews>
     <gate_review id="GR-GROUP_A-001" invocation_id="ocap-signature-GROUP_A-001" decision="PENDING" time="2026-12-03T12:02:47+08:00">
@@ -123,11 +129,22 @@
       <condition>Do not execute E2 without user authorization. Retain MAN-SIG01-04, Django5.2, targetCJK and actualCI as pending release checks; preserve database signing records on any rollback.</condition>
       <verification>PM PyYAML workflow parse and structural assertions passed; gitdiffcheck0. Extra PM migration verification: isolatedconfig.test_settings SQLite :memory:, enable realMIGRATION_MODULES, migrate all handwritten migrations, introspect signature/template/document_snapshot schema, makemigrations approval --check --dry-run -&gt;exit0 No changes. Actual localDjango5.1.15 only; logbackend/var/signature-pm-migrations.log. No target access.</verification>
     </gate_review>
+    <gate_review id="GR-GROUP_E2-002" invocation_id="ocap-signature-GROUP_E2-002" decision="PASS_WITH_CONDITIONS" time="2026-12-03T21:21:43+08:00">
+      <criterion id="J-E2-auth" result="SATISFIED">Direct user commit/push/deploy and continue authorization recorded. Approved test plan1.0.0; PM previously allowed controlled installation while retaining manual acceptance conditions; no production or mini-channel release.</criterion>
+      <criterion id="J-E2-deploy" result="SATISFIED">Final run20261203211554 completed21:16:17. All5deployment steps and24 realMySQL synthetic checks PASS; migration0004 applied, zero pending. Earlier CRLF launcher failure and2automatic application/static rollbacks disclosed and corrected; no reverseDDL or DBrestore.</criterion>
+      <criterion id="J-E2-independent" result="SATISFIED">PM independently verified17backend archive hashes and110Webbuild hashes, all17sourcefiles equal974919e afterCRLF normalization; 0004applied; backendactive,timeractive/enabled; internal/publicocap200+indexhash,Freeark200. pm-postcheck.log exit0.</criterion>
+      <criterion id="J-E2-preserve" result="SATISFIED">Target5unknownlocalproductdifferences retained; .env/dbsqlite unchanged. Private code/Web/quiescedDB snapshots exist; no DBrestore rehearsal claimed; backups0600; nginxworkerread110files verified.</criterion>
+      <criterion id="J-E2-scope" result="SATISFIED">ActualCI47070845445 backend1328OK(skip1),mini171pass+build; overallCI failure solely4existingWeb failures disclosed. Genuine device/filemenu/paper/MySQLconcurrency and mini-channel release remainpending; serialMySQL smoke does not substitute concurrency.</criterion>
+      <condition>DEPLOYED_WITH_ISSUES retained for manual/channel acceptance. Server installation and all server checks complete under previously authorized controlled test scope; no further deployment confirmation requested. Preserve old mini compatibility warning and pending actual-device/printing/concurrency acceptance.</condition>
+      <verification>PM read complete deployment_report, manifest and actual output; independently executed SSH read-only postcheck successfully. Git diff --check0. No new product edits after974919e.</verification>
+    </gate_review>
   </gate_reviews>
   <clarifications>
     <clarification id="CL-001" time="2026-12-03T12:48:08+08:00" answered_by="user">User confirmed all recommendations Q1=A,Q2=A,Q3=A,Q4=A,Q5=A,Q6=A and instructed development to start. No commit/push/deployment authorization.</clarification>
     <clarification id="TECH-001" time="2026-12-03T13:09:53+08:00" answered_by="pm-verified-primary-source">IFC-SIG-10 canvas measurement: uni.createSelectorQuery().in(getCurrentInstance().proxy).select(selector).boundingClientRect(callback).exec() after mounted; callback left/top/width/height in viewport px. Verified official https://uniapp.dcloud.io/api/ui/nodes-info 2026-12-03. Developer authorized implementation and code citation; architect to append source before C gate. Defensive null result and touch local vs client coordinates required. No new business scope.</clarification>
     <clarification id="DEPLOY-AUTH-001" time="2026-12-03T16:53:45+08:00" answered_by="user">提交。 推送， 部署 | Current direct user authorization for commit, push and deployment to the existing profileP7 test environment. Backend+Web deployment per approved plan; mini channel release remains separate. Device checks remain pending, controlled test deployment enables verification.</clarification>
+    <clarification id="DEPLOY-OPS-001" time="2026-12-03T17:00:03+08:00" answered_by="pm-operational-scope">Current user deployment authorization includes short runtime pause of existing ocap-run-due-jobs.timer to prevent migration races. Record original active/enabled, no unit/enable edits, serviceinactive beforeDDL, restore originalruntime state on success/rollback; noFreeark changes. Fonts-noto-cjk necessary minimal installation permitted, no unrelated systemupgrade. /home9.7GB meets skillspace; /tmp1.1GB assess actualpackage/PDF needs, not arbitrary2GBtmp threshold.</clarification>
+    <clarification id="DEPLOY-OPS-002" time="2026-12-03T17:03:21+08:00" answered_by="pm-operational-scope">Targetinventory has18parent differences,5product paths(accounts services/urls/views,core audit,integrations email) with no known20history hash match. PM verified inventory and gitdiff: none intersects17featurebackendpaths. Preserve all targetlocal differences; deploy only974919e feature-delta17path archive + complete newlybuiltWeb, not fullbackend tree. Manifest/report must disclose partialsource provenance; verify featurepaths again beforeoverwrite and runtimeinterfaces inrollback-only smoke.</clarification>
   </clarifications>
   <checkpoints />
   <escalations />
@@ -156,6 +173,17 @@
     <event time="2026-12-03T16:37:41+08:00" type="SECURITY" actor="kb-curator">Test fixture credential type observed at backend/tests/support.py factory; values not copied or promoted. No real credential exposure recorded.</event>
     <event time="2026-12-03T16:37:41+08:00" type="RUN" actor="pm-orchestrator">Z SUCCESS verified: three scoped project memories M-SD049/M-TE051/M-DE054 written and read back, confidence0.6 each, old content retained; three ledger entries committed; generic unchanged, no candidates or pending patch this scope. No hook activation claim. Final artifact/header/diff checks completed; user work authorized fulfilled, manual release checks remain and E2 NOT_AUTHORIZED.</event>
     <event time="2026-12-03T16:53:45+08:00" type="DEPLOY_AUTH" actor="pm-orchestrator">Accepted direct current user message: 提交。 推送， 部署. Authorized commit/push and one E2 test deployment invocation; no production environment. Approved deployment_plan1.0.0, snapshots+database backup, preserve new schema/signatures on rollback. Pending manual checks do not prohibit controlled test installation; no claim of formal mini/production release.</event>
+    <event time="2026-12-03T16:55:45+08:00" type="RUN" actor="pm-orchestrator">Committed and pushed974919e93595a026dda111af89b65336a7d01536 toorigin/main on current explicit authorization.70files,3543insertions84deletions; stageddiffcheck0; no ignoredruntimefiles staged. GitHubCI47070845445 queued; previousHEAD CI already failed.</event>
+    <event time="2026-12-03T16:55:45+08:00" type="INVOCATION" actor="pm-orchestrator">E2-001 authorized controlledtest installation perdeployment_plan1.0.0. PM resolves releasehold vs install: realdevice/print checks remainpending after controlledinstallation, do not claim formal release. Necessary reversible CJK/font/runtime dependency preparation permitted under current deployment authorization; no unrelatedupgrades, no mini channel publishing. Readonly preflight first, private DB+code/static backups before migration, preserve all signing data on rollback.</event>
+    <event time="2026-12-03T16:57:33+08:00" type="DEPLOY_AUTH" actor="pm-orchestrator">Role literal flag PRODUCTION_DEPLOY_CONFIRM=true supplied to currentE2 invocation solely for profileP7 test environment (Chinese name test). No production environment exists or is authorized. This is the same current user authorization, not a new invocation.</event>
+    <event time="2026-12-03T17:00:03+08:00" type="RUN" actor="pm-orchestrator">CloudCI47070845445 verified viaactualjoblogs: Django5.2.20,1328backendtests OK(skip1), LinuxCJK probe success; mini171pass+buildsuccess. Web4failureidentities exactlyoldbaseline, no new failures. Controlledtest deployment allowed underincremental baseline; overallCI failure disclosed.</event>
+    <event time="2026-12-03T17:00:03+08:00" type="RUN" actor="pm-orchestrator">E2readonlypreflight reported trustedSSHfingerprintmatches, Django5.2.19/Pillowpresent, backendactive/Freeark200, approval0003 applied, systemCJK absent. PM authorized above necessary runtime timerpause/font setup within alreadyapproved deployment; backup before anyDDL still mandatory.</event>
+    <event time="2026-12-03T17:03:21+08:00" type="RUN" actor="pm-orchestrator">BackupTS20261203170149 reported complete: private0600 backend618640B,web26667329B,DB2164711B; archivesreadable andmysqldumpexit0/CREATE/complete marker/hash. Restore rehearsal not done, not claimed; controlledadditive0004 migration allowed with code/static rollback preserving schema/data, no automatedDBrestore. Fontminimalinstall/timer-runtimepause authorized. Web rebuilt19.82s with explicitocapAPI/base; backenddelta17paths35KB excludes unknownlocalmods.</event>
+    <event time="2026-12-03T21:03:57+08:00" type="EXCEPTION" actor="pm-orchestrator">E2agent hit usage limit before backendpause/migration. User explicitly said continue after reset. Independent21:02SSH verifies backend/timer active+enabled,0004code absent; backendtarhashOK, frontenddelta absent. Font+backup steps already done; resume without repeating them. PM uploading frontenddelta withscp legacy protocol.</event>
+    <event time="2026-12-03T21:03:57+08:00" type="DEPLOY_AUTH" actor="pm-orchestrator">Current user continue explicitly resumes previously requested commit/push/deploy. E2retry currentinvocation for profiletest only; PRODUCTION_DEPLOY_CONFIRM=true literal applies solely toexistingtest env. No newproduction/mini-channel authorization. Timerpause+restore/font+17pathbackend/Webdelta scope retained.</event>
+    <event time="2026-12-03T21:21:43+08:00" type="GATE" actor="pm-orchestrator">E2 PARTIAL_SUCCESS received and independently verified; controlled test installation accepted with known manual conditions, GROUP_E2 APPROVED/PASS_WITH_CONDITIONS. Deployment report1.0.0 and updated deliveryreport2.0.0 approved. Functional source already974919e pushed; final report commit pending. No claim of production/mini-channel release or all-greenCI.</event>
+    <event time="2026-12-03T21:22:27+08:00" type="INVOCATION" actor="pm-orchestrator">E2 response saved verbatim in ignoredoutput; manual hook_runtime.py stop validated XML and sanitized/deduplicated proposal into inbox, returned{}. No automatic hook activation claimed. Z002 targeted addendum invoked only for new deployment permissions experience; prior three memories retained.</event>
+    <event time="2026-12-03T21:25:00+08:00" type="RUN" actor="pm-orchestrator">Z002 SUCCESS verified: M-DE-055 conf0.6 added and read back; prior M-DE054/M-DE043 retained, ledger append committed; one deployment project observation, no generic candidates and no generic changes. No pendingpatch for this scope. Final documentation and XML checks passed, ready for user-authorized commit/push of deployment records.</event>
   </audit_log>
   <baseline time="2026-12-03T12:56:09+08:00" python="3.12" django="5.1.15">
     <component name="backend" command="python manage.py test --settings=config.test_settings --verbosity 0" environment="PYTHONUTF8=1; PYTHONIOENCODING=utf-8; default OS TEMP" log="backend/var/signature-baseline-utf8.log" total="1300" fail="1" error="4" skip="2">No product changes. Existing failures: test_tc_int_485 original baseline git show missing; four CoverThumbnailTests os.replace Windows long temp path errors. Prior short TEMP inside backend/var causes export tests to reject repo-contained output, so not valid baseline. Keep default TEMP.</component>

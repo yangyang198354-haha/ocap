@@ -355,3 +355,4 @@
 | 2026-12-03T16:35:58.1889374+08:00 | signature-review-snapshot | 晋升→M-SD-049（直接评审证据，ocap_approval_signature） | committed |
 | 2026-12-03T16:35:58.1889374+08:00 | signature-review-raw-client | 晋升→M-TE-051（直接评审证据，ocap_approval_signature） | committed |
 | 2026-12-03T16:35:58.1889374+08:00 | signature-review-mini-build | 晋升→M-DE-054（直接评审证据，ocap_approval_signature） | committed |
+| 2026-12-03T21:23:09.4266231+08:00 | ocap-signature-GROUP_E2-002-1 | 晋升→M-DE-055（ocap_approval_signature；conf 0.6，通用资格未满足） | committed |

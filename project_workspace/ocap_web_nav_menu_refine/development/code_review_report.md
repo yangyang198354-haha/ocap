@@ -75,7 +75,7 @@
 
 | CR | 级别 | 位置 | 描述 | 状态 |
 |---|---|---|---|---|
-| CR-002 | MINOR | `frontend/src/portal/me/privacyContent.js:2` | 与小程序内容为两份常量，按 ADR-230 接受，靠 C-100 与测试同步 | OPEN |
+| CR-002 | MINOR | `frontend/src/portal/me/privacyContent.js:2` | 与小程序内容为两份常量，按 ADR-230 接受，靠 C-101 与测试同步 | OPEN |
 
 ### MOD-302 路由
 | Correctness | Security | Performance | Maintainability | Testability |

@@ -66,7 +66,7 @@
       <criterion id="A-AC-GWT" result="SATISFIED">US-396~399 共 16 条 AC，全部 Given/When/Then 且 Then 可断言。</criterion>
       <criterion id="A-无技术实现" result="SATISFIED">需求只描述用户可见行为，文件路径仅作来源引用。</criterion>
       <criterion id="A-INFERRED占比" result="SATISFIED">2 ÷ (6 + 4) = 20%，等于上限。</criterion>
-      <criterion id="A-编号唯一" result="SATISFIED">REQ-FUNC 415+、REQ-NFUNC 091+、US 396+、C-100+，均接续历史最大值。</criterion>
+      <criterion id="A-编号唯一" result="SATISFIED">REQ-FUNC 415+、REQ-NFUNC 091+、US 396+、C-101+，均接续历史最大值。</criterion>
       <finding id="GR-A-001-F01" severity="MINOR">入口位置与隐私内容来源待用户确认。</finding>
       <condition>用户确认 Q1~Q5 后按答复执行。</condition>
       <verification>文件存在，文件头解析通过，需求/故事/AC 计数与摘要一致。</verification>
@@ -81,7 +81,7 @@
       <criterion id="A-无技术实现" result="SATISFIED">未出现框架、组件实现、接口或表结构设计；文件路径仅作为现状来源。</criterion>
       <criterion id="A-INFERRED占比" result="SATISFIED">0 ÷ (7 + 4) = 0%，低于 20% 上限。</criterion>
       <criterion id="A-需求故事覆盖" result="SATISFIED">415/416/417→US-396，418→US-397，419→US-398，420→US-399，421→US-400；每条 REQ-FUNC 至少 1 个故事。</criterion>
-      <criterion id="A-编号唯一" result="SATISFIED">新编号 415~421、091~094、US-396~400、C-100~101 均接续 project_workspace 历史最大值，未与既有重复。</criterion>
+      <criterion id="A-编号唯一" result="SATISFIED">新编号 415~421、091~094、US-396~400、C-101~102 均接续 project_workspace 历史最大值，未与既有重复。</criterion>
       <criterion id="A-决策可追溯" result="SATISFIED">requirements_spec 新增“决策记录”D-001~D-005，逐条对应 2026-12-04 用户答复；开放问题保留原分析并标注结论。</criterion>
       <verification>python 解析两份文件头均 HEADER_OK；需求 7 条、非功能 4 条、故事 5 个、AC 20 条与执行摘要一致。</verification>
     </gate_review>

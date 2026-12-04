@@ -39,8 +39,8 @@
 ## 部署状态
 
 - CI/CD 与部署计划见 `deployment/cicd_pipeline.md`、`deployment/deployment_plan.md`。
-- **未部署**：用户未授予生产部署确认，GROUP_E2 为 BLOCKED；小程序未上传审核。
-- 静态前端部署目标为测试（内网）`192.168.31.51`，需用户当轮授权并确认 commit/push。
+- **已部署 Web 到测试（内网）**：commit `2dbe216`，`SWAPPED_TS=20261204103431`；内网/外网首页与 `/ocap/me/privacy` 均 200，详见 `deployment/deployment_report.md`。
+- 小程序未上传审核；构建产物 `dist/build/mp-weixin` 待人工导入验收。
 
 ## 待人工验证
 

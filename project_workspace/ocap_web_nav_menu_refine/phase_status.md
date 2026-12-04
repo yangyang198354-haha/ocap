@@ -23,7 +23,9 @@
       <phase id="PHASE_10" status="APPROVED"/>
       <phase id="PHASE_11a" status="APPROVED"/>
     </group>
-    <group id="GROUP_E2" agent="devops-engineer" status="NOT_AUTHORIZED" environment=""/>
+    <group id="GROUP_E2" agent="devops-engineer" status="DEPLOYED" gate_decision="PASS" environment="测试（内网）">
+      <phase id="PHASE_11b" status="APPROVED"/>
+    </group>
   </groups>
   <artifacts>
     <artifact path="project_workspace/ocap_web_nav_menu_refine/requirements/requirements_spec.md" version="1.0.0" status="SUPERSEDED" group="GROUP_A"/>
@@ -42,6 +44,7 @@
     <artifact path="project_workspace/ocap_web_nav_menu_refine/deployment/cicd_pipeline.md" version="1.0.0" status="APPROVED" group="GROUP_E1"/>
     <artifact path="project_workspace/ocap_web_nav_menu_refine/deployment/deployment_plan.md" version="1.0.0" status="APPROVED" group="GROUP_E1"/>
     <artifact path="project_workspace/ocap_web_nav_menu_refine/delivery_report.md" version="1.0.0" status="DELIVERED" group="GROUP_Z"/>
+    <artifact path="project_workspace/ocap_web_nav_menu_refine/deployment/deployment_report.md" version="1.0.0" status="DEPLOYED" group="GROUP_E2"/>
   </artifacts>
   <legacy_baseline/>
   <invocations>
@@ -51,6 +54,7 @@
     <invocation id="ocap_web_nav_menu_refine-GROUP_C-001" agent="software-developer" started="2026-12-04T10:00:30+08:00" finished="2026-12-04T10:25:44+08:00" result="SUCCESS"/>
     <invocation id="ocap_web_nav_menu_refine-GROUP_D-001" agent="test-engineer" started="2026-12-04T10:26:40+08:00" finished="2026-12-04T10:28:22+08:00" result="SUCCESS"/>
     <invocation id="ocap_web_nav_menu_refine-GROUP_E1-001" agent="devops-engineer" started="2026-12-04T10:29:40+08:00" finished="2026-12-04T10:30:10+08:00" result="SUCCESS"/>
+    <invocation id="ocap_web_nav_menu_refine-GROUP_E2-001" agent="devops-engineer" started="2026-12-04T10:32:40+08:00" finished="2026-12-04T10:35:19+08:00" result="SUCCESS"/>
   </invocations>
   <gate_reviews>
     <gate_review id="GR-A-001" invocation_id="ocap_web_nav_menu_refine-GROUP_A-001" decision="PASS_WITH_CONDITIONS" time="2026-12-04T09:45:59+08:00">
@@ -145,7 +149,17 @@
       </reviewed_files>
       <criterion id="Z-交付完整" result="SATISFIED">需求、实现、测试、CI/部署计划、人工验证与后续建议均在交付报告中；E2 明确标注未授权。</criterion>
       <criterion id="Z-知识蒸馏" result="SATISFIED">4 条提案晋升至 system-architect / software-developer / test-engineer / devops-engineer 项目记忆，报告见 _kb_distillation/distill_20261204T1032.md。</criterion>
-      <verification>delivery_report 文件头 HEADER_OK；GROUP_A~E1 全部 APPROVED，GROUP_E2 NOT_AUTHORIZED。</verification>
+      <verification>delivery_report 文件头 HEADER_OK；GROUP_A~E2 全部 APPROVED/DEPLOYED。</verification>
+    </gate_review>
+    <gate_review id="GR-E2-001" invocation_id="ocap_web_nav_menu_refine-GROUP_E2-001" decision="PASS" time="2026-12-04T10:35:19+08:00">
+      <reviewed_files>
+        <file path="project_workspace/ocap_web_nav_menu_refine/deployment/deployment_report.md" version="1.0.0"/>
+      </reviewed_files>
+      <criterion id="E2-授权可证" result="SATISFIED">用户 2026-12-04 当轮选择“提交并部署到测试环境”，环境限定测试（内网）树莓派，符合 PRODUCTION_DEPLOY_CONFIRM=true。</criterion>
+      <criterion id="E2-范围一致" result="SATISFIED">仅替换 `/home/yangyang/ocap/web/ocap` 静态目录；后端 active、nginx test 成功、Freeark 未受影响。</criterion>
+      <criterion id="E2-验证通过" result="SATISFIED">内网/外网首页与新路由 `/ocap/me/privacy` 均 200；线上 index 引用 `index-Ch62N3ny.js` 与构建一致；制品含新文案。</criterion>
+      <criterion id="E2-回滚可用" result="SATISFIED">快照 `web-20261204103353.tar.gz` 与旧目录 `ocap.old.20261204103431` 双保留；未触发回滚。</criterion>
+      <verification>PM 直接执行并逐项核验命令输出；本地与远端临时包已清理。</verification>
     </gate_review>
   </gate_reviews>
   <clarifications>
@@ -178,5 +192,8 @@
     <event time="2026-12-04T10:30:43+08:00" type="GATE" actor="pm-orchestrator">GR-E1-001 PASS；GROUP_E2 置 NOT_AUTHORIZED：用户未在当前轮授予生产部署确认。</event>
     <event time="2026-12-04T10:31:30+08:00" type="DELIVERY" actor="pm-orchestrator">delivery_report.md 1.0.0 DELIVERED；GROUP_A~E1 全部 APPROVED；GROUP_E2 NOT_AUTHORIZED；改动未提交。</event>
     <event time="2026-12-04T10:32:30+08:00" type="GATE" actor="kb-curator">GR-Z-001 PASS：4 条经验晋升项目记忆，蒸馏报告已落盘。</event>
+    <event time="2026-12-04T10:33:20+08:00" type="AUTHORIZATION" actor="user">选择“提交并部署到测试环境”；PM 提交 2dbe216 并推送 main。</event>
+    <event time="2026-12-04T10:35:19+08:00" type="DEPLOY" actor="devops-engineer">E2 部署成功：SWAPPED_TS=20261204103431；内网/外网 200，后端 active，Freeark 正常；未回滚。</event>
+    <event time="2026-12-04T10:35:19+08:00" type="GATE" actor="pm-orchestrator">GR-E2-001 PASS；GROUP_E2 DEPLOYED。</event>
   </audit_log>
 </phase_status>

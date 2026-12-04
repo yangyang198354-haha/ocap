@@ -1,7 +1,7 @@
 <!-- MOD-170 / IFC-392a：申诉中心宿主；双 Tab 承载“认证申诉”与“我的申诉”，切换不销毁子组件 -->
 <template>
   <div>
-    <PageHead title="我的认证与申诉" />
+    <PageHead title="认证与申诉" />
     <div class="card">
     <el-tabs v-model="tab">
       <el-tab-pane label="认证申诉" name="appeal">

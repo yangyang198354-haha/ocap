@@ -22,7 +22,7 @@ const recordOf = (path) => {
 }
 
 describe('菜单配置与高亮（unit）', () => {
-  it('TC-UNIT-930 / AC-233-05（改写 REQ-FUNC-411）：左侧不再有“我的房屋”一级项；/units 仍不打开任何侧栏分组，右上角提供“我的身份与房屋”入口', () => {
+  it('TC-UNIT-930 / AC-233-05（改写 REQ-FUNC-411）：左侧不再有“我的房屋”一级项；/units 仍不打开任何侧栏分组，右上角提供“身份与房屋”入口', () => {
     for (const p of ['/units', '/me/identity']) {
       expect(resolveActive(PORTAL_MENU, p).node, p).toBe(null)
       expect(nextOpenKey(PORTAL_MENU, p), p).toBe(null)
@@ -40,19 +40,19 @@ describe('菜单配置与高亮（unit）', () => {
     expect(labels.filter((l) => l === '我的身份')).toEqual([])
     expect(labels.filter((l) => l === '待我审批的同住人申请')).toEqual([])
     expect(labels.filter((l) => l === '认证产权')).toEqual([])
-    expect(labels.filter((l) => l === '我的身份与房屋')).toHaveLength(1) // 仅右上角菜单
+    expect(labels.filter((l) => l === '身份与房屋')).toHaveLength(1) // 仅右上角菜单
     expect(PORTAL_USER_MENU.map((i) => i.to)).toEqual(expect.arrayContaining(['/units', '/units/appeal', '/units/applications']))
   })
 
-  it('TC-UNIT-932 / AC-302-02（改写 REQ-FUNC-411）：右上角菜单含“我的身份与房屋”；左侧一级项不再包含', () => {
+  it('TC-UNIT-932 / AC-302-02（改写 REQ-FUNC-411）：右上角菜单含“身份与房屋”；左侧一级项不再包含', () => {
     expect(UNITS_USER).toBeTruthy()
     expect(UNITS_USER.to).toBe('/units')
     expect(PORTAL_MENU.some((n) => n.key === 'units')).toBe(false)
   })
 
-  it('TC-UNIT-933 / AC-235-01、AC-234-04：仅“我的身份与房屋”菜单项带 pendingReview 角标；对所有受众可见（游客与非产权业主也看得到入口，页面内容由权限控制）', () => {
+  it('TC-UNIT-933 / AC-235-01、AC-234-04：仅“身份与房屋”菜单项带 pendingReview 角标；对所有受众可见（游客与非产权业主也看得到入口，页面内容由权限控制）', () => {
     const badged = PORTAL_USER_MENU.filter((c) => c.badge)
-    expect(badged.map((c) => c.label)).toEqual(['我的身份与房屋'])
+    expect(badged.map((c) => c.label)).toEqual(['身份与房屋'])
     expect(UNITS_USER.audience).toBeUndefined()
   })
 })

@@ -274,9 +274,9 @@ describe('认证产权页与同住人申请页（US-236、US-238、US-243）', (
     expect(buttonOf(wrapper, '申请成为同住人')).toBeUndefined()
     expect(wrapper.text()).not.toContain('户主')
     expect(wrapper.text()).not.toContain('选择房屋')
-    const link = wrapper.findAll('a').find((a) => a.text().includes('我的同住人申请'))
+    const link = wrapper.findAll('a').find((a) => a.text().includes('同住人申请'))
     expect(link.attributes('href')).toBe('/units/applications')
-    expect(wrapper.text()).toContain('如需申请成为同住人，请前往「我的同住人申请」')
+    expect(wrapper.text()).toContain('如需申请成为同住人，请前往「同住人申请」')
   })
 
   it('TC-WEB-941 / AC-238-03、AC-238-04：姓名全空格——提示"请输入姓名"不发请求；OWNER_NOT_MATCHED——转申诉页并带入姓名，不显示清册信息', async () => {
@@ -299,14 +299,14 @@ describe('认证产权页与同住人申请页（US-236、US-238、US-243）', (
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units/appeal'))
   })
 
-  it('TC-WEB-942 / AC-243-01、AC-243-02、AC-243-03、AC-297-01：我的同住人申请页——标题不变，发起区含实名说明与按钮；未选房屋按钮禁用；选定并填写实名后提交含 {unit_id, applicant_name}，成功提示并刷新列表', async () => {
+  it('TC-WEB-942 / AC-243-01、AC-243-02、AC-243-03、AC-297-01：同住人申请页——标题不变，发起区含实名说明与按钮；未选房屋按钮禁用；选定并填写实名后提交含 {unit_id, applicant_name}，成功提示并刷新列表', async () => {
     const success = vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     let mine = []
     http.get.mockImplementation(pickTable({ '/resident-applications/mine': () => mine }))
     http.post.mockImplementation(async () => { mine = [{ id: 5, unit: { unit_id: 42, specific_part: '2栋2单元3层301号' }, status: 'PENDING', applicant_name: '张三', created_at: '2026-11-17T10:00:00+08:00', decided_at: null }]; return { id: 5, status: 'PENDING' } })
     const { wrapper } = await mountPage(UnitsApplications)
     await flush()
-    expect(wrapper.find('h1').text()).toBe('我的同住人申请')
+    expect(wrapper.find('h1').text()).toBe('同住人申请')
     expect(wrapper.text()).toContain('申请成为同住人须填写本人实名；同住人须先有产权业主，由产权业主审批')
     expect(wrapper.text()).toContain('暂无同住人申请')
     expect(wrapper.findAll('input').filter((i) => (i.attributes('placeholder') || '').includes('本人实名'))).toHaveLength(1)

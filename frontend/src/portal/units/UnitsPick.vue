@@ -14,7 +14,7 @@
         <el-button type="primary" :disabled="!pickedUnitId" @click="certify">认证产权</el-button>
       </div>
       <p class="muted">您本人的姓名与当前手机号和清册登记的同一位业主一致时可立即认证为产权业主。不一致或没有手机号时，请改用"认证申诉"（输入姓名并上传产权证明，无手机号也可申诉）。</p>
-      <p class="muted">如需申请成为同住人，请前往<router-link to="/units/applications">「我的同住人申请」</router-link></p>
+      <p class="muted">如需申请成为同住人，请前往<router-link to="/units/applications">「同住人申请」</router-link></p>
     </div>
   </div>
 </template>

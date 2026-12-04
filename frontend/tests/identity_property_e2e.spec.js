@@ -118,7 +118,7 @@ beforeEach(async () => {
 })
 afterEach(() => { delete window.matchMedia })
 
-describe('TC-E2E-910 手机号注册 → 引导 → 确认 → 我的身份与房屋', () => {
+describe('TC-E2E-910 手机号注册 → 引导 → 确认 → 身份与房屋', () => {
   it('注册（匹配 12 套）→ 自动进入认证产权页并显示引导 → 展开更多、取消 2 套 → 确认 10 套 → 两个地址显示同一页（10 行含类型与面积）→ 引导消失、无"自动认证"提示', async () => {
     const pool = POOL(12)
     install({ matches: pool })
@@ -153,13 +153,13 @@ describe('TC-E2E-910 手机号注册 → 引导 → 确认 → 我的身份与�
     // 改写（REQ-FUNC-411）：三项房屋入口移到右上角用户菜单；左侧已无“我的房屋”一级项
     const userItems = await openUserMenu(wrapper)
     const userLabels = userItems.map((e) => e.textContent.replace(/\s+/g, '').replace(/\d+$/, ''))
-    expect(userLabels).toEqual(expect.arrayContaining(['我的身份与房屋', '我的认证与申诉', '我的同住人申请']))
+    expect(userLabels).toEqual(expect.arrayContaining(['身份与房屋', '认证与申诉', '同住人申请']))
     expect(subLabels(wrapper)).toEqual([])
     // 两个地址同页：10 行，含类型与面积，产权业主页内有“待我审批”Tab
     for (const p of ['/me/identity', '/units']) {
       await go(p)
       expect(router.currentRoute.value.path).toBe(p)
-      expect(tabLabels(wrapper)).toEqual(['我的身份与房屋', '待我审批的同住人申请'])
+      expect(tabLabels(wrapper)).toEqual(['身份与房屋', '待我审批的同住人申请'])
       const rows = wrapper.find('main').findAll('.housing-property')
       expect(rows, p).toHaveLength(10)
       expect(rows[0].text()).toContain('车库B-1')
@@ -172,7 +172,7 @@ describe('TC-E2E-910 手机号注册 → 引导 → 确认 → 我的身份与�
 })
 
 describe('TC-E2E-911 选择"不是"后不再强制弹出，仍可手动认证入口', () => {
-  it('注册 → 引导 → "不是"→ 无绑定、我的身份与房屋页显示提醒 → 再次进入认证产权页不再出现引导 → 主页空状态"去认证产权"', async () => {
+  it('注册 → 引导 → "不是"→ 无绑定、身份与房屋页显示提醒 → 再次进入认证产权页不再出现引导 → 主页空状态"去认证产权"', async () => {
     install({ matches: POOL(1) })
     vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     const wrapper = await mountApp()
@@ -192,8 +192,8 @@ describe('TC-E2E-911 选择"不是"后不再强制弹出，仍可手动认证入
     await go('/units')
     expect(wrapper.find('main').text()).toContain('您还没有认证任何专有部分，请先认证产权')
     expect(wrapper.find('main').findAll('.housing-property')).toHaveLength(0)
-    expect(mainTitles(wrapper)).toEqual(['我的身份与房屋', '暂无已认证房屋'])
-    expect(tabLabels(wrapper)).toEqual(['我的身份与房屋']) // 无待审批 Tab
+    expect(mainTitles(wrapper)).toEqual(['身份与房屋', '暂无已认证房屋'])
+    expect(tabLabels(wrapper)).toEqual(['身份与房屋']) // 无待审批 Tab
     await go('/units/pick') // 再次进入不再弹出
     expect(wrapper.find('.registry-match').exists()).toBe(false)
     expect(mainTitles(wrapper)).toEqual(['认证产权'])
@@ -205,7 +205,7 @@ describe('TC-E2E-911 选择"不是"后不再强制弹出，仍可手动认证入
 })
 
 describe('TC-E2E-912 游客：提醒、认证产权入口与同住人申请迁移', () => {
-  it('游客在身份页点提醒内"认证产权"→ 认证产权页无同住人按钮 → 经提示链接进入我的同住人申请页 → 选房申请（无姓名）→ 列表出现待审批', async () => {
+  it('游客在身份页点提醒内"认证产权"→ 认证产权页无同住人按钮 → 经提示链接进入同住人申请页 → 选房申请（无姓名）→ 列表出现待审批', async () => {
     install()
     vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     localStorage.setItem('ocap_token', 'TOK')
@@ -219,10 +219,10 @@ describe('TC-E2E-912 游客：提醒、认证产权入口与同住人申请迁�
     expect(wrapper.find('input[placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）"]').exists()).toBe(true) // AC-238-01
     expect(wrapper.text()).toContain('您本人的姓名')
     expect(buttonOf(wrapper, '申请成为同住人')).toBeUndefined()
-    await wrapper.find('main').findAll('a').find((a) => a.text().includes('我的同住人申请')).trigger('click')
+    await wrapper.find('main').findAll('a').find((a) => a.text().includes('同住人申请')).trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units/applications'))
     await settle()
-    expect(mainTitles(wrapper)).toEqual(['我的同住人申请'])
+    expect(mainTitles(wrapper)).toEqual(['同住人申请'])
     wrapper.findComponent({ name: 'UnitCascader' }).vm.$emit('update:modelValue', 42)
     await settle()
     await wrapper.find('input[placeholder="本人实名"]').setValue('申请人')
@@ -244,8 +244,8 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     await go('/')
     const link = wrapper.find('main').findAll('a').find((a) => a.text().includes('去处理'))
     expect(link.attributes('href')).toBe('/units?tab=review')
-    // 改写（REQ-FUNC-411）：角标显示在右上角“我的身份与房屋”菜单项
-    const badgeItem = () => openUserMenu(wrapper).then((items) => items.find((e) => e.textContent.includes('我的身份与房屋')))
+    // 改写（REQ-FUNC-411）：角标显示在右上角“身份与房屋”菜单项
+    const badgeItem = () => openUserMenu(wrapper).then((items) => items.find((e) => e.textContent.includes('身份与房屋')))
     expect((await badgeItem()).querySelector('.side-badge').textContent).toBe('1')
     await link.trigger('click')
     await vi.waitFor(() => {
@@ -255,7 +255,7 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     await go('/units/review')
     expect(router.currentRoute.value.path).toBe('/units')
     expect(router.currentRoute.value.query.tab).toBe('review')
-    expect(tabLabels(wrapper)).toEqual(['我的身份与房屋', '待我审批的同住人申请'])
+    expect(tabLabels(wrapper)).toEqual(['身份与房屋', '待我审批的同住人申请'])
     expect(wrapper.find('#review').exists()).toBe(true)
     await buttonOf(wrapper.find('#review'), '通过').trigger('click')
     await settle()
@@ -269,12 +269,12 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     const resident = await mountApp()
     await go('/units/review')
     expect(router.currentRoute.value.path).toBe('/units')
-    expect(tabLabels(resident)).toEqual(['我的身份与房屋'])
+    expect(tabLabels(resident)).toEqual(['身份与房屋'])
     expect(resident.find('#review').exists()).toBe(false)
     await go('/')
     expect(resident.find('main').text()).not.toContain('待我处理')
     expect(toggle(resident, '我的房屋')).toBeUndefined()
-    const residentItem = (await openUserMenu(resident)).find((e) => e.textContent.includes('我的身份与房屋'))
+    const residentItem = (await openUserMenu(resident)).find((e) => e.textContent.includes('身份与房屋'))
     expect(residentItem).toBeTruthy()
     expect(residentItem.querySelector('.side-badge')).toBeNull()
     resident.unmount()

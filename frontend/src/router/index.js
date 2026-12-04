@@ -27,6 +27,8 @@ const routes = [
       // /me：宽屏进个人资料页，窄屏停在"我的"总览页（Q-BL-13/23；jsdom 无 matchMedia 时按窄屏）
       { path: 'me', component: () => import('@/portal/Me.vue'), beforeEnter: () => (isWideNow() ? { path: '/me/profile', replace: true } : true) },
       { path: 'me/settings', component: () => import('@/portal/me/MeStyle.vue'), props: { initialTab: 'style' } },
+      // MOD-302 / REQ-FUNC-418、419：隐私保护指引（受全局登录守卫保护）
+      { path: 'me/privacy', component: () => import('@/portal/me/MePrivacy.vue') },
       { path: 'me/style', component: () => import('@/portal/me/MeStyle.vue'), props: { initialTab: 'style' } },
       { path: 'me/identity', component: UnitsPage, props: { section: 'identity' } },
       { path: 'me/profile', component: () => import('@/portal/me/MeProfile.vue'), props: { initialTab: 'profile' } },

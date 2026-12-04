@@ -40,20 +40,20 @@ const tabEls = (wrapper) => wrapper.findAll('.housing-tab')
 const paneDisplay = (wrapper, comp) => wrapper.findComponent(comp).element.style.display
 
 describe('小程序“我的房屋”三 Tab（US-304）', () => {
-  it('TC-E2E-1101 / AC-304-01：顶部依次三个 Tab（我的身份与房屋/我的认证与申述/我的同住人申请），默认身份面板可见', async () => {
+  it('TC-E2E-1101 / AC-304-01：顶部依次三个 Tab（身份与房屋/认证与申诉/同住人申请），默认身份面板可见', async () => {
     respondWith(unitsTable(HOUSING([OWNED], 1)))
     const { wrapper } = await mountPage(Units)
-    expect(tabEls(wrapper).map((t) => t.text())).toEqual(['我的身份与房屋', '我的认证与申述', '我的同住人申请'])
-    expect(wrapper.find('.housing-tab.is-active').text()).toBe('我的身份与房屋')
-    expect(wrapper.text()).toContain('我的身份与房屋')
+    expect(tabEls(wrapper).map((t) => t.text())).toEqual(['身份与房屋', '认证与申诉', '同住人申请'])
+    expect(wrapper.find('.housing-tab.is-active').text()).toBe('身份与房屋')
+    expect(wrapper.text()).toContain('身份与房屋')
   })
 
-  it('TC-E2E-1102 / AC-304-02：切到“我的认证与申述”——含认证申诉/我的申诉子 Tab；切换子 Tab 后 mine 高亮', async () => {
+  it('TC-E2E-1102 / AC-304-02：切到“认证与申诉”——含认证申诉/我的申诉子 Tab；切换子 Tab 后 mine 高亮', async () => {
     respondWith(unitsTable(HOUSING([OWNED], 1)))
     const { wrapper } = await mountPage(Units)
-    await byText(wrapper, '.housing-tab', '我的认证与申述').trigger('click')
+    await byText(wrapper, '.housing-tab', '认证与申诉').trigger('click')
     await flushPromises()
-    expect(wrapper.find('.housing-tab.is-active').text()).toBe('我的认证与申述')
+    expect(wrapper.find('.housing-tab.is-active').text()).toBe('认证与申诉')
     const subTabs = wrapper.findAll('.sub-tab').filter((t) => ['认证申诉', '我的申诉'].includes(t.text()))
     expect(subTabs.map((t) => t.text())).toEqual(['认证申诉', '我的申诉'])
     await subTabs[1].trigger('click')
@@ -78,12 +78,12 @@ describe('小程序“我的房屋”三 Tab（US-304）', () => {
     expect(guest.wrapper.find('#review').exists()).toBe(false)
   })
 
-  it('TC-E2E-1104 / AC-304-04：切到“我的同住人申请”——显示发起按钮与申请记录区', async () => {
+  it('TC-E2E-1104 / AC-304-04：切到“同住人申请”——显示发起按钮与申请记录区', async () => {
     respondWith(unitsTable(HOUSING([OWNED], 1)))
     const { wrapper } = await mountPage(Units)
-    await byText(wrapper, '.housing-tab', '我的同住人申请').trigger('click')
+    await byText(wrapper, '.housing-tab', '同住人申请').trigger('click')
     await flushPromises()
-    expect(wrapper.find('.housing-tab.is-active').text()).toBe('我的同住人申请')
+    expect(wrapper.find('.housing-tab.is-active').text()).toBe('同住人申请')
     expect(byText(wrapper, 'button', '申请成为同住人')).toBeTruthy()
     expect(wrapper.text()).toContain('暂无同住人申请')
   })
@@ -104,7 +104,7 @@ describe('小程序“我的”页入口与个人资料/系统设置页（US-305
     expect(MP_USER_ENTRIES.map((i) => i.url)).toEqual(['/pages/account/index', '/pages/settings/index', '/pages/privacy/index'])
     expect(MP_ACCOUNT_TABS.map((t) => t.label)).toEqual(['个人资料', '绑定手机', '邮箱验证', '账号注销'])
     expect(MP_ACCOUNT_TABS.map((t) => t.label)).not.toContain('设置密码')
-    expect(MP_HOUSING_TABS.map((t) => t.label)).toEqual(['我的身份与房屋', '我的认证与申述', '我的同住人申请'])
+    expect(MP_HOUSING_TABS.map((t) => t.label)).toEqual(['身份与房屋', '认证与申诉', '同住人申请'])
   })
 
   it('TC-E2E-1105 / AC-305-01、AC-305-02、AC-305-03：“我的”页仅两个入口，绑定手机/邮箱验证/账号注销不再直接列出，跳转目标正确', async () => {

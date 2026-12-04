@@ -2,7 +2,7 @@
 <template>
   <view>
     <view class="card">
-      <view class="title">我的同住人申请</view>
+      <view class="title">同住人申请</view>
       <view class="muted">申请成为同住人无需输入姓名，同住人须先有产权业主，由产权业主审批。</view>
       <UnitPicker v-model="applyUnitId" />
       <button style="margin-top: 16rpx" @click="applyResident">申请成为同住人</button>

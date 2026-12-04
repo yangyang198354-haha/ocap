@@ -53,7 +53,7 @@ afterEach(() => { document.body.innerHTML = '' })
 
 describe('导航配置（unit）', () => {
   it('TC-UNIT-830 / AC-389-01：左侧一级导航为 5 项，决议改名为“业委会决议”', () => {
-    expect(PORTAL_MENU.map((i) => i.label)).toEqual(['主页', '业委会决议', '投票/调查', '财务公开', '信息公开'])
+    expect(PORTAL_MENU.map((i) => i.label)).toEqual(['主页', '财务公开', '信息公开', '业委会决议', '投票/调查'])
     expect(PORTAL_MENU.map((i) => i.label)).not.toContain('决议')
   })
 
@@ -85,7 +85,7 @@ describe('导航配置（unit）', () => {
     expect(resolveActive(PORTAL_MENU, '/claims').leaf.label).toBe('报销/备用金')
     expect(resolveActive(PORTAL_MENU, '/claims/todo').node.label).toBe('财务公开')
     expect(PORTAL_USER_MENU.map((i) => i.label)).toEqual([
-      '个人资料', '我的身份与房屋', '我的认证与申诉', '我的同住人申请', '系统设置'
+      '个人资料', '身份与房屋', '认证与申诉', '同住人申请', '系统设置', '隐私保护指引'
     ])
     const unitItem = PORTAL_USER_MENU.find((i) => i.to === '/units')
     expect(unitItem.badge).toBe('pendingReview')
@@ -181,26 +181,26 @@ describe('右上角用户菜单角标（integration）', () => {
   }
   const items = () => [...document.body.querySelectorAll('.el-dropdown-menu__item')]
 
-  it('TC-INT-935 / AC-392-01：菜单项顺序为个人资料、我的身份与房屋、我的认证与申诉、我的同住人申请、系统设置', async () => {
+  it('TC-INT-935 / AC-392-01：菜单项顺序为个人资料、身份与房屋、认证与申诉、同住人申请、系统设置', async () => {
     const { wrapper, pinia } = await mountMenu()
     await wrapper.find('button.user-menu-trigger').trigger('click')
     await flush()
     useHousingStore(pinia).housing.pending_review_count = 2
     await flush()
     expect(items().map((e) => e.querySelector('.user-menu-item > span')?.textContent.trim()).filter(Boolean)).toEqual([
-      '个人资料', '我的身份与房屋', '我的认证与申诉', '我的同住人申请', '系统设置'
+      '个人资料', '身份与房屋', '认证与申诉', '同住人申请', '系统设置', '隐私保护指引'
     ])
     wrapper.unmount()
   })
 
-  it('TC-INT-936 / AC-392-05：同住人待审批 2 条时“我的身份与房屋”显示 2；0 时不显示数字', async () => {
+  it('TC-INT-936 / AC-392-05：同住人待审批 2 条时“身份与房屋”显示 2；0 时不显示数字', async () => {
     const { wrapper, pinia } = await mountMenu()
     await wrapper.find('button.user-menu-trigger').trigger('click')
     await flush()
     const housing = useHousingStore(pinia)
     housing.housing.pending_review_count = 2
     await flush()
-    const target = () => items().find((e) => e.textContent.includes('我的身份与房屋'))
+    const target = () => items().find((e) => e.textContent.includes('身份与房屋'))
     expect(target().querySelector('.side-badge')?.textContent).toBe('2')
     housing.housing.pending_review_count = 0
     await flush()

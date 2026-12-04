@@ -118,7 +118,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     expect(wrapper.find('aside.side .side-brand').text()).toBe('赛博@红枫岭')
     expect(wrapper.find('aside.side .side-brand').attributes('href')).toBe('/')
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
-      ['主页', '业委会决议', '投票/调查', '财务公开', '信息公开']
+      ['主页', '财务公开', '信息公开', '业委会决议', '投票/调查']
     )
     expect(wrapper.find('header.topbar nav').exists()).toBe(false)
     expect(wrapper.find('.topnav').exists()).toBe(false)
@@ -131,7 +131,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     const { wrapper } = await mountLayout('/', { me: ME(null, [HEAD_UNIT]) })
     await flush()
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
-      ['主页', '业委会决议', '投票/调查', '财务公开', '信息公开']
+      ['主页', '财务公开', '信息公开', '业委会决议', '投票/调查']
     )
     expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '业委会决议', '投票', '我的'])
     wrapper.unmount()
@@ -163,7 +163,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     wrapper.unmount()
   })
 
-  it('TC-INT-885 / REQ-FUNC-414：产权业主有 2 条待审批——右上角"我的身份与房屋"显示角标 2，侧栏不再显示该角标', async () => {
+  it('TC-INT-885 / REQ-FUNC-414：产权业主有 2 条待审批——右上角"身份与房屋"显示角标 2，侧栏不再显示该角标', async () => {
     const { wrapper, pinia } = await mountLayout('/units', { me: ME('MEMBER', [HEAD_UNIT]) })
     await flush()
     expect(useHousingStore(pinia).pendingReviewCount).toBe(2)
@@ -171,14 +171,14 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     await wrapper.find('header.topbar button.user-menu-trigger').trigger('click')
     await flush()
     const item = [...document.body.querySelectorAll('.el-dropdown-menu__item')]
-      .find((e) => e.textContent.includes('我的身份与房屋'))
+      .find((e) => e.textContent.includes('身份与房屋'))
     expect(item.textContent).toContain('2')
     wrapper.unmount()
   })
 
   // DEF-002：登录后 auth.me 先是登录响应里的 user 简要对象（无 identities，backend user_brief），PortalLayout.onMounted 因 me 非空不再 fetchMe，
   // 首页随后自己 fetchMe 补全身份；角标改由右上角菜单展示，同样要求身份补全后即可见。
-  it('TC-INT-914 / REQ-FUNC-414：刚登录（auth.me 为登录响应的简要对象）→ 首页补全身份后打开右上角菜单，"我的身份与房屋"应显示角标 2（无需先进入 /units*）', async () => {
+  it('TC-INT-914 / REQ-FUNC-414：刚登录（auth.me 为登录响应的简要对象）→ 首页补全身份后打开右上角菜单，"身份与房屋"应显示角标 2（无需先进入 /units*）', async () => {
     http.get.mockImplementation(fakeGet({
       '/me': ME('MEMBER', [HEAD_UNIT]),
       '/me/housing': { summary: { code: 'HEAD', label: '户主' }, units: [], pending_review_count: 2 }
@@ -196,7 +196,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     await wrapper.find('header.topbar button.user-menu-trigger').trigger('click')
     await flush()
     const item = [...document.body.querySelectorAll('.el-dropdown-menu__item')]
-      .find((e) => e.textContent.includes('我的身份与房屋'))
+      .find((e) => e.textContent.includes('身份与房屋'))
     expect(item.textContent).toContain('2')
     wrapper.unmount()
   })
@@ -265,7 +265,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
 // ------------------------------------------------------------------ 我的房屋分区（MOD-123）
 describe('我的房屋分区宿主 Units.vue（US-214）', () => {
   const TITLES = {
-    identity: '我的身份与房屋', pick: '认证产权', appeal: '我的认证与申诉', applications: '我的同住人申请', appeals: '我的认证与申诉'
+    identity: '身份与房屋', pick: '认证产权', appeal: '认证与申诉', applications: '同住人申请', appeals: '认证与申诉'
   } // 改写：旧 6 个分区 → 本批 4 个分区；旧 appeals 路由复用申诉中心（默认“我的申诉”Tab）
 
   it('TC-INT-890 / AC-300-01、AC-300-03、AC-291-01：各分区各只显示自己的卡片；身份页以页内 Tab 呈现（游客无“待我审批”Tab）；缺省与未知分区回退身份页', async () => {
@@ -276,7 +276,7 @@ describe('我的房屋分区宿主 Units.vue（US-214）', () => {
       await flush()
       if (section === 'identity') {
         // 改写（ocap_navigation_ia ADR-167）：身份页不再有独立 h3，标题由 Tab 承载
-        expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, '')), section).toEqual(['我的身份与房屋'])
+        expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, '')), section).toEqual(['身份与房屋'])
         expect(wrapper.find('h3.title').exists(), section).toBe(false)
       } else {
         const shown = wrapper.findAll('h1').map((h) => h.text().replace(/\s*\d+$/, ''))
@@ -288,27 +288,27 @@ describe('我的房屋分区宿主 Units.vue（US-214）', () => {
     document.body.innerHTML = ''
     const def = await mountPage(Units)
     await flush()
-    expect(identityTabs(def.wrapper)).toEqual(['我的身份与房屋'])
+    expect(identityTabs(def.wrapper)).toEqual(['身份与房屋'])
     const bad = await mountPage(Units, { props: { section: 'nope' } })
     await flush()
-    expect(identityTabs(bad.wrapper)).toEqual(['我的身份与房屋'])
+    expect(identityTabs(bad.wrapper)).toEqual(['身份与房屋'])
     document.body.innerHTML = ''
     const gone = await mountPage(Units, { props: { section: 'review' } }) // 旧分区 review 已取消
     await flush()
-    expect(identityTabs(gone.wrapper)).toEqual(['我的身份与房屋'])
+    expect(identityTabs(gone.wrapper)).toEqual(['身份与房屋'])
   })
 
   it('TC-INT-891 / AC-214-02：同一实例在兄弟路由间切换分区（props 变化）——内容随之切换并重新挂载', async () => {
     http.get.mockImplementation(fakeGet({ '/me/housing': { summary: { code: 'GUEST', label: '游客' }, units: [], pending_review_count: 0 } }))
     const { wrapper } = await mountPage(Units, { props: { section: 'applications' } })
     await flush()
-    expect(wrapper.find('h1').text()).toBe('我的同住人申请')
+    expect(wrapper.find('h1').text()).toBe('同住人申请')
     await wrapper.setProps({ section: 'appeals' })
     await flush()
-    expect(wrapper.findAll('h1').map((h) => h.text())).toEqual(['我的认证与申诉'])
+    expect(wrapper.findAll('h1').map((h) => h.text())).toEqual(['认证与申诉'])
     await wrapper.setProps({ section: 'appeal' })
     await flush()
-    expect(wrapper.findAll('h1').map((h) => h.text())).toEqual(['我的认证与申诉'])
+    expect(wrapper.findAll('h1').map((h) => h.text())).toEqual(['认证与申诉'])
   })
 
   it('TC-INT-892 / AC-214-03：审批同住人申请成功后刷新仓库，侧栏角标数据随之变化（2 → 1）', async () => {
@@ -425,17 +425,17 @@ describe('个人中心各页（US-212/213/220）', () => {
     '/me/housing': { summary: { code: 'HEAD', label: '户主' }, units: [{ ...HEAD_UNIT, residents: [], pending_application_count: 0, unit_type_label: '住宅', area_display: '89.50 ㎡' }], pending_review_count: 0 }
   })
 
-  it('TC-INT-898 / AC-302-01、AC-302-02、AC-300-01：6 个个人中心入口对应页各含自己的功能块（标题互不相同；/me/identity 改为我的身份与房屋页并以 Tab 呈现），"设置密码"页不含个人资料表单', async () => {
+  it('TC-INT-898 / AC-302-01、AC-302-02、AC-300-01：6 个个人中心入口对应页各含自己的功能块（标题互不相同；/me/identity 改为身份与房屋页并以 Tab 呈现），"设置密码"页不含个人资料表单', async () => {
     http.get.mockImplementation(base())
     // 改写（ocap_navigation_ia ADR-167/168）：身份页标题由 Tab 承载；绑定手机页标题统一为“绑定手机”
-    const pages = [[UnitsIdentity, '我的身份与房屋'], [MeProfile, '个人资料'], [MePhone, '绑定手机'], [MePassword, '设置密码'], [MeEmail, '邮箱验证'], [MeCancel, '账号注销'], [MeStyle, '系统设置']]
+    const pages = [[UnitsIdentity, '身份与房屋'], [MeProfile, '个人资料'], [MePhone, '绑定手机'], [MePassword, '设置密码'], [MeEmail, '邮箱验证'], [MeCancel, '账号注销'], [MeStyle, '系统设置']]
     const seen = []
     for (const [comp, title] of pages) {
       document.body.innerHTML = ''
       const { wrapper } = await mountPage(comp)
       await flush()
       if (comp === UnitsIdentity) {
-        expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toContain('我的身份与房屋')
+        expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toContain('身份与房屋')
       } else {
         expect(wrapper.findAll('h1').map((h) => h.text().replace(/\s*\d+$/, '')), title).toEqual([title])
       }
@@ -532,8 +532,8 @@ describe('个人中心各页（US-212/213/220）', () => {
     await flush()
     const links = wrapper.findAll('nav.me-overview a')
     // 改写（MOD-178）：5 项个人设置 + 界面风格下沉为页内 Tab，总览页只留 2 个入口
-    expect(links.map((a) => a.find('span').text())).toEqual(['个人资料', '我的身份与房屋', '我的认证与申诉', '我的同住人申请', '系统设置'])
-    expect(links.map((a) => a.attributes('href'))).toEqual(['/me/profile', '/units', '/units/appeal', '/units/applications', '/me/settings'])
+    expect(links.map((a) => a.find('span').text())).toEqual(['个人资料', '身份与房屋', '认证与申诉', '同住人申请', '系统设置', '隐私保护指引'])
+    expect(links.map((a) => a.attributes('href'))).toEqual(['/me/profile', '/units', '/units/appeal', '/units/applications', '/me/settings', '/me/privacy'])
     expect(wrapper.findAll('.section-title')).toHaveLength(0)
     expect(wrapper.find('button.me-logout').text()).toBe('退出登录')
     await wrapper.find('button.me-logout').trigger('click')

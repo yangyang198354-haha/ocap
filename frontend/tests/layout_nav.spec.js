@@ -29,7 +29,7 @@ describe('SideNav 展开/收起（US-216）', () => {
   it('TC-INT-801 / REQ-FUNC-405/406：主页默认全部收起——两个有二级项的一级 aria-expanded=false，页面没有任何二级列表', async () => {
     const { wrapper } = await mountNav('/')
     const toggles = wrapper.findAll('button.side-group-toggle')
-    expect(toggles.map((b) => b.find('.side-label').text())).toEqual(['业委会决议', '财务公开'])
+    expect(toggles.map((b) => b.find('.side-label').text())).toEqual(['财务公开', '业委会决议'])
     for (const b of toggles) expect(b.attributes('aria-expanded')).toBe('false')
     expect(wrapper.findAll('ul.side-sub')).toHaveLength(0)
     expect(wrapper.findAll('.side-sub-item')).toHaveLength(0)
@@ -70,7 +70,7 @@ describe('SideNav 展开/收起（US-216）', () => {
   it('TC-INT-804 / REQ-FUNC-411：/units/appeal 不在左侧一级菜单中——侧栏无"我的房屋"与对应高亮', async () => {
     const { wrapper } = await mountNav('/units/appeal')
     expect(wrapper.text()).not.toContain('我的房屋')
-    expect(wrapper.text()).not.toContain('我的认证与申诉')
+    expect(wrapper.text()).not.toContain('认证与申诉')
     expect(activeLabels(wrapper)).toEqual([])
     expect(wrapper.findAll('.side-sub-item')).toHaveLength(0)
     wrapper.unmount()
@@ -104,7 +104,7 @@ describe('SideNav 一级项与高亮（US-210、217、229）', () => {
   it('TC-INT-807 / REQ-FUNC-406：3 个无二级项的一级是 a.side-item，没有展开箭头与空二级列表', async () => {
     const { wrapper } = await mountNav('/')
     const links = wrapper.findAll('a.side-item')
-    expect(links.map((a) => a.find('.side-label').text())).toEqual(['主页', '投票/调查', '信息公开'])
+    expect(links.map((a) => a.find('.side-label').text())).toEqual(['主页', '信息公开', '投票/调查'])
     for (const a of links) expect(a.find('.side-caret').exists()).toBe(false)
     expect(wrapper.findAll('.side-caret')).toHaveLength(2)
     expect(wrapper.findAll('ul.side-sub')).toHaveLength(0)
@@ -137,7 +137,7 @@ describe('SideNav 一级项与高亮（US-210、217、229）', () => {
   it('TC-INT-810 / REQ-FUNC-411：我的房屋三项移入右上角后，侧栏不再渲染其角标与二级项', async () => {
     const { wrapper } = await mountNav('/units', { props: { badges: { pendingReview: 2 } } })
     expect(wrapper.findAll('.side-badge')).toHaveLength(0)
-    expect(wrapper.text()).not.toContain('我的身份与房屋')
+    expect(wrapper.text()).not.toContain('身份与房屋')
     wrapper.unmount()
   })
 
@@ -212,16 +212,16 @@ describe('SubNavBar 窄屏二级切换条（US-230）', () => {
   }
   const units = PORTAL_USER_MENU.filter((i) => i.to === '/units' || i.to.startsWith('/units/'))
 
-  it('TC-INT-816 / AC-299-04、AC-304-01：/units/appeal 切换条含 3 项（我的身份与房屋/我的认证与申诉/我的同住人申请）且“我的认证与申诉”高亮（aria-current=page）', async () => {
+  it('TC-INT-816 / AC-299-04、AC-304-01：/units/appeal 切换条含 3 项（身份与房屋/认证与申诉/同住人申请）且“认证与申诉”高亮（aria-current=page）', async () => {
     const { wrapper } = await mountBar('/units/appeal', units, {})
     expect(wrapper.attributes('aria-label')).toBe('分区切换')
     expect(wrapper.findAll('a.sub-nav-item').map((a) => a.text())).toEqual(
-      ['我的身份与房屋', '我的认证与申诉', '我的同住人申请']
+      ['身份与房屋', '认证与申诉', '同住人申请']
     )
     expect(wrapper.text()).not.toContain('选择房屋')
     const active = wrapper.findAll('.sub-nav-item.is-active')
     expect(active).toHaveLength(1)
-    expect(active[0].text()).toBe('我的认证与申诉')
+    expect(active[0].text()).toBe('认证与申诉')
     expect(active[0].attributes('aria-current')).toBe('page')
     wrapper.unmount()
   })
@@ -242,10 +242,10 @@ describe('SubNavBar 窄屏二级切换条（US-230）', () => {
     bar.wrapper.unmount()
   })
 
-  it('TC-INT-818 / AC-235-01（旧 AC-230-04）：待审批角标 2 显示在"我的身份与房屋"项且该项高亮；为 0 不显示', async () => {
-    // 改写：旧在 /units/review 的"待我审批"项 → 新在 /units 的"我的身份与房屋"项
+  it('TC-INT-818 / AC-235-01（旧 AC-230-04）：待审批角标 2 显示在"身份与房屋"项且该项高亮；为 0 不显示', async () => {
+    // 改写：旧在 /units/review 的"待我审批"项 → 新在 /units 的"身份与房屋"项
     const { wrapper } = await mountBar('/units', units, { pendingReview: 2 })
-    const item = wrapper.findAll('.sub-nav-item').find((a) => a.text().includes('我的身份与房屋'))
+    const item = wrapper.findAll('.sub-nav-item').find((a) => a.text().includes('身份与房屋'))
     expect(item.classes()).toContain('is-active')
     expect(item.find('.side-badge').text()).toBe('2')
     await wrapper.setProps({ badges: { pendingReview: 0 } })

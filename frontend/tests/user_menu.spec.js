@@ -50,7 +50,7 @@ beforeEach(() => {
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('PortalUserMenu（US-212）', () => {
-  it('TC-INT-841 / AC-302-01、AC-302-02、AC-303-01：昵称"小明"显示在触发器；展开后为“个人资料/系统设置/退出登录”3 项，无“手机号/我的身份与房屋”', async () => {
+  it('TC-INT-841 / AC-302-01、AC-302-02、AC-303-01：昵称"小明"显示在触发器；展开后为“个人资料/系统设置/退出登录”3 项，无“手机号/身份与房屋”', async () => {
     localStorage.setItem('ocap_token', 'tok')
     const { wrapper } = await mountMenu(PortalUserMenu, { me: ME('小明') })
     const trigger = wrapper.find('button.user-menu-trigger')
@@ -58,9 +58,9 @@ describe('PortalUserMenu（US-212）', () => {
     await trigger.trigger('click')
     await flush()
     // 改写（REQ-FUNC-411）：我的房屋三项移入右上角，位于个人资料与系统设置之间
-    expect(itemTexts()).toEqual(['个人资料', '我的身份与房屋', '我的认证与申诉', '我的同住人申请', '系统设置', '退出登录'])
+    expect(itemTexts()).toEqual(['个人资料', '身份与房屋', '认证与申诉', '同住人申请', '系统设置', '隐私保护指引', '退出登录'])
     expect(itemTexts()).not.toContain('手机号')
-    expect(items()).toHaveLength(6)
+    expect(items()).toHaveLength(7)
     expect(items().at(-1).textContent).toContain('退出登录')
     // 不再有分组标题
     expect(document.body.querySelectorAll('.user-menu-group-title')).toHaveLength(0)
@@ -78,7 +78,7 @@ describe('PortalUserMenu（US-212）', () => {
     const empty = await mountMenu(PortalUserMenu, { me: ME('') })
     expect(empty.wrapper.find('.user-menu-name').text()).toBe('业主')
     expect(empty.wrapper.find('button.user-menu-trigger').attributes('title')).toBe('业主')
-    expect(items()).toHaveLength(6)
+    expect(items()).toHaveLength(7)
     empty.wrapper.unmount()
     document.body.innerHTML = ''
     const none = await mountMenu(PortalUserMenu, { me: null })

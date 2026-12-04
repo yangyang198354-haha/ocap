@@ -1,8 +1,8 @@
 // MOD-181 / IFC-400：小程序菜单文案与分组的唯一来源（与 Web C-363 逐字一致）。
 export const MP_HOUSING_TABS = [
-  { key: 'identity', label: '我的身份与房屋' },
-  { key: 'appeal', label: '我的认证与申述' },
-  { key: 'applications', label: '我的同住人申请' }
+  { key: 'identity', label: '身份与房屋' },
+  { key: 'appeal', label: '认证与申诉' },
+  { key: 'applications', label: '同住人申请' }
 ]
 
 // 账号、系统设置及随时可读的隐私保护指引。

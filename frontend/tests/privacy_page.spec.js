@@ -1,0 +1,46 @@
+// REQ-FUNC-418、REQ-FUNC-419、REQ-NFUNC-093：Web 隐私保护指引入口、路由与只读内容。
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { PORTAL_USER_MENU } from '@/layout/menus'
+import MePrivacy from '@/portal/me/MePrivacy.vue'
+import { PRIVACY_SECTIONS, PRIVACY_VERSION } from '@/portal/me/privacyContent'
+import router from '@/router'
+
+const SECTION_TITLES = [
+  '一、账号与登录',
+  '二、您主动提供的信息',
+  '三、设备权限与第三方服务',
+  '四、登录状态与本地存储',
+  '五、查看、更正与注销',
+  '六、指引更新与隐私反馈'
+]
+
+describe('隐私保护指引（REQ-FUNC-418、419）', () => {
+  it('入口紧跟系统设置，指向 /me/privacy', () => {
+    const labels = PORTAL_USER_MENU.map((i) => i.label)
+    expect(PORTAL_USER_MENU.find((i) => i.key === 'me.privacy')).toMatchObject({ label: '隐私保护指引', to: '/me/privacy' })
+    expect(labels.indexOf('隐私保护指引')).toBe(labels.indexOf('系统设置') + 1)
+  })
+
+  it('/me/privacy 为受保护路由（未标记 public）', () => {
+    const record = router.resolve('/me/privacy').matched.at(-1)
+    expect(record.path).toBe('/me/privacy')
+    expect(record.meta.public).toBeUndefined()
+  })
+
+  it('版本号与 6 个小节与小程序一致', () => {
+    expect(PRIVACY_VERSION).toBe('2026-12-02')
+    expect(PRIVACY_SECTIONS.map((s) => s.title)).toEqual(SECTION_TITLES)
+    for (const s of PRIVACY_SECTIONS) expect(s.text.length).toBeGreaterThan(0)
+  })
+
+  it('页面只读展示标题、版本与 6 个小节', () => {
+    const wrapper = mount(MePrivacy)
+    expect(wrapper.find('h1').text()).toBe('隐私保护指引')
+    expect(wrapper.text()).toContain('2026-12-02')
+    expect(wrapper.findAll('.privacy-title').map((n) => n.text())).toEqual(SECTION_TITLES)
+    expect(wrapper.find('input').exists()).toBe(false)
+    expect(wrapper.find('textarea').exists()).toBe(false)
+    expect(wrapper.find('button').exists()).toBe(false)
+  })
+})

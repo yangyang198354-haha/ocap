@@ -1,4 +1,4 @@
-// ocap_identity_property GROUP_D：Web"我的身份与房屋"页、主页小卡片、待审批卡片（MOD-135/136，IFC-337/341）。
+// ocap_identity_property GROUP_D：Web"身份与房屋"页、主页小卡片、待审批卡片（MOD-135/136，IFC-337/341）。
 // 层级：unit（页面级：单个页面组件 + 真实 store + 真实 api.js，仅 mock HTTP 层；TC-WEB-* 一律计入 unit 层）。TC-WEB-901 起。
 // 溯源：US-232、US-234、US-235、US-237。全部为合成数据（C-73）。
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -53,7 +53,7 @@ beforeEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('我的身份与房屋页：房屋明细（US-232）', () => {
+describe('身份与房屋页：房屋明细（US-232）', () => {
   it('TC-WEB-901 / AC-232-01：2 套房——汇总身份 + 恰 2 行，每行含名称/类型/面积/关系；产权业主行含同住人名单与"移除"，同住人行含"退出"', async () => {
     http.get.mockImplementation(table({ '/me/housing': housing([OWNED, RESIDENT]) }))
     const { wrapper } = await mountPage(Units, { props: { section: 'identity' } })
@@ -147,7 +147,7 @@ describe('我的身份与房屋页：房屋明细（US-232）', () => {
   })
 })
 
-describe('我的身份与房屋页：待审批 Tab（US-234、US-235）', () => {
+describe('身份与房屋页：待审批 Tab（US-234、US-235）', () => {
   it('TC-WEB-910 / AC-234-01、AC-234-02、AC-300-02：产权业主——页内第二个 Tab 为“待我审批的同住人申请”，含 1 行与通过/拒绝；通过后提示“已处理”，行消失并显示“暂无待审批的同住人申请”', async () => {
     const success = vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     let pending = [REVIEW(8, 107, '1栋1单元9层902号', '合成申请人')]
@@ -159,7 +159,7 @@ describe('我的身份与房屋页：待审批 Tab（US-234、US-235）', () => 
     const { wrapper, pinia } = await mountPage(Units, { props: { section: 'identity' } })
     await flush()
     // 改写（ocap_navigation_ia ADR-167）：底部卡片 → 页内 Tab
-    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['我的身份与房屋', '待我审批的同住人申请'])
+    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['身份与房屋', '待我审批的同住人申请'])
     const review = wrapper.find('#review')
     expect(review.exists()).toBe(true)
     expect(review.text()).toContain('合成申请人 → 1栋1单元9层902号')
@@ -190,7 +190,7 @@ describe('我的身份与房屋页：待审批 Tab（US-234、US-235）', () => 
       http.get.mockImplementation(table({ '/me/housing': housing(units) }))
       const { wrapper } = await mountPage(Units, { props: { section: 'identity' } })
       await flush()
-      expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['我的身份与房屋'])
+      expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['身份与房屋'])
       expect(wrapper.text()).not.toContain('待我审批的同住人申请')
       expect(wrapper.text()).not.toContain('暂无待审批的同住人申请')
       expect(wrapper.find('#review').exists()).toBe(false)
@@ -240,7 +240,7 @@ describe('我的身份与房屋页：待审批 Tab（US-234、US-235）', () => 
     http.get.mockImplementation(table({ '/me/housing': housing([RESIDENT]) }))
     const resident = await mountPage(Units, { props: { section: 'identity' }, path: '/units#review' })
     await flush()
-    expect(resident.wrapper.find('.el-tabs__item.is-active').text()).toContain('我的身份与房屋')
+    expect(resident.wrapper.find('.el-tabs__item.is-active').text()).toContain('身份与房屋')
     expect(resident.wrapper.find('#review').exists()).toBe(false)
   })
 

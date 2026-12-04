@@ -11,7 +11,7 @@ const labels = (menu) => menu.map((n) => n.label)
 describe('用户端菜单配置（US-210/211/217/229）', () => {
   it('TC-UNIT-801 / AC-210-01、REQ-FUNC-405/406：业委会成员 5 个一级项按序，财务公开含 3 个二级项', () => {
     expect(labels(visibleMenu(PORTAL_MENU, { isCommittee: true }))).toEqual(
-      ['主页', '业委会决议', '投票/调查', '财务公开', '信息公开']
+      ['主页', '财务公开', '信息公开', '业委会决议', '投票/调查']
     )
     const finance = PORTAL_MENU.find((n) => n.key === 'portal.finance')
     expect(finance.children.map((c) => c.label)).toEqual(['财务报表', '报销/备用金', '收入表'])
@@ -19,7 +19,7 @@ describe('用户端菜单配置（US-210/211/217/229）', () => {
 
   it('TC-UNIT-802 / AC-211-01、REQ-NFUNC-089：非业委会成员一级项相同，但财务公开只保留财务报表子项', () => {
     expect(labels(visibleMenu(PORTAL_MENU, { isCommittee: false }))).toEqual(
-      ['主页', '业委会决议', '投票/调查', '财务公开', '信息公开']
+      ['主页', '财务公开', '信息公开', '业委会决议', '投票/调查']
     )
     const finance = visibleMenu(PORTAL_MENU, { isCommittee: false }).find((n) => n.key === 'portal.finance')
     expect(finance.children.map((c) => c.label)).toEqual(['财务报表'])
@@ -43,20 +43,20 @@ describe('用户端菜单配置（US-210/211/217/229）', () => {
     expect(byKey['portal.finance'].children.map((c) => c.label)).toEqual(['财务报表', '报销/备用金', '收入表'])
     expect(byKey.resolutions.children.map((c) => c.label)).toEqual(['公开决议', '我发起的', '待我表决'])
     const leaves = PORTAL_MENU.filter((n) => !n.children).map((n) => n.label)
-    expect(leaves).toEqual(['主页', '投票/调查', '信息公开'])
+    expect(leaves).toEqual(['主页', '信息公开', '投票/调查'])
     for (const n of PORTAL_MENU) expect(Boolean(n.to) !== Boolean(n.children), n.key).toBe(true) // to 与 children 二选一
   })
 
-  it('TC-UNIT-805 / AC-302-01、REQ-FUNC-411：右上角入口为 5 项，我的房屋三项位于个人资料与系统设置之间', () => {
-    expect(labels(PORTAL_USER_MENU)).toEqual(['个人资料', '我的身份与房屋', '我的认证与申诉', '我的同住人申请', '系统设置'])
-    expect(PORTAL_USER_MENU.map((i) => i.to)).toEqual(['/me/profile', '/units', '/units/appeal', '/units/applications', '/me/settings'])
-    expect(new Set(PORTAL_USER_MENU.map((i) => i.to)).size).toBe(5)
+  it('TC-UNIT-805 / AC-302-01、REQ-FUNC-411、REQ-FUNC-418：右上角入口为 6 项，身份三项位于个人资料与系统设置之间，隐私保护指引紧随系统设置', () => {
+    expect(labels(PORTAL_USER_MENU)).toEqual(['个人资料', '身份与房屋', '认证与申诉', '同住人申请', '系统设置', '隐私保护指引'])
+    expect(PORTAL_USER_MENU.map((i) => i.to)).toEqual(['/me/profile', '/units', '/units/appeal', '/units/applications', '/me/settings', '/me/privacy'])
+    expect(new Set(PORTAL_USER_MENU.map((i) => i.to)).size).toBe(6)
     expect(PORTAL_USER_MENU.some((i) => i.label === '退出登录')).toBe(false)
   })
 
-  it('TC-UNIT-806 / REQ-FUNC-414：仅右上角"我的身份与房屋"带 pendingReview 角标键', () => {
+  it('TC-UNIT-806 / REQ-FUNC-414：仅右上角"身份与房屋"带 pendingReview 角标键', () => {
     const badged = PORTAL_USER_MENU.filter((c) => c.badge)
-    expect(badged.map((c) => [c.label, c.badge])).toEqual([['我的身份与房屋', 'pendingReview']])
+    expect(badged.map((c) => [c.label, c.badge])).toEqual([['身份与房屋', 'pendingReview']])
   })
 
   it('TC-UNIT-807 / AC-235-03：LEGACY_UNITS_HASH 只剩 #appeal → /units/appeal（#review 改由 /units#review 同页定位）', () => {

@@ -7,6 +7,7 @@ import os
 import subprocess
 from unittest.mock import patch
 
+from django.db import models
 from django.test import SimpleTestCase, TestCase, tag
 
 from apps.cyber import conf
@@ -191,3 +192,34 @@ class ProviderConfigDbTests(TestCase):
     def test_tc_unit_pc_016_cooldown_returns_none_without_audit(self):
         """AC-445-03：无 ACCEPTED 重启审计时冷却基准为 None。"""
         self.assertIsNone(last_restart_accepted_at())
+
+
+@tag("unit")
+class ProviderConfigModelFieldTypeTests(SimpleTestCase):
+    """回归守卫：CyberProviderSetting 的长字符串字段必须是 TextField。
+
+    MySQL utf8mb4 下行大小上限 65535 字节。若 hosts/base_url/api_key 退化为
+    CharField(4096/2048/1024)，9 个字段合计会超限导致迁移 1118 失败（SQLite 无
+    此限制，单靠功能测试无法捕获，故在此静态断言字段类型）。
+    """
+
+    TEXT_FIELDS = (
+        "hosts", "llm_base_url", "llm_api_key",
+        "embed_base_url", "embed_api_key",
+        "asr_base_url", "asr_api_key",
+        "ocr_base_url", "ocr_api_key",
+    )
+    CHAR_FIELDS = ("llm_model", "embed_model", "asr_model", "ocr_model")
+
+    def test_large_config_fields_are_textfield(self):
+        for name in self.TEXT_FIELDS:
+            field = CyberProviderSetting._meta.get_field(name)
+            self.assertIsInstance(field, models.TextField, msg=f"{name} 应为 TextField 以防 MySQL 行超限")
+            self.assertFalse(hasattr(field, "max_length") and field.max_length,
+                             msg=f"{name} 不应有 max_length 约束（TextField 无行大小上限）")
+
+    def test_model_name_fields_remain_charfield(self):
+        for name in self.CHAR_FIELDS:
+            field = CyberProviderSetting._meta.get_field(name)
+            self.assertIsInstance(field, models.CharField, msg=f"{name} 应保持 CharField(max_length=128)")
+            self.assertEqual(field.max_length, 128)

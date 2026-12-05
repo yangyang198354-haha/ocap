@@ -102,18 +102,21 @@ class CyberRisk(models.Model):
 class CyberProviderSetting(models.Model):
     """MOD-407 / IFC-422: single-row provider configuration; id fixed to 1."""
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
-    hosts = models.CharField(max_length=4096, blank=True, default="")
-    llm_base_url = models.CharField(max_length=2048, blank=True, default="")
-    llm_api_key = models.CharField(max_length=1024, blank=True, default="")
+    # 长字符串用 TextField：MySQL utf8mb4 下行大小上限 65535 字节，
+    # 9 个大 CharField（4096/2048/1024）合计会超限（1118 Row size too large）。
+    # TextField 在 MySQL 存为 off-page，不计入行大小；Python/API 层仍为字符串，契约不变。
+    hosts = models.TextField(blank=True, default="")
+    llm_base_url = models.TextField(blank=True, default="")
+    llm_api_key = models.TextField(blank=True, default="")
     llm_model = models.CharField(max_length=128, blank=True, default="")
-    embed_base_url = models.CharField(max_length=2048, blank=True, default="")
-    embed_api_key = models.CharField(max_length=1024, blank=True, default="")
+    embed_base_url = models.TextField(blank=True, default="")
+    embed_api_key = models.TextField(blank=True, default="")
     embed_model = models.CharField(max_length=128, blank=True, default="")
-    asr_base_url = models.CharField(max_length=2048, blank=True, default="")
-    asr_api_key = models.CharField(max_length=1024, blank=True, default="")
+    asr_base_url = models.TextField(blank=True, default="")
+    asr_api_key = models.TextField(blank=True, default="")
     asr_model = models.CharField(max_length=128, blank=True, default="")
-    ocr_base_url = models.CharField(max_length=2048, blank=True, default="")
-    ocr_api_key = models.CharField(max_length=1024, blank=True, default="")
+    ocr_base_url = models.TextField(blank=True, default="")
+    ocr_api_key = models.TextField(blank=True, default="")
     ocr_model = models.CharField(max_length=128, blank=True, default="")
     max_file_bytes = models.IntegerField(default=10 * 1024 * 1024)
     max_chunks = models.IntegerField(default=5000)

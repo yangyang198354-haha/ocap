@@ -1,7 +1,7 @@
 ---
 feature: ocap_cyber_provider_simplification
 doc_type: proposal
-status: IMPLEMENTING
+status: IMPLEMENTED
 date: 2026-12-05
 owner: current-session
 ---

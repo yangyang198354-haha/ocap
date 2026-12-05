@@ -1,6 +1,6 @@
 # 火山统一配置与独立本地识别部署记录
 
-日期：2026-12-05。状态：Web/后台已部署，新增本地识别服务因补充内存保护而暂时停止，等待资源保护提交 CI 全绿再启用。用户授权范围为代码实现、全量回归、提交推送及 GitHub 全绿后的树莓派测试部署。
+日期：2026-12-05。状态：**已部署并验证**。最终后端代码 `964f264`，对应 GitHub CI 全绿后于 18:43:17 启用带软件资源保护的本地识别服务；Web 产物为相同前端源码的 `421b156` 构建。用户授权范围为代码实现、全量回归、提交推送及 GitHub 全绿后的树莓派测试部署。云端 API Key 尚未填写，LLM/embedding 真实调用未验证。
 
 ## 已完成的 CI 门槛
 
@@ -39,4 +39,28 @@
 
 `/home/yangyang/ocap/snapshots/` 保留两次 backend/Web/worker.env/nginx 配置/版本标记快照及共享模型哈希；旧 Web 目录保留 `ocap.old.20261205182413`。代码快照排除 venv、.env、var，回滚不会用快照覆盖运行时业务文件或反向迁移数据库。保留至少 7 天。部署脚本及原始制品位于本机 `output/cyber-provider-release-421b156/`，目标临时目录 `/tmp/ocap-provider-421b156/`。
 
-资源保护启用后的最终 CI、内外网与实际推理复验待追加。若部署后管理员已修改配置或资料，长期回滚需重新核对数据兼容性，不自动回退这些用户写入。
+若部署后管理员已修改配置或资料，长期回滚需重新核对数据兼容性，不自动回退这些用户写入。
+
+## 最终资源保护部署与验收
+
+后端全量 1418 项通过（3 个 Windows 环境跳过），Web 761 项、小程序工作区 176 项及两项构建通过。补丁 [964f264 的 CI run 47510223816](https://github.com/yangyang198354-haha/ocap/actions/runs/47510223816) Backend、Web、Mini 三项全部 success 后才执行增量部署；该补丁不改变 Web/小程序源码。
+
+增量 tar 仅两份本地推理运行代码及一份测试，SHA256 `a981066edab1c7ca5c1f9b06c0f229422997ccc70882c51125e1a3f9683917d2`。目标两份运行文件的字节哈希与该 tar 一致；Git 在 Windows 归档时按属性导出 CRLF，与 Git blob 按 LF 规范化比对后内容完全一致。
+
+锚点 `20261205184205`，快照 `/home/yangyang/ocap/snapshots/local-guard-before-20261205184205.tar.gz`。更新后重启 ocap backend/worker，启用自己的 local 服务；失败保护为恢复补丁前代码并保持 local 停止，不重新运行无软件资源保护的推理。18:43:17 输出 `GUARD_DEPLOYED_SUCCESSFULLY`，实际未触发本次补丁回滚。
+
+| 真机样例（全部为公开/生成数据） | 结果 |
+|---|---|
+| 英文图 OCR | 8.40s，10 字符，含 12345 |
+| 中文图 OCR | 6.86s，11 字符，含“业主”与 12345 |
+| 英文 WAV | 5.93s，81 字符 |
+| 同样例转 MP3 | 2.72s，81 字符 |
+| 中文 WAV | 2.55s，14 字符 |
+
+采样观测：子进程峰值 RSS `573833216` 字节（547.25MiB），主机最低可用内存 `778452992` 字节（742.39MiB），均未触发软件保护阈值。采用独立进程、先准入再传大载荷、640MiB 子进程 RSS 检查及 256MiB 主机内存底线，100ms 采样；不把它描述为内核瞬时硬限额。CPU 与 PIDs controller 存在，原 MemoryMax 声明保留用于未来内核支持，但当前不据此声称内核内存限制生效。
+
+验收脚本对内网 8090 和外网 `https://ai-freeark.xin` 分别检查：3 条 SPA 路径均 200，5 项入口/Cyber/配置页 JS/CSS 均 200 且 SHA256 与磁盘产物一致，两个未认证 API 均为 401；发布产物存在“火山引擎 API Key”新页面。配置页入口为 `/ocap/admin/cyber/provider-config`。
+
+backend、worker、local、freeark-backend 均 active，local 已 enabled；无 failed 单元，backend/local 自 18:42 起错误级 journal 无记录。TCP 仍仅原有 8000/8080/8090/9000，local 使用私有 Unix socket。FreeArk 内外网健康状态与基线一致，共享五份模型/配套文件哈希仍全部一致。
+
+只读配置核对：`mode=ark_local`、`configured=false`、`key_present=false`，知识库资料数和索引数均 0；因此没有旧索引需要重建，也没有真实资料送到远端。本轮未发起付费云端探测。管理员在后台填写统一火山 Key 并点击“检测连接”后，才能验证 LLM/embedding 授权及实际连通；本地 ASR/OCR 已无需 Key。

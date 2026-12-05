@@ -5,6 +5,23 @@ import { compressImage } from './imageCompression'
 const get = (url, params) => http.get(url, { params })
 const post = (url, data) => http.post(url, data)
 
+export const cyberApi = {
+  capabilities: () => get('/cyber/capabilities'),
+  ask: (data) => post('/cyber/questions', data),
+  cancel: (id) => post(`/cyber/questions/${id}/cancel`, {}),
+  transcribe: (data) => http.post('/cyber/transcriptions', data, { timeout: 45000 }),
+  documents: (params) => adminHttp.get('/admin/cyber/documents', { params }),
+  upload: (data) => adminHttp.post('/admin/cyber/documents', data),
+  update: (id, data) => adminHttp.patch(`/admin/cyber/documents/${id}`, data),
+  remove: (id) => adminHttp.delete(`/admin/cyber/documents/${id}`),
+  audits: (params) => adminHttp.get('/admin/cyber/audits', { params }),
+  review: (id, data) => adminHttp.patch(`/admin/cyber/audits/${id}/review`, data),
+  providerConfig: () => adminHttp.get('/admin/cyber/provider-config'),
+  saveProviderConfig: (data) => adminHttp.put('/admin/cyber/provider-config', data),
+  restartCyber: (target) => adminHttp.post('/admin/cyber/provider-config/restart', { target }),
+  servicesStatus: () => adminHttp.get('/admin/cyber/services/status')
+}
+
 export const authApi = {
   sendCode: (target, purpose, targetType = 'PHONE') =>
     post('/auth/codes', { target, purpose, target_type: targetType }),

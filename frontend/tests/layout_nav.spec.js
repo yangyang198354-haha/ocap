@@ -104,7 +104,7 @@ describe('SideNav 一级项与高亮（US-210、217、229）', () => {
   it('TC-INT-807 / REQ-FUNC-406：3 个无二级项的一级是 a.side-item，没有展开箭头与空二级列表', async () => {
     const { wrapper } = await mountNav('/')
     const links = wrapper.findAll('a.side-item')
-    expect(links.map((a) => a.find('.side-label').text())).toEqual(['主页', '信息公开', '投票/调查'])
+    expect(links.map((a) => a.find('.side-label').text())).toEqual(['主页', '信息公开', '投票/调查', '赛博'])
     for (const a of links) expect(a.find('.side-caret').exists()).toBe(false)
     expect(wrapper.findAll('.side-caret')).toHaveLength(2)
     expect(wrapper.findAll('ul.side-sub')).toHaveLength(0)
@@ -158,7 +158,7 @@ describe('SideNav 一级项与高亮（US-210、217、229）', () => {
     const { wrapper } = await mountNav('/', { menu: visibleMenu(PORTAL_MENU, { isCommittee: false }) })
     const text = wrapper.text()
     for (const t of ['报销/备用金', '收入表', '待办']) expect(text).not.toContain(t)
-    expect(wrapper.findAll('.side-item')).toHaveLength(5)
+    expect(wrapper.findAll('.side-item')).toHaveLength(6)
     expect(wrapper.findAll('[disabled]')).toHaveLength(0)
     wrapper.unmount()
   })
@@ -166,7 +166,7 @@ describe('SideNav 一级项与高亮（US-210、217、229）', () => {
   it('TC-INT-813 / AC-224-01、AC-225-01、AC-225-04：管理端菜单 9 项；账号展开恰 2 项，刷新停留 /admin/users/registered 时"账号"自动展开并高亮"注册用户"', async () => {
     const { wrapper } = await mountNav('/admin/registry', { menu: ADMIN_MENU, props: { ariaLabel: '管理端导航' } })
     expect(wrapper.attributes('aria-label')).toBe('管理端导航')
-    expect(wrapper.findAll('.side-item')).toHaveLength(9)
+    expect(wrapper.findAll('.side-item')).toHaveLength(10)
     expect(wrapper.findAll('ul.side-sub')).toHaveLength(0)
     await toggleOf(wrapper, '账号').trigger('click')
     expect(wrapper.findAll('.side-sub-item').map((a) => a.find('.side-label').text())).toEqual(['管理员账号', '注册用户'])

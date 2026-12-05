@@ -24,6 +24,7 @@ const routes = [
     component: () => import('@/portal/PortalLayout.vue'),
     children: [
       { path: '', name: 'home', component: () => import('@/portal/Home.vue') },
+      { path: 'cyber', component: () => import('@/portal/Cyber.vue') },
       // /me：宽屏进个人资料页，窄屏停在"我的"总览页（Q-BL-13/23；jsdom 无 matchMedia 时按窄屏）
       { path: 'me', component: () => import('@/portal/Me.vue'), beforeEnter: () => (isWideNow() ? { path: '/me/profile', replace: true } : true) },
       { path: 'me/settings', component: () => import('@/portal/me/MeStyle.vue'), props: { initialTab: 'style' } },
@@ -76,6 +77,8 @@ const routes = [
     meta: { admin: true },
     children: [
       { path: '', redirect: '/admin/registry' },
+      { path: 'cyber', component: () => import('@/admin/Cyber.vue') },
+      { path: 'cyber/provider-config', component: () => import('@/admin/CyberProviderConfig.vue') },
       { path: 'registry', component: () => import('@/admin/AdminRegistry.vue') },
       { path: 'appeals', component: () => import('@/admin/AdminAppeals.vue') },
       { path: 'memberships', component: () => import('@/admin/AdminMemberships.vue') },

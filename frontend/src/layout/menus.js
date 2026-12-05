@@ -21,7 +21,8 @@ export const PORTAL_MENU = [
       { key: 'resolutions.todo', label: '待我表决', to: '/resolutions/todo' }
     ]
   },
-  { key: 'polls', label: '投票/调查', audience: 'all', match: ['/polls'], to: '/polls' }
+  { key: 'polls', label: '投票/调查', audience: 'all', match: ['/polls'], to: '/polls' },
+  { key: 'cyber', label: '赛博', audience: 'all', match: ['/cyber'], to: '/cyber' }
 ]
 
 // MOD-241 / REQ-FUNC-411、REQ-FUNC-414：身份相关三项移入右上角菜单。
@@ -76,6 +77,13 @@ export const ADMIN_MENU = [
     children: [
       { key: 'audit.config', label: '系统配置', to: '/admin/audit' },
       { key: 'audit.logs', label: '审计日志', to: '/admin/audit/logs' }
+    ]
+  },
+  {
+    key: 'admin.cyber', label: '赛博', audience: 'all', match: ['/admin/cyber'],
+    children: [
+      { key: 'admin.cyber.audit', label: '知识与审计', to: '/admin/cyber' },
+      { key: 'admin.cyber.provider', label: '供应方配置', to: '/admin/cyber/provider-config' }
     ]
   }
 ]

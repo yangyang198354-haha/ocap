@@ -1,0 +1,32 @@
+[Unit]
+Description=ocap cyber worker (RAG ingest / question / risk)
+After=network-online.target ocap-backend.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=yangyang
+Group=yangyang
+WorkingDirectory=/home/yangyang/ocap/backend
+EnvironmentFile=/home/yangyang/ocap/backend/.env
+EnvironmentFile=-/home/yangyang/ocap/cyber/worker.env
+Environment=DJANGO_SETTINGS_MODULE=config.settings
+Environment=PYTHONUTF8=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=CYBER_PRIVATE_ROOT=/home/yangyang/ocap/cyber/private
+ExecStart=/home/yangyang/ocap/cyber/venv/bin/python manage.py run_cyber_worker
+Restart=on-failure
+RestartSec=5
+Nice=10
+MemoryMax=384M
+CPUQuota=35%
+TasksMax=16
+TimeoutStopSec=330
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=-/home/yangyang/ocap/cyber
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

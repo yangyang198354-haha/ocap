@@ -1,0 +1,25 @@
+[Unit]
+Description=ocap cyber retention cleanup (180 days)
+After=network-online.target ocap-backend.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=yangyang
+Group=yangyang
+WorkingDirectory=/home/yangyang/ocap/backend
+EnvironmentFile=/home/yangyang/ocap/backend/.env
+EnvironmentFile=-/home/yangyang/ocap/cyber/worker.env
+Environment=DJANGO_SETTINGS_MODULE=config.settings
+Environment=PYTHONUTF8=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=CYBER_PRIVATE_ROOT=/home/yangyang/ocap/cyber/private
+ExecStart=/home/yangyang/ocap/cyber/venv/bin/python manage.py cleanup_cyber --batch-size 100
+Nice=10
+MemoryMax=256M
+TimeoutStartSec=300
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=-/home/yangyang/ocap/cyber
+NoNewPrivileges=true

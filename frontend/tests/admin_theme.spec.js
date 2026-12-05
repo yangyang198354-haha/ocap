@@ -170,7 +170,7 @@ describe('口径 8~9：布局结构与构建校验（AC-139-01、AC-142-04）', 
     expect(brand.get('.admin-brand-label').text()).toBe('管理后台')
     expect(brand.attributes('aria-label')).toBe('赛博@红枫岭 · 管理后台')
     expect(wrapper.find('.admin-bar .brand').exists()).toBe(false)
-    expect(wrapper.findAll('.admin-side .side-nav .side-item')).toHaveLength(9)
+    expect(wrapper.findAll('.admin-side .side-nav .side-item')).toHaveLength(10)
     expect(wrapper.findAll('.admin-bar .topnav')).toHaveLength(0)
     expect(wrapper.find('.admin-bar .user-menu-trigger').exists()).toBe(true)
     expect(wrapper.find('.admin-side .side-item.is-active').text()).toBe('业主清册')

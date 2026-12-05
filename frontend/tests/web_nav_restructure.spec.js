@@ -53,7 +53,7 @@ afterEach(() => { document.body.innerHTML = '' })
 
 describe('导航配置（unit）', () => {
   it('TC-UNIT-830 / AC-389-01：左侧一级导航为 5 项，决议改名为“业委会决议”', () => {
-    expect(PORTAL_MENU.map((i) => i.label)).toEqual(['主页', '财务公开', '信息公开', '业委会决议', '投票/调查'])
+    expect(PORTAL_MENU.map((i) => i.label)).toEqual(['主页', '财务公开', '信息公开', '业委会决议', '投票/调查', '赛博'])
     expect(PORTAL_MENU.map((i) => i.label)).not.toContain('决议')
   })
 

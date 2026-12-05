@@ -1,0 +1,143 @@
+"""MOD-407: provider config from DB (single row) with env fallback + short cache.
+
+Capacity constants (MAX_FILE_BYTES / MAX_CHUNKS / MAX_QUEUED) are resolved lazily
+via module __getattr__ (PEP 562): first access reads the DB row (env fallback),
+caches for the process lifetime, so changes take effect on restart — without
+querying the database during app initialization.
+"""
+import os
+import threading
+import time
+
+NOTICE_VERSION = "2026-12-04"
+NOTICE = "赛博记录您的问题、实际发送的答复及疑似风险分析，仅管理员可查，保留180天，到期自动删除。分析是推断，不作处罚。提前删除请联系管理员并提供会话编号。"
+
+_PROVIDER_KINDS = ("LLM", "EMBED", "ASR", "OCR")
+_PROVIDER_KEYS = ("BASE_URL", "API_KEY", "MODEL")
+_CACHE_TTL = 5.0  # [ASSUMPTION] IFC-422: provider changes propagate within one TTL (~immediate)
+_cache_lock = threading.Lock()
+_config_cache = {"value": None, "expires_at": 0.0}
+
+# Capacity bounds (ADR-409): (min, max, default)
+_CAPACITY_RANGES = {
+    "max_file_bytes": (1024 * 1024, 60 * 1024 * 1024, 10 * 1024 * 1024),
+    "max_chunks": (100, 20000, 5000),
+    "max_queued": (1, 100, 20),
+}
+_capacity_lock = threading.Lock()
+_capacity_cache = {}
+
+
+def _env_provider_config():
+    return {kind.lower(): {key.lower(): os.environ.get("CYBER_" + kind + "_" + key, "") for key in _PROVIDER_KEYS}
+            for kind in _PROVIDER_KINDS}
+
+
+def _env_capacity(field):
+    lo, hi, default = _CAPACITY_RANGES[field]
+    try:
+        value = int(os.environ.get("CYBER_" + field.upper(), str(default)))
+        return value if lo <= value <= hi else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _row_to_config(row):
+    cfg = {}
+    for kind in _PROVIDER_KINDS:
+        k = kind.lower()
+        cfg[k] = {"base_url": getattr(row, k + "_base_url", "") or "",
+                  "api_key": getattr(row, k + "_api_key", "") or "",
+                  "model": getattr(row, k + "_model", "") or ""}
+    return {"hosts": row.hosts or "",
+            "llm": cfg["llm"], "embed": cfg["embed"], "asr": cfg["asr"], "ocr": cfg["ocr"],
+            "capacity": {"max_file_bytes": row.max_file_bytes, "max_chunks": row.max_chunks, "max_queued": row.max_queued}}
+
+
+def _read_db_config():
+    try:
+        from apps.cyber.models import CyberProviderSetting
+        row = CyberProviderSetting.objects.filter(pk=1).first()
+        return _row_to_config(row) if row is not None else None
+    except Exception:
+        return None
+
+
+def get_provider_config():
+    """IFC-422: provider config dict (hosts + 4 providers + capacity); 5s cache, env fallback when row absent."""
+    now = time.monotonic()
+    with _cache_lock:
+        cached = _config_cache["value"]
+        if cached is not None and _config_cache["expires_at"] > now:
+            return cached
+    db_cfg = _read_db_config()
+    if db_cfg is None:
+        db_cfg = {"hosts": os.environ.get("CYBER_PROVIDER_HOSTS", ""), **_env_provider_config(),
+                  "capacity": {field: _env_capacity(field) for field in _CAPACITY_RANGES}}
+    with _cache_lock:
+        _config_cache["value"] = db_cfg
+        _config_cache["expires_at"] = time.monotonic() + _CACHE_TTL
+    return db_cfg
+
+
+def invalidate_provider_config_cache():
+    """Call after a successful PUT so the writing process sees new provider values immediately."""
+    with _cache_lock:
+        _config_cache["value"] = None
+        _config_cache["expires_at"] = 0.0
+
+
+def provider_config(kind):
+    """IFC-423: {base_url, api_key, model} for a kind; empty values mean unconfigured (caller raises 503)."""
+    cfg = get_provider_config()
+    return cfg.get(kind.lower(), {"base_url": "", "api_key": "", "model": ""})
+
+
+def mask_secret(value):
+    """IFC-424: keep last 4 chars, replace the rest with '*'; empty -> ''; short values -> '****'."""
+    if not value:
+        return ""
+    if len(value) <= 4:
+        return "*" * 4
+    return "*" * (len(value) - 4) + value[-4:]
+
+
+def is_configured(cfg=None):
+    """hosts non-empty and all four providers have base_url + api_key; model may be empty."""
+    cfg = cfg or get_provider_config()
+    if not (cfg.get("hosts") or "").strip():
+        return False
+    return all((cfg.get(k, {}).get("base_url") or "").strip() and (cfg.get(k, {}).get("api_key") or "").strip()
+               for k in ("llm", "embed", "asr", "ocr"))
+
+
+def _capacity_value(field):
+    """Lazy, process-lifetime cached capacity: DB (if valid) -> env -> default. Never raises."""
+    with _capacity_lock:
+        if field in _capacity_cache:
+            return _capacity_cache[field]
+    lo, hi, default = _CAPACITY_RANGES[field]
+    value = default
+    try:
+        from apps.cyber.models import CyberProviderSetting
+        row = CyberProviderSetting.objects.filter(pk=1).values(field).first()
+        if row and row.get(field) is not None:
+            candidate = int(row[field])
+            if lo <= candidate <= hi:
+                value = candidate
+            else:
+                value = _env_capacity(field)
+        else:
+            value = _env_capacity(field)
+    except Exception:
+        value = _env_capacity(field)
+    with _capacity_lock:
+        _capacity_cache[field] = value
+    return value
+
+
+def __getattr__(name):
+    # PEP 562: resolve capacity constants lazily (no DB access at import time).
+    if name in ("MAX_FILE_BYTES", "MAX_CHUNKS", "MAX_QUEUED"):
+        return _capacity_value(name.lower())
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

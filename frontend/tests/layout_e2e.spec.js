@@ -157,7 +157,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     expect(router.currentRoute.value.path).toBe('/')
     expect(S.logins).toEqual([{ identifier: 'alice', password: 'Ocap2026pass', remember_me: false }])
     expect(side(wrapper).find('.side-brand').text()).toBe('赛博@红枫岭')
-    expect(topLabels(wrapper)).toEqual(['主页', '财务公开', '信息公开', '业委会决议', '投票/调查'])
+    expect(topLabels(wrapper)).toEqual(['主页', '财务公开', '信息公开', '业委会决议', '投票/调查', '赛博'])
     expect(side(wrapper).findAll('ul.side-sub')).toHaveLength(0)
     expect(wrapper.find('header.topbar .user-menu-name').text()).toBe('小明')
     expect(wrapper.find('header.topbar .topnav').exists()).toBe(false)
@@ -267,7 +267,7 @@ describe('TC-E2E-802 用户端旅程：非业委会成员与窄屏', () => {
     const wrapper = await mountApp()
     await loginAs(wrapper, 'bob')
     // 1 非业委会成员（US-211、AC-211-01）
-    expect(topLabels(wrapper)).toEqual(['主页', '财务公开', '信息公开', '业委会决议', '投票/调查'])
+    expect(topLabels(wrapper)).toEqual(['主页', '财务公开', '信息公开', '业委会决议', '投票/调查', '赛博'])
     expect(wrapper.find('nav.tabbar').exists()).toBe(true)
     expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '业委会决议', '投票', '我的']) // 非成员无"报销"（AC-220-01）
     // 2 直达 /claims 行为与改动前一致：页面能渲染，不出现新增按钮（AC-211-03）
@@ -365,7 +365,7 @@ describe('TC-E2E-803 管理端旅程', () => {
     // 4 管理端布局：品牌位、9 个一级、顶栏无横排导航与退出（US-223/224，AC-223-01、AC-224-01）
     expect(wrapper.find('aside.admin-side .side-brand').attributes('aria-label')).toBe('赛博@红枫岭 · 管理后台')
     expect(wrapper.findAll('aside.admin-side .side-nav > .side-item .side-label').map((e) => e.text())).toEqual(
-      ['业主清册', '申诉', '房屋关系', '业委会席位', '审批流程', '财务', '账号', '内容管理', '审计/配置']
+      ['业主清册', '申诉', '房屋关系', '业委会席位', '审批流程', '财务', '账号', '内容管理', '审计/配置', '赛博']
     )
     expect(wrapper.find('header.admin-bar .topnav').exists()).toBe(false)
     expect(wrapper.find('aside.admin-side').findAll('ul.side-sub')).toHaveLength(0) // AC-225-01 默认收起
@@ -407,7 +407,7 @@ describe('TC-E2E-803 管理端旅程', () => {
     const drawer = wrapper.findComponent({ name: 'ElDrawer' })
     expect(drawer.props('modelValue')).toBe(true)
     const drawerNav = document.body.querySelector('.admin-drawer .side-nav')
-    expect(drawerNav.querySelectorAll(':scope > .side-item')).toHaveLength(9)
+    expect(drawerNav.querySelectorAll(':scope > .side-item')).toHaveLength(10)
     ;[...drawerNav.querySelectorAll('button.side-group-toggle')].find((b) => b.textContent.includes('审计')).click()
     await settle()
     ;[...document.body.querySelectorAll('.admin-drawer .side-sub-item')].find((a) => a.textContent.includes('审计日志')).click()

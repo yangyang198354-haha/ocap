@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "apps.polls",
     "apps.jobs",
     "apps.content",
+    "apps.cyber",
 ]
 
 MIDDLEWARE = [

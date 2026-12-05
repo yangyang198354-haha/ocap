@@ -17,7 +17,7 @@
 
 | 范围 | 最终结果 |
 |---|---|
-| 后端全量 | 1415 tests，OK，skipped=3；69.838s |
+| 后端全量 | 最终资源保护版本 1418 tests，OK，skipped=3；64.964s（首版 1415 项通过） |
 | Web 全量 | 81 files / 761 tests，全通过；222.41s |
 | 小程序工作区全量 | 27 files / 176 tests，全通过；22.56s |
 | Web 生产构建 | 通过，`VITE_API_BASE=/ocap/api/v1`、base `/ocap/` |
@@ -37,3 +37,11 @@
 用户明确要求本次提交 GitHub CI 全绿后才部署。需要保存精确 commit/run/check 证据。部署新增仅赛博本地服务、独立 venv、自己的环境预设；更新 Web、后端与必要 worker；不改动 FreeArk 文件、venv、服务、密钥、端口或数据库。
 
 部署前生成后端/Web/赛博配置与受影响单元快照。模型路径按计划只读引用，保留旧数据库字段和旧依赖环境，失败时可回到旧代码、Web、配置及单元。ASR/OCR 真实样例、服务内存/超时和 FreeArk 健康都应在部署窗口验证并补记。
+
+## 树莓派资源限制复核
+
+提交 `421b156` 的 GitHub run `47508264000` 三项全部 success 后才开始部署。真模型 OCR、WAV/MP3、中文识别通过；共享模型哈希全部未变。随后核实该 Pi 的 cgroup controller 只有 `cpuset cpu io pids`，没有 memory，尽管 systemd 显示 MemoryAccounting=yes、MemoryMax=768MiB，实际 MemoryCurrent/Peak 为 not set，不能据声明值声称内存限制已生效。
+
+因此先停止新建的本地识别服务，保留 backend/worker/FreeArk 运行，再补充：启动前要求可用内存至少 896MiB；推理期间以 100ms 间隔检查子进程 RSS（640MiB）和主机可用内存底线（256MiB），触发即结束隔离子进程；读取预算失败时拒绝新推理。采用两阶段协议，先用 ≤1KiB 的控制帧取得名额与预算，才发送大块数据，避免忙碌请求同时在服务端累积音频/图片。此为软件采样保护，不能称为内核瞬时硬上限；没有修改内核参数或重启 Pi。
+
+新增三项资源/协议回归，后端完整重跑 1418 项通过。Web、小程序源码与此前全量通过版本相同；补丁提交仍须等待 GitHub 全部 success 后才启用服务。最终部署证据另见 `provider_simplification_deployment.md`。

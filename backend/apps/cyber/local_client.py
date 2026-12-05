@@ -8,7 +8,7 @@ import struct
 MAX_MESSAGE = 15 * 1024 * 1024
 
 
-def receive(connection):
+def receive(connection, max_size=MAX_MESSAGE):
     def exact(size):
         out = bytearray()
         while len(out) < size:
@@ -18,7 +18,7 @@ def receive(connection):
             out.extend(part)
         return bytes(out)
     length = struct.unpack("!I", exact(4))[0]
-    if not 0 < length <= MAX_MESSAGE:
+    if not 0 < length <= max_size:
         raise ValueError("LOCAL_MESSAGE_LIMIT")
     return json.loads(exact(length))
 
@@ -36,7 +36,13 @@ def call(kind, data=b"", timeout=40):
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
         connection.settimeout(timeout)
         connection.connect(os.environ.get("CYBER_LOCAL_SOCKET", "/run/ocap-cyber/inference.sock"))
-        send(connection, {"kind": kind, "data": base64.b64encode(data).decode()})
+        # Negotiate a slot before allocating/transferring a large base64 payload.
+        send(connection, {"kind": kind})
+        if kind != "health":
+            admission = receive(connection, max_size=1024)
+            if not isinstance(admission, dict) or not admission.get("accepted"):
+                return admission
+            send(connection, {"data": base64.b64encode(data).decode()})
         return receive(connection)
 
 
@@ -50,7 +56,7 @@ def infer(kind, data):
         raise ProviderError("LOCAL_UNAVAILABLE") from None
     if not isinstance(result, dict) or not result.get("ok"):
         code = result.get("code") if isinstance(result, dict) else None
-        raise ProviderError(code if code in ("LOCAL_BUSY", "LOCAL_TIMEOUT", "LOCAL_MODEL_MISSING", "LOCAL_EMPTY_TEXT") else "LOCAL_UNAVAILABLE")
+        raise ProviderError(code if code in ("LOCAL_BUSY", "LOCAL_TIMEOUT", "LOCAL_MODEL_MISSING", "LOCAL_EMPTY_TEXT", "LOCAL_RESOURCE_LIMIT") else "LOCAL_UNAVAILABLE")
     text = result.get("text")
     if not isinstance(text, str) or not text.strip() or len(text) > (2000 if kind == "asr" else 200000):
         raise ProviderError("LOCAL_EMPTY_TEXT")

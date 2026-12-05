@@ -18,6 +18,34 @@ import time
 
 from .local_client import receive, send
 
+MAX_CHILD_RSS = 640 * 1024 * 1024
+HOST_MEMORY_FLOOR = 256 * 1024 * 1024
+
+
+def memory_available():
+    try:
+        for line in Path('/proc/meminfo').read_text().splitlines():
+            if line.startswith('MemAvailable:'):
+                return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0  # fail closed if the platform cannot report a memory budget
+
+
+def memory_safe(pid=None):
+    if memory_available() < (HOST_MEMORY_FLOOR if pid else MAX_CHILD_RSS + HOST_MEMORY_FLOOR):
+        return False
+    if pid:
+        try:
+            for line in Path(f'/proc/{pid}/status').read_text().splitlines():
+                if line.startswith('VmRSS:') and int(line.split()[1]) * 1024 > MAX_CHILD_RSS:
+                    return False
+        except FileNotFoundError:
+            pass  # a finished process is reaped by the caller
+        except (OSError, ValueError, IndexError):
+            return False
+    return True
+
 
 def model_paths():
     asr = Path(os.environ.get("CYBER_ASR_MODEL_DIR", "/nonexistent/ocap-asr"))
@@ -92,7 +120,7 @@ class Handler(socketserver.BaseRequestHandler):
         receiver = None
         acquired = False
         try:
-            message = receive(self.request)
+            message = receive(self.request, max_size=1024)
             if not isinstance(message, dict):
                 return
             kind = message.get("kind")
@@ -105,7 +133,14 @@ class Handler(socketserver.BaseRequestHandler):
             if not acquired:
                 send(self.request, {"ok": False, "code": "LOCAL_BUSY"})
                 return
-            data = base64.b64decode(message.get("data", ""), validate=True)
+            if not memory_safe():
+                send(self.request, {"ok": False, "code": "LOCAL_RESOURCE_LIMIT"})
+                return
+            send(self.request, {"ok": True, "accepted": True})
+            payload = receive(self.request)
+            if not isinstance(payload, dict):
+                return
+            data = base64.b64decode(payload.get("data", ""), validate=True)
             if not 0 < len(data) <= 10 * 1024 * 1024:
                 return
             context = multiprocessing.get_context("spawn")
@@ -115,6 +150,9 @@ class Handler(socketserver.BaseRequestHandler):
             writer.close()
             deadline = time.monotonic() + 35
             while time.monotonic() < deadline:
+                if not memory_safe(process.pid):
+                    send(self.request, {"ok": False, "code": "LOCAL_RESOURCE_LIMIT"})
+                    return
                 if receiver.poll(.1):
                     send(self.request, receiver.recv())
                     return

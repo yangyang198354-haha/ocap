@@ -41,6 +41,31 @@ class LocalInferenceTests(SimpleTestCase):
         with self.assertRaisesRegex(ValueError,'LOCAL_MESSAGE_LIMIT'):
             local_client.receive(connection)
 
+    def test_busy_admission_never_sends_or_encodes_large_audio(self):
+        connection=Mock()
+        connection.__enter__=Mock(return_value=connection)
+        connection.__exit__=Mock(return_value=False)
+        with patch('apps.cyber.local_client.socket.AF_UNIX',1,create=True),patch('apps.cyber.local_client.socket.socket',return_value=connection),patch.object(local_client,'send') as send,patch.object(local_client,'receive',return_value={'ok':False,'code':'LOCAL_BUSY'}),patch('apps.cyber.local_client.base64.b64encode') as encode:
+            self.assertEqual(local_client.call('asr',b'x'*1000)['code'],'LOCAL_BUSY')
+            send.assert_called_once_with(connection,{'kind':'asr'})
+            encode.assert_not_called()
+
+    def test_memory_admission_requires_headroom_and_fails_closed(self):
+        from apps.cyber.local_service import memory_safe, MAX_CHILD_RSS, HOST_MEMORY_FLOOR
+        for available, accepted in [(MAX_CHILD_RSS + HOST_MEMORY_FLOOR, True), (MAX_CHILD_RSS, False), (0, False)]:
+            with patch('apps.cyber.local_service.memory_available',return_value=available):
+                self.assertEqual(memory_safe(),accepted)
+
+    def test_child_rss_and_host_pressure_stop_inference(self):
+        from apps.cyber.local_service import memory_safe
+        with patch('apps.cyber.local_service.memory_available',return_value=2*1024**3):
+            with patch('apps.cyber.local_service.Path.read_text',return_value='VmRSS: 700000 kB\n'):
+                self.assertFalse(memory_safe(123))
+            with patch('apps.cyber.local_service.Path.read_text',return_value='VmRSS: 200000 kB\n'):
+                self.assertTrue(memory_safe(123))
+        with patch('apps.cyber.local_service.memory_available',return_value=100*1024**2):
+            self.assertFalse(memory_safe(123))
+
     def test_unknown_service_errors_and_empty_asr_fail_without_exposing_details(self):
         for response in [{'ok':False,'code':'credential secret traceback'},{'ok':True,'text':''},{'ok':True,'text':'a'*2001},[]]:
             with patch.object(local_client,'call',return_value=response),self.assertRaises(ProviderError) as error:

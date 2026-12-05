@@ -142,7 +142,7 @@ class ProviderConfigDbTests(TestCase):
                     del os.environ[k]
             cfg = conf.get_provider_config()
         self.assertFalse(conf.is_configured(cfg))
-        self.assertEqual(cfg["llm"]["base_url"], "")
+        self.assertEqual(cfg["llm"]["base_url"], conf.ARK_BASE_URL)
         self.assertEqual(cfg["capacity"]["max_chunks"], 5000)  # 默认
 
     def test_tc_unit_pc_012_db_row_wins_and_caches(self):

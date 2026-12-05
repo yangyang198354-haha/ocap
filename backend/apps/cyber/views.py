@@ -1,6 +1,7 @@
 """MOD-401: qualified question APIs; only persisted protected events stream."""
 import json
 import time
+from datetime import timedelta
 
 from django.db import transaction, close_old_connections
 from django.http import StreamingHttpResponse
@@ -450,10 +451,42 @@ class Restart(APIView):
         return Response({"accepted": True, "target": target}, status=202)
 
 
+class ProviderCheck(APIView):
+    """Explicit admin action only: two minimal paid probes, never on GET/save."""
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        from .conf import get_provider_config, is_configured
+        from .local_client import local_status
+        from . import providers
+        from .models import CyberConfigAudit
+        from .audit import record_config_audit
+        if CyberConfigAudit.objects.filter(action="CHECK_CONFIG", created_at__gte=timezone.now() - timedelta(seconds=60)).exists():
+            raise ApiError("CHECK_COOLDOWN", "请在60秒后再次检测", 429)
+        record_config_audit(request.user, "CHECK_CONFIG", result="STARTED", detail="explicit minimal model probes")
+        config = get_provider_config()
+        result = {}
+        for kind in ("llm", "embed"):
+            if not is_configured(config):
+                result[kind] = {"ready": False, "state": "KEY_CONFLICT" if config.get("key_conflict") else "KEY_OR_PRESET_MISSING"}
+                continue
+            try:
+                if kind == "llm":
+                    providers.chat([{"role": "user", "content": "仅回复OK"}])
+                else:
+                    providers.embed(["连接测试"])
+                result[kind] = {"ready": True, "state": "VERIFIED"}
+            except providers.ProviderError:
+                result[kind] = {"ready": False, "state": "PROVIDER_CHECK_FAILED"}
+        result.update(local_status())
+        return Response({"capabilities": result})
+
+
 class ServicesStatus(APIView):
     """MOD-409 / IFC-421: report worker + backend active state from systemctl."""
     permission_classes = [IsAdmin]
 
     def get(self, request):
         from .services import service_status
-        return Response(service_status())
+        from .local_client import local_status
+        return Response({**service_status(), "local": local_status()})

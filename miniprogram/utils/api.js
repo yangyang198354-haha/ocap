@@ -1,4 +1,4 @@
-import { http, setToken, getToken, upload } from '@/utils/http'
+import { http, setToken, getToken, upload, apiUrl } from '@/utils/http'
 import { PRIVACY_VERSION } from '@/utils/privacy'
 
 const loginOptions = (rememberMe, privacyAgreed) => ({
@@ -6,7 +6,17 @@ const loginOptions = (rememberMe, privacyAgreed) => ({
   privacy_agreed: privacyAgreed === true, privacy_version: PRIVACY_VERSION
 })
 
+export const cyberTranscribe = (filePath, noticeVersion) => new Promise((resolve, reject) => uni.uploadFile({
+    url: apiUrl('/cyber/transcriptions'), filePath, name: 'audio', formData: { notice_version: noticeVersion },
+    header: { Authorization: `Bearer ${getToken()}` },
+    success: response => { try { const body = JSON.parse(response.data); if (response.statusCode !== 200) throw new Error(body.message || '识别失败'); resolve(body) } catch (error) { reject(error) } },
+    fail: () => reject(new Error('语音上传失败'))
+  }))
+
 export const api = {
+  cyberCapabilities: () => http.get('/cyber/capabilities'),
+  cyberAsk: data => http.post('/cyber/questions', data),
+  cyberCancel: id => http.post(`/cyber/questions/${id}/cancel`, {}),
   sendCode: (target, purpose, targetType = 'PHONE') =>
     http.post('/auth/codes', { target, purpose, target_type: targetType }),
   // 勾选记住我为 15 天；三种登录方式均提交隐私同意。

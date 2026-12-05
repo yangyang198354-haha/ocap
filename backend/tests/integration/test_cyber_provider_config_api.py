@@ -62,11 +62,11 @@ class ProviderConfigApiTests(ApiTestBase):
         self.assert_ok(resp, 200)
         body = resp.json()
         self.assertFalse(body["configured"])
-        self.assertEqual(body["hosts"], "")
+        self.assertEqual(body["hosts"], "ark.cn-beijing.volces.com")
         for kind in ("llm", "embed", "asr", "ocr"):
-            self.assertEqual(body[kind]["base_url"], "")
+            self.assertEqual(body[kind]["base_url"], conf.ARK_BASE_URL if kind in ("llm", "embed") else "")
             self.assertEqual(body[kind]["api_key_masked"], "")
-            self.assertEqual(body[kind]["model"], "")
+            self.assertEqual(body[kind]["model"], conf.ark_presets()[kind]["model"] if kind in ("llm", "embed") else "")
         # capacity 默认值
         self.assertEqual(body["capacity"]["max_chunks"], 5000)
         self.assertEqual(body["capacity"]["max_queued"], 20)

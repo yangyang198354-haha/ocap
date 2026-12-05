@@ -17,6 +17,14 @@ class ParseError(Exception):
     pass
 
 
+class PageText(str):
+    partial = False
+
+
+class ExtractedPages(list):
+    partial = False
+
+
 def _pdf_page(data, index, output):
     try:
         import pypdfium2 as pdfium
@@ -28,17 +36,26 @@ def _pdf_page(data, index, output):
                 if width <= 0 or height <= 0:
                     raise ParseError("PAGE_INVALID")
                 scale = min(1.5, (3_900_000 / (width * height)) ** 0.5)
-                bitmap = page.render(scale=scale)
-                try:
-                    rendered = io.BytesIO()
-                    bitmap.to_pil().save(rendered, format="PNG")
-                    visual = image_text(rendered.getvalue())
-                finally:
-                    bitmap.close()
+                visual, partial = "", False
+                # Text-only PDFs do not require an OCR engine. Mixed/scanned pages do.
+                has_image = any(obj.type == 3 for obj in page.get_objects())
+                if not text or has_image:
+                    bitmap = page.render(scale=scale)
+                    try:
+                        rendered = io.BytesIO()
+                        bitmap.to_pil().save(rendered, format="PNG")
+                        try:
+                            visual = image_text(rendered.getvalue())
+                        except Exception:
+                            if not text:
+                                raise
+                            partial = True
+                    finally:
+                        bitmap.close()
                 text = "\n".join(part for part in (text, visual) if part.strip())
                 if not text or len(text) > 200000:
                     raise ParseError("PAGE_EMPTY_OR_LIMIT")
-                output.put((True, text))
+                output.put((True, {"text": text, "partial": True} if partial else text))
     except Exception:
         output.put((False, "PAGE_FAILED"))
 
@@ -56,6 +73,10 @@ def isolated_pdf_page(data, index):
             raise ParseError("PAGE_TIMEOUT") from None
         if not success:
             raise ParseError(value)
+        if isinstance(value, dict):
+            text = PageText(value["text"])
+            text.partial = bool(value.get("partial"))
+            return text
         return value
     finally:
         if process.is_alive():
@@ -84,7 +105,7 @@ def extract(path):
         raise ParseError("FILE_LIMIT")
     data = source.read_bytes()
     deadline = time.monotonic() + 280
-    pages = []
+    pages = ExtractedPages()
     if data.startswith(b"%PDF-"):
         import pypdfium2 as pdfium
         with pdfium.PdfDocument(data) as document:
@@ -93,7 +114,9 @@ def extract(path):
             for index in range(len(document)):
                 if time.monotonic() > deadline:
                     raise ParseError("PARSE_TIMEOUT")
-                pages.append((f"page:{index + 1}", isolated_pdf_page(data, index)))
+                text = isolated_pdf_page(data, index)
+                pages.partial = pages.partial or getattr(text, "partial", False)
+                pages.append((f"page:{index + 1}", text))
     elif data.startswith(b"PK"):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             entries = archive.infolist()

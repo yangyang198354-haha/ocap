@@ -3,7 +3,7 @@
     <input v-model="title" placeholder="资料标题" aria-label="标题"><select v-model="kind"><option value="GENERAL">小区资料</option><option value="CASE">案件材料</option><option value="LAW">法律法规</option></select>
     <input v-model="sourceDate" type="date" aria-label="资料日期"><input type="file" accept=".docx,.pdf,.png,.jpg,.jpeg" @change="file = $event.target.files[0]">
     <el-button @click="save(editing)">{{ editing ? '保存修改' : '新增资料' }}</el-button><el-button v-if="editing" @click="editing = null">取消编辑</el-button><el-button @click="load">刷新处理状态</el-button>
-    <article v-for="row in documents" :key="row.id"><h2>{{ row.title }}</h2><p>版本{{ row.revision }} · {{ labels[row.kind] }} · {{ labels[row.state] || row.state }} {{ row.error_code }}</p>
+    <article v-for="row in documents" :key="row.id"><h2>{{ row.title }}</h2><p>版本{{ row.revision }} · {{ labels[row.kind] }} · {{ labels[row.state] || row.state }} {{ row.error_code === 'OCR_PARTIAL' ? '部分图片文字未能识别，解析不完整，请核对原文' : row.error_code }}</p>
       <el-button @click="edit(row)">编辑资料</el-button><el-button @click="remove(row)">删除</el-button>
     </article>
     <el-button :disabled="docPage === 1" @click="docPage--; load()">上一页资料</el-button><span>第{{ docPage }}页 · 共{{ docCount }}份</span><el-button :disabled="docPage * 20 >= docCount" @click="docPage++; load()">下一页资料</el-button>

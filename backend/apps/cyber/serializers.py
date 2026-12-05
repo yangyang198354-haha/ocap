@@ -21,6 +21,9 @@ def _validate_url(value):
 def serialize_config(cfg):
     """IFC-418: build masked ProviderConfigOut; api_key never returned in plaintext."""
     out = {"configured": is_configured(cfg), "hosts": cfg.get("hosts", "") or ""}
+    out["mode"] = cfg.get("mode", "legacy")
+    out["key_conflict"] = bool(cfg.get("key_conflict"))
+    out["api_key_masked"] = mask_secret(cfg.get("llm", {}).get("api_key", "")) if not out["key_conflict"] else ""
     for kind in KINDS:
         entry = cfg.get(kind) or {}
         out[kind] = {"base_url": entry.get("base_url", "") or "",
@@ -40,6 +43,15 @@ def parse_config_input(data):
     if not isinstance(data, dict):
         raise ApiError("INVALID_INPUT", "请求体须为对象")
     changes = {}
+    if "api_key" in data:
+        from .conf import ark_presets
+        key = data["api_key"]
+        if not isinstance(key, str) or len(key) > 1024 or key != key.strip() or any(ord(c) < 32 for c in key):
+            raise ApiError("INVALID_API_KEY", "API Key 格式不合法")
+        if any(k in data for k in KINDS) or "hosts" in data:
+            raise ApiError("INVALID_INPUT", "统一 Key 不能与旧版供应方字段混合提交")
+        if key:
+            changes.update({kind: {"base_url": preset["base_url"], "model": preset["model"], "api_key": key} for kind, preset in ark_presets().items()})
     if "hosts" in data:
         hosts = data["hosts"]
         if not isinstance(hosts, str) or len(hosts) > 4096:

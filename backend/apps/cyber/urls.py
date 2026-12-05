@@ -3,6 +3,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("admin/cyber/provider-config/check", views.ProviderCheck.as_view()),
     path("admin/cyber/documents", views.Documents.as_view()),
     path("admin/cyber/documents/<int:document_id>", views.Documents.as_view()),
     path("cyber/capabilities", views.Capabilities.as_view()),

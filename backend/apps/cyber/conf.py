@@ -74,10 +74,39 @@ def get_provider_config():
     if db_cfg is None:
         db_cfg = {"hosts": os.environ.get("CYBER_PROVIDER_HOSTS", ""), **_env_provider_config(),
                   "capacity": {field: _env_capacity(field) for field in _CAPACITY_RANGES}}
+    db_cfg = resolve_provider_config(db_cfg)
     with _cache_lock:
         _config_cache["value"] = db_cfg
         _config_cache["expires_at"] = time.monotonic() + _CACHE_TTL
     return db_cfg
+
+
+ARK_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3"
+
+
+def ark_presets():
+    """Deployment-owned metadata; a key does not select a model or endpoint."""
+    return {
+        "llm": {"base_url": ARK_BASE_URL, "model": os.environ.get("CYBER_ARK_LLM_MODEL", "doubao-seed-2-1-pro-260915")},
+        "embed": {"base_url": ARK_BASE_URL, "model": os.environ.get("CYBER_ARK_EMBED_MODEL", "doubao-embedding-vision-251215"),
+                  "api_style": "doubao_multimodal"},
+    }
+
+
+def resolve_provider_config(cfg):
+    # Explicit legacy endpoints remain supported for rollback. New installs use Ark/local.
+    mode = os.environ.get("CYBER_PROVIDER_MODE", "")
+    legacy = any(cfg.get(k, {}).get("base_url") not in (None, "", ARK_BASE_URL) for k in ("llm", "embed"))
+    if mode == "legacy" or (not mode and legacy):
+        return {**cfg, "mode": "legacy"}
+    keys = {cfg.get(k, {}).get("api_key", "") for k in ("llm", "embed")} - {""}
+    env_key = os.environ.get("CYBER_ARK_API_KEY", "")
+    conflict = len(keys) > 1
+    key = next(iter(keys)) if len(keys) == 1 else (env_key if not keys else "")
+    result = {**cfg, "mode": "ark_local", "key_conflict": conflict, "hosts": "ark.cn-beijing.volces.com"}
+    for kind, preset in ark_presets().items():
+        result[kind] = {**preset, "api_key": key}
+    return result
 
 
 def invalidate_provider_config_cache():
@@ -105,6 +134,8 @@ def mask_secret(value):
 def is_configured(cfg=None):
     """hosts non-empty and all four providers have base_url + api_key; model may be empty."""
     cfg = cfg or get_provider_config()
+    if cfg.get("mode") == "ark_local":
+        return not cfg.get("key_conflict") and all(all(cfg.get(k, {}).get(field) for field in ("base_url", "api_key", "model")) for k in ("llm", "embed"))
     if not (cfg.get("hosts") or "").strip():
         return False
     return all((cfg.get(k, {}).get("base_url") or "").strip() and (cfg.get(k, {}).get("api_key") or "").strip()

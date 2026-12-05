@@ -18,6 +18,7 @@ export const cyberApi = {
   review: (id, data) => adminHttp.patch(`/admin/cyber/audits/${id}/review`, data),
   providerConfig: () => adminHttp.get('/admin/cyber/provider-config'),
   saveProviderConfig: (data) => adminHttp.put('/admin/cyber/provider-config', data),
+  checkProviderConfig: () => adminHttp.post('/admin/cyber/provider-config/check', {}, { timeout: 90000 }),
   restartCyber: (target) => adminHttp.post('/admin/cyber/provider-config/restart', { target }),
   servicesStatus: () => adminHttp.get('/admin/cyber/services/status')
 }

@@ -40,7 +40,7 @@ def ingest(document_id, revision):
         CyberChunk.objects.bulk_create(rows, batch_size=100)
         current.active = True
         current.state = "READY"
-        current.error_code = None
+        current.error_code = "OCR_PARTIAL" if getattr(pages, "partial", False) else None
         current.save(update_fields=["active", "state", "error_code", "updated_at"])
 
 

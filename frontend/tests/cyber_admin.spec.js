@@ -1,0 +1,90 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import ElementPlus, { ElMessageBox } from 'element-plus'
+import Knowledge from '../src/admin/Cyber.vue'
+import Audits from '../src/admin/CyberAudit.vue'
+import { ADMIN_MENU, resolveActive } from '../src/layout/menus'
+const api = vi.hoisted(() => ({ documents: vi.fn(), upload: vi.fn(), update: vi.fn(), remove: vi.fn(), audits: vi.fn(), review: vi.fn() }))
+vi.mock('../src/shared/api', () => ({ cyberApi: api }))
+let wrapper
+const documentRow = { id: 3, title: '案件材料', revision: 2, kind: 'CASE', state: 'READY', source_date: '2026-12-01' }
+const auditRow = { id: 'session-1', user_id: 8, question: '请查询案件进展', state: 'COMPLETE', delivery_state: 'ATTEMPTED_COMPLETE', sent_events: [{ type: 'delta', payload: { text: '已发送回答' } }, { type: 'sources', payload: { text: '非回答事件' } }], risk: { state: 'SUSPECTED', type: '诱导表述', evidence: '提问片段', reason: '需要复核', review_note: '原说明' }, expires_at: '2027-06-01T00:00:00Z' }
+beforeEach(() => {
+  vi.clearAllMocks()
+  api.documents.mockResolvedValue({ results: [{ ...documentRow }], count: 1 })
+  api.audits.mockResolvedValue({ results: [structuredClone(auditRow)], count: 1 })
+  api.upload.mockResolvedValue({}); api.update.mockResolvedValue({}); api.remove.mockResolvedValue({}); api.review.mockResolvedValue({})
+})
+afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks(); document.body.innerHTML = '' })
+async function ready(component) { wrapper = mount(component, { global: { plugins: [ElementPlus] }, attachTo: document.body }); await flushPromises() }
+const button = text => wrapper.findAll('button').find(item => item.text().includes(text))
+async function choose(file) { const input = wrapper.find('input[type=file]'); Object.defineProperty(input.element, 'files', { value: [file], configurable: true }); await input.trigger('change') }
+it('knowledge page loads only documents and exposes a separate navigation destination', async () => {
+  await ready(Knowledge)
+  expect(api.audits).not.toHaveBeenCalled()
+  expect(wrapper.text()).toContain('知识库管理'); expect(wrapper.find('.el-table').exists()).toBe(true)
+  expect(wrapper.text()).toContain('可检索'); expect(wrapper.text()).not.toContain('问答记录')
+  const menu = ADMIN_MENU.find(item => item.key === 'admin.cyber')
+  expect(menu.children.map(item => item.to)).toEqual(['/admin/cyber/knowledge', '/admin/cyber/audits', '/admin/cyber/provider-config'])
+  expect(resolveActive(ADMIN_MENU, '/admin/cyber/audits').leaf.key).toBe('admin.cyber.audit')
+})
+it('upload infers a title and submits file, category and date, then resets fields', async () => {
+  await ready(Knowledge)
+  const file = new File(['%PDF-'], '公开通知.pdf', { type: 'application/pdf' })
+  await choose(file); expect(wrapper.find('[aria-label="资料标题"]').element.value).toBe('公开通知')
+  await wrapper.find('[aria-label="资料日期"]').setValue('2026-12-02')
+  await wrapper.find('form').trigger('submit'); await flushPromises()
+  const form = api.upload.mock.calls[0][0]
+  expect(form.get('file').name).toBe('公开通知.pdf'); expect(form.get('title')).toBe('公开通知'); expect(form.get('source_date')).toBe('2026-12-02')
+  expect(wrapper.find('[aria-label="资料标题"]').element.value).toBe(''); expect(api.documents).toHaveBeenCalledTimes(2)
+})
+it('validates required file and disallows non-PDF case materials before uploading', async () => {
+  await ready(Knowledge); await wrapper.find('form').trigger('submit'); expect(api.upload).not.toHaveBeenCalled()
+  await choose(new File(['image'], '案件.png')); await wrapper.find('select').setValue('CASE')
+  await wrapper.find('form').trigger('submit'); expect(wrapper.find('[role=alert]').text()).toContain('案件材料仅支持 PDF'); expect(api.upload).not.toHaveBeenCalled()
+})
+it('edit preserves original file and passes the revision guard', async () => {
+  await ready(Knowledge); await button('编辑资料').trigger('click')
+  await wrapper.find('[aria-label="资料标题"]').setValue('修改标题'); await wrapper.find('form').trigger('submit'); await flushPromises()
+  const [id, form] = api.update.mock.calls[0]
+  expect(id).toBe(3); expect(form.get('expected_revision')).toBe('2'); expect(form.has('file')).toBe(false); expect(form.get('title')).toBe('修改标题')
+  expect(api.upload).not.toHaveBeenCalled()
+})
+it('retains upload fields on failure and permits retry', async () => {
+  api.upload.mockRejectedValueOnce(new Error('队列已满'))
+  await ready(Knowledge); await choose(new File(['%PDF-'], '资料.pdf')); await wrapper.find('form').trigger('submit'); await flushPromises()
+  expect(wrapper.find('[role=alert]').text()).toBe('队列已满'); expect(wrapper.find('[aria-label="资料标题"]').element.value).toBe('资料')
+  await wrapper.find('form').trigger('submit'); await flushPromises(); expect(api.upload).toHaveBeenCalledTimes(2)
+})
+it('deletion requires confirmation and reloads only after confirmation', async () => {
+  const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValueOnce('cancel').mockResolvedValueOnce('confirm')
+  await ready(Knowledge); await button('删除').trigger('click'); await flushPromises(); expect(api.remove).not.toHaveBeenCalled()
+  await button('删除').trigger('click'); await flushPromises(); expect(confirm).toHaveBeenCalledTimes(2); expect(api.remove).toHaveBeenCalledWith(3)
+})
+it('audit page displays a table and filters without loading knowledge documents', async () => {
+  await ready(Audits); expect(api.documents).not.toHaveBeenCalled(); expect(wrapper.find('.el-table').exists()).toBe(true)
+  await wrapper.find('[aria-label="用户编号"]').setValue('8'); await wrapper.find('select').setValue('COMPLETE'); await wrapper.find('form').trigger('submit'); await flushPromises()
+  expect(api.audits).toHaveBeenLastCalledWith({ page: 1, page_size: 20, user_id: 8, state: 'COMPLETE' })
+  await button('重置').trigger('click'); await flushPromises(); expect(api.audits).toHaveBeenLastCalledWith({ page: 1, page_size: 20, user_id: undefined, state: undefined })
+})
+it('audit detail shows only emitted answer deltas and saves review with entered note', async () => {
+  await ready(Audits); await button('查看与复核').trigger('click'); await flushPromises()
+  const dialog = document.querySelector('.cyber-audit-dialog')
+  expect(dialog.textContent).toContain('已发送回答'); expect(dialog.textContent).not.toContain('非回答事件'); expect(dialog.textContent).toContain('提问片段')
+  const input = dialog.querySelector('textarea'); input.value = '核实为正常咨询'; input.dispatchEvent(new Event('input', { bubbles: true }))
+  await flushPromises(); [...dialog.querySelectorAll('button')].find(item => item.textContent.includes('纠正为误报')).click(); await flushPromises()
+  expect(api.review).toHaveBeenCalledWith('session-1', { result: 'FALSE_POSITIVE', note: '核实为正常咨询' }); expect(dialog.textContent).toContain('当前结果：纠正为误报')
+})
+it('pending risk analysis cannot be reviewed', async () => {
+  api.audits.mockResolvedValue({ results: [{ ...auditRow, risk: null }], count: 1 })
+  await ready(Audits); await button('查看与复核').trigger('click'); await flushPromises()
+  const dialog = document.querySelector('.cyber-audit-dialog')
+  expect(dialog.textContent).toContain('暂不能复核'); expect([...dialog.querySelectorAll('button')].find(item => item.textContent.includes('确认疑似记录')).disabled).toBe(true)
+  expect(api.review).not.toHaveBeenCalled()
+})
+it('paging keeps applied audit filters while draft fields are being edited', async () => {
+  api.audits.mockResolvedValue({ results: [structuredClone(auditRow)], count: 21 })
+  await ready(Audits); await wrapper.find('[aria-label="用户编号"]').setValue('8'); await wrapper.find('form').trigger('submit'); await flushPromises()
+  await wrapper.find('[aria-label="用户编号"]').setValue('99'); await button('下一页').trigger('click'); await flushPromises()
+  expect(api.audits).toHaveBeenLastCalledWith({ page: 2, page_size: 20, user_id: 8, state: undefined })
+})

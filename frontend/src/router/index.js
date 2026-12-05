@@ -77,7 +77,9 @@ const routes = [
     meta: { admin: true },
     children: [
       { path: '', redirect: '/admin/registry' },
-      { path: 'cyber', component: () => import('@/admin/Cyber.vue') },
+      { path: 'cyber', redirect: '/admin/cyber/knowledge' },
+      { path: 'cyber/knowledge', component: () => import('@/admin/Cyber.vue') },
+      { path: 'cyber/audits', component: () => import('@/admin/CyberAudit.vue') },
       { path: 'cyber/provider-config', component: () => import('@/admin/CyberProviderConfig.vue') },
       { path: 'registry', component: () => import('@/admin/AdminRegistry.vue') },
       { path: 'appeals', component: () => import('@/admin/AdminAppeals.vue') },

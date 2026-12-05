@@ -275,7 +275,7 @@ describe('TC-UNIT-108 风格入口范围（AC-075-02、AC-079-03、AC-080-04、A
     const router = read('frontend/src/router/index.js')
     const comps = [...router.matchAll(/import\('@\/(portal|admin)\/(\w+)\.vue'\)/g)].map((m) => `${m[1]}/${m[2]}`)
     expect(comps.filter((c) => c.startsWith('portal/')).length).toBe(21) // 原20项加赛博问答
-    expect(comps.filter((c) => c.startsWith('admin/')).length).toBe(20) // 原18项加赛博知识与审计与供应方配置
+    expect(comps.filter((c) => c.startsWith('admin/')).length).toBe(21) // 原20项加独立问答审计页
   })
 })
 

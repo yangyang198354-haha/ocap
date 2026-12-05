@@ -1,5 +1,5 @@
 <template>
-  <div class="shell portal-shell" :class="{ 'is-resizing': resizing }" :style="{ '--side-w': collapsed ? '0px' : `${sidebarWidth}px` }">
+  <div class="shell portal-shell" :class="{ 'is-resizing': resizing, 'is-cyber': route.path === '/cyber' }" :style="{ '--side-w': collapsed ? '0px' : `${sidebarWidth}px` }">
     <div v-show="!collapsed" class="portal-sidebar-frame">
     <aside class="side">
       <router-link to="/" class="side-brand portal-side-brand">
@@ -143,6 +143,15 @@ watch([() => route.fullPath, () => themeStore.current, isWide], () => { drawerOp
 
 <style scoped>
 .portal-shell > .shell-main { grid-column: 2; }
+/* Chat owns the remaining viewport; the header keeps its actual theme-dependent height. */
+.portal-shell.is-cyber { height: 100dvh; min-height: 0; overflow: hidden; }
+.is-cyber > .shell-main { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.is-cyber .topbar { flex: none; }
+.is-cyber .portal-main { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
+@media (max-width: 767.98px) {
+  .portal-shell.is-cyber { box-sizing: border-box; padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+  .is-cyber .portal-main { padding-bottom: 0; }
+}
 .portal-sidebar-frame { position: sticky; top: 0; height: 100dvh; min-width: 0; }
 .portal-sidebar-frame .side { width: 100%; box-sizing: border-box; }
 .sidebar-resizer { position: absolute; inset: 0 -4px 0 auto; width: 8px; z-index: 20; cursor: col-resize; touch-action: none; }

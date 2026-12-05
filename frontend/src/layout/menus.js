@@ -82,7 +82,8 @@ export const ADMIN_MENU = [
   {
     key: 'admin.cyber', label: '赛博', audience: 'all', match: ['/admin/cyber'],
     children: [
-      { key: 'admin.cyber.audit', label: '知识与审计', to: '/admin/cyber' },
+      { key: 'admin.cyber.knowledge', label: '知识库管理', to: '/admin/cyber/knowledge' },
+      { key: 'admin.cyber.audit', label: '问答审计', to: '/admin/cyber/audits' },
       { key: 'admin.cyber.provider', label: '供应方配置', to: '/admin/cyber/provider-config' }
     ]
   }

@@ -1,0 +1,8 @@
+html[data-theme="bento"] .cyber-workspace { border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: none; }
+html[data-theme="bento"] .cyber-workspace .chat-header { background: color-mix(in srgb, var(--accent) 2%, var(--surface)); }
+html[data-theme="neon"] .cyber-workspace .chat-main { background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%), var(--surface); }
+html[data-theme="neon"] .cyber-workspace .composer:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent); }
+html[data-theme="terminal"] .cyber-workspace { border-radius: 0; box-shadow: none; }
+html[data-theme="terminal"] .cyber-workspace :is(.brand-orbit, .message-avatar, .welcome-emblem, .icon-button) { border-radius: var(--radius-sm); }
+html[data-theme="terminal"] .cyber-workspace .chat-header { border-bottom-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+html[data-theme="terminal"] .cyber-workspace .session-item.selected { border-left: 3px solid var(--accent); }

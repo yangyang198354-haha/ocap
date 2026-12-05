@@ -1,64 +1,151 @@
 <template>
-  <section class="card">
-    <h1>赛博</h1>
-    <p>{{ capability.notice }}</p>
-    <p>语音最长60秒，浏览器录音会转为WAV上传识别。</p>
-    <label><input v-model="confirmed" type="checkbox">我已阅读并同意本次记录用途</label>
-    <p v-if="!capability.eligible">请绑定手机号并完成有效业主或同住人认证。</p>
-    <el-input v-model="question" type="textarea" maxlength="2000" :rows="4" aria-label="问题" />
-    <el-button :disabled="busy || !confirmed || !capability.eligible" @click="send">发送</el-button>
-    <el-button :disabled="busy || !confirmed || !capability.eligible" @click="record">{{ recording ? '停止录音并提问' : '语音提问' }}</el-button>
-    <el-button v-if="busy" @click="cancel">停止回答</el-button>
-    <p role="status">{{ state }}</p><pre style="white-space: pre-wrap">{{ answer }}</pre>
-    <p v-for="(source, index) in sources" :key="index">来源 {{ source.source_id }} · {{ source.locator }} · {{ source.source_date || '时间未知' }}</p>
+  <section class="cyber-workspace" aria-label="赛博聊天">
+    <aside class="chat-sidebar" :class="{ 'is-open': sidebarOpen }">
+      <div class="sidebar-heading">对话空间<button class="icon-button mobile-close" aria-label="关闭对话列表" @click="sidebarOpen = false">×</button></div>
+      <button class="new-chat" :disabled="locked" @click="newSession">＋ 开启新对话</button>
+      <p class="sidebar-caption">本页会话</p>
+      <nav class="session-list" aria-label="本页会话">
+        <button v-for="item in sessions" :key="item.id" class="session-item" :class="{ selected: item.id === sessionId }" :disabled="locked" :aria-current="item.id === sessionId ? 'true' : undefined" @click="sessionId = item.id; sidebarOpen = false">
+          <UiIcon name="doc" /><span>{{ item.title }}</span><small>{{ item.messages.length / 2 }} 问</small>
+        </button>
+      </nav>
+      <div class="sidebar-about"><span class="brand-orbit">赛</span><div><strong>赛博 · 红枫岭</strong><p>连接小区知识，解答身边问题</p></div></div>
+    </aside>
+    <div class="chat-main">
+      <header class="chat-header">
+        <div class="header-identity"><button class="icon-button sidebar-toggle" aria-label="展开对话列表" @click="sidebarOpen = !sidebarOpen"><UiIcon name="menu" /></button><span class="brand-orbit">赛</span><div><h1>和赛博聊聊</h1><p>你的小区知识助手</p></div></div>
+        <span class="connection-status"><i :class="{ ready: capability.eligible }" />{{ loading ? '正在连接' : capability.eligible ? '可以开始对话' : '暂不可提问' }}</span>
+      </header>
+      <div ref="messageArea" class="chat-messages" tabindex="0" aria-label="对话内容" @scroll="trackScroll">
+        <div v-if="!session.messages.length" class="chat-welcome">
+          <div class="welcome-emblem">赛<span>✦</span></div><span class="welcome-eyebrow">你好，红枫岭的邻居</span>
+          <h2>关于小区，问问赛博</h2><p>从小区的前世今生，到信息公开与物业事务。<br>把你关心的问题交给我，我们一起找答案。</p>
+          <div class="expert-tags"><span>小区知识</span><span>信息公开</span><span>案件查询</span><span>法律咨询</span></div>
+          <div class="suggestion-grid"><button v-for="item in suggestions" :key="item.title" :disabled="!canCompose" @click="question = item.question; inputArea?.focus()"><UiIcon :name="item.icon" /><strong>{{ item.title }}</strong><span>{{ item.question }}</span><b aria-hidden="true">↗</b></button></div>
+        </div>
+        <article v-for="message in session.messages" :key="message.id" class="chat-message" :class="`message-${message.role}`">
+          <div class="message-avatar" aria-hidden="true">{{ message.role === 'user' ? '我' : '赛' }}</div>
+          <div class="message-body"><div class="message-label">{{ message.role === 'user' ? '你' : '赛博' }}</div>
+            <div v-if="message.role === 'assistant'" class="assistant-content">
+              <details class="process-details" :open="message.pending"><summary><span class="process-dot" :class="{ working: message.pending }" />{{ message.pending ? '正在处理' : message.status }}<span class="process-hint">处理过程</span></summary><ol><li v-for="(step, index) in message.steps" :key="index"><UiIcon name="check" />{{ step }}</li></ol></details>
+              <div v-if="message.text || message.pending" class="answer-text"><span>{{ message.text }}</span><span v-if="message.pending" class="typing-cursor" aria-label="正在生成">▍</span><span v-if="message.pending && !message.text" class="waiting-copy">{{ message.steps.at(-1) }}</span></div>
+              <div v-if="message.sources.length" class="source-list"><span class="source-heading">参考资料 · {{ message.sources.length }}</span><div v-for="(source, index) in message.sources" :key="index" class="source-chip"><UiIcon name="doc" /><span>资料 {{ source.source_id }}<small>{{ source.locator }} · {{ source.source_date || '日期未标注' }}</small></span></div></div>
+              <div v-if="!message.pending" class="message-actions"><span :class="{ incomplete: message.status !== '已完成' }">{{ message.status }}</span><button v-if="message.text" @click="copyAnswer(message)"><UiIcon name="clipboard" />{{ message.copied ? '已复制' : '复制回答' }}</button><button v-if="message.status !== '已完成'" :disabled="!canCompose" @click="question = message.question; inputArea?.focus()">重新编辑</button></div>
+            </div><div v-else class="user-bubble">{{ message.text }}</div>
+          </div>
+        </article>
+      </div>
+      <footer class="composer-area">
+        <button v-if="!followBottom && session.messages.length" class="jump-bottom" @click="followBottom = true; scrollBottom()">↓ 回到最新回复</button>
+        <p v-if="!loading && !capability.eligible && !error" class="access-hint">绑定手机号并完成有效业主或同住人认证后，即可向赛博提问。</p>
+        <p v-if="error" class="chat-error" role="alert">{{ error }}<button v-if="!capability.eligible" @click="loadCapability">重试连接</button></p>
+        <form class="composer" @submit.prevent="send">
+          <textarea ref="inputArea" v-model="question" aria-label="问题" placeholder="向赛博提问…" maxlength="2000" rows="2" :disabled="!canCompose" @keydown="onKeydown" />
+          <div class="composer-toolbar"><div class="composer-tools"><button type="button" class="voice-button" :class="{ recording }" :disabled="!capability.eligible || busy || transcribing || loading" @click="record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3M8 22h8" /></svg>{{ recording ? '停止录音并提问' : transcribing ? '正在识别…' : '语音输入' }}</button><span class="input-count">{{ question.length }} / 2000</span></div>
+            <button v-if="busy" type="button" class="send-button stop-button" @click="cancel"><span aria-hidden="true">■</span> 停止回答</button><button v-else type="submit" data-testid="send" class="send-button" :disabled="!canCompose || !question.trim()">发送 <span aria-hidden="true">↑</span></button>
+          </div>
+        </form>
+        <div class="composer-note"><span>{{ recording ? '正在录音，最长 60 秒' : 'Enter 发送 · Shift + Enter 换行' }}</span><span>回答请结合原始资料核实</span></div>
+        <span class="sr-only" role="status">{{ busy ? '赛博正在回答' : state }}</span>
+      </footer>
+    </div>
   </section>
 </template>
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, reactive, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { cyberApi } from '@/shared/api'
 import { streamAnswer } from '@/shared/cyberStream'
 import { toWav } from '@/shared/cyberAudio'
-const capability = ref({}), confirmed = ref(false), question = ref(''), answer = ref(''), sources = ref([]), state = ref(''), busy = ref(false), recording = ref(false)
+import UiIcon from './UiIcon.vue'
+const capability = ref({}), loading = ref(true), question = ref(''), error = ref(''), state = ref('')
+const busy = ref(false), recording = ref(false), transcribing = ref(false), sidebarOpen = ref(false)
+const inputArea = ref(), messageArea = ref(), followBottom = ref(true)
+let sequence = 0
+const makeSession = () => ({ id: ++sequence, title: '新的对话', messages: [] })
+const sessions = ref([makeSession()]), sessionId = ref(sessions.value[0].id)
+const session = computed(() => sessions.value.find(item => item.id === sessionId.value))
+const locked = computed(() => busy.value || recording.value || transcribing.value)
+const canCompose = computed(() => capability.value.eligible && !loading.value && !locked.value)
+const suggestions = [
+  { icon: 'home', title: '认识红枫岭', question: '介绍一下我们小区的历史和基本情况' },
+  { icon: 'doc', title: '查询信息公开', question: '小区最近有哪些公开通知？' },
+  { icon: 'task', title: '了解案件进展', question: '知识库中有哪些可以查询的案件进展？' },
+  { icon: 'user', title: '咨询物业事务', question: '业主如何依法参与物业管理？' }
+]
 let current, recorder, media, timer, leaving = false, voiceGeneration = 0
-onMounted(async () => { try { const result = await cyberApi.capabilities(); if (!leaving) capability.value = result } catch (error) { if (!leaving) state.value = error.message } })
-async function send() {
-  if (leaving) return
-  if (!question.value.trim() || busy.value || !confirmed.value || !capability.value.eligible) { state.value = '请输入问题并确认告知'; return }
-  busy.value = true; answer.value = ''; sources.value = []; state.value = '回答中'
-  voiceGeneration++
-  if (recording.value) {
-    if (recorder?.state === 'recording') { recorder.onstop = null; recorder.stop() }
-    clearTimeout(timer); media?.getTracks().forEach(track => track.stop()); recording.value = false
+async function loadCapability() {
+  loading.value = true; error.value = ''
+  try { const result = await cyberApi.capabilities(); if (!leaving) capability.value = result }
+  catch (reason) { if (!leaving) error.value = reason.message }
+  finally { if (!leaving) loading.value = false }
+}
+onMounted(loadCapability)
+function newSession() { const item = makeSession(); sessions.value.unshift(item); sessionId.value = item.id; question.value = ''; error.value = ''; sidebarOpen.value = false; followBottom.value = true; nextTick(() => inputArea.value?.focus()) }
+function trackScroll() { const el = messageArea.value; if (el) followBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 90 }
+async function scrollBottom() { await nextTick(); if (followBottom.value && messageArea.value) messageArea.value.scrollTop = messageArea.value.scrollHeight }
+function step(message, text) { if (message.steps.at(-1) !== text) message.steps.push(text); scrollBottom() }
+function onKeydown(event) { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); send() } }
+async function copyAnswer(message) { try { await navigator.clipboard.writeText(message.text); message.copied = true } catch { error.value = '复制失败，请选择回答文字手动复制。' } }
+// Type only text already delivered by the protected answer stream, preserving Unicode characters.
+function typeText(request) {
+  if (request.typingTimer || request.cancelled || leaving) return
+  const tick = () => {
+    if (request.cancelled || leaving) return
+    const remaining = request.characters.length - request.shown
+    request.shown += Math.min(remaining, Math.max(1, Math.ceil(remaining / 80)))
+    request.message.text = request.characters.slice(0, request.shown).join(''); scrollBottom()
+    if (request.shown < request.characters.length) request.typingTimer = setTimeout(tick, 20)
+    else { request.typingTimer = null; request.drain?.(); request.drain = null }
   }
-  const request = { controller: new AbortController(), cancelled: false, id: null }
+  request.typingTimer = setTimeout(tick, 20)
+}
+async function send() {
+  if (leaving || !canCompose.value || !question.value.trim()) return
+  const prompt = question.value.trim(), active = session.value
+  question.value = ''; error.value = ''; busy.value = true; followBottom.value = true; voiceGeneration++
+  if (!active.messages.length) active.title = prompt.slice(0, 22)
+  active.messages.push({ id: ++sequence, role: 'user', text: prompt })
+  const message = reactive({ id: ++sequence, role: 'assistant', question: prompt, text: '', sources: [], steps: ['正在提交问题'], pending: true, status: '', copied: false })
+  active.messages.push(message); scrollBottom()
+  const request = { controller: new AbortController(), cancelled: false, id: null, message, characters: [], shown: 0, typingTimer: null, drain: null }
   current = request
   try {
-    const response = await cyberApi.ask({ question: question.value.trim(), notice_version: capability.value.notice_version, client_request_id: crypto.randomUUID() })
+    const response = await cyberApi.ask({ question: prompt, notice_version: capability.value.notice_version, client_request_id: crypto.randomUUID() })
     request.id = response.id
     if (leaving || request.cancelled || current !== request) { try { await cyberApi.cancel(request.id) } catch {} return }
+    step(message, '问题已提交，等待处理')
     await streamAnswer(request.id, event => {
       if (leaving || request.cancelled || current !== request) return
-      if (event.type === 'delta') answer.value += event.data.text
-      if (event.type === 'sources') sources.value = event.data.sources
-      if (event.type === 'done') { state.value = '已完成'; request.id = null }
+      if (event.type === 'progress' && event.data.stage === 'RUNNING') step(message, '赛博正在处理问题')
+      if (event.type === 'sources') { message.sources = event.data.sources || []; step(message, message.sources.length ? `已取得 ${message.sources.length} 条参考资料` : '本次没有可引用的参考资料') }
+      if (event.type === 'delta') { step(message, '正在接收回答'); request.characters.push(...Array.from(event.data.text || '')); typeText(request) }
+      if (event.type === 'done') request.id = null
     }, request.controller.signal)
-  } catch (error) { if (!leaving && !request.cancelled && current === request) state.value = `未完成：${error.message}` }
-  finally { if (current === request) { busy.value = false; current = null } }
+    if (request.typingTimer) await new Promise(resolve => { request.drain = resolve })
+    if (!request.cancelled && !leaving) { message.status = '已完成'; state.value = '已完成'; step(message, '回答已完成') }
+  } catch (reason) {
+    if (!leaving && !request.cancelled && current === request) { message.status = '回答未完成'; error.value = reason.message; step(message, '连接或处理失败，可重新编辑问题后再试') }
+  } finally {
+    clearTimeout(request.typingTimer); message.pending = false
+    if (current === request) { busy.value = false; current = null; nextTick(() => inputArea.value?.focus()) }
+  }
 }
 async function cancel() {
   const request = current
   if (!request) return
-  request.cancelled = true; request.controller.abort(); current = null
+  request.cancelled = true; request.controller.abort(); clearTimeout(request.typingTimer); request.drain?.(); current = null
+  request.message.pending = false; request.message.status = '已停止，回答未完成'
   if (!leaving) { busy.value = false; state.value = '已停止，回答未完成' }
   if (request.id) { try { await cyberApi.cancel(request.id) } catch {} }
 }
 async function record() {
-  if (leaving) return
-  if (recording.value) { recorder.stop(); return }
+  if (leaving || busy.value || transcribing.value || !capability.value.eligible) return
+  if (recording.value) { recorder?.stop(); return }
   const generation = ++voiceGeneration
   const valid = () => !leaving && generation === voiceGeneration
   let capturedMedia
   try {
+    error.value = ''
     if (!navigator.mediaDevices || !window.MediaRecorder) throw new Error('此浏览器不支持录音')
     capturedMedia = await navigator.mediaDevices.getUserMedia({ audio: true })
     if (!valid()) { capturedMedia.getTracks().forEach(track => track.stop()); return }
@@ -68,7 +155,7 @@ async function record() {
     const activeRecorder = new MediaRecorder(capturedMedia, { mimeType: mime }); recorder = activeRecorder; const parts = []
     activeRecorder.ondataavailable = event => parts.push(event.data)
     activeRecorder.onstop = async () => {
-      clearTimeout(timer); capturedMedia.getTracks().forEach(track => track.stop()); if (valid()) recording.value = false
+      clearTimeout(timer); capturedMedia.getTracks().forEach(track => track.stop()); if (valid()) { recording.value = false; transcribing.value = true }
       if (!valid()) return
       try {
         const wav = await toWav(new Blob(parts, { type: mime }))
@@ -76,15 +163,28 @@ async function record() {
         const form = new FormData(); form.append('audio', wav, 'voice.wav'); form.append('notice_version', capability.value.notice_version)
         const result = await cyberApi.transcribe(form)
         if (!valid()) return
-        question.value = result.text; await send()
-      } catch (error) { if (valid()) state.value = `语音失败：${error.message}` }
+        transcribing.value = false; question.value = result.text; await send()
+      } catch (reason) { if (valid()) error.value = `语音失败：${reason.message}` }
+      finally { if (valid()) transcribing.value = false }
     }
-    activeRecorder.start(); recording.value = true; timer = setTimeout(() => activeRecorder.stop(), 59000)
-  } catch (error) { capturedMedia?.getTracks().forEach(track => track.stop()); if (valid()) state.value = `录音失败：${error.message}` }
+    activeRecorder.start(); recording.value = true; timer = setTimeout(() => { if (activeRecorder.state === 'recording') activeRecorder.stop() }, 59000)
+  } catch (reason) { capturedMedia?.getTracks().forEach(track => track.stop()); if (valid()) error.value = `录音失败：${reason.message}` }
 }
 onBeforeUnmount(() => { leaving = true; voiceGeneration++; cancel(); clearTimeout(timer); if (recorder?.state === 'recording') { recorder.onstop = null; recorder.stop() } media?.getTracks().forEach(track => track.stop()) })
 </script>
 <style scoped>
-.card { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-h1, p, pre, .el-textarea { width: 100%; overflow-wrap: anywhere; }
+.cyber-workspace { display: grid; grid-template-columns: 226px minmax(0, 1fr); height: min(840px, calc(100dvh - 132px)); min-height: 580px; overflow: hidden; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+button, textarea { font: inherit; } button { cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .45; } button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.chat-sidebar { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 24px 16px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 3%, var(--bg)); }
+.sidebar-heading { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 650; padding: 0 8px; }.new-chat { padding: 12px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: var(--radius-btn); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); color: var(--accent-text); text-align: left; font-size: 14px; font-weight: 600; }.sidebar-caption { margin: 10px 8px 0; font-size: 12px; color: var(--muted); }.session-list { flex: 1; overflow-y: auto; }.session-item { display: flex; align-items: center; width: 100%; gap: 9px; padding: 12px 10px; margin-bottom: 5px; text-align: left; color: var(--muted); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; font-size: 13px; }.session-item.selected { background: var(--surface); border-color: var(--line); color: var(--text); }.session-item span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }.session-item small { font-size: 11px; white-space: nowrap; }.ui-icon { width: 18px; height: 18px; flex-shrink: 0; }.sidebar-about { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 20px; }.sidebar-about strong { font-size: 12px; }.sidebar-about p { font-size: 10px; color: var(--muted); margin: 5px 0 0; }
+.brand-orbit { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); color: var(--accent-text); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); border-radius: 35% 45% 35% 45%; font-size: 17px; font-weight: 700; }.chat-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }.chat-header { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; gap: 12px; padding: 20px 28px; border-bottom: 1px solid var(--line); }.header-identity { display: flex; align-items: center; gap: 12px; }.chat-header h1 { font-size: 17px; line-height: 1.5; margin: 0; }.chat-header p { font-size: 12px; color: var(--muted); margin: 3px 0 0; }.connection-status { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; white-space: nowrap; }.connection-status i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }.connection-status i.ready { background: var(--success); }
+.chat-messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 30px clamp(20px, 5%, 64px); scrollbar-width: thin; }.chat-welcome { max-width: 680px; margin: 0 auto 12px; text-align: center; }.welcome-emblem { position: relative; display: grid; place-items: center; width: 54px; height: 54px; margin: 0 auto 12px; border-radius: 24px; color: var(--on-hero); background: var(--hero); box-shadow: var(--shadow); font-size: 28px; font-weight: 650; }.welcome-emblem span { position: absolute; right: -9px; top: -9px; color: var(--accent-text); font-size: 24px; }.welcome-eyebrow { font-size: 12px; color: var(--accent-text); letter-spacing: 2px; }.chat-welcome h2 { margin: 8px 0; font-size: clamp(24px, 2.4vw, 30px); font-weight: 650; letter-spacing: -.6px; }.chat-welcome p { font-size: 13px; line-height: 1.9; color: var(--muted); }.expert-tags { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; margin: 12px 0 18px; }.expert-tags span { border: 1px solid var(--line); border-radius: var(--radius-btn); padding: 5px 10px; font-size: 11px; color: var(--muted); }
+.suggestion-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; text-align: left; }.suggestion-grid button { display: grid; grid-template-columns: 20px 1fr 16px; align-items: center; gap: 8px; padding: 16px; text-align: left; color: var(--text); background: color-mix(in srgb, var(--accent) 2%, var(--surface)); border: 1px solid var(--line); border-radius: var(--radius-md); transition: border-color .2s, background .2s; }.suggestion-grid button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }.suggestion-grid .ui-icon { color: var(--accent-text); }.suggestion-grid strong { font-size: 13px; font-weight: 600; }.suggestion-grid span { grid-column: 2 / 4; grid-row: 2; font-size: 11px; line-height: 1.7; color: var(--muted); }.suggestion-grid b { grid-column: 3; grid-row: 1; color: var(--muted); font-weight: 400; }
+.chat-message { display: flex; align-items: flex-start; gap: 12px; max-width: 860px; margin: 0 auto 30px; }.message-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 12px; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: 13px; font-weight: 650; }.message-body { min-width: 0; flex: 1; }.message-label { font-size: 11px; color: var(--muted); margin: 0 0 9px; }.message-user { flex-direction: row-reverse; }.message-user .message-body { flex: 0 1 auto; max-width: 85%; }.message-user .message-label { text-align: right; }.message-user .message-avatar { background: var(--bg); color: var(--muted); }.user-bubble { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--line)); border-radius: var(--radius-md); padding: 12px 18px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.8; }
+.process-details { margin: 0 0 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--bg) 55%, var(--surface)); font-size: 12px; }.process-details summary { padding: 11px 14px; cursor: pointer; color: var(--muted); }.process-hint { margin-left: 12px; opacity: .8; font-size: 10px; }.process-details ol { margin: 0; padding: 0 16px 12px; list-style: none; }.process-details li { display: flex; align-items: center; gap: 8px; color: var(--muted); padding: 5px 0; line-height: 1.6; }.process-details .ui-icon { width: 12px; height: 12px; color: var(--accent-text); }.process-dot { display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: var(--accent); }.process-dot.working { animation: pulse 1s ease-in-out infinite; }.answer-text { font-size: 14px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; }.typing-cursor { color: var(--accent-text); animation: pulse 1s steps(2) infinite; }.waiting-copy { color: var(--muted); font-size: 13px; }.source-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }.source-heading { width: 100%; font-size: 11px; color: var(--muted); }.source-chip { display: flex; align-items: center; gap: 7px; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 12px; font-size: 11px; overflow-wrap: anywhere; }.source-chip .ui-icon { color: var(--accent-text); }.source-chip small { display: block; font-size: 10px; color: var(--muted); margin-top: 4px; }.message-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 14px; color: var(--muted); font-size: 11px; }.message-actions button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 0; border: 0; color: var(--muted); background: transparent; font-size: 11px; }.message-actions .ui-icon { width: 13px; height: 13px; }.incomplete { color: var(--warning); }
+.composer-area { position: relative; flex-shrink: 0; padding: 12px clamp(20px, 5%, 64px) 18px; background: var(--surface); }.composer { max-width: 860px; margin: auto; padding: 14px 16px 12px; border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--bg) 35%, var(--surface)); box-shadow: var(--shadow); }.composer:focus-within { border-color: var(--accent); }.composer textarea { display: block; box-sizing: border-box; resize: none; width: 100%; padding: 0; min-height: 52px; max-height: 180px; background: transparent; border: 0; outline: none; color: var(--text); font-size: 14px; line-height: 1.7; }.composer textarea::placeholder { color: var(--muted); }.composer-toolbar, .composer-tools { display: flex; align-items: center; justify-content: space-between; gap: 14px; }.composer-tools { justify-content: flex-start; min-width: 0; }.voice-button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--muted); font-size: 12px; padding: 5px 0; }.voice-button svg { width: 17px; height: 17px; }.voice-button.recording { color: var(--danger); }.input-count { font-size: 10px; color: var(--muted); }.send-button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 9px 17px; border: 0; border-radius: var(--radius-btn); background: var(--accent); color: var(--on-accent); font-size: 12px; white-space: nowrap; }.send-button span { font-size: 17px; }.stop-button span { font-size: 10px; }.composer-note { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px; max-width: 860px; margin: 10px auto 0; font-size: 10px; color: var(--muted); }.access-hint, .chat-error { max-width: 860px; margin: 0 auto 10px; color: var(--warning); font-size: 12px; line-height: 1.8; }.chat-error { color: var(--danger); }.chat-error button { border: 0; background: transparent; color: inherit; margin-left: 10px; text-decoration: underline; }.jump-bottom { position: absolute; left: 50%; top: -32px; transform: translateX(-50%); padding: 6px 14px; background: var(--surface); color: var(--accent-text); border: 1px solid var(--line); border-radius: var(--radius-btn); box-shadow: var(--shadow); font-size: 11px; }.icon-button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; color: var(--text); border: 1px solid var(--line); border-radius: 8px; background: transparent; }.sidebar-toggle, .mobile-close { display: none; }.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (max-width: 1100px) { .cyber-workspace { grid-template-columns: 190px minmax(0, 1fr); }.chat-sidebar { padding-inline: 12px; }.chat-header { padding-inline: 20px; }.chat-messages { padding-inline: 22px; }.composer-area { padding-inline: 22px; } }
+@media (max-width: 700px) { .cyber-workspace { position: relative; display: block; height: calc(100dvh - 170px); min-height: 540px; border-radius: var(--radius-md); }.chat-main { height: 100%; }.chat-sidebar { display: none; }.chat-sidebar.is-open { display: flex; position: absolute; inset: 0 auto 0 0; width: min(260px, 85%); z-index: 3; box-shadow: var(--shadow); }.sidebar-toggle, .mobile-close { display: grid; }.chat-header { padding: 14px; }.header-identity { gap: 8px; }.header-identity > .brand-orbit { display: none; }.chat-header h1 { font-size: 15px; }.connection-status { font-size: 10px; }.chat-messages { padding: 24px 14px; }.chat-welcome { margin-top: 8px; }.welcome-emblem { width: 50px; height: 50px; font-size: 22px; margin-bottom: 18px; }.chat-welcome h2 { font-size: 24px; }.chat-welcome p { font-size: 12px; }.expert-tags { margin: 15px 0 22px; gap: 5px; }.expert-tags span { font-size: 10px; padding: 4px 7px; }.suggestion-grid button { padding: 12px; grid-template-columns: 16px 1fr; }.suggestion-grid b { display: none; }.suggestion-grid span { grid-column: 1 / 3; }.suggestion-grid strong { font-size: 12px; }.chat-message { gap: 8px; }.message-avatar { width: 26px; height: 26px; border-radius: 9px; font-size: 11px; }.composer-area { padding: 10px 12px 12px; }.composer { padding: 12px; }.input-count { display: none; }.composer-note { font-size: 9px; }.answer-text { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>

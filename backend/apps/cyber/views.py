@@ -271,6 +271,7 @@ class Stream(APIView):
 
         def chunks():
             seq, finished = after, False
+            progress_state = None
             deadline, heartbeat = time.monotonic() + 90, time.monotonic() + 15
             try:
                 while time.monotonic() < deadline:
@@ -279,6 +280,11 @@ class Stream(APIView):
                     if current is None or current.state in ("FAILED", "CANCELLED", "DISCONNECTED"):
                         yield 'data: ' + json.dumps({"seq": seq + 1, "type": "error", "data": {"code": "ANSWER_INCOMPLETE", "message": "回答未完成"}}) + '\n\n'
                         return
+                    # Public task state only; never expose model reasoning or unprotected material.
+                    # SSE comments keep progress separate from audited answer event cursors.
+                    if current.state in ("QUEUED", "RUNNING") and current.state != progress_state:
+                        progress_state = current.state
+                        yield ': progress ' + progress_state + '\n\n'
                     events = list(CyberEvent.objects.filter(question_id=row.pk, seq__gt=seq).order_by("seq")[:10])
                     for event in events:
                         require_eligible(request.user)

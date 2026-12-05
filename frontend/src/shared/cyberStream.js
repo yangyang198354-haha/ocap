@@ -11,6 +11,10 @@ export function eventDecoder(onEvent) {
       while ((boundary = pending.indexOf('\n\n')) >= 0) {
         const frame = pending.slice(0, boundary)
         pending = pending.slice(boundary + 2)
+        if (frame === ': progress QUEUED' || frame === ': progress RUNNING') {
+          onEvent({ type: 'progress', data: { stage: frame.slice(11) } })
+          continue
+        }
         if (!frame.startsWith('data: ')) continue
         const event = JSON.parse(frame.slice(6))
         if (!Number.isInteger(event.seq) || event.seq <= seq) throw new Error('回答顺序异常')

@@ -1,43 +1,86 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { defineComponent } from 'vue'
 import Cyber from '../src/portal/Cyber.vue'
-const api = vi.hoisted(() => ({ capabilities: vi.fn(), ask: vi.fn(), cancel: vi.fn() }))
+const api = vi.hoisted(() => ({ capabilities: vi.fn(), ask: vi.fn(), cancel: vi.fn(), transcribe: vi.fn() }))
 vi.mock('../src/shared/api', () => ({ cyberApi: api }))
-const Input = defineComponent({ props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' })
 let wrapper
-beforeEach(() => {
-  vi.clearAllMocks()
-  api.capabilities.mockResolvedValue({ eligible: true, notice: '记录180天', notice_version: '2026-12-04' })
-})
-afterEach(() => { wrapper?.unmount(); vi.unstubAllGlobals() })
-async function ready() {
-  wrapper = mount(Cyber, { global: { components: { 'el-input': Input, 'el-button': defineComponent({ template: '<button><slot /></button>' }) } } })
-  await flushPromises()
-  await wrapper.find('input[type=checkbox]').setValue(true)
-  await wrapper.find('textarea').setValue('公开历史')
-}
-it('TC-INT-020 AC-432-01 AC-434-01 actual page submits and renders incremental completed answer', async () => {
-  api.ask.mockResolvedValue({ id: 'question-id' })
-  const body = new TextEncoder().encode('data: {"seq":1,"type":"delta","data":{"text":"事实"}}\n\ndata: {"seq":2,"type":"done","data":{}}\n\n')
+const frame = (seq, type, data = {}) => `data: ${JSON.stringify({ seq, type, data })}\n\n`
+function mockStream(text) {
+  const bytes = new TextEncoder().encode(text)
   let read = false
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, body: { getReader: () => ({ read: async () => read ? { done: true } : (read=true,{ done:false,value:body }), cancel: vi.fn(), releaseLock: vi.fn() }) } })))
-  await ready()
-  await wrapper.findAll('button')[0].trigger('click'); await flushPromises()
-  expect(api.ask.mock.calls[0][0].question).toBe('公开历史')
-  expect(wrapper.text()).toContain('事实')
-  expect(wrapper.text()).toContain('已完成')
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, body: { getReader: () => ({ read: async () => read ? { done: true } : (read = true, { done: false, value: bytes }), cancel: vi.fn(), releaseLock: vi.fn() }) } })))
+}
+beforeEach(() => {
+  vi.useFakeTimers(); vi.clearAllMocks()
+  api.capabilities.mockResolvedValue({ eligible: true, notice: '赛博记录您的问题、实际发送的答复及疑似风险分析，仅管理员可查，保留180天', notice_version: '2026-12-04' })
+  api.ask.mockResolvedValue({ id: 'question-id' })
 })
-it('TC-INT-021 AC-432-02 cancel before ask returns must cancel the newly created backend question', async () => {
+afterEach(() => { wrapper?.unmount(); vi.useRealTimers(); vi.unstubAllGlobals() })
+async function ready() { wrapper = mount(Cyber); await flushPromises(); await wrapper.find('textarea').setValue('公开历史') }
+async function send() { await wrapper.find('form').trigger('submit'); await flushPromises() }
+async function finishTyping() { await vi.runAllTimersAsync(); await flushPromises() }
+it('submits without a notice checkbox and types protected Unicode text incrementally', async () => {
+  mockStream(': progress RUNNING\n\n' + frame(1, 'sources', { sources: [{ source_id: '2:1', locator: '第3页' }] }) + frame(2, 'delta', { text: '事实😀逐字显示' }) + frame(3, 'done'))
+  await ready()
+  expect(wrapper.text()).not.toContain('疑似风险分析')
+  expect(wrapper.find('input[type=checkbox]').exists()).toBe(false)
+  await send()
+  expect(api.ask.mock.calls[0][0]).toMatchObject({ question: '公开历史', notice_version: '2026-12-04' })
+  expect(wrapper.find('.answer-text').text()).not.toContain('事实😀逐字显示')
+  await vi.advanceTimersByTimeAsync(40)
+  expect(wrapper.find('.answer-text').text()).toContain('事实')
+  expect(wrapper.find('.answer-text').text()).not.toContain('逐字显示')
+  await finishTyping()
+  expect(wrapper.find('.answer-text').text()).toBe('事实😀逐字显示')
+  expect(wrapper.text()).toContain('赛博正在处理问题')
+  expect(wrapper.text()).toContain('第3页')
+  expect(wrapper.find('.process-details').attributes('open')).toBeUndefined()
+  expect(wrapper.find('.message-actions').text()).toContain('已完成')
+})
+it('cancels a backend question whose create response arrives after the user stops', async () => {
   let resolveAsk
   api.ask.mockImplementation(() => new Promise(resolve => { resolveAsk = resolve }))
-  vi.stubGlobal('fetch', vi.fn(async (_url, options) => {
-    if (options.signal.aborted) throw new DOMException('aborted', 'AbortError')
-    throw new Error('unexpected stream')
-  }))
-  await ready()
-  await wrapper.findAll('button')[0].trigger('click')
-  await wrapper.findAll('button').find(button => button.text() === '停止回答').trigger('click')
+  await ready(); await send()
+  await wrapper.find('.stop-button').trigger('click')
   resolveAsk({ id: 'late-id' }); await flushPromises()
   expect(api.cancel).toHaveBeenCalledWith('late-id')
+  expect(wrapper.text()).toContain('已停止，回答未完成')
+})
+it('stopping during the typewriter drains no further text and keeps the partial answer', async () => {
+  mockStream(frame(1, 'delta', { text: '这是一段尚未完整显示的回答' }) + frame(2, 'done'))
+  await ready(); await send(); await vi.advanceTimersByTimeAsync(40)
+  const partial = wrapper.find('.answer-text > span').text()
+  await wrapper.find('.stop-button').trigger('click'); await finishTyping()
+  expect(wrapper.find('.answer-text').text()).toBe(partial)
+  expect(wrapper.text()).toContain('已停止，回答未完成')
+  expect(api.cancel).not.toHaveBeenCalled() // done was already received
+})
+it('keeps prior messages and switches between page sessions without mixing answers', async () => {
+  mockStream(frame(1, 'delta', { text: '历史回答' }) + frame(2, 'done'))
+  await ready(); await send(); await finishTyping()
+  await wrapper.find('.new-chat').trigger('click')
+  expect(wrapper.findAll('.chat-message')).toHaveLength(0)
+  expect(wrapper.findAll('.session-item')).toHaveLength(2)
+  await wrapper.findAll('.session-item')[1].trigger('click')
+  expect(wrapper.find('.answer-text').text()).toBe('历史回答')
+})
+it('marks an interrupted stream as incomplete and lets the user edit the question', async () => {
+  mockStream(frame(1, 'delta', { text: '局部回答' }))
+  await ready(); await send(); await finishTyping()
+  expect(wrapper.find('.message-actions').text()).toContain('回答未完成')
+  expect(wrapper.find('[role=alert]').text()).toContain('连接已中断')
+  await wrapper.findAll('.message-actions button').find(b => b.text() === '重新编辑').trigger('click')
+  expect(wrapper.find('textarea').element.value).toBe('公开历史')
+})
+it('blocks ineligible users and avoids Enter submission while composing Chinese text', async () => {
+  api.capabilities.mockResolvedValue({ eligible: false })
+  await ready()
+  expect(wrapper.find('[data-testid=send]').attributes('disabled')).toBeDefined()
+  expect(wrapper.text()).toContain('绑定手机号')
+  await wrapper.find('form').trigger('submit'); expect(api.ask).not.toHaveBeenCalled()
+  wrapper.unmount(); api.capabilities.mockResolvedValue({ eligible: true }); await ready()
+  await wrapper.find('textarea').trigger('keydown', { key: 'Enter', isComposing: true })
+  expect(api.ask).not.toHaveBeenCalled()
+  await wrapper.find('textarea').trigger('keydown', { key: 'Enter', shiftKey: true })
+  expect(api.ask).not.toHaveBeenCalled()
 })

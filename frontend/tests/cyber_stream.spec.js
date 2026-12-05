@@ -5,6 +5,14 @@ import { toWav } from '../src/shared/cyberAudio'
 const frame = (seq, type, data = {}) => `data: ${JSON.stringify({ seq, type, data })}\n\n`
 afterEach(() => vi.unstubAllGlobals())
 describe('UNIT AC-432-01/02 AC-435-01/02', () => {
+  it('reads allowlisted task progress comments without changing the answer cursor', () => {
+    const events = [], parser = eventDecoder(event => events.push(event))
+    parser.push(': progress RUN')
+    parser.push('NING\n\n: progress PRIVATE\n\n' + frame(1, 'delta', { text: '回答' }) + frame(2, 'done'))
+    parser.finish()
+    expect(events.map(event => event.type)).toEqual(['progress', 'delta', 'done'])
+    expect(events[0].data.stage).toBe('RUNNING')
+  })
   it('TC-UNIT-007 decodes split UTF8 bytes and frames through real fetch reader', async () => {
     const bytes = new TextEncoder().encode(frame(1, 'delta', { text: '案件尚未判决' }) + frame(2, 'done'))
     let cursor = 0

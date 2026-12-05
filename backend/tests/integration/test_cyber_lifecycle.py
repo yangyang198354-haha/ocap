@@ -23,6 +23,20 @@ class CyberLifecycleTests(ApiTestBase):
         unit=RegistryUnit.objects.create(specific_part='cyber-lifecycle')
         Membership.objects.create(user=self.user,unit=unit,role='OWNER',source='REGISTRY')
 
+    def test_stream_reports_public_task_state_before_answer(self):
+        """Progress is a fixed SSE comment, separate from protected answer event seqs."""
+        question = self.question()
+        response = self.api('get', f'/cyber/questions/{question.pk}/stream', token=self.token)
+        stream = iter(response.streaming_content)
+        try:
+            self.assertEqual(next(stream), b': progress QUEUED\n\n')
+            CyberQuestion.objects.filter(pk=question.pk).update(state='RUNNING')
+            self.assertEqual(next(stream), b': progress RUNNING\n\n')
+            CyberQuestion.objects.filter(pk=question.pk).update(state='CANCELLED')
+            self.assertIn(b'ANSWER_INCOMPLETE', next(stream))
+        finally:
+            response.close()
+
     def test_tc_int_026_worker_deadlines_and_cancel(self):
         """US-401,412 / AC-425-02,436-02: worker deadline/terminate/kill and cancellation."""
         from apps.cyber.management.commands.run_cyber_worker import Command

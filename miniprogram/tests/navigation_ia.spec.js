@@ -111,7 +111,7 @@ describe('小程序“我的”页入口与个人资料/系统设置页（US-305
     respondWith(meTable)
     const { wrapper } = await mountPage(Me)
     const settingLabels = wrapper.findAll('.settings-item').map((i) => i.find('text').text())
-    expect(settingLabels).toEqual(['个人资料', '系统设置', '隐私保护指引'])
+    expect(settingLabels).toEqual(['赛博', '个人资料', '系统设置', '隐私保护指引'])
     for (const [label, url] of [
       ['个人资料', '/pages/account/index'],
       ['系统设置', '/pages/settings/index'],

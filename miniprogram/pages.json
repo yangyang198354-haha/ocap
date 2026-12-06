@@ -12,6 +12,7 @@
         "navigationBarTitleText": "登录"
       }
     },
+    { "path": "pages/cyber/index", "style": { "navigationBarTitleText": "赛博" } },
     {
       "path": "pages/privacy/index",
       "style": {

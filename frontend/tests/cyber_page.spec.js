@@ -84,3 +84,14 @@ it('blocks ineligible users and avoids Enter submission while composing Chinese 
   await wrapper.find('textarea').trigger('keydown', { key: 'Enter', shiftKey: true })
   expect(api.ask).not.toHaveBeenCalled()
 })
+
+it('TC-INT-457 US-426 AC-450-02 failed next answer replaces prior partial-failure live status',async()=>{
+  mockStream(frame(1,'delta',{text:'上一轮安全部分回答'})+frame(2,'done',{outcome:'PARTIAL_FAILURE'}))
+  await ready();await send();await finishTyping()
+  expect(wrapper.find('[role=status]').text()).toContain('部分失败')
+  mockStream(frame(1,'error',{code:'PRIVACY_REJECTED',message:'回答未完成，请重新提问',state:'FAILED'}))
+  await wrapper.find('textarea').setValue('下一轮问题');await send();await finishTyping()
+  expect(wrapper.findAll('.message-actions').at(-1).text()).toContain('回答未完成')
+  expect(wrapper.find('[role=status]').text()).not.toContain('部分失败')
+  expect(wrapper.find('[role=status]').text()).toContain('未完成')
+})

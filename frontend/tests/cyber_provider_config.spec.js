@@ -11,9 +11,9 @@ const config={configured:false, mode:'ark_local',api_key_masked:'',llm:{model:'c
 beforeEach(()=>{vi.clearAllMocks();api.providerConfig.mockResolvedValue(config);api.servicesStatus.mockResolvedValue({worker:{active:true},backend:{active:true},local:{asr:{ready:true},ocr:{ready:false,state:'SERVICE_UNAVAILABLE'}}})})
 afterEach(()=>wrapper?.unmount())
 async function ready(){wrapper=mount(ProviderConfig,{global:{components:{'el-input':Input,'el-button':Button}}});await flushPromises()}
-it('shows one key input and independent local service state without calling models on load',async()=>{
+it('shows independent key inputs and independent local service state without calling models on load',async()=>{
  await ready()
- expect(wrapper.findAll('input[type=password]')).toHaveLength(1)
+ expect(wrapper.findAll('input[type=password]')).toHaveLength(2)
  expect(wrapper.text()).toContain('服务及模型文件就绪')
  expect(wrapper.text()).toContain('本地服务未就绪')
  expect(wrapper.text()).not.toContain('base_url')
@@ -24,7 +24,7 @@ it('saves a unified key and then checks only on explicit action',async()=>{
  api.checkProviderConfig.mockResolvedValue({capabilities:{llm:{ready:true},embed:{ready:false,state:'PROVIDER_CHECK_FAILED'}}})
  await ready();await wrapper.find('input[type=password]').setValue('ark-secret-1234')
  await wrapper.findAll('button').find(b=>b.text()==='保存配置').trigger('click');await flushPromises()
- expect(api.saveProviderConfig).toHaveBeenCalledWith({api_key:'ark-secret-1234',capacity:{max_file_bytes:10485760,max_chunks:5000,max_queued:20}})
+ expect(api.saveProviderConfig).toHaveBeenCalledWith({chat_provider:'doubao',api_key:'ark-secret-1234',deepseek_api_key:'',capacity:{max_file_bytes:10485760,max_chunks:5000,max_queued:20}})
  expect(wrapper.find('input[type=password]').element.value).toBe('')
  expect(wrapper.text()).not.toContain('ark-secret-1234')
  await wrapper.findAll('button').find(b=>b.text()==='检测连接').trigger('click');await flushPromises()
@@ -38,4 +38,20 @@ it('surfaces a historical key conflict and preserves an empty key on capacity-on
  await ready();expect(wrapper.text()).toContain('历史对话与向量密钥不同')
  await wrapper.findAll('button').find(b=>b.text()==='保存配置').trigger('click');await flushPromises()
  expect(api.saveProviderConfig.mock.calls[0][0].api_key).toBe('')
+})
+
+it('saves DeepSeek selection and independent key, clears plaintext and restores masked selection on reload',async()=>{
+ const saved={...config,configured:true,chat_provider:'deepseek',api_key_masked:'***1234',deepseek:{model:'deepseek-flash',api_key_masked:'***5678'},doubao:{model:'doubao-preset'}}
+ api.saveProviderConfig.mockResolvedValue(saved)
+ await ready();await wrapper.find('select').setValue('deepseek');await wrapper.findAll('input[type=password]')[1].setValue('ds-secret-5678')
+ await wrapper.findAll('button').find(b=>b.text()==='保存配置').trigger('click');await flushPromises()
+ expect(api.saveProviderConfig.mock.calls[0][0]).toMatchObject({chat_provider:'deepseek',deepseek_api_key:'ds-secret-5678',api_key:''})
+ expect(wrapper.findAll('input[type=password]')[1].element.value).toBe('');expect(wrapper.text()).not.toContain('ds-secret-5678');expect(wrapper.text()).toContain('***5678')
+ wrapper.unmount();api.providerConfig.mockResolvedValue(saved);await ready();expect(wrapper.find('select').element.value).toBe('deepseek');expect(wrapper.text()).toContain('当前生效：DeepSeek')
+})
+it('does not probe a draft provider and preserves fields after save failure',async()=>{
+ api.providerConfig.mockResolvedValue({...config,configured:true});api.saveProviderConfig.mockRejectedValue(new Error('保存失败'))
+ await ready();await wrapper.find('select').setValue('deepseek');await wrapper.findAll('input[type=password]')[1].setValue('ds-draft')
+ await wrapper.findAll('button').find(b=>b.text()==='检测连接').trigger('click');await flushPromises();expect(api.checkProviderConfig).not.toHaveBeenCalled()
+ await wrapper.findAll('button').find(b=>b.text()==='保存配置').trigger('click');await flushPromises();expect(wrapper.text()).toContain('保存失败');expect(wrapper.find('select').element.value).toBe('deepseek');expect(wrapper.findAll('input[type=password]')[1].element.value).toBe('ds-draft')
 })

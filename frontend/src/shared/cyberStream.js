@@ -1,8 +1,8 @@
 // MOD-406: incremental UTF-8 SSE decoding; done is the only completion signal.
 import { apiUrl, getToken } from './http'
 
-export function eventDecoder(onEvent) {
-  let pending = '', seq = 0, done = false
+export function eventDecoder(onEvent, after = 0) {
+  let pending = '', seq = after, done = false
   return {
     push(text) {
       pending += text.replace(/\r\n/g, '\n')
@@ -17,9 +17,11 @@ export function eventDecoder(onEvent) {
         }
         if (!frame.startsWith('data: ')) continue
         const event = JSON.parse(frame.slice(6))
-        if (!Number.isInteger(event.seq) || event.seq <= seq) throw new Error('回答顺序异常')
+        if (!Number.isInteger(event.seq)) throw new Error('回答顺序异常')
+        if (event.seq <= seq) continue
+        if (event.seq !== seq + 1) throw new Error('回答顺序异常')
         seq = event.seq
-        if (event.type === 'error') throw new Error(event.data.message || '回答失败')
+        if (event.type === 'error') { onEvent(event); const error = new Error(event.data.message || '回答失败'); error.code = event.data.code; throw error }
         onEvent(event)
         if (event.type === 'done') done = true
       }
@@ -28,10 +30,10 @@ export function eventDecoder(onEvent) {
   }
 }
 
-export async function streamAnswer(id, onEvent, signal) {
-  const response = await fetch(apiUrl(`/cyber/questions/${id}/stream`), { headers: { Authorization: `Bearer ${getToken()}` }, signal })
+export async function streamAnswer(id, onEvent, signal, after = 0) {
+  const response = await fetch(apiUrl(`/cyber/questions/${id}/stream?after=${after}`), { headers: { Authorization: `Bearer ${getToken()}` }, signal })
   if (!response.ok || !response.body) throw new Error('无法接收回答')
-  const reader = response.body.getReader(), decoder = new TextDecoder(), parser = eventDecoder(onEvent)
+  const reader = response.body.getReader(), decoder = new TextDecoder(), parser = eventDecoder(onEvent, after)
   try {
     while (true) {
       const part = await reader.read()

@@ -16,6 +16,7 @@ export function getToken(admin = false) {
 }
 
 export function setToken(token, admin = false) {
+  if (!admin && (!token || (getToken() && getToken() !== token))) for (const entry of Object.keys(localStorage)) if (entry.startsWith('ocap_cyber_')) localStorage.removeItem(entry)
   const key = admin ? ADMIN_TOKEN_KEY : TOKEN_KEY
   if (token) localStorage.setItem(key, token)
   else localStorage.removeItem(key)

@@ -6,6 +6,8 @@ const get = (url, params) => http.get(url, { params })
 const post = (url, data) => http.post(url, data)
 
 export const cyberApi = {
+  createSession: () => post('/cyber/sessions', {}),
+  session: (id, params) => get(`/cyber/sessions/${id}`, params),
   capabilities: () => get('/cyber/capabilities'),
   ask: (data) => post('/cyber/questions', data),
   cancel: (id) => post(`/cyber/questions/${id}/cancel`, {}),

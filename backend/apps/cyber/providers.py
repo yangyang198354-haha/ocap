@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from .conf import provider_config, get_provider_config
+from .conf import provider_config, get_provider_config, DEEPSEEK_BASE_URL
 
 
 class ProviderError(Exception):
@@ -34,7 +34,13 @@ def fingerprint():
     return hashlib.sha256((config["base_url"] + "\n" + config["model"] + style).encode()).hexdigest()
 
 
-def _request(kind, endpoint, payload=None, files=None):
+def _request(kind, endpoint, payload=None, files=None, *, streaming=False):
+    if streaming:
+        return _stream_request(kind, endpoint, payload)
+    from .contracts import current_budget
+    budget = current_budget.get()
+    if budget:
+        budget.check()
     config = provider_config(kind)
     if not all(config.values()):
         raise ProviderError("PROVIDER_NOT_CONFIGURED")
@@ -54,16 +60,18 @@ def _request(kind, endpoint, payload=None, files=None):
         with requests.Session() as session:
             session.trust_env = False
             session.mount("https://", PinnedHTTPSAdapter(parsed.hostname))
-            deadline = time.monotonic() + 35
+            deadline = min(time.monotonic() + 30, budget.deadline_monotonic if budget else float('inf'))
             with session.post(pinned_url,
                               headers={"Authorization": "Bearer " + config["api_key"], "Host": parsed.netloc},
                               json=payload if files is None else None,
                               data=payload if files is not None else None,
-                              files=files, timeout=(5, 30), allow_redirects=False, stream=True) as response:
+                              files=files, timeout=(5, max(.01, min(5 if budget else 30, deadline - time.monotonic()))), allow_redirects=False, stream=True) as response:
                 if response.status_code != 200:
                     raise ProviderError("PROVIDER_HTTP_ERROR")
                 body = bytearray()
                 for chunk in response.iter_content(16384):
+                    if budget:
+                        budget.check()
                     if time.monotonic() >= deadline:
                         raise ProviderError("PROVIDER_TIMEOUT")
                     body.extend(chunk)
@@ -75,10 +83,88 @@ def _request(kind, endpoint, payload=None, files=None):
 
 
 def chat(messages):
+    from .contracts import current_budget
+    budget = current_budget.get()
+    if budget:
+        budget.consume('llm')
     if len(json.dumps(messages, ensure_ascii=False)) > 16000:
         raise ProviderError("PROVIDER_INPUT_TOO_LARGE")
-    body = _request("LLM", "/chat/completions", {"model": provider_config("LLM")["model"], "messages": messages})
+    config = provider_config("LLM")
+    payload = {"model": config["model"], "messages": messages}
+    if config["base_url"] == DEEPSEEK_BASE_URL:
+        payload["thinking"] = {"type": "disabled"}
+    body = _request("LLM", "/chat/completions", payload)
     return _content(body)
+
+
+def chat_stream(messages, *, budget):
+    budget.consume('llm')
+    if len(json.dumps(messages, ensure_ascii=False)) > 16000:
+        raise ProviderError('PROVIDER_INPUT_TOO_LARGE')
+    config = provider_config('LLM')
+    payload = {'model': config['model'], 'messages': messages, 'stream': True}
+    if config['base_url'] == DEEPSEEK_BASE_URL:
+        payload['thinking'] = {'type': 'disabled'}
+    yield from _request('LLM', '/chat/completions', payload, streaming=True)
+
+
+def _stream_request(kind, endpoint, payload):
+    # [P11: project_workspace/ocap/cyber_orchestration_v2/architecture/module_design.md:IFC-443]
+    from .contracts import current_budget
+    budget = current_budget.get()
+    config = provider_config(kind)
+    parsed = urlsplit(config['base_url'])
+    allowed = set((get_provider_config().get('hosts') or '').split(','))
+    if not all(config.values()) or parsed.scheme != 'https' or parsed.hostname not in allowed or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ProviderError('PROVIDER_URL_REJECTED')
+    try:
+        addresses = socket.getaddrinfo(parsed.hostname, parsed.port or 443, type=socket.SOCK_STREAM)
+        if not addresses or any(not ipaddress.ip_address(item[4][0]).is_global for item in addresses):
+            raise ProviderError('PROVIDER_URL_REJECTED')
+        ip = addresses[0][4][0]
+        authority = ('[' + ip + ']' if ':' in ip else ip) + ':' + str(parsed.port or 443)
+        deadline = min(time.monotonic() + 30, budget.deadline_monotonic if budget else float('inf'))
+        with requests.Session() as session:
+            session.trust_env = False
+            session.mount('https://', PinnedHTTPSAdapter(parsed.hostname))
+            with session.post('https://' + authority + parsed.path.rstrip('/') + endpoint,
+                              headers={'Authorization': 'Bearer ' + config['api_key'], 'Host': parsed.netloc},
+                              json=payload, stream=True, allow_redirects=False,
+                              timeout=(5, max(.01, min(5, deadline - time.monotonic())))) as response:
+                if response.status_code != 200:
+                    raise ProviderError('PROVIDER_HTTP_ERROR')
+                size = count = 0
+                for line in response.iter_lines(chunk_size=512):
+                    if budget:
+                        budget.check()
+                    if time.monotonic() >= deadline:
+                        raise ProviderError('PROVIDER_TIMEOUT')
+                    size += len(line)
+                    if size > 1024 * 1024:
+                        raise ProviderError('PROVIDER_RESPONSE_TOO_LARGE')
+                    if not line.startswith(b'data:'):
+                        continue
+                    data = line[5:].strip()
+                    if data == b'[DONE]':
+                        if count == 0:
+                            raise ProviderError('PROVIDER_BAD_RESPONSE')
+                        return
+                    frame = json.loads(data)
+                    choices = frame.get('choices', [])
+                    if not choices:
+                        continue
+                    content = choices[0].get('delta', {}).get('content')
+                    if content is None:
+                        continue
+                    if not isinstance(content, str):
+                        raise ProviderError('PROVIDER_BAD_RESPONSE')
+                    count += len(content)
+                    if count > 8000:
+                        raise ProviderError('PROVIDER_RESPONSE_TOO_LARGE')
+                    yield content
+                raise ProviderError('PROVIDER_STREAM_INCOMPLETE')
+    except (requests.RequestException, OSError, ValueError, TypeError, KeyError):
+        raise ProviderError('PROVIDER_UNAVAILABLE') from None
 
 
 def _content(body):

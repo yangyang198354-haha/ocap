@@ -29,11 +29,15 @@ class CyberLifecycleTests(ApiTestBase):
         response = self.api('get', f'/cyber/questions/{question.pk}/stream', token=self.token)
         stream = iter(response.streaming_content)
         try:
-            self.assertEqual(next(stream), b': progress QUEUED\n\n')
+            from apps.cyber.models import CyberEvent
+            CyberEvent.objects.create(question=question, seq=1, type='progress', payload={'stage':'route','status':'STARTED','elapsed_ms':0})
+            self.assertIn(b'"stage": "route"', next(stream))
             CyberQuestion.objects.filter(pk=question.pk).update(state='RUNNING')
-            self.assertEqual(next(stream), b': progress RUNNING\n\n')
-            CyberQuestion.objects.filter(pk=question.pk).update(state='CANCELLED')
-            self.assertIn(b'ANSWER_INCOMPLETE', next(stream))
+            CyberEvent.objects.create(question=question, seq=2, type='progress', payload={'stage':'route','status':'COMPLETE','elapsed_ms':1})
+            self.assertIn(b'"status": "COMPLETE"', next(stream))
+            from apps.cyber.orchestrator import terminal
+            terminal(question.pk, 'CANCELLED')
+            self.assertIn(b'CANCELLED', next(stream))
         finally:
             response.close()
 
@@ -46,7 +50,7 @@ class CyberLifecycleTests(ApiTestBase):
                 job=CyberJob.objects.create(kind=kind,object_id=str(obj.pk))
                 process=Mock();process.poll.side_effect=[None,0];process.args=['fake']
                 process.wait.side_effect=[subprocess.TimeoutExpired('fake',2),None]
-                with patch('apps.cyber.management.commands.run_cyber_worker.connections.close_all'),patch('apps.cyber.management.commands.run_cyber_worker.subprocess.Popen',return_value=process),patch('apps.cyber.management.commands.run_cyber_worker.time.monotonic',side_effect=[0,deadline]):
+                with patch('apps.cyber.management.commands.run_cyber_worker.connections.close_all'),patch('apps.cyber.management.commands.run_cyber_worker.subprocess.Popen',return_value=process),patch('apps.cyber.management.commands.run_cyber_worker.time.monotonic',side_effect=[0,0,deadline]):
                     Command().handle(once=True,job_id=None)
                 job.refresh_from_db();obj.refresh_from_db()
                 self.assertEqual(job.state,'FAILED');self.assertEqual(obj.state,'FAILED')
@@ -81,11 +85,11 @@ class CyberLifecycleTests(ApiTestBase):
 
     def test_tc_int_029_capacity_reserves_both_jobs(self):
         """US-401 / AC-425-02: queue limit atomically admits QUESTION plus independent RISK."""
-        for index in range(19):CyberJob.objects.create(kind='INGEST',object_id=str(index))
+        for index in range(20):CyberJob.objects.create(kind='QUESTION',object_id=str(index))
         response=self.api('post','/cyber/questions',{'question':'案件','notice_version':'2026-12-04','client_request_id':str(uuid.uuid4())},token=self.token)
         self.assertEqual(response.status_code,429)
         self.assertEqual(CyberQuestion.objects.count(),0)
-        self.assertEqual(CyberJob.objects.count(),19)
+        self.assertEqual(CyberJob.objects.count(),20)
 
     @patch('apps.cyber.providers.embed',return_value=[[1.,0.]])
     @patch('apps.cyber.privacy.chat',return_value='{"complete":true,"entities":[]}')

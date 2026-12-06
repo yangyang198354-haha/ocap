@@ -5,7 +5,7 @@
       <button class="new-chat" :disabled="locked" @click="newSession">＋ 开启新对话</button>
       <p class="sidebar-caption">本页会话</p>
       <nav class="session-list" aria-label="本页会话">
-        <button v-for="item in sessions" :key="item.id" class="session-item" :class="{ selected: item.id === sessionId }" :disabled="locked" :aria-current="item.id === sessionId ? 'true' : undefined" @click="sessionId = item.id; sidebarOpen = false">
+        <button v-for="item in sessions" :key="item.id" class="session-item" :class="{ selected: item.id === sessionId }" :disabled="locked" :aria-current="item.id === sessionId ? 'true' : undefined" @click="selectSession(item)">
           <UiIcon name="doc" /><span>{{ item.title }}</span><small>{{ item.messages.length / 2 }} 问</small>
         </button>
       </nav>
@@ -17,6 +17,8 @@
         <span class="connection-status"><i :class="{ ready: capability.eligible }" />{{ loading ? '正在连接' : capability.eligible ? '可以开始对话' : '暂不可提问' }}</span>
       </header>
       <div ref="messageArea" :class="{ 'is-empty': !session.messages.length }" class="chat-messages" tabindex="0" aria-label="对话内容" @scroll="trackScroll">
+        <button v-if="session.before" class="older-turns" type="button" :disabled="session.loadingOlder" @click="loadOlder">{{ session.loadingOlder ? '正在加载…' : '加载更早消息' }}</button>
+        <p v-if="session.historyError" class="chat-error" role="alert">{{ session.historyError }}</p>
         <div v-if="!session.messages.length" class="chat-welcome">
           <div class="welcome-emblem">赛<span>✦</span></div><span class="welcome-eyebrow">你好，红枫岭的邻居</span>
           <h2>关于小区，问问赛博</h2><p>从小区的前世今生，到信息公开与物业事务。<br>把你关心的问题交给我，我们一起找答案。</p>
@@ -61,7 +63,7 @@ const capability = ref({}), loading = ref(true), question = ref(''), error = ref
 const busy = ref(false), recording = ref(false), transcribing = ref(false), sidebarOpen = ref(false)
 const inputArea = ref(), messageArea = ref(), followBottom = ref(true)
 let sequence = 0
-const makeSession = () => ({ id: ++sequence, title: '新的对话', messages: [] })
+const makeSession = () => ({ id: ++sequence, serverId: null, title: '新的对话', messages: [], before: null, loadingOlder: false, historyError: '' })
 const sessions = ref([makeSession()]), sessionId = ref(sessions.value[0].id)
 const session = computed(() => sessions.value.find(item => item.id === sessionId.value))
 const locked = computed(() => busy.value || recording.value || transcribing.value)
@@ -73,14 +75,92 @@ const suggestions = [
   { icon: 'user', title: '咨询物业事务', question: '业主如何依法参与物业管理？' }
 ]
 let current, recorder, media, timer, leaving = false, voiceGeneration = 0
+const outcomeLabels = { ANSWERED: '已完成', NO_EVIDENCE: '证据不足', PARTIAL_FAILURE: '部分失败', CLARIFY: '需要补充信息', REJECTED: '回答不可用' }
+const stages = { route: '识别查询目的', plan: '安排查询任务', retrieve: '查询证据', expert: '生成专家答复', fuse: '汇总证据', review: '审核答复' }
+const cacheKey = () => capability.value.user_id ? `ocap_cyber_current:${capability.value.user_id}` : null
+function remember(active, request, seq = 0) { const key = cacheKey(); if (key && active.serverId) localStorage.setItem(key, JSON.stringify({ session: active.serverId, question: request?.id || null, cursor: seq })) }
+function selectSession(item) { sessionId.value = item.id; sidebarOpen.value = false; remember(item, null) }
+function toMessages(turn) {
+  return [
+    { id: ++sequence, role: 'user', text: turn.question },
+    { id: ++sequence, role: 'assistant', question: turn.question, text: turn.text || '', sources: turn.sources || [], steps: [], pending: false, status: turn.unavailable ? '资料已失效' : outcomeLabels[turn.outcome] || '回答未完成', serverQuestion: turn.id }
+  ]
+}
+async function loadOlder() {
+  const active = session.value
+  if (!active.before || active.loadingOlder) return
+  active.loadingOlder = true
+  active.historyError = ''
+  try {
+    const data = await cyberApi.session(active.serverId, { before: active.before })
+    if (leaving) return
+    const existing = new Set(active.messages.map(message => message.serverQuestion))
+    const area = session.value === active ? messageArea.value : null
+    const anchor = area?.querySelector('.chat-message')
+    const top = anchor?.getBoundingClientRect().top
+    active.messages.unshift(...[...data.messages].reverse().filter(turn => !existing.has(turn.id)).flatMap(toMessages))
+    active.before = data.next_before || null
+    await nextTick()
+    if (anchor && session.value === active) {
+      area.scrollTop += anchor.getBoundingClientRect().top - top
+      trackScroll()
+    }
+  } catch (reason) {
+    if (!leaving) active.historyError = reason.message || '无法加载更早消息'
+  } finally {
+    active.loadingOlder = false
+  }
+}
+async function restoreSession() {
+  const key = cacheKey()
+  if (!key) return
+  for (const stored of Object.keys(localStorage)) if (stored.startsWith('ocap_cyber_current:') && stored !== key) localStorage.removeItem(stored)
+  let saved
+  try { saved = JSON.parse(localStorage.getItem(key) || 'null') } catch { localStorage.removeItem(key) }
+  if (!saved?.session) return
+  try {
+    const data = await cyberApi.session(saved.session)
+    if (leaving) return
+    const active = session.value
+    active.serverId = data.id
+    active.messages = [...data.messages].reverse().flatMap(toMessages)
+    active.before = data.next_before || null
+    active.title = data.messages.at(-1)?.question.slice(0, 22) || '新的对话'
+    const running = data.messages.find(turn => ['QUEUED', 'RUNNING'].includes(turn.state))
+    if (running && !running.unavailable) {
+      const message = active.messages.find(item => item.serverQuestion === running.id)
+      await receive(active, message, running.id, running.last_seq || 0)
+    }
+    scrollBottom()
+  } catch (reason) { if ([404, 410].includes(reason.status)) localStorage.removeItem(key); else error.value = reason.message }
+}
+async function receive(active, message, id, after = 0) {
+  busy.value = true; message.pending = true
+  const request = { controller: new AbortController(), cancelled: false, id, message, characters: Array.from(message.text || ''), shown: Array.from(message.text || '').length, typingTimer: null, drain: null }
+  current = request
+  try { await consume(request, active, after); if (request.typingTimer) await new Promise(resolve => { request.drain = resolve }); if (!request.cancelled) message.status ||= '已完成' }
+  catch (reason) { if (!request.cancelled) { message.status = '回答未完成'; state.value = '回答未完成'; error.value = reason.message } }
+  finally { clearTimeout(request.typingTimer); message.pending = false; if (current === request) { current = null; busy.value = false } }
+}
+async function consume(request, active, after = 0) {
+  await streamAnswer(request.id, event => {
+    if (leaving || request.cancelled || current !== request) return
+    remember(active, request, event.seq)
+    if (event.type === 'progress') step(request.message, stages[event.data.stage] || '赛博正在处理问题')
+    if (event.type === 'sources') { request.message.sources = event.data.sources || []; step(request.message, '已取得参考资料') }
+    if (event.type === 'delta') { request.characters.push(...Array.from(event.data.text || '')); typeText(request) }
+    if (event.type === 'error' && event.data.code === 'SOURCE_REVOKED') { clearTimeout(request.typingTimer); request.typingTimer = null; request.characters = []; request.message.text = ''; request.message.sources = []; request.drain?.() }
+    if (event.type === 'done') { request.message.status = outcomeLabels[event.data.outcome] || '已完成'; request.id = null; remember(active, null, event.seq) }
+  }, request.controller.signal, after)
+}
 async function loadCapability() {
   loading.value = true; error.value = ''
-  try { const result = await cyberApi.capabilities(); if (!leaving) capability.value = result }
+  try { const result = await cyberApi.capabilities(); if (!leaving) { capability.value = result; if (result.eligible) await restoreSession() } }
   catch (reason) { if (!leaving) error.value = reason.message }
   finally { if (!leaving) loading.value = false }
 }
 onMounted(loadCapability)
-function newSession() { const item = makeSession(); sessions.value.unshift(item); sessionId.value = item.id; question.value = ''; error.value = ''; sidebarOpen.value = false; followBottom.value = true; nextTick(() => inputArea.value?.focus()) }
+async function newSession() { const item = makeSession(); sessions.value.unshift(item); sessionId.value = item.id; question.value = ''; error.value = ''; sidebarOpen.value = false; followBottom.value = true; if (cacheKey()) { try { const response = await cyberApi.createSession(); item.serverId = response.id; remember(item, null) } catch (reason) { error.value = reason.message } } nextTick(() => inputArea.value?.focus()) }
 function trackScroll() { const el = messageArea.value; if (el) followBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 90 }
 async function scrollBottom() { await nextTick(); if (followBottom.value && messageArea.value) messageArea.value.scrollTop = messageArea.value.scrollHeight }
 function step(message, text) { if (message.steps.at(-1) !== text) message.steps.push(text); scrollBottom() }
@@ -110,21 +190,16 @@ async function send() {
   const request = { controller: new AbortController(), cancelled: false, id: null, message, characters: [], shown: 0, typingTimer: null, drain: null }
   current = request
   try {
-    const response = await cyberApi.ask({ question: prompt, notice_version: capability.value.notice_version, client_request_id: crypto.randomUUID() })
+    const response = await cyberApi.ask({ question: prompt, session_id: active.serverId || undefined, notice_version: capability.value.notice_version, client_request_id: crypto.randomUUID() })
     request.id = response.id
+    active.serverId = response.session_id || active.serverId; remember(active, request)
     if (leaving || request.cancelled || current !== request) { try { await cyberApi.cancel(request.id) } catch {} return }
     step(message, '问题已提交，等待处理')
-    await streamAnswer(request.id, event => {
-      if (leaving || request.cancelled || current !== request) return
-      if (event.type === 'progress' && event.data.stage === 'RUNNING') step(message, '赛博正在处理问题')
-      if (event.type === 'sources') { message.sources = event.data.sources || []; step(message, message.sources.length ? `已取得 ${message.sources.length} 条参考资料` : '本次没有可引用的参考资料') }
-      if (event.type === 'delta') { step(message, '正在接收回答'); request.characters.push(...Array.from(event.data.text || '')); typeText(request) }
-      if (event.type === 'done') request.id = null
-    }, request.controller.signal)
+    await consume(request, active)
     if (request.typingTimer) await new Promise(resolve => { request.drain = resolve })
-    if (!request.cancelled && !leaving) { message.status = '已完成'; state.value = '已完成'; step(message, '回答已完成') }
+    if (!request.cancelled && !leaving) { message.status ||= '已完成'; state.value = message.status; step(message, message.status) }
   } catch (reason) {
-    if (!leaving && !request.cancelled && current === request) { message.status = '回答未完成'; error.value = reason.message; step(message, '连接或处理失败，可重新编辑问题后再试') }
+    if (!leaving && !request.cancelled && current === request) { message.status = '回答未完成'; state.value = '回答未完成'; error.value = reason.message; step(message, '连接或处理失败，可重新编辑问题后再试') }
   } finally {
     clearTimeout(request.typingTimer); message.pending = false
     if (current === request) { busy.value = false; current = null; nextTick(() => inputArea.value?.focus()) }
@@ -202,6 +277,7 @@ button, textarea { font: inherit; } button { cursor: pointer; } button:disabled 
   .composer-note { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.older-turns { display: block; margin: 0 auto 16px; padding: 7px 12px; color: var(--accent-text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-btn); }
 </style>
 
 <style src="./cyberTheme.css"></style>

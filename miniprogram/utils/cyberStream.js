@@ -1,10 +1,10 @@
 // MOD-406: WeChat chunk transport with incremental UTF-8 byte buffering.
 import { apiUrl, getToken } from './http'
 
-export function streamAnswer(id, onEvent) {
-  let bytes = [], pending = '', done = false, seq = 0, task
+export function streamAnswer(id, onEvent, signal, after = 0) {
+  let bytes = [], pending = '', done = false, seq = after, task
   const promise = new Promise((resolve, reject) => {
-    task = uni.request({ url: apiUrl(`/cyber/questions/${id}/stream`), method: 'GET', enableChunked: true, responseType: 'arraybuffer', timeout: 95000,
+    task = uni.request({ url: apiUrl(`/cyber/questions/${id}/stream?after=${after}`), method: 'GET', enableChunked: true, responseType: 'arraybuffer', timeout: 95000,
       header: { Authorization: `Bearer ${getToken()}` },
       success: response => response.statusCode === 200 && done ? resolve() : reject(new Error('连接中断，回答未完成')),
       fail: () => reject(new Error('连接中断，回答未完成')) })
@@ -27,9 +27,11 @@ export function streamAnswer(id, onEvent) {
           const frame = pending.slice(0, boundary); pending = pending.slice(boundary + 2)
           if (!frame.startsWith('data: ')) continue
           const event = JSON.parse(frame.slice(6))
-          if (!Number.isInteger(event.seq) || event.seq <= seq) throw new Error('回答顺序异常')
+          if (!Number.isInteger(event.seq)) throw new Error('回答顺序异常')
+          if (event.seq <= seq) continue
+          if (event.seq !== seq + 1) throw new Error('回答顺序异常')
           seq = event.seq
-          if (event.type === 'error') throw new Error(event.data.message || '回答失败')
+          if (event.type === 'error') { onEvent(event); const error = new Error(event.data.message || '回答失败'); error.code = event.data.code; throw error }
           onEvent(event)
           if (event.type === 'done') done = true
         }

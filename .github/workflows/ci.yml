@@ -87,6 +87,18 @@ jobs:
           VITE_API_BASE: /ocap/api/v1
         run: npm run build -- --base=/ocap/
 
+      - name: Archive the tested Web build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: tar -czf "../ocap-web-${GITHUB_SHA}.tar.gz" -C dist .
+
+      - name: Pass Web build to release job
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocap-web-build-${{ github.sha }}
+          path: ocap-web-${{ github.sha }}.tar.gz
+          if-no-files-found: error
+
   miniprogram:
     name: Mini program (vitest + build)
     runs-on: ubuntu-latest
@@ -110,3 +122,38 @@ jobs:
 
       - name: Build WeChat mini program
         run: npm run build:mp-weixin
+
+  release-artifacts:
+    name: Package validated release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, frontend, miniprogram]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ocap-web-build-${{ github.sha }}
+          path: release
+      - name: Package backend and verify release checksums
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git archive --format=tar.gz -o "release/ocap-backend-$GITHUB_SHA.tar.gz" HEAD:backend
+          cd release
+          printf '%s\n' "$GITHUB_SHA" > COMMIT
+          tar -tzf "ocap-web-$GITHUB_SHA.tar.gz" > /tmp/ocap-web-entries
+          grep -Fx './index.html' /tmp/ocap-web-entries
+          tar -tzf "ocap-backend-$GITHUB_SHA.tar.gz" > /tmp/ocap-backend-entries
+          grep -Fx 'manage.py' /tmp/ocap-backend-entries
+          if grep -Eq '^(\.env$|venv/|var/|media/|uploads/|db\.sqlite3$)' /tmp/ocap-backend-entries; then
+            echo 'Unexpected local state in backend archive' >&2
+            exit 1
+          fi
+          sha256sum COMMIT "ocap-backend-$GITHUB_SHA.tar.gz" "ocap-web-$GITHUB_SHA.tar.gz" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ocap-release-${{ github.sha }}
+          path: release/
+          if-no-files-found: error

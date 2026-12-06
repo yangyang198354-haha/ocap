@@ -1,13 +1,14 @@
 """MOD-404: bounded audit deletion, including strict early-delete UUID."""
 import uuid
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 from django.conf import settings
 
-from apps.cyber.models import CyberDocument, CyberJob, CyberQuestion
+from apps.cyber.models import CyberDocument, CyberJob, CyberQuestion, CyberSession
 
 
 class Command(BaseCommand):
@@ -24,6 +25,8 @@ class Command(BaseCommand):
         ids = list(rows.values_list("pk", flat=True)[:size])
         CyberJob.objects.filter(kind__in=["QUESTION", "RISK"], object_id__in=[str(pk) for pk in ids]).delete()
         CyberQuestion.all_objects.filter(pk__in=ids).delete()
+        empty = list(CyberSession.objects.filter(cyberquestion__isnull=True, created_at__lte=timezone.now() - timedelta(days=180)).values_list('pk', flat=True)[:size])
+        CyberSession.objects.filter(pk__in=empty).delete()
         root = Path(os.environ.get("CYBER_PRIVATE_ROOT", str(settings.BASE_DIR / "var" / "cyber-private"))).resolve()
         removed = 0
         for document in CyberDocument.objects.filter(state="DELETE_PENDING").order_by("pk")[:size]:

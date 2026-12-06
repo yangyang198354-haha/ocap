@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 from apps.core.errors import ApiError, NotFound
 from apps.core.permissions import IsMember, IsAdmin
 from .conf import NOTICE, NOTICE_VERSION, MAX_QUEUED
-from .models import CyberEvent, CyberJob, CyberQuestion, CyberRisk
+from .models import CyberEvent, CyberJob, CyberQuestion, CyberRisk, CyberSession
 from .permissions import require_eligible, eligible
 
 
@@ -174,7 +174,7 @@ class Capabilities(APIView):
     permission_classes = [IsMember]
 
     def get(self, request):
-        return Response({"eligible": eligible(request.user), "notice_version": NOTICE_VERSION, "notice": NOTICE,
+        return Response({'user_id': request.user.pk, "eligible": eligible(request.user), "notice_version": NOTICE_VERSION, "notice": NOTICE,
                          "limits": {"question_chars": 2000, "audio_bytes": 10 * 1024 * 1024, "audio_seconds": 60, "audio_formats": ["wav", "mp3"]}})
 
 
@@ -183,8 +183,6 @@ class Transcriptions(APIView):
 
     def post(self, request):
         require_eligible(request.user)
-        if request.data.get("notice_version") != NOTICE_VERSION:
-            raise ApiError("NOTICE_REQUIRED", "请确认当前告知")
         audio = request.FILES.get("audio")
         from .conf import MAX_FILE_BYTES
         if audio is None or audio.size > MAX_FILE_BYTES:
@@ -206,6 +204,51 @@ class Transcriptions(APIView):
         return Response({"text": text})
 
 
+class Sessions(APIView):
+    permission_classes = [IsMember]
+
+    def post(self, request):
+        require_eligible(request.user)
+        if request.data != {}:
+            raise ApiError('INVALID_SESSION', '请求体须为空对象')
+        row = CyberSession.objects.create(user=request.user)
+        return Response({'id': str(row.pk)}, status=201)
+
+    def get(self, request, session_id):
+        require_eligible(request.user)
+        session = CyberSession.objects.filter(pk=session_id, user=request.user).first()
+        if not session:
+            raise NotFound()
+        try:
+            if set(request.query_params) - {'limit', 'before'}:
+                raise ValueError()
+            limit = int(request.query_params.get('limit', 20))
+            if not 1 <= limit <= 50:
+                raise ValueError()
+            rows = CyberQuestion.objects.filter(user=request.user, session=session).order_by('-created_at', '-id')
+            if request.query_params.get('before'):
+                from uuid import UUID
+                from django.db.models import Q
+                before = rows.filter(pk=UUID(request.query_params['before'])).first()
+                if not before:
+                    raise ValueError()
+                rows = rows.filter(Q(created_at__lt=before.created_at) | Q(created_at=before.created_at, id__lt=before.pk))
+        except (ValueError, TypeError):
+            raise ApiError('INVALID_CURSOR', '分页参数不合法') from None
+        turns = list(rows[:limit + 1])
+        messages = []
+        for row in turns[:limit]:
+            events = list(row.events.order_by('seq'))
+            from .sessions import valid_turn
+            available = valid_turn(request.user, row)
+            messages.append({'id': str(row.pk), 'question': row.question, 'state': row.state, 'outcome': row.outcome,
+                             'text': ''.join(e.payload.get('text', '') for e in events if e.type == 'delta') if available else '',
+                             'sources': next((e.payload.get('sources', []) for e in events if e.type == 'sources'), []) if available else [],
+                             'unavailable': not available,
+                             'last_seq': events[-1].seq if events else 0})
+        return Response({'id': str(session.pk), 'messages': messages, 'next_before': str(turns[limit - 1].pk) if len(turns) > limit else None})
+
+
 class Questions(APIView):
     permission_classes = [IsMember]
 
@@ -215,8 +258,6 @@ class Questions(APIView):
         data = request.data
         if not isinstance(data, dict) or not isinstance(data.get("question"), str) or not 1 <= len(data["question"].strip()) <= 2000:
             raise ApiError("INVALID_QUESTION", "问题须为1–2000字")
-        if data.get("notice_version") != NOTICE_VERSION:
-            raise ApiError("NOTICE_REQUIRED", "请阅读并确认当前版本告知")
         try:
             request_id = UUID(str(data.get("client_request_id")))
         except (ValueError, TypeError):
@@ -228,14 +269,27 @@ class Questions(APIView):
             if previous:
                 if previous.expires_at <= timezone.now():
                     raise ApiError("REQUEST_EXPIRED", "请求编号已到期，请创建新请求", 409)
-                return Response({"id": str(previous.pk), "state": previous.state}, status=201)
-            if CyberJob.objects.filter(state__in=["QUEUED", "RUNNING"]).count() + 2 > MAX_QUEUED:
+                if previous.question != data['question'].strip() or (data.get('session_id') and str(previous.session_id) != str(data['session_id'])):
+                    raise ApiError('REQUEST_CONFLICT', '请求编号已用于不同问题或会话', 409)
+                return Response({"id": str(previous.pk), 'session_id': str(previous.session_id), "state": previous.state}, status=201)
+            if CyberJob.objects.filter(kind='QUESTION', state__in=["QUEUED", "RUNNING"]).count() + 1 > MAX_QUEUED:
                 raise ApiError("CYBER_CAPACITY", "任务队列已满，请稍后重试", 429)
-            row = CyberQuestion.objects.create(user=request.user, question=data["question"].strip(),
-                                               notice_version=NOTICE_VERSION, client_request_id=request_id)
+            if data.get('session_id'):
+                try:
+                    session = CyberSession.objects.filter(pk=UUID(str(data['session_id'])), user=request.user).first()
+                except (ValueError, TypeError):
+                    raise ApiError('INVALID_SESSION', '会话编号不合法') from None
+                if not session:
+                    raise NotFound()
+            else:
+                session = CyberSession.objects.create(user=request.user)
+            from .conf import orchestration_config
+            config = orchestration_config()
+            row = CyberQuestion.objects.create(user=request.user, question=data["question"].strip(), session=session,
+                                               notice_version=NOTICE_VERSION, client_request_id=request_id,
+                                               deadline_at=timezone.now() + timedelta(seconds=config['deadline']), budget=config)
             CyberJob.objects.create(kind="QUESTION", object_id=str(row.pk))
-            CyberJob.objects.create(kind="RISK", object_id=str(row.pk))
-        return Response({"id": str(row.pk), "state": "QUEUED"}, status=201)
+        return Response({"id": str(row.pk), 'session_id': str(row.session_id), "state": "QUEUED"}, status=201)
 
 
 def owned(user, question_id):
@@ -251,9 +305,14 @@ class Cancel(APIView):
 
     def post(self, request, question_id):
         row = owned(request.user, question_id)
-        changed = CyberQuestion.objects.filter(pk=row.pk, state__in=["QUEUED", "RUNNING"]).update(state="CANCELLED")
-        if changed:
-            CyberJob.objects.filter(kind="QUESTION", object_id=str(row.pk), state__in=["QUEUED", "RUNNING"]).update(state="CANCELLED")
+        if request.data != {}:
+            raise ApiError('INVALID_CANCEL', '请求体须为空对象')
+        with transaction.atomic():
+            row = CyberQuestion.objects.select_for_update().get(pk=row.pk)
+            if row.state in ('QUEUED', 'RUNNING'):
+                from .orchestrator import terminal
+                terminal(row.pk, 'CANCELLED')
+                CyberJob.objects.filter(kind="QUESTION", object_id=str(row.pk), state__in=["QUEUED", "RUNNING"]).update(state="CANCELLED")
         row.refresh_from_db()
         return Response({"state": row.state})
 
@@ -265,62 +324,64 @@ class Stream(APIView):
         row = owned(request.user, question_id)
         try:
             after = int(request.query_params.get("after", 0))
-            if after < 0:
+            if not 0 <= after <= 2147483647 or set(request.query_params) - {'after'}:
                 raise ValueError()
         except (TypeError, ValueError):
             raise ApiError("INVALID_CURSOR", "游标须为非负整数") from None
 
         def chunks():
-            seq, finished = after, False
-            progress_state = None
-            deadline, heartbeat = time.monotonic() + 90, time.monotonic() + 15
+            from .skills import validate_sources
+            from .orchestrator import terminal
+            seq = after
+            heartbeat = time.monotonic() + 15
+            deadline = time.monotonic() + (max(0, (row.deadline_at - timezone.now()).total_seconds()) if row.deadline_at and row.state != 'COMPLETE' else 90)
             try:
-                while time.monotonic() < deadline:
+                while True:
                     require_eligible(request.user)
                     current = CyberQuestion.objects.filter(pk=row.pk, user=request.user).first()
-                    if current is None or current.state in ("FAILED", "CANCELLED", "DISCONNECTED"):
-                        yield 'data: ' + json.dumps({"seq": seq + 1, "type": "error", "data": {"code": "ANSWER_INCOMPLETE", "message": "回答未完成"}}) + '\n\n'
+                    if current is None:
+                        raise ApiError('ANSWER_EXPIRED', '回答已到期', 410)
+                    events = list(current.events.filter(seq__gt=seq).order_by('seq')[:10])
+                    if not events and current.state in ('COMPLETE', 'FAILED', 'CANCELLED', 'DISCONNECTED'):
                         return
-                    # Public task state only; never expose model reasoning or unprotected material.
-                    # SSE comments keep progress separate from audited answer event cursors.
-                    if current.state in ("QUEUED", "RUNNING") and current.state != progress_state:
-                        progress_state = current.state
-                        yield ': progress ' + progress_state + '\n\n'
-                    events = list(CyberEvent.objects.filter(question_id=row.pk, seq__gt=seq).order_by("seq")[:10])
                     for event in events:
                         require_eligible(request.user)
-                        from .models import CyberDocument
-                        source_event = CyberEvent.objects.filter(question_id=row.pk, type="sources").first()
-                        versions = {int(source["source_id"].split(":")[0]): int(source["source_id"].split(":")[1]) for source in (source_event.payload.get("sources", []) if source_event else [])}
-                        # Audit delivery intent commits before handoff; source locks below only serialize revocation.
-                        event.emitted_at = timezone.now()
-                        event.save(update_fields=["emitted_at"])
                         with transaction.atomic():
-                            documents = list(CyberDocument.objects.select_for_update().filter(pk__in=versions).order_by("pk"))
-                            if len(documents) != len(versions) or any(not doc.active or doc.state != "READY" or doc.revision != versions[doc.pk] for doc in documents):
-                                raise ApiError("SOURCE_REVOKED", "资料已变更，请重新提问", 409)
-                            seq = event.seq
-                            if event.type == "done":
-                                finished = True
-                            yield "data: " + json.dumps({"seq": seq, "type": event.type, "data": event.payload}, ensure_ascii=False) + "\n\n"
-                        if event.type == "done":
-                            finished = True
+                            locked = CyberQuestion.objects.select_for_update().filter(pk=row.pk, user=request.user).first()
+                            if locked is None:
+                                raise ApiError('ANSWER_EXPIRED', '回答已到期', 410)
+                            if event.type in ('sources', 'delta', 'done'):
+                                if locked.state != 'COMPLETE':
+                                    continue
+                                source_event = locked.events.filter(type='sources').first()
+                                try:
+                                    validate_sources(request.user, source_event.payload.get('sources', []) if source_event else [], lock=True)
+                                    from .sessions import valid_turn
+                                    if not valid_turn(request.user, locked):
+                                        raise ValueError('SOURCE_REVOKED')
+                                except ValueError:
+                                    raise ApiError('SOURCE_REVOKED', '资料已变更，请重新提问', 409) from None
+                            event.emitted_at = timezone.now()
+                            event.save(update_fields=['emitted_at'])
+                            if event.type == 'done' and not CyberJob.objects.filter(kind='RISK', object_id=str(row.pk)).exists():
+                                CyberJob.objects.create(kind='RISK', object_id=str(row.pk))
+                        # Intent is durably committed before handing bytes to the network.
+                        seq = event.seq
+                        yield 'data: ' + json.dumps({'seq': seq, 'type': event.type, 'data': event.payload}, ensure_ascii=False) + '\n\n'
+                        if event.type in ('done', 'error'):
                             return
+                    if time.monotonic() >= deadline:
+                        terminal(row.pk, 'DEADLINE_EXCEEDED')
+                        continue
                     if time.monotonic() >= heartbeat:
-                        yield ": heartbeat\n\n"
+                        yield ': heartbeat\n\n'
                         heartbeat = time.monotonic() + 15
                     close_old_connections()
-                    time.sleep(0.25)
-                yield "data: " + json.dumps({"seq": seq + 1, "type": "error", "data": {"code": "ANSWER_TIMEOUT", "message": "回答超时，未完成"}}) + "\n\n"
+                    time.sleep(.25)
             except ApiError as error:
-                CyberEvent.objects.filter(question_id=row.pk, seq__gt=seq, emitted_at__isnull=False).update(emitted_at=None)
-                yield "data: " + json.dumps({"seq": seq + 1, "type": "error", "data": {"code": error.code, "message": error.message}}) + "\n\n"
+                yield 'data: ' + json.dumps({'seq': seq + 1, 'type': 'error', 'data': {'code': error.code, 'message': error.message, 'state': 'FAILED'}}) + '\n\n'
             except Exception:
-                yield "data: " + json.dumps({"seq": seq + 1, "type": "error", "data": {"code": "STREAM_FAILED", "message": "回答传输失败，未完成"}}) + "\n\n"
-            finally:
-                if not finished:
-                    CyberQuestion.objects.filter(pk=row.pk, state__in=["QUEUED", "RUNNING", "COMPLETE"]).update(state="DISCONNECTED")
-                    CyberJob.objects.filter(kind="QUESTION", object_id=str(row.pk), state__in=["QUEUED", "RUNNING"]).update(state="CANCELLED")
+                yield 'data: ' + json.dumps({'seq': seq + 1, 'type': 'error', 'data': {'code': 'STREAM_FAILED', 'message': '回答传输失败，未完成', 'state': 'FAILED'}}) + '\n\n'
         response = StreamingHttpResponse(chunks(), content_type="text/event-stream")
         response["Cache-Control"] = "no-cache"
         response["X-Accel-Buffering"] = "no"
@@ -357,7 +418,8 @@ class Audits(APIView):
                             "delivery_state": "INTERRUPTED" if row.state in ("DISCONNECTED", "CANCELLED") else "ATTEMPTED_COMPLETE" if row.events.filter(type="done", emitted_at__isnull=False).exists() else "UNCONFIRMED",
                             "delivery_notice": "仅记录服务端准备/尝试发送的片段；网络实际接收及用户阅读均未确认。",
                             "sent_events": list(row.events.filter(emitted_at__isnull=False).values("seq", "type", "payload", "emitted_at")),
-                            "risk": risk or {"state": "FAILED"}, "expires_at": row.expires_at})
+                            "risk": risk or {"state": "FAILED"}, "expires_at": row.expires_at,
+                            'outcome': row.outcome, 'trace': list(row.traces.values('stage', 'expert', 'tool', 'hit_count', 'elapsed_ms', 'model', 'prompt_version', 'error_code', 'metrics'))})
         return Response({"count": rows.count(), "results": results, "page": page, "page_size": size})
 
 
@@ -395,6 +457,12 @@ class ProviderConfig(APIView):
         changed_fields = []
         with transaction.atomic():
             row, _ = CyberProviderSetting.objects.get_or_create(pk=1)
+            if "chat_provider" in changes and changes["chat_provider"] != row.chat_provider:
+                row.chat_provider = changes["chat_provider"]
+                changed_fields.append("chat_provider")
+            if changes.get("deepseek_api_key") and changes["deepseek_api_key"] != row.deepseek_api_key:
+                row.deepseek_api_key = changes["deepseek_api_key"]
+                changed_fields.append("deepseek.api_key")
             if "hosts" in changes and changes["hosts"] != row.hosts:
                 row.hosts = changes["hosts"]
                 changed_fields.append("hosts")

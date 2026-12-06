@@ -21,5 +21,6 @@ class CyberConfig(AppConfig):
     def ready(self):
         from . import conf  # Validate environment capacity bounds at startup.
         from apps.core.user_refs import register_user_reference
-        from .models import CyberQuestion
+        from .models import CyberQuestion, CyberSession
         register_user_reference(CyberQuestion, "user", on_conflict="custom", handler=merge_questions)
+        register_user_reference(CyberSession, 'user', on_conflict='move_all')

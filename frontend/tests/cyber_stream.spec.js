@@ -28,7 +28,8 @@ describe('UNIT AC-432-01/02 AC-435-01/02', () => {
     const parser = eventDecoder(() => {})
     parser.push(frame(1, 'delta'))
     expect(() => parser.finish()).toThrow('未完成')
-    expect(() => parser.push(frame(1, 'done'))).toThrow('顺序')
+    expect(() => parser.push(frame(1, 'done'))).not.toThrow()
+    expect(() => parser.finish()).toThrow('未完成') // duplicate cannot terminate a different event
     expect(() => eventDecoder(() => {}).push(frame(1, 'error', { message: '拒绝' }))).toThrow('拒绝')
   })
   it('TC-UNIT-009 encodes mono PCM WAV with correct clipping and header', async () => {

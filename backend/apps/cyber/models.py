@@ -60,6 +60,15 @@ class LiveQuestions(models.Manager):
         return super().get_queryset().filter(expires_at__gt=timezone.now())
 
 
+class CyberSession(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey('accounts.User', on_delete=models.CASCADE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['user', 'created_at'], name='cyber_session_user_idx')]
+
+
 class CyberQuestion(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey("accounts.User", on_delete=models.CASCADE)
@@ -67,6 +76,11 @@ class CyberQuestion(models.Model):
     notice_version = models.CharField(max_length=32)
     client_request_id = models.UUIDField()
     state = models.CharField(max_length=16, default="QUEUED")
+    session = models.ForeignKey(CyberSession, null=True, on_delete=models.CASCADE)
+    outcome = models.CharField(max_length=24, null=True)
+    context = models.JSONField(default=dict)
+    deadline_at = models.DateTimeField(null=True)
+    budget = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField(default=retention_deadline, db_index=True)
     objects = LiveQuestions()
@@ -74,6 +88,7 @@ class CyberQuestion(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "client_request_id"], name="cyber_request_unique")]
+        indexes = [models.Index(fields=['session', 'created_at'], name='cyber_question_session_idx')]
 
 
 class CyberEvent(models.Model):
@@ -85,6 +100,36 @@ class CyberEvent(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["question", "seq"], name="cyber_event_seq_unique")]
+
+
+class CyberTrace(models.Model):
+    question = models.ForeignKey(CyberQuestion, on_delete=models.CASCADE, related_name='traces')
+    stage = models.CharField(max_length=24)
+    expert = models.CharField(max_length=24, null=True)
+    tool = models.CharField(max_length=32, null=True)
+    hit_count = models.PositiveIntegerField(default=0)
+    elapsed_ms = models.PositiveIntegerField(default=0)
+    model = models.CharField(max_length=128, default='')
+    prompt_version = models.CharField(max_length=32, default='cyber-v2-1')
+    error_code = models.CharField(max_length=64, null=True)
+    # [DEVIATION: IFC-441/445] Bounded numeric retrieval metrics complete the diagnostic contract.
+    metrics = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['question', 'created_at'], name='cyber_trace_question_idx')]
+
+    def save(self, *args, **kwargs):
+        import math
+        from django.core.exceptions import ValidationError
+        if not isinstance(self.metrics, list) or len(self.metrics) > 5:
+            raise ValidationError('INVALID_TRACE_METRICS')
+        for metric in self.metrics:
+            if not isinstance(metric, dict) or set(metric) != {'cosine', 'coverage'}:
+                raise ValidationError('INVALID_TRACE_METRICS')
+            if any(type(value) not in (int, float) or not math.isfinite(value) for value in metric.values()) or not -1.000001 <= metric['cosine'] <= 1.000001 or not 0 <= metric['coverage'] <= 1:
+                raise ValidationError('INVALID_TRACE_METRICS')
+        return super().save(*args, **kwargs)
 
 
 class CyberRisk(models.Model):
@@ -106,6 +151,8 @@ class CyberProviderSetting(models.Model):
     # 9 个大 CharField（4096/2048/1024）合计会超限（1118 Row size too large）。
     # TextField 在 MySQL 存为 off-page，不计入行大小；Python/API 层仍为字符串，契约不变。
     hosts = models.TextField(blank=True, default="")
+    chat_provider = models.CharField(max_length=16, default="doubao", choices=[("doubao", "豆包"), ("deepseek", "DeepSeek")])
+    deepseek_api_key = models.TextField(blank=True, default="")
     llm_base_url = models.TextField(blank=True, default="")
     llm_api_key = models.TextField(blank=True, default="")
     llm_model = models.CharField(max_length=128, blank=True, default="")

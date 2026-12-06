@@ -1,0 +1,24 @@
+"""Isolated real migration graph forward/backward execution, never production DB."""
+import os,uuid
+os.environ['DJANGO_SETTINGS_MODULE']='config.test_settings'
+import django
+django.setup()
+from django.conf import settings
+settings.MIGRATION_MODULES={}
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+executor=MigrationExecutor(connection)
+leaves=executor.loader.graph.leaf_nodes()
+executor.migrate([(app,name) for app,name in leaves if app!='cyber']+[('cyber','0003_chat_provider_deepseek_key')])
+state=executor.loader.project_state([('cyber','0003_chat_provider_deepseek_key')])
+User=state.apps.get_model('accounts','User'); Question=state.apps.get_model('cyber','CyberQuestion')
+u=User.objects.create(account_no='migration440',phone='13999994400')
+qs=[Question.objects.create(user_id=u.pk,question='legacy',notice_version='test',client_request_id=uuid.uuid4()) for _ in range(2)]
+executor=MigrationExecutor(connection);executor.migrate([('cyber','0004_orchestration_sessions')])
+state=executor.loader.project_state([('cyber','0004_orchestration_sessions')])
+rows=list(state.apps.get_model('cyber','CyberQuestion').objects.filter(pk__in=[q.pk for q in qs]))
+assert len({r.session_id for r in rows})==2
+executor=MigrationExecutor(connection);executor.migrate([('cyber','0003_chat_provider_deepseek_key')])
+assert 'cyber_cybersession' not in connection.introspection.table_names()
+executor=MigrationExecutor(connection);executor.migrate([('cyber','0004_orchestration_sessions')])
+print('0003 -> 0004 -> 0003 -> 0004 OK; independent legacy session backfill OK')

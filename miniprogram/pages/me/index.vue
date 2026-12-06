@@ -22,6 +22,7 @@
 
     <view class="card">
       <view class="settings-list">
+        <view class="settings-item" @click="go('/pages/cyber/index')"><text>赛博</text><text>›</text></view>
         <view v-for="item in MP_USER_ENTRIES" :key="item.key" class="settings-item" @click="go(item.url)">
           <text>{{ item.label }}</text>
           <text class="muted" aria-hidden="true">›</text>

@@ -3,6 +3,8 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path('cyber/sessions', views.Sessions.as_view()),
+    path('cyber/sessions/<uuid:session_id>', views.Sessions.as_view()),
     path("admin/cyber/provider-config/check", views.ProviderCheck.as_view()),
     path("admin/cyber/documents", views.Documents.as_view()),
     path("admin/cyber/documents/<int:document_id>", views.Documents.as_view()),

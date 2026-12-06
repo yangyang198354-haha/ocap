@@ -10,6 +10,29 @@ import threading
 import time
 
 NOTICE_VERSION = "2026-12-04"
+
+def orchestration_config():
+    bounds = {'deadline': (1, 300, 90), 'llm': (3, 24, 12), 'tools': (1, 16, 8), 'parallel': (1, 2, 2)}
+    result = {}
+    for key, (lo, hi, default) in bounds.items():
+        try:
+            value = int(os.environ.get('CYBER_BUDGET_' + key.upper(), default))
+            result[key] = value if lo <= value <= hi else default
+        except ValueError:
+            result[key] = default
+    return result
+
+
+def retrieval_thresholds():
+    import math
+    values = []
+    for name, default in [('COSINE', .65), ('COVERAGE', .5)]:
+        try:
+            value = float(os.environ.get('CYBER_RAG_' + name, default))
+            values.append(value if math.isfinite(value) and 0 <= value <= 1 else default)
+        except ValueError:
+            values.append(default)
+    return values
 NOTICE = "赛博记录您的问题、实际发送的答复及疑似风险分析，仅管理员可查，保留180天，到期自动删除。分析是推断，不作处罚。提前删除请联系管理员并提供会话编号。"
 
 _PROVIDER_KINDS = ("LLM", "EMBED", "ASR", "OCR")
@@ -49,7 +72,7 @@ def _row_to_config(row):
         cfg[k] = {"base_url": getattr(row, k + "_base_url", "") or "",
                   "api_key": getattr(row, k + "_api_key", "") or "",
                   "model": getattr(row, k + "_model", "") or ""}
-    return {"hosts": row.hosts or "",
+    return {"hosts": row.hosts or "", "chat_provider": row.chat_provider, "deepseek_api_key": row.deepseek_api_key,
             "llm": cfg["llm"], "embed": cfg["embed"], "asr": cfg["asr"], "ocr": cfg["ocr"],
             "capacity": {"max_file_bytes": row.max_file_bytes, "max_chunks": row.max_chunks, "max_queued": row.max_queued}}
 
@@ -73,6 +96,7 @@ def get_provider_config():
     db_cfg = _read_db_config()
     if db_cfg is None:
         db_cfg = {"hosts": os.environ.get("CYBER_PROVIDER_HOSTS", ""), **_env_provider_config(),
+                  "chat_provider": "doubao", "deepseek_api_key": "",
                   "capacity": {field: _env_capacity(field) for field in _CAPACITY_RANGES}}
     db_cfg = resolve_provider_config(db_cfg)
     with _cache_lock:
@@ -82,6 +106,11 @@ def get_provider_config():
 
 
 ARK_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3"
+DEEPSEEK_BASE_URL = "https://api.deepseek.com"
+
+
+def deepseek_preset():
+    return {"base_url": DEEPSEEK_BASE_URL, "model": os.environ.get("CYBER_DEEPSEEK_MODEL", "deepseek-flash")}
 
 
 def ark_presets():
@@ -106,6 +135,13 @@ def resolve_provider_config(cfg):
     result = {**cfg, "mode": "ark_local", "key_conflict": conflict, "hosts": "ark.cn-beijing.volces.com"}
     for kind, preset in ark_presets().items():
         result[kind] = {**preset, "api_key": key}
+    selected = cfg.get("chat_provider", "doubao")
+    result["chat_provider"] = selected
+    result["doubao"] = dict(result["llm"])
+    result["deepseek"] = {**deepseek_preset(), "api_key": cfg.get("deepseek_api_key", "")}
+    if selected == "deepseek":
+        result["llm"] = result["deepseek"]
+        result["hosts"] += ",api.deepseek.com"
     return result
 
 

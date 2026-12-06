@@ -1,6 +1,9 @@
 """MOD-402 / IFC-411: explicit read-only business adapters."""
 from django.db.models import Q
 import re
+import hashlib
+import json
+from datetime import date
 
 from .permissions import require_eligible
 
@@ -14,20 +17,33 @@ def title_filter(query):
     return condition
 
 
-def query_skill(user, name, query, limit=20):
+def query_skill(user, name, query='', limit=20, *, action='search', start=None, end=None):
     require_eligible(user)
-    if not isinstance(query, str) or len(query) > 2000 or not 1 <= limit <= 20:
+    if not isinstance(query, str) or len(query) > 2000 or type(limit) is not int or not 1 <= limit <= 20 or action not in ('search', 'recent', 'history') or any(value is not None and type(value) is not date for value in (start, end)) or (start and end and start > end):
         raise ValueError("SKILL_INPUT_INVALID")
     # [CODE: backend/apps/content/views_member.py:27]
     if name == "public_info":
         from apps.content.posts import PostService
-        rows = PostService.member_queryset().filter(title_filter(query))[:limit]
+        rows = PostService.member_queryset()
+        if action == 'search':
+            rows = rows.filter(title_filter(query))
+        if start:
+            rows = rows.filter(published_at__date__gte=start)
+        if end:
+            rows = rows.filter(published_at__date__lte=end)
+        rows = rows.order_by('-published_at', '-pk')[:limit]
         return [{"id": row.pk, "title": row.title, "text": PostService.summary(row, 2000), "source_date": str(row.published_at)} for row in rows]
     # [CODE: backend/apps/resolutions/views.py:92]
     if name == "resolutions":
         from apps.resolutions.models import Resolution
         rows = Resolution.objects.filter(Q(status__in=["APPROVED", "REJECTED"]) | Q(status="PENDING", approval_mode="HALF_MAJORITY"))
-        return list(rows.filter(title_filter(query)).values("id", "title", "content", "status", "decided_at")[:limit])
+        if action == 'search':
+            rows = rows.filter(title_filter(query))
+        if start:
+            rows = rows.filter(decided_at__date__gte=start)
+        if end:
+            rows = rows.filter(decided_at__date__lte=end)
+        return list(rows.order_by('-decided_at', '-pk').values("id", "title", "content", "status", "decided_at")[:limit])
     # [CODE: backend/apps/ledger/views.py:169]
     if name == "finance_summary":
         from apps.ledger.models import LedgerReport
@@ -38,3 +54,74 @@ def query_skill(user, name, query, limit=20):
         from apps.claims.models import Claim
         return list(Claim.objects.filter(submitter=user).values("id", "type", "amount", "reason", "status", "occurred_on")[:limit])
     raise ValueError("SKILL_NOT_ALLOWED")
+
+
+def business_version(row, name):
+    from django.apps import apps
+    label = {'public_info': 'content.ContentPost', 'resolutions': 'resolutions.Resolution', 'my_claims': 'claims.Claim', 'finance_summary': 'ledger.LedgerReport'}[name]
+    model = apps.get_model(label)
+    fields = {field.name for field in model._meta.concrete_fields}
+    stamps = [field for field in ('updated_at', 'revision', 'generated_at', 'stale') if field in fields]
+    snapshot = model.objects.filter(pk=row['id']).values(*stamps).first()
+    return hashlib.sha256(json.dumps({'row': row, 'version': snapshot}, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()[:24]
+
+
+def business_source(name, row):
+    return {'source_id': f'biz:{name}:{row["id"]}:{business_version(row, name)}', 'kind': name,
+            'locator': str(row['id']), 'source_date': str(row.get('source_date') or row.get('decided_at') or row.get('occurred_on') or '') or None}
+
+
+def validate_sources(user, sources, *, lock=False):
+    """Validate actual tool snapshots, including current business ACL and content."""
+    require_eligible(user)
+    from .models import CyberDocument
+    validated = []
+    for source in sorted(sources, key=lambda value: value['source_id']):
+        try:
+            parts = source['source_id'].split(':')
+            if parts[0] != 'biz':
+                document_id, revision = map(int, parts)
+                rows = CyberDocument.objects
+                if lock:
+                    rows = rows.select_for_update()
+                doc = rows.filter(pk=document_id, revision=revision, active=True, state='READY', kind=source['kind']).first()
+                if not doc or not doc.chunks.filter(revision=revision, locator=source['locator']).exists():
+                    raise ValueError()
+            else:
+                _, name, object_id, version = parts
+                object_id = int(object_id)
+                if name == 'public_info':
+                    from apps.content.posts import PostService
+                    rows = PostService.member_queryset()
+                    if lock:
+                        rows = rows.select_for_update()
+                    row = rows.filter(pk=object_id).first()
+                    value = {'id': row.pk, 'title': row.title, 'text': PostService.summary(row, 2000), 'source_date': str(row.published_at)} if row else None
+                elif name == 'resolutions':
+                    from apps.resolutions.models import Resolution
+                    rows = Resolution.objects.filter(Q(status__in=['APPROVED', 'REJECTED']) | Q(status='PENDING', approval_mode='HALF_MAJORITY'))
+                    if lock:
+                        rows = rows.select_for_update()
+                    value = rows.filter(pk=object_id).values('id', 'title', 'content', 'status', 'decided_at').first()
+                elif name == 'my_claims':
+                    from apps.claims.models import Claim
+                    rows = Claim.objects.filter(submitter=user)
+                    if lock:
+                        rows = rows.select_for_update()
+                    value = rows.filter(pk=object_id).values('id', 'type', 'amount', 'reason', 'status', 'occurred_on').first()
+                elif name == 'finance_summary':
+                    from apps.ledger.models import LedgerReport
+                    from apps.ledger.views import ReportSerializer
+                    rows = LedgerReport.objects
+                    if lock:
+                        rows = rows.select_for_update()
+                    row = rows.filter(pk=object_id).first()
+                    value = ReportSerializer(row).data[0] if row else None
+                else:
+                    raise ValueError()
+                if value is None or business_version(value, name) != version or source['kind'] != name:
+                    raise ValueError()
+            validated.append(source)
+        except (ValueError, TypeError, KeyError):
+            raise ValueError('SOURCE_REVOKED') from None
+    return validated

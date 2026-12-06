@@ -1,0 +1,80 @@
+"""MOD-442: verified provenance and non-renewable original context lifetimes."""
+import json
+from django.db import transaction
+from django.utils import timezone
+from .models import CyberQuestion, CyberSession
+from .permissions import require_eligible
+from .skills import validate_sources
+
+
+def valid_turn(user, row):
+    require_eligible(user)
+    if row.expires_at <= timezone.now():
+        return False
+    dependencies = row.context.get('origin_question_ids', [])
+    originals = list(CyberQuestion.objects.filter(pk__in=dependencies, user=user, session_id=row.session_id))
+    if len(originals) != len(set(dependencies)):
+        return False
+    try:
+        sources = row.context.get('source_refs', [])
+        if not sources:
+            sources = next((p.get('sources', []) for p in row.events.filter(type='sources').values_list('payload', flat=True)), [])
+        validate_sources(user, sources)
+        for original in originals:
+            validate_sources(user, original.context.get('source_refs', []))
+        return True
+    except ValueError:
+        return False
+
+
+def load_context(user, session_id, *, limit=8):
+    require_eligible(user)
+    if not CyberSession.objects.filter(pk=session_id, user=user).exists():
+        return {}
+    context = {'turns': [], 'entities': [], 'time': None, 'source_refs': [], 'origin_question_ids': [], 'expires_at': None, 'actions': []}
+    for row in CyberQuestion.objects.filter(user=user, session_id=session_id, state='COMPLETE').order_by('-created_at', '-id')[:min(limit, 8)]:
+        if not valid_turn(user, row):
+            continue
+        previous = json.loads(json.dumps(context))
+        text = ''.join(p.get('text', '') for p in row.events.filter(type='delta').order_by('seq').values_list('payload', flat=True))
+        turn = {'origin_question_id': str(row.pk), 'question': row.question, 'text': text}
+        if len(json.dumps(context, ensure_ascii=False)) + len(json.dumps(turn, ensure_ascii=False)) > 8000:
+            break
+        context['turns'].append(turn)
+        context['origin_question_ids'].extend([str(row.pk), *row.context.get('origin_question_ids', [])])
+        context['source_refs'].extend(row.context.get('source_refs', []))
+        expires = row.context.get('expires_at') or row.expires_at.isoformat()
+        context['expires_at'] = min(context['expires_at'] or expires, expires)
+        if not context['actions']:
+            context['actions'] = row.context.get('actions', [])
+            context['entities'] = row.context.get('entities', [])
+            context['time'] = row.context.get('time')
+        if len(json.dumps(context, ensure_ascii=False)) > 8000:
+            context = previous
+            break
+    context['origin_question_ids'] = list(dict.fromkeys(context['origin_question_ids']))
+    context['turns'].reverse()
+    return context
+
+
+def save_context(question_id, context):
+    with transaction.atomic():
+        row = CyberQuestion.objects.select_for_update().select_related('user').get(pk=question_id)
+        require_eligible(row.user)
+        requested = list(dict.fromkeys(context.get('origin_question_ids', [])))
+        originals = list(CyberQuestion.objects.filter(pk__in=requested, user=row.user, session_id=row.session_id, state='COMPLETE'))
+        if len(originals) != len(requested) or any(not valid_turn(row.user, original) for original in originals):
+            raise ValueError('SOURCE_REVOKED')
+        # Keep inherited sources revocable even when a later turn uses only its parent.
+        dependencies = list(dict.fromkeys(requested + [
+            origin for original in originals for origin in original.context.get('origin_question_ids', [])
+        ]))
+        sources = validate_sources(row.user, context.get('source_refs', []))
+        actions = context.get('actions', [])[:4]
+        ids = {source['source_id'] for source in sources}
+        entities = [{'label': action['query'][:100], 'source_id': next(iter(ids)) if len(ids) == 1 else None,
+                     'origin_question_id': str(row.pk)} for action in actions if action.get('query')]
+        expires = min([row.expires_at] + [original.expires_at for original in originals])
+        data = {'entities': entities, 'time': next((a['time'] for a in actions if a.get('time')), None), 'actions': actions,
+                'source_refs': sources, 'origin_question_ids': dependencies, 'expires_at': expires.isoformat()}
+        CyberQuestion.objects.filter(pk=row.pk).update(context=data, expires_at=expires)

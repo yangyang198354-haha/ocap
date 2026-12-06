@@ -23,17 +23,13 @@ class CyberCommitTests(TransactionTestCase):
         client=APIClient();client.credentials(HTTP_AUTHORIZATION='Bearer '+AccountService.issue_token(user))
         response=client.get(f'/api/v1/cyber/questions/{question.pk}/stream')
         self.assertTrue(connection.get_autocommit())
-        # Promote this single autocommit UPDATE to a real transaction at the DB boundary,
-        # so its SQL executes successfully but DB commit fails before save returns.
         calls=[]
-        def fail_commit(execute,sql,params,many,context):
+        def record_update(execute,sql,params,many,context):
             if sql.startswith('UPDATE "cyber_cyberevent"'):
                 calls.append(sql)
-                with patch.object(connection,'commit',side_effect=DatabaseError('injected COMMIT failure')):
-                    with transaction.atomic():
-                        return execute(sql,params,many,context)
             return execute(sql,params,many,context)
-        with connection.execute_wrapper(fail_commit):
+        # Fail the actual outer commit; the delivery intent and source locks now share that transaction.
+        with connection.execute_wrapper(record_update), patch.object(connection, 'commit', side_effect=DatabaseError('injected COMMIT failure')):
             output=b''.join(response.streaming_content)
         self.assertEqual(len(calls),1)
         self.assertIn(b'STREAM_FAILED',output)

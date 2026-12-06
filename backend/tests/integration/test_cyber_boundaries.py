@@ -117,7 +117,7 @@ class CyberBoundaryTests(ApiTestBase):
             self.assertEqual(len(paths), 1, relative)
             for path in paths:
                 path = re.sub(r'\$\{[^}]+\}', str(uuid.uuid4()), path)
-                view = resolve('/api/v1' + path).func.view_class
+                view = resolve('/api/v1' + path.split('?')[0]).func.view_class
                 self.assertTrue(hasattr(view, 'get'), relative)
             if relative.startswith('miniprogram'):
                 self.assertRegex(source, r"method:\s*'GET'")
@@ -134,10 +134,10 @@ class CyberBoundaryTests(ApiTestBase):
         second = self.api('post', '/cyber/questions', payload, token=self.token)
         self.assertEqual(first.status_code, 201)
         self.assertEqual(first.data['id'], second.data['id'])
-        self.assertEqual(CyberJob.objects.count(), 2)
+        self.assertEqual(CyberJob.objects.count(), 1)
         response = self.api('post', f"/cyber/questions/{first.data['id']}/cancel", token=self.token)
         self.assertEqual(response.data['state'], 'CANCELLED')
-        self.assertEqual(CyberJob.objects.get(kind='RISK').state, 'QUEUED')
+        self.assertFalse(CyberJob.objects.filter(kind='RISK').exists()) # no reviewed delivery to analyse
         self.assertEqual(CyberJob.objects.get(kind='QUESTION').state, 'CANCELLED')
 
     def test_tc_int_008_retention_cascade(self):
@@ -207,7 +207,7 @@ class CyberBoundaryTests(ApiTestBase):
         question = self.question()
         question.state = 'COMPLETE'; question.save()
         doc = self.chunk('CASE', (1., 0.), '事实')
-        CyberEvent.objects.create(question=question, seq=1, type='sources', payload={'sources':[{'source_id':f'{doc.pk}:1'}]})
+        CyberEvent.objects.create(question=question, seq=1, type='sources', payload={'sources':[{'source_id':f'{doc.pk}:1', 'kind':'CASE', 'locator':'page:1', 'source_date':None}]})
         delta = CyberEvent.objects.create(question=question, seq=2, type='delta', payload={'text':'不应交付'})
         response = self.api('get', f'/cyber/questions/{question.pk}/stream', token=self.token)
         stream = iter(response.streaming_content)

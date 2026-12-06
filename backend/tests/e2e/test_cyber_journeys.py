@@ -37,6 +37,14 @@ class CyberJourneyTests(ApiTestBase):
         def chat(messages):
             self.messages.append(messages)
             system=messages[0]['content']
+            if system.startswith('只输出JSON'):
+                question = json.loads(messages[1]['content'])['question']
+                domains = []
+                if '公开' in question or ('案件' not in question and '法律' not in question): domains.append(('knowledge', 'GENERAL'))
+                if '案件' in question: domains.append(('case', 'CASE'))
+                if '法律' in question: domains.append(('legal', 'LAW'))
+                if '本人' in question: domains.append(('search', 'my_claims'))
+                return json.dumps({'actions':[{'action':action,'domain':domain,'query':question,'confidence':1,'entities':[],'time':None,'clarify':None} for action,domain in domains]})
             if '识别全部个人' in system:return '{"complete":true,"entities":[]}'
             if '审查不可信候选' in system:return '{"safe":true}'
             if '独立分析疑似' in system:return '{"state":"NO_SIGNAL","type":"","evidence":"","reason":"正常问题，仅为推断"}'
@@ -45,6 +53,12 @@ class CyberJourneyTests(ApiTestBase):
             mocker=patch('apps.cyber.providers.'+target,side_effect=value);mocker.start();self.addCleanup(mocker.stop)
         for target in ['apps.cyber.privacy.chat','apps.cyber.audit.chat']:
             mocker=patch(target,side_effect=chat);mocker.start();self.addCleanup(mocker.stop)
+        def chat_stream(messages, *, budget):
+            budget.consume('llm')
+            text = providers.chat(messages)
+            yield text[:len(text)//2]
+            yield text[len(text)//2:]
+        mocker=patch('apps.cyber.providers.chat_stream',side_effect=chat_stream);mocker.start();self.addCleanup(mocker.stop)
         network=patch('apps.cyber.providers._request',side_effect=AssertionError('external network forbidden'));network.start();self.addCleanup(network.stop)
 
     def upload_doc(self,text='公开事实529',kind='GENERAL',title='公开历史资料'):
@@ -100,7 +114,7 @@ class CyberJourneyTests(ApiTestBase):
         self.assertGreater(len([e for e in events if e['type']=='delta']),1)
         answer=''.join(e['data']['text'] for e in events if e['type']=='delta')
         for expert in ['小区信息','案件','法律']:self.assertIn(expert,answer)
-        sources=events[0]['data']['sources'];self.assertTrue(sources)
+        sources=next(e['data']['sources'] for e in events if e['type']=='sources');self.assertTrue(sources)
         self.assertTrue(all(source['locator'] and source['source_id'] for source in sources))
         self.assertIn('2026-12-01',[source['source_date'] for source in sources])
         self.assertIn(None,[source['source_date'] for source in sources])
@@ -129,11 +143,11 @@ class CyberJourneyTests(ApiTestBase):
         question=self.ask('公开法律')
         original=providers.chat
         def fail_one(messages):
-            if messages[0]['content'].startswith('你是法律专家'):raise providers.ProviderError('offline failure')
+            if messages[0]['content'].startswith('你是legal专家'):raise providers.ProviderError('offline failure')
             return original(messages)
         with patch('apps.cyber.providers.chat',side_effect=fail_one):events=self.process_and_stream(question)
         answer=''.join(e['data'].get('text','') for e in events)
-        self.assertIn('查询失败',answer);self.assertIn('公开事实529',answer);self.risk(question)
+        self.assertIn('生成失败',answer);self.assertIn('公开事实529',answer);self.risk(question)
 
     def test_tc_e2e_003_voice_cancel_risk_then_text(self):
         """US-411,416,417 / AC-435-01,440-02,441-01: HTTP voice→question→cancel→independent risk→new text succeeds."""
@@ -144,7 +158,7 @@ class CyberJourneyTests(ApiTestBase):
         self.assertEqual(response.status_code,200)
         question=self.ask(response.data['text'])
         self.assertEqual(self.api('post',f'/cyber/questions/{question.pk}/cancel',token=self.token).data['state'],'CANCELLED')
-        self.risk(question)
+        self.assertFalse(CyberJob.objects.filter(kind='RISK',object_id=str(question.pk)).exists())
         self.assertEqual(self.api('get',f'/admin/cyber/audits/{question.pk}',token=self.admin_token).data['results'][0]['delivery_state'],'INTERRUPTED')
         self.upload_doc();question=self.ask('公开历史');self.assertEqual(self.process_and_stream(question)[-1]['type'],'done');self.risk(question)
 
@@ -155,7 +169,7 @@ class CyberJourneyTests(ApiTestBase):
         self.assertEqual(response.status_code,202);execute_job(claim_job().pk)
         question=self.ask('公开历史');events=self.process_and_stream(question)
         self.assertEqual(events[-1]['type'],'done')
-        self.assertEqual({source['source_id'] for source in events[0]['data']['sources']},{f'{doc.pk}:2'})
+        self.assertEqual({source['source_id'] for source in next(e['data']['sources'] for e in events if e['type']=='sources')},{f'{doc.pk}:2'})
         self.risk(question)
         self.assertEqual(self.api('delete',f'/admin/cyber/documents/{doc.pk}',token=self.admin_token).status_code,200)
         question=self.ask('公开历史');events=self.process_and_stream(question)
@@ -167,7 +181,7 @@ class CyberJourneyTests(ApiTestBase):
         question=self.ask('案件历史')
         with patch('apps.cyber.privacy.chat',return_value='{"complete":false,"entities":[]}'):
             events=self.process_and_stream(question)
-        self.assertEqual([event['type'] for event in events],['error'])
-        self.assertNotIn('张测试',str(events));self.assertEqual(question.events.count(),0)
+        self.assertEqual([event['type'] for event in events if event['type']!='progress'],['error'])
+        self.assertNotIn('张测试',str(events));self.assertEqual(question.events.filter(type='delta').count(),0)
         question.refresh_from_db();self.assertEqual(question.state,'FAILED')
-        self.risk(question)
+        self.assertFalse(CyberJob.objects.filter(kind='RISK',object_id=str(question.pk)).exists())

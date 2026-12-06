@@ -1,0 +1,107 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import Cyber from '../pages/cyber/index.vue'
+import { runLifecycle } from './stubs/uni-app'
+const boundary = vi.hoisted(() => ({ cyberCapabilities: vi.fn(), cyberAsk: vi.fn(), cyberCancel: vi.fn(), transcribe: vi.fn() }))
+vi.mock('../utils/api', () => ({ api: boundary, cyberTranscribe: boundary.transcribe }))
+let wrapper
+beforeEach(() => { vi.clearAllMocks(); boundary.cyberCapabilities.mockResolvedValue({ eligible: true, notice_version: '2026-12-04' }) })
+afterEach(() => { wrapper?.unmount() })
+async function ready() {
+  wrapper=mount(Cyber,{global:{stubs:{ThemeRoot:{template:'<div><slot /></div>'}}}})
+  await runLifecycle(); await flushPromises()
+  expect(wrapper.find('checkbox-group').exists()).toBe(false)
+  await wrapper.find('textarea').setValue('公开信息')
+}
+it('TC-INT-022 AC-433-02 stopping before ask returns cancels server and does not start stream',async()=>{
+  let resolveAsk
+  boundary.cyberAsk.mockImplementation(()=>new Promise(resolve=>{resolveAsk=resolve}))
+  uni.request.mockImplementation(()=>({abort:vi.fn(),onChunkReceived:vi.fn()}))
+  await ready(); await wrapper.findAll('button')[0].trigger('click')
+  await wrapper.findAll('button').find(b=>b.text()==='停止回答').trigger('click')
+  resolveAsk({id:'late-mini'}); await flushPromises()
+  expect(boundary.cyberCancel).toHaveBeenCalledWith('late-mini')
+  expect(uni.request).not.toHaveBeenCalled()
+})
+it('TC-INT-023 AC-433-02 unmount before ask returns cancels late server question',async()=>{
+  let resolveAsk
+  boundary.cyberAsk.mockImplementation(()=>new Promise(resolve=>{resolveAsk=resolve}))
+  uni.request.mockImplementation(()=>({abort:vi.fn(),onChunkReceived:vi.fn()}))
+  await ready(); await wrapper.findAll('button')[0].trigger('click')
+  wrapper.unmount(); wrapper=null
+  resolveAsk({id:'late-unmounted'}); await flushPromises()
+  expect(boundary.cyberCancel).toHaveBeenCalledWith('late-unmounted')
+  expect(uni.request).not.toHaveBeenCalled()
+})
+it('TC-INT-024 AC-435-01/02 executes native recorder MP3 boundary and recognition failure leaves text available',async()=>{
+  let stop,error
+  const start=vi.fn()
+  uni.getRecorderManager=()=>({start,stop:vi.fn(),onStop:fn=>{stop=fn},onError:fn=>{error=fn}})
+  boundary.transcribe.mockRejectedValue(new Error('ASR unavailable'))
+  await ready(); await wrapper.findAll('button')[1].trigger('click')
+  expect(start).toHaveBeenCalledWith({duration:59000,format:'mp3'})
+  await stop({tempFilePath:'offline.mp3'}); await flushPromises()
+  expect(boundary.transcribe).toHaveBeenCalledWith('offline.mp3','2026-12-04')
+  expect(wrapper.text()).toContain('ASR unavailable')
+  await wrapper.find('textarea').setValue('仍可文字输入')
+  expect(wrapper.find('textarea').element.value).toBe('仍可文字输入')
+})
+
+it('TC-INT-440 US-424 AC-448-01 keeps both local turns visible before refresh',async()=>{
+  let number=0
+  boundary.cyberAsk.mockImplementation(async()=>({id:`q${++number}`,session_id:'s440'}))
+  uni.request.mockImplementation(options=>({abort:vi.fn(),onChunkReceived(callback){
+    queueMicrotask(()=>{
+      const frames=[{seq:1,type:'delta',data:{text:`回答${number}`}},{seq:2,type:'done',data:{outcome:'ANSWERED'}}].map(e=>`data: ${JSON.stringify(e)}\n\n`).join('')
+      callback({data:new TextEncoder().encode(frames).buffer}); options.success({statusCode:200})
+    })
+  }}))
+  await ready(); await wrapper.findAll('button')[0].trigger('click'); await flushPromises()
+  expect(wrapper.text()).toContain('回答1')
+  await wrapper.find('textarea').setValue('那后来呢')
+  await wrapper.findAll('button')[0].trigger('click'); await flushPromises()
+  expect(wrapper.text()).toContain('回答2')
+  expect(wrapper.text()).toContain('回答1')
+})
+
+it('TC-INT-456 US-424 AC-448-01 restores complete server history without duplicating current turn',async()=>{
+  boundary.cyberSession=vi.fn().mockResolvedValue({id:'srestore',messages:[{id:'qold',question:'历史问题',text:'历史答案恢复',sources:[],state:'COMPLETE',outcome:'ANSWERED'}]})
+  boundary.cyberCapabilities.mockResolvedValue({eligible:true,user_id:440})
+  uni.setStorageSync('ocap_cyber_current:440',{session:'srestore'})
+  await ready()
+  expect(boundary.cyberSession).toHaveBeenCalledWith('srestore')
+  expect(wrapper.text().split('历史答案恢复')).toHaveLength(2)
+  expect(wrapper.text()).toContain('历史问题')
+})
+
+it('loads preceding turns in order and keeps the current page anchor', async () => {
+  const turn = (id, text) => ({ id, question: id, text, state: 'COMPLETE', outcome: 'ANSWERED' })
+  boundary.cyberCapabilities.mockResolvedValue({ eligible: true, user_id: 440 })
+  boundary.cyberSession = vi.fn()
+    .mockResolvedValueOnce({ id: 'paged', messages: [turn('new', '最新答复')], next_before: 'new' })
+    .mockResolvedValueOnce({ id: 'paged', messages: [turn('new', '最新答复'), turn('old', '较早答复')], next_before: null })
+  uni.setStorageSync('ocap_cyber_current:440', { session: 'paged' })
+  let measurements = 0
+  const originalSelector = uni.createSelectorQuery
+  const originalScroll = uni.pageScrollTo
+  uni.createSelectorQuery = () => ({
+    select: () => ({ boundingClientRect() {} }),
+    selectViewport: () => ({ scrollOffset() {} }),
+    exec: callback => callback([{ top: measurements++ ? 65 : 15 }, { scrollTop: 10 }]),
+  })
+  uni.pageScrollTo = vi.fn()
+  try {
+    await ready()
+    await wrapper.findAll('button').find(button => button.text() === '加载更早消息').trigger('click')
+    await flushPromises()
+    expect(boundary.cyberSession).toHaveBeenLastCalledWith('paged', { before: 'new' })
+    expect(wrapper.text().indexOf('较早答复')).toBeLessThan(wrapper.text().indexOf('最新答复'))
+    expect(wrapper.text().match(/最新答复/g)).toHaveLength(1)
+    expect(wrapper.text()).not.toContain('加载更早消息')
+    expect(uni.pageScrollTo).toHaveBeenCalledWith({ scrollTop: 60, duration: 0 })
+  } finally {
+    uni.createSelectorQuery = originalSelector
+    uni.pageScrollTo = originalScroll
+    uni.removeStorageSync('ocap_cyber_current:440')
+  }
+})

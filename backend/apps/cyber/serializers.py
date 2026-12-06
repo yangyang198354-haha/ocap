@@ -23,12 +23,16 @@ def serialize_config(cfg):
     out = {"configured": is_configured(cfg), "hosts": cfg.get("hosts", "") or ""}
     out["mode"] = cfg.get("mode", "legacy")
     out["key_conflict"] = bool(cfg.get("key_conflict"))
-    out["api_key_masked"] = mask_secret(cfg.get("llm", {}).get("api_key", "")) if not out["key_conflict"] else ""
+    out["api_key_masked"] = mask_secret(cfg.get("doubao", cfg.get("llm", {})).get("api_key", "")) if not out["key_conflict"] else ""
     for kind in KINDS:
         entry = cfg.get(kind) or {}
         out[kind] = {"base_url": entry.get("base_url", "") or "",
                      "api_key_masked": mask_secret(entry.get("api_key", "")),
                      "model": entry.get("model", "") or ""}
+    out["chat_provider"] = cfg.get("chat_provider", "doubao")
+    for provider in ("doubao", "deepseek"):
+        entry = cfg.get(provider) or {}
+        out[provider] = {"model": entry.get("model", ""), "api_key_masked": mask_secret(entry.get("api_key", ""))}
     cap = cfg.get("capacity") or {}
     out["capacity"] = {field: cap.get(field, _CAPACITY_RANGES[field][2]) for field in _CAPACITY_RANGES}
     return out
@@ -43,6 +47,17 @@ def parse_config_input(data):
     if not isinstance(data, dict):
         raise ApiError("INVALID_INPUT", "请求体须为对象")
     changes = {}
+    if "chat_provider" in data:
+        if data["chat_provider"] not in ("doubao", "deepseek"):
+            raise ApiError("INVALID_PROVIDER", "请选择豆包或 DeepSeek")
+        changes["chat_provider"] = data["chat_provider"]
+    if "deepseek_api_key" in data:
+        key = data["deepseek_api_key"]
+        if not isinstance(key, str) or len(key) > 1024 or key != key.strip() or any(ord(c) < 32 for c in key):
+            raise ApiError("INVALID_API_KEY", "DeepSeek API Key 格式不合法")
+        changes["deepseek_api_key"] = key
+    if any(name in data for name in ("chat_provider", "deepseek_api_key")) and (any(k in data for k in KINDS) or "hosts" in data):
+        raise ApiError("INVALID_INPUT", "模型选择不能与旧版供应方字段混合提交")
     if "api_key" in data:
         from .conf import ark_presets
         key = data["api_key"]

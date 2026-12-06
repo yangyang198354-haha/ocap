@@ -29,6 +29,7 @@ export function setRememberedSession(rememberMe) {
 }
 
 export function setToken(token) {
+  if (!token || (uni.getStorageSync(TOKEN_KEY) && uni.getStorageSync(TOKEN_KEY) !== token)) for (const key of uni.getStorageInfoSync?.().keys || []) if (key.startsWith('ocap_cyber_')) uni.removeStorageSync(key)
   if (token) uni.setStorageSync(TOKEN_KEY, token)
   else {
     uni.removeStorageSync(TOKEN_KEY)

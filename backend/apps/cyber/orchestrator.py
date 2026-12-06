@@ -9,7 +9,7 @@ from . import providers
 from .audit import analyse_risk
 from .models import CyberDocument, CyberEvent, CyberQuestion, CyberRisk
 from .permissions import require_eligible
-from .privacy import discover, alias, protect
+from .privacy import discover, alias, protect, PRIVACY_CODES
 from .rag import search
 from .skills import query_skill
 
@@ -113,15 +113,24 @@ def _coordinate(user, question, request_id, plan=None, budget=None):
 GRAPH = {'route': ('plan',), 'plan': ('retrieve',), 'retrieve': ('expert',),
          'expert': ('fuse',), 'fuse': ('review',), 'review': ('publish',), 'publish': ()}
 PUBLIC_CODES = {'CANCELLED', 'DEADLINE_EXCEEDED', 'BUDGET_EXHAUSTED', 'SOURCE_REVOKED',
-                'PRIVACY_REJECTED', 'PROVIDER_UNAVAILABLE', 'LEASE_EXHAUSTED'}
+                'PRIVACY_REJECTED', 'PROVIDER_UNAVAILABLE', 'LEASE_EXHAUSTED'} | PRIVACY_CODES | providers.PROVIDER_CODES
 TERMINAL_MESSAGES = {
     'PROVIDER_UNAVAILABLE': '模型服务暂时不可用，请稍后重试',
     'BUDGET_EXHAUSTED': '本次查询已达到处理上限，请缩小查询范围后重试',
     'DEADLINE_EXCEEDED': '本次查询已超时，请稍后重试',
+    'PRIVACY_DISCOVERY_INCOMPLETE': '资料的隐私识别暂未完成，请稍后重试',
+    'PRIVACY_DISCOVERY_FORMAT': '隐私检查返回格式异常，请稍后重试',
+    'PRIVACY_ENTITY_INVALID': '隐私检查结果未通过校验，请稍后重试',
+    'PROVIDER_READ_TIMEOUT': '模型响应等待超时，请稍后重试',
+    'PROVIDER_CONNECT_TIMEOUT': '连接模型服务超时，请稍后重试',
+    'PROVIDER_AUTH_FAILED': '模型服务认证失败，请联系管理员检查配置',
+    'PROVIDER_RATE_LIMITED': '模型服务请求受限，请稍后重试',
+    'PROVIDER_BAD_RESPONSE': '模型返回格式异常，请稍后重试',
+    'PROVIDER_NOT_CONFIGURED': '模型服务尚未配置完整，请联系管理员',
 }
 
 
-def terminal(question_id, code, *, attempt=None):
+def terminal(question_id, code, *, attempt=None, stage='review', elapsed_ms=0):
     from .models import CyberJob, CyberTrace
     with transaction.atomic():
         current = CyberQuestion.objects.select_for_update().filter(pk=question_id).first()
@@ -130,13 +139,13 @@ def terminal(question_id, code, *, attempt=None):
         if attempt is not None and not CyberJob.objects.filter(kind='QUESTION', object_id=str(question_id), state='RUNNING', attempts=attempt).exists():
             return
         current.state = 'CANCELLED' if code == 'CANCELLED' else 'FAILED'
-        current.outcome = 'REJECTED' if code == 'PRIVACY_REJECTED' else None
+        current.outcome = 'REJECTED' if code in {'PRIVACY_REJECTED', 'PRIVACY_UNKNOWN_ENTITY', 'OUTPUT_REJECTED', 'CITATION_REJECTED'} else None
         current.save(update_fields=['state', 'outcome'])
         seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
         code = code if code in PUBLIC_CODES else 'PROVIDER_UNAVAILABLE'
         CyberEvent.objects.create(question=current, seq=seq, type='error',
                                   payload={'code': code, 'message': TERMINAL_MESSAGES.get(code, '回答未完成，请重新提问'), 'state': current.state})
-        CyberTrace.objects.create(question=current, stage='review', error_code=code)
+        CyberTrace.objects.create(question=current, stage=stage, elapsed_ms=elapsed_ms, error_code=code)
 
 
 def answer(question_id, *, attempt=None):
@@ -178,6 +187,14 @@ def answer(question_id, *, attempt=None):
     token = current_budget.set(budget)
     started = time.monotonic()
     stage_index = -1
+    def record_diagnostic(tool, code, elapsed, count):
+        # Persist only closed codes and counts; worker child stdout/stderr is discarded.
+        if code not in PUBLIC_CODES | {'OK'} or tool not in {'model_chat', 'model_stream', 'privacy_discovery', 'privacy_retry'}:
+            return
+        CyberTrace.objects.create(question=question, stage=list(GRAPH)[max(stage_index, 0)], tool=tool,
+                                  elapsed_ms=elapsed, hit_count=count, error_code=None if code == 'OK' else code,
+                                  model=provider_config('LLM').get('model', ''))
+    budget.record = record_diagnostic
 
     def trace(stage, *, expert=None, tool=None, count=0, error=None, elapsed=None, metrics=None):
         budget.check()
@@ -247,9 +264,10 @@ def answer(question_id, *, attempt=None):
                 trace('retrieve', expert=expert.id, tool=expert.tools[0], count=len(materials),
                       elapsed=int((time.monotonic() - tick) * 1000), metrics=metrics)
                 return {'action': action, 'expert': expert, 'materials': materials, 'sources': sources, 'error': None}
-            except providers.ProviderError:
-                trace('retrieve', expert=expert.id, tool=expert.tools[0], error='PROVIDER_UNAVAILABLE')
-                return {'action': action, 'expert': expert, 'materials': [], 'sources': [], 'error': 'PROVIDER_UNAVAILABLE'}
+            except providers.ProviderError as error:
+                code = str(error) if str(error) in PUBLIC_CODES else 'PROVIDER_UNAVAILABLE'
+                trace('retrieve', expert=expert.id, tool=expert.tools[0], error=code)
+                return {'action': action, 'expert': expert, 'materials': [], 'sources': [], 'error': code}
             finally:
                 current_budget.reset(token_worker)
                 close_old_connections()
@@ -276,8 +294,10 @@ def answer(question_id, *, attempt=None):
             largest['partial'] = True
             raw = json.dumps([{'expert': item['expert'].id, 'materials': item['materials']} for item in evidence], ensure_ascii=False)
         used_entities = [entity for action in plan.actions if action.action not in ('selfintro', 'clarify') for entity in action.entities]
-        entity_map = discover(question.question + '\n' + raw + '\n' + json.dumps({'entities': used_entities, 'queries': [action.query for action in plan.actions]}, ensure_ascii=False))
+        privacy_input = question.question + '\n' + raw + '\n' + json.dumps({'entities': used_entities, 'queries': [action.query for action in plan.actions]}, ensure_ascii=False)
+        entity_map = discover(privacy_input)
         parts, citations, successful, failed = [], [], 0, 0
+        failures = []
         expert_labels = {'community': '小区信息', 'public': '公开查询', 'case': '案件', 'legal': '法律'}
         for item in evidence:
             budget.check()
@@ -289,6 +309,7 @@ def answer(question_id, *, attempt=None):
             elif action.action == 'clarify':
                 parts.append(action.clarify or '请补充要查询的资料、案件或时间范围。')
             elif item['error']:
+                failures.append(item['error'])
                 parts.append(label + '：查询失败，无法确认该部分信息。')
                 failed += 1
             elif not item['materials']:
@@ -303,13 +324,16 @@ def answer(question_id, *, attempt=None):
                     successful += 1
                     if item.get('partial'):
                         parts.append('消息容量有限，仅纳入部分查询结果。')
-                except providers.ProviderError:
+                except providers.ProviderError as error:
+                    code = str(error) if str(error) in PUBLIC_CODES else 'PROVIDER_UNAVAILABLE'
+                    failures.append(code)
+                    trace('expert', expert=expert.id, error=code)
                     parts.append(label + '：生成失败，该部分尚未确认。')
                     failed += 1
             trace('expert', expert=expert.id, count=len(item['materials']))
         progress('expert', 'COMPLETE')
         if failed == len(tasks):
-            raise providers.ProviderError('PROVIDER_UNAVAILABLE')
+            raise providers.ProviderError(failures[0] if len(set(failures)) == 1 else 'PROVIDER_UNAVAILABLE')
         progress('fuse', 'STARTED')
         # Deterministic evidence sections keep each fact tied to its actual tool sources.
         candidate = '\n\n'.join(parts)
@@ -317,7 +341,7 @@ def answer(question_id, *, attempt=None):
         outcome = 'PARTIAL_FAILURE' if failed else 'CLARIFY' if any(a.action == 'clarify' for a in plan.actions) else 'ANSWERED' if successful else 'NO_EVIDENCE'
         progress('fuse', 'COMPLETE')
         progress('review', 'STARTED')
-        text = protect(candidate, entity_map, citations)
+        text = protect(candidate, entity_map, citations, source_text=privacy_input)
         validate_sources(question.user, citations)
         progress('review', 'COMPLETE')
         budget.check()
@@ -342,10 +366,12 @@ def answer(question_id, *, attempt=None):
                                       'source_refs': citations, 'actions': [{'domain': a.domain, 'query': a.query, 'time': a.time} for a in plan.actions]})
             current.state, current.outcome = 'COMPLETE', outcome
             current.save(update_fields=['state', 'outcome'])
-    except PrivacyError:
-        terminal(question.pk, 'PRIVACY_REJECTED', attempt=attempt)
+    except PrivacyError as error:
+        terminal(question.pk, str(error), attempt=attempt, stage=list(GRAPH)[max(stage_index, 0)],
+                 elapsed_ms=int((time.monotonic() - started) * 1000))
     except Exception as error:
         code = str(error) if isinstance(error, (ValueError, providers.ProviderError)) and str(error) in PUBLIC_CODES else 'PROVIDER_UNAVAILABLE'
-        terminal(question.pk, code, attempt=attempt)
+        terminal(question.pk, code, attempt=attempt, stage=list(GRAPH)[max(stage_index, 0)],
+                 elapsed_ms=int((time.monotonic() - started) * 1000))
     finally:
         current_budget.reset(token)

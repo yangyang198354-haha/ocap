@@ -7,15 +7,57 @@ import math
 import os
 import socket
 import time
+import logging
 from urllib.parse import urlsplit
 
 import requests
+from urllib3.exceptions import ReadTimeoutError
 
 from .conf import provider_config, get_provider_config, DEEPSEEK_BASE_URL
 
 
 class ProviderError(Exception):
     """Contains only a public error code, never provider bodies or credentials."""
+
+PROVIDER_CODES = {
+    'PROVIDER_NOT_CONFIGURED', 'PROVIDER_URL_REJECTED', 'PROVIDER_HTTP_ERROR',
+    'PROVIDER_AUTH_FAILED', 'PROVIDER_RATE_LIMITED', 'PROVIDER_CONNECT_TIMEOUT',
+    'PROVIDER_READ_TIMEOUT', 'PROVIDER_TIMEOUT', 'PROVIDER_UNAVAILABLE',
+    'PROVIDER_BAD_RESPONSE', 'PROVIDER_INPUT_TOO_LARGE', 'PROVIDER_RESPONSE_TOO_LARGE',
+    'PROVIDER_STREAM_INCOMPLETE',
+}
+logger = logging.getLogger(__name__)
+
+def transport_error(error):
+    pending = [error]
+    seen = set()
+    while pending:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        if isinstance(current, (requests.ReadTimeout, ReadTimeoutError)):
+            return 'PROVIDER_READ_TIMEOUT'
+        pending.extend(value for value in current.args if isinstance(value, BaseException))
+        if current.__cause__:
+            pending.append(current.__cause__)
+    return 'PROVIDER_UNAVAILABLE'
+
+
+def response_error(status):
+    if status in (401, 403):
+        return 'PROVIDER_AUTH_FAILED'
+    if status == 429:
+        return 'PROVIDER_RATE_LIMITED'
+    return 'PROVIDER_HTTP_ERROR'
+
+
+def request_timeout(deadline):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise ValueError('DEADLINE_EXCEEDED')
+    # Synchronous JSON classification/review may be silent while the model thinks.
+    return (min(5, remaining), min(25, remaining))
 
 
 class PinnedHTTPSAdapter(requests.adapters.HTTPAdapter):
@@ -65,9 +107,9 @@ def _request(kind, endpoint, payload=None, files=None, *, streaming=False):
                               headers={"Authorization": "Bearer " + config["api_key"], "Host": parsed.netloc},
                               json=payload if files is None else None,
                               data=payload if files is not None else None,
-                              files=files, timeout=(5, max(.01, min(5 if budget else 30, deadline - time.monotonic()))), allow_redirects=False, stream=True) as response:
+                              files=files, timeout=request_timeout(deadline), allow_redirects=False, stream=True) as response:
                 if response.status_code != 200:
-                    raise ProviderError("PROVIDER_HTTP_ERROR")
+                    raise ProviderError(response_error(response.status_code))
                 body = bytearray()
                 for chunk in response.iter_content(16384):
                     if budget:
@@ -78,8 +120,16 @@ def _request(kind, endpoint, payload=None, files=None, *, streaming=False):
                     if len(body) > 1024 * 1024:
                         raise ProviderError("PROVIDER_RESPONSE_TOO_LARGE")
                 return json.loads(body)
-    except (requests.RequestException, OSError, ValueError) as exc:
-        raise ProviderError("PROVIDER_UNAVAILABLE") from None
+    except requests.ConnectTimeout:
+        raise ProviderError('PROVIDER_CONNECT_TIMEOUT') from None
+    except requests.ReadTimeout:
+        raise ProviderError('PROVIDER_READ_TIMEOUT') from None
+    except ValueError as error:
+        if str(error) in ('CANCELLED', 'DEADLINE_EXCEEDED', 'BUDGET_EXHAUSTED'):
+            raise
+        raise ProviderError('PROVIDER_BAD_RESPONSE') from None
+    except (requests.RequestException, OSError) as error:
+        raise ProviderError(transport_error(error)) from None
 
 
 def chat(messages):
@@ -93,8 +143,18 @@ def chat(messages):
     payload = {"model": config["model"], "messages": messages}
     if config["base_url"] == DEEPSEEK_BASE_URL:
         payload["thinking"] = {"type": "disabled"}
-    body = _request("LLM", "/chat/completions", payload)
-    return _content(body)
+    started = time.monotonic()
+    code = 'OK'
+    try:
+        return _content(_request("LLM", "/chat/completions", payload))
+    except (ProviderError, ValueError) as error:
+        code = str(error) if str(error) in PROVIDER_CODES | {'CANCELLED', 'DEADLINE_EXCEEDED', 'BUDGET_EXHAUSTED'} else 'PROVIDER_UNAVAILABLE'
+        raise
+    finally:
+        elapsed = int((time.monotonic() - started) * 1000)
+        logger.info('provider_chat code=%s elapsed_ms=%d', code, elapsed)
+        if budget and budget.record:
+            budget.record('model_chat', code, elapsed, 0)
 
 
 def chat_stream(messages, *, budget):
@@ -105,7 +165,18 @@ def chat_stream(messages, *, budget):
     payload = {'model': config['model'], 'messages': messages, 'stream': True}
     if config['base_url'] == DEEPSEEK_BASE_URL:
         payload['thinking'] = {'type': 'disabled'}
-    yield from _request('LLM', '/chat/completions', payload, streaming=True)
+    started = time.monotonic()
+    code = 'OK'
+    try:
+        yield from _request('LLM', '/chat/completions', payload, streaming=True)
+    except (ProviderError, ValueError) as error:
+        code = str(error) if str(error) in PROVIDER_CODES | {'CANCELLED', 'DEADLINE_EXCEEDED', 'BUDGET_EXHAUSTED'} else 'PROVIDER_UNAVAILABLE'
+        raise
+    finally:
+        elapsed = int((time.monotonic() - started) * 1000)
+        logger.info('provider_stream code=%s elapsed_ms=%d', code, elapsed)
+        if budget.record:
+            budget.record('model_stream', code, elapsed, 0)
 
 
 def _stream_request(kind, endpoint, payload):
@@ -130,9 +201,9 @@ def _stream_request(kind, endpoint, payload):
             with session.post('https://' + authority + parsed.path.rstrip('/') + endpoint,
                               headers={'Authorization': 'Bearer ' + config['api_key'], 'Host': parsed.netloc},
                               json=payload, stream=True, allow_redirects=False,
-                              timeout=(5, max(.01, min(5, deadline - time.monotonic())))) as response:
+                              timeout=request_timeout(deadline)) as response:
                 if response.status_code != 200:
-                    raise ProviderError('PROVIDER_HTTP_ERROR')
+                    raise ProviderError(response_error(response.status_code))
                 size = count = 0
                 for line in response.iter_lines(chunk_size=512):
                     if budget:
@@ -163,8 +234,18 @@ def _stream_request(kind, endpoint, payload):
                         raise ProviderError('PROVIDER_RESPONSE_TOO_LARGE')
                     yield content
                 raise ProviderError('PROVIDER_STREAM_INCOMPLETE')
-    except (requests.RequestException, OSError, ValueError, TypeError, KeyError):
-        raise ProviderError('PROVIDER_UNAVAILABLE') from None
+    except requests.ConnectTimeout:
+        raise ProviderError('PROVIDER_CONNECT_TIMEOUT') from None
+    except requests.ReadTimeout:
+        raise ProviderError('PROVIDER_READ_TIMEOUT') from None
+    except ValueError as error:
+        if str(error) in ('CANCELLED', 'DEADLINE_EXCEEDED', 'BUDGET_EXHAUSTED'):
+            raise
+        raise ProviderError('PROVIDER_BAD_RESPONSE') from None
+    except (TypeError, KeyError, AttributeError):
+        raise ProviderError('PROVIDER_BAD_RESPONSE') from None
+    except (requests.RequestException, OSError) as error:
+        raise ProviderError(transport_error(error)) from None
 
 
 def _content(body):

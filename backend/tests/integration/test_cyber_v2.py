@@ -297,7 +297,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         from apps.cyber.providers import ProviderError
 
         for failure, code, message in [
-            (ProviderError('PROVIDER_NOT_CONFIGURED'), 'PROVIDER_UNAVAILABLE', '模型服务暂时不可用'),
+            (ProviderError('PROVIDER_NOT_CONFIGURED'), 'PROVIDER_NOT_CONFIGURED', '模型服务尚未配置完整'),
             (ValueError('BUDGET_EXHAUSTED'), 'BUDGET_EXHAUSTED', '达到处理上限'),
         ]:
             with self.subTest(code=code):
@@ -324,3 +324,61 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         expected = sorted((str(turn.pk) for turn in turns), reverse=True)
         self.assertEqual([row['id'] for row in first.data['messages'] + second.data['messages']], expected)
         self.assertIsNone(second.data['next_before'])
+
+    def test_incomplete_privacy_has_specific_trace_and_no_answer(self):
+        question = self.ask('什么是赛博')
+        with patch('apps.cyber.privacy.chat', return_value='{"complete":false,"entities":[]}'):
+            events = self.process_and_stream(question)
+        question.refresh_from_db()
+        self.assertEqual(question.state, 'FAILED')
+        self.assertIsNone(question.outcome)
+        self.assertEqual(events[-1]['data']['code'], 'PRIVACY_DISCOVERY_INCOMPLETE')
+        self.assertEqual(question.events.filter(type='delta').count(), 0)
+        diagnostics = list(question.traces.filter(tool__in=['privacy_discovery', 'privacy_retry']))
+        self.assertEqual(len(diagnostics), 2)
+        self.assertTrue(all(trace.stage == 'expert' and trace.error_code == 'PRIVACY_DISCOVERY_INCOMPLETE' for trace in diagnostics))
+        final = question.traces.filter(tool__isnull=True).last()
+        self.assertEqual(final.stage, 'expert')
+        self.assertEqual(final.error_code, 'PRIVACY_DISCOVERY_INCOMPLETE')
+
+    def test_privacy_retry_recovers_without_bypassing_final_gate(self):
+        question = self.ask('什么是赛博')
+        with patch('apps.cyber.privacy.chat', side_effect=[
+            '{"complete":false,"entities":[]}',
+            '{"complete":true,"entities":[]}',
+            '{"complete":true,"entities":[]}',
+            '{"safe":true}',
+        ]) as model:
+            events = self.process_and_stream(question)
+        self.assertEqual(events[-1]['type'], 'done')
+        self.assertEqual(model.call_count, 4)
+        self.assertTrue(question.traces.filter(tool='privacy_retry', error_code__isnull=True).exists())
+
+    def test_generation_failure_keeps_specific_code_and_never_emits_partial_text(self):
+        from apps.cyber import providers
+        self.seed_case('案件材料')
+        question = self.ask('案件')
+        def broken_stream(*args, **kwargs):
+            yield '未经审核的原始文本'
+            raise providers.ProviderError('PROVIDER_READ_TIMEOUT')
+        with patch('apps.cyber.providers.chat_stream', side_effect=broken_stream):
+            events = self.process_and_stream(question)
+        self.assertEqual(events[-1]['data']['code'], 'PROVIDER_READ_TIMEOUT')
+        self.assertFalse(any(event['type'] in ('delta', 'done') for event in events))
+
+    def test_missed_source_entity_is_anonymized_before_sse_output(self):
+        self.seed_case('案件材料：张某尚未判决')
+        question = self.ask('案件')
+        with patch('apps.cyber.providers.chat_stream', return_value=iter(['张某尚未判决'])), patch(
+            'apps.cyber.privacy.chat', side_effect=[
+                '{"complete":true,"entities":[]}',
+                '{"complete":true,"entities":["张某"]}',
+                '{"complete":true,"entities":[]}',
+                '{"safe":true}',
+            ]
+        ):
+            events = self.process_and_stream(question)
+        self.assertEqual(events[-1]['type'], 'done')
+        text = ''.join(event['data']['text'] for event in events if event['type'] == 'delta')
+        self.assertNotIn('张某', text)
+        self.assertIn('相关主体1', text)

@@ -16,6 +16,8 @@ class Budget:
     cancelled: bool = False
     check_cancelled: object = None
     charge: object = None
+    record: object = None
+    privacy_retries_remaining: int = 1
     _lock: object = field(default_factory=Lock, repr=False)
 
     def check(self):

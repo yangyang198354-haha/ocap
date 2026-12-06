@@ -1,0 +1,146 @@
+import time
+from unittest.mock import MagicMock, patch
+
+import requests
+from urllib3.exceptions import ReadTimeoutError
+from django.test import SimpleTestCase
+
+from apps.cyber import privacy, providers
+from apps.cyber.contracts import Budget, current_budget
+
+
+class PrivacyDiagnosticTests(SimpleTestCase):
+    def test_source_grounded_missed_entity_is_repaired_once_then_reviewed(self):
+        with patch.object(privacy, 'chat', side_effect=[
+            '{"complete":true,"entities":["李某"]}',
+            '{"complete":true,"entities":[]}',
+            '{"safe":true}',
+        ]) as model:
+            safe = privacy.protect('相关主体1与李某尚未判决', {'张某': '相关主体1'}, [], source_text='张某与李某尚未判决')
+        self.assertEqual(safe, '相关主体1与相关主体2尚未判决')
+        self.assertEqual(model.call_count, 3)
+
+    def test_repair_rejects_invented_entity_and_persistent_entities(self):
+        for source, replies, calls in [
+            ('只有张某', ['{"complete":true,"entities":["李某"]}'], 1),
+            ('张某与李某', ['{"complete":true,"entities":["李某"]}',
+                           '{"complete":true,"entities":["相关主体1"]}'], 2),
+        ]:
+            with self.subTest(source=source), patch.object(privacy, 'chat', side_effect=replies) as model:
+                with self.assertRaisesRegex(privacy.PrivacyError, 'PRIVACY_UNKNOWN_ENTITY'):
+                    privacy.protect('李某尚未判决', {}, [], source_text=source)
+                self.assertEqual(model.call_count, calls)
+
+    def test_incomplete_rechecks_whole_input_and_aliases_real_entities(self):
+        replies = [
+            '{"complete":false,"entities":["张某"]}',
+            '{"complete":true,"entities":["张某","李某"]}',
+        ]
+        with patch.object(privacy, 'chat', side_effect=replies) as chat:
+            entities = privacy.discover('张某与李某的案件')
+        self.assertEqual(entities, {'张某': '相关主体1', '李某': '相关主体2'})
+        self.assertEqual(chat.call_count, 2)
+        self.assertIn('张某与李某的案件', chat.call_args.args[0][1]['content'])
+
+    def test_incomplete_retry_is_bounded_and_not_marked_safe(self):
+        with patch.object(privacy, 'chat', return_value='{"complete":false,"entities":["张某"]}') as chat:
+            with self.assertRaisesRegex(privacy.PrivacyError, 'PRIVACY_DISCOVERY_INCOMPLETE'):
+                privacy.discover('张某')
+        self.assertEqual(chat.call_count, 2)
+
+    def test_protocol_and_entity_errors_stay_distinct_without_retry(self):
+        for response, code in [
+            ('no JSON', 'PRIVACY_DISCOVERY_FORMAT'),
+            ('[]', 'PRIVACY_DISCOVERY_FORMAT'),
+            ('{"complete":"true","entities":[]}', 'PRIVACY_DISCOVERY_FORMAT'),
+            ('{"complete":true,"entities":["invented"]}', 'PRIVACY_ENTITY_INVALID'),
+        ]:
+            with self.subTest(code=code), patch.object(privacy, 'chat', return_value=response) as chat:
+                with self.assertRaisesRegex(privacy.PrivacyError, code):
+                    privacy.discover('张某')
+                chat.assert_called_once()
+
+    def test_retry_consumes_actual_model_budget_and_only_one_retry_per_question(self):
+        budget = Budget(time.monotonic() + 10, llm_remaining=4)
+        token = current_budget.set(budget)
+        try:
+            with patch.object(providers, 'provider_config', return_value={'model': 'fake', 'base_url': 'https://example.com'}):
+                with patch.object(providers, '_request', return_value={
+                    'choices': [{'message': {'content': '{"complete":false,"entities":[]}'}}]
+                }) as transport, patch.object(privacy, 'chat', providers.chat):
+                    for _ in range(2):
+                        with self.assertRaisesRegex(privacy.PrivacyError, 'PRIVACY_DISCOVERY_INCOMPLETE'):
+                            privacy.discover('案件')
+            self.assertEqual(transport.call_count, 3)
+            self.assertEqual(budget.llm_remaining, 1)
+        finally:
+            current_budget.reset(token)
+
+    def test_cancel_before_retry_does_not_issue_another_call(self):
+        budget = Budget(time.monotonic() + 10)
+        token = current_budget.set(budget)
+        def incomplete(messages):
+            budget.cancelled = True
+            return '{"complete":false,"entities":[]}'
+        try:
+            with patch.object(privacy, 'chat', side_effect=incomplete) as chat:
+                with self.assertRaisesRegex(ValueError, 'CANCELLED'):
+                    privacy.discover('案件')
+                chat.assert_called_once()
+        finally:
+            current_budget.reset(token)
+
+    def test_timeout_respects_remaining_deadline_and_allows_model_processing(self):
+        with patch.object(providers.time, 'monotonic', return_value=10):
+            self.assertEqual(providers.request_timeout(40), (5, 25))
+            self.assertEqual(providers.request_timeout(12), (2, 2))
+            with self.assertRaisesRegex(ValueError, 'DEADLINE_EXCEEDED'):
+                providers.request_timeout(10)
+
+    def test_transport_errors_are_specific_and_credentials_are_not_in_codes(self):
+        config = {'base_url': 'https://example.com', 'api_key': 'secret-key', 'model': 'fixture'}
+        for streaming in (False, True):
+            for failure, code in [
+                (requests.ReadTimeout('secret'), 'PROVIDER_READ_TIMEOUT'),
+                (requests.ConnectTimeout('secret'), 'PROVIDER_CONNECT_TIMEOUT'),
+                (requests.ConnectionError(ReadTimeoutError(None, None, 'secret')), 'PROVIDER_READ_TIMEOUT'),
+                (ValueError('bad JSON secret'), 'PROVIDER_BAD_RESPONSE'),
+                (ValueError('CANCELLED'), 'CANCELLED'),
+            ]:
+                with self.subTest(streaming=streaming, code=code):
+                    session = MagicMock()
+                    response = session.__enter__.return_value.post.return_value.__enter__.return_value
+                    response.status_code = 200
+                    if streaming:
+                        response.iter_lines.side_effect = failure
+                    else:
+                        response.iter_content.side_effect = failure
+                    with patch.object(providers, 'provider_config', return_value=config), patch.object(
+                        providers, 'get_provider_config', return_value={'hosts': 'example.com'}
+                    ), patch.object(providers.socket, 'getaddrinfo', return_value=[(2, 1, 6, '', ('8.8.8.8', 443))]), patch.object(
+                        providers.requests, 'Session', return_value=session
+                    ):
+                        with self.assertRaisesRegex((providers.ProviderError, ValueError), '^' + code + '$'):
+                            result = providers._request('LLM', '/chat/completions', {}, streaming=streaming)
+                            if streaming:
+                                list(result)
+
+    def test_http_failures_are_classified_without_exposing_response_body(self):
+        config = {'base_url': 'https://example.com', 'api_key': 'secret-key', 'model': 'fixture'}
+        for streaming in (False, True):
+            for status, code in [(401, 'PROVIDER_AUTH_FAILED'), (403, 'PROVIDER_AUTH_FAILED'),
+                                 (429, 'PROVIDER_RATE_LIMITED'), (503, 'PROVIDER_HTTP_ERROR')]:
+                with self.subTest(streaming=streaming, status=status):
+                    session = MagicMock()
+                    response = session.__enter__.return_value.post.return_value.__enter__.return_value
+                    response.status_code = status
+                    response.text = 'secret-key and private provider response'
+                    with patch.object(providers, 'provider_config', return_value=config), patch.object(
+                        providers, 'get_provider_config', return_value={'hosts': 'example.com'}
+                    ), patch.object(providers.socket, 'getaddrinfo', return_value=[(2, 1, 6, '', ('8.8.8.8', 443))]), patch.object(
+                        providers.requests, 'Session', return_value=session
+                    ):
+                        with self.assertRaisesRegex(providers.ProviderError, '^' + code + '$'):
+                            result = providers._request('LLM', '/chat/completions', {}, streaming=streaming)
+                            if streaming:
+                                list(result)

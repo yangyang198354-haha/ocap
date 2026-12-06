@@ -339,9 +339,10 @@ describe('TC-E2E-803 管理端旅程', () => {
     expect(router.currentRoute.value.path).toBe('/admin/login')
     expect(html().getAttribute('data-theme')).toBe('terminal')
     expect(html().getAttribute('data-surface')).toBe('admin')
-    expect(wrapper.find('h1.auth-brand').text()).toBe('赛博@红枫岭')
-    expect(wrapper.find('.auth-sub').text()).toBe('管理后台登录')
-    await vi.waitFor(() => expect(wrapper.find('.auth-art .terminal-art').exists()).toBe(true))
+    expect(wrapper.find('.site-name').text()).toBe('赛博@红枫岭')
+    expect(wrapper.find('#admin-login-heading').text()).toBe('管理后台登录')
+    await vi.waitFor(() => expect(wrapper.find('.admin-login-shell').attributes('data-theme')).toBe('terminal'))
+    expect(wrapper.find('.wordmark image').attributes('href')).toContain('terminal-layers/wordmark.png')
     expect(wrapper.find('[role=radio]').exists()).toBe(false)
 
     // 2 错误密码：服务端文案、不保存令牌（AC-227-03）

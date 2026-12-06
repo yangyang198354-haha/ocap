@@ -38,7 +38,7 @@ describe('REQ-NFUNC-041：9 处用户可见产品名位置残留旧名为 0', ()
       '登录页/注册页/管理端登录页（AuthShell h1）': () => /<h1[^>]*><BrandWordmark\s*\/><\/h1>/.test(read('frontend/src/brand/AuthShell.vue')),
       '登录页使用 AuthShell': () => /<AuthShell\b[^>]*surface="portal"[^>]*>/.test(read('frontend/src/portal/Login.vue')),
       '注册页使用 AuthShell': () => read('frontend/src/portal/Register.vue').includes('<AuthShell surface="portal" subtitle="手机号注册">'),
-      '管理端登录页使用 AuthShell': () => read('frontend/src/admin/AdminLogin.vue').includes('<AuthShell surface="admin" subtitle="管理后台登录">'),
+      '管理端登录页使用独立三主题外壳': () => read('frontend/src/admin/AdminLogin.vue').includes('<AdminLoginShell>'),
       '网页标题': () => read('frontend/index.html').includes('<title>赛博@红枫岭</title>'),
       '用户端品牌位': () => (read('frontend/src/portal/PortalLayout.vue').match(/<BrandWordmark\b/g) || []).length === 2,
       '管理端品牌位': () => read('frontend/src/admin/AdminLayout.vue').includes(':aria-label="ADMIN_BRAND_TITLE"'),

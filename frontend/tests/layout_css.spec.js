@@ -153,7 +153,8 @@ describe('登录页自适应（AC-209-04、AC-227-04）', () => {
   it('TC-UNIT-873 / AC-209-04：登录/注册/管理端登录页以 AuthShell 为根，不再套 .page（避免 1180px 居中窄列与横向滚动）；配图不覆盖表单（配图与表单栏是并列的兄弟节点）', () => {
     for (const f of ['frontend/src/portal/Login.vue', 'frontend/src/portal/Register.vue', 'frontend/src/admin/AdminLogin.vue']) {
       const tpl = read(f).split('<script')[0]
-      expect(tpl.trimStart().startsWith('<template>\n  <AuthShell'), f).toBe(true)
+      const shell = f.includes('/admin/') ? 'AdminLoginShell' : 'AuthShell'
+      expect(tpl.trimStart().startsWith(`<template>\n  <${shell}`), f).toBe(true)
       expect(tpl, f).not.toMatch(/class="[^"]*\bpage\b/)
     }
     const shell = read('frontend/src/brand/AuthShell.vue').split('<script')[0]

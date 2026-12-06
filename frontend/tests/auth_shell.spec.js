@@ -121,9 +121,9 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
     useThemeStore(m.pinia).initFromDevice()
     useAdminThemeStore(m.pinia).initFromDevice()
     await flush()
-    expect(m.wrapper.find('.auth-art svg').classes()).toContain('neon-art')
-    expect(m.wrapper.find('h1.auth-brand').text()).toBe('赛博@红枫岭')
-    expect(m.wrapper.find('.auth-sub').text()).toBe('管理后台登录')
+    expect(m.wrapper.find('.admin-login-shell').attributes('data-theme')).toBe('neon')
+    expect(m.wrapper.find('.wordmark image').attributes('href')).toContain('neon-layers/wordmark.png')
+    expect(m.wrapper.find('#admin-login-heading').text()).toBe('管理后台登录')
     expect(m.wrapper.find('[role=radio]').exists()).toBe(false)
     m.wrapper.unmount()
     document.body.innerHTML = ''
@@ -132,8 +132,8 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
     useThemeStore(m.pinia).initFromDevice()
     useAdminThemeStore(m.pinia).initFromDevice()
     await flush()
-    expect(m.wrapper.find('.auth-art svg').classes()).not.toContain('terminal-art') // 用户端记忆 terminal 不外溢
-    expect(m.wrapper.find('.auth-art svg').classes()).not.toContain('neon-art')
+    expect(m.wrapper.find('.admin-login-shell').attributes('data-theme')).toBe('bento') // 用户端记忆 terminal 不外溢
+    expect(m.wrapper.find('.wordmark image').attributes('href')).toContain('aurora-layers/wordmark.png')
     expect(localStorage.getItem('ocap_theme')).toBe('terminal')
     m.wrapper.unmount()
   })
@@ -184,6 +184,43 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
 })
 
 describe('表单字段与流程不变（AC-207-01、AC-207-02、AC-209-06、AC-227-03）', () => {
+  it.each([['bento', 'aurora-layers'], ['neon', 'neon-layers'], ['terminal', 'terminal-layers']])('后台 %s 使用对应品牌素材，密码显隐不提交登录', async (key, directory) => {
+    const { wrapper, pinia } = await mountPage(AdminLogin)
+    useAdminThemeStore(pinia)._apply(key)
+    await flush()
+    expect(wrapper.get('.landscape').attributes('src')).toContain(`${directory}/landscape.png`)
+    expect(wrapper.get('.wordmark image').attributes('href')).toContain(`${directory}/wordmark.png`)
+    expect(wrapper.find('.switcher').exists()).toBe(false)
+    expect(wrapper.get('.portal-link').attributes('href')).toBe('/')
+    const password = wrapper.get('#admin-login-password')
+    await password.setValue('typed-password')
+    await wrapper.get('.reveal').trigger('click')
+    expect(password.attributes('type')).toBe('text')
+    expect(password.element.value).toBe('typed-password')
+    await wrapper.get('.reveal').trigger('click')
+    expect(password.attributes('type')).toBe('password')
+    expect(adminHttp.post).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('后台正在登录时禁止重复请求，失败后恢复可提交状态', async () => {
+    let reject
+    adminHttp.post.mockImplementation(() => new Promise((_, fail) => { reject = fail }))
+    vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
+    const { wrapper } = await mountPage(AdminLogin)
+    await wrapper.get('#admin-login-username').setValue('admin01')
+    await wrapper.get('#admin-login-password').setValue('bad')
+    const form = wrapper.get('#admin-password-login')
+    await form.trigger('submit')
+    expect(form.get('button[type="submit"]').element.disabled).toBe(true)
+    await form.trigger('submit')
+    expect(adminHttp.post).toHaveBeenCalledTimes(1)
+    reject({ code: 'LOGIN_FAILED', message: '账号或密码错误' })
+    await flush()
+    expect(form.get('button[type="submit"]').element.disabled).toBe(false)
+    wrapper.unmount()
+  })
+
   it('TC-INT-869：/login 含验证码、密码登录和「用户注册」入口，无重复登录标题', async () => {
     const { wrapper } = await mountPage(Login)
     await flush()
@@ -214,14 +251,14 @@ describe('表单字段与流程不变（AC-207-01、AC-207-02、AC-209-06、AC-2
     expect(ElMessage.error).toHaveBeenCalledWith('账号或密码错误')
   })
 
-  it('TC-INT-872 / AC-227-03：管理端登录错误密码——提示与改动前一致（服务端文案），不保存令牌与账号名；保留"不支持记住我"提示；请求 POST /admin/auth/login {username,password}', async () => {
+  it('TC-INT-872 / AC-227-03：管理端登录错误密码——保持服务端错误提示，不保存令牌与账号名，不提供记住我；请求契约不变', async () => {
     adminHttp.post.mockRejectedValue({ code: 'LOGIN_FAILED', message: '账号或密码错误' })
     const error = vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
     const { wrapper } = await mountPage(AdminLogin)
-    expect(wrapper.text()).toContain('管理后台登录不支持"记住我"。')
-    await wrapper.find('input[placeholder="管理员账号"]').setValue('admin01')
-    await wrapper.find('input[placeholder="密码"]').setValue('bad')
-    await wrapper.findAll('button').find((b) => b.text() === '登录').trigger('click')
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+    await wrapper.get('#admin-login-username').setValue('admin01')
+    await wrapper.get('#admin-login-password').setValue('bad')
+    await wrapper.get('#admin-password-login').trigger('submit')
     await flush()
     expect(adminHttp.post).toHaveBeenCalledWith('/admin/auth/login', { username: 'admin01', password: 'bad' })
     expect(error).toHaveBeenCalledWith('账号或密码错误')

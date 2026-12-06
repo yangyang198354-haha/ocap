@@ -1,14 +1,29 @@
 <template>
-  <AuthShell surface="admin" subtitle="管理后台登录">
-    <div class="card auth-form-card">
-      <form id="admin-password-login" method="post" @submit.prevent="login">
-        <el-input id="admin-login-username" v-model="username" name="username" autocomplete="username" placeholder="管理员账号" aria-label="管理员账号" />
-        <el-input id="admin-login-password" v-model="password" name="password" type="password" autocomplete="current-password" placeholder="密码" aria-label="密码" show-password style="margin-top: 10px" />
-        <el-button type="primary" native-type="submit" style="width: 100%; margin-top: 14px" :loading="loading">登录</el-button>
-      </form>
-      <p class="muted">管理后台登录不支持"记住我"。</p>
-    </div>
-  </AuthShell>
+  <AdminLoginShell>
+    <form id="admin-password-login" method="post" @submit.prevent="login" :aria-busy="loading">
+      <div class="form-row">
+        <label class="field-label" for="admin-login-username">管理员账号</label>
+        <div class="input-wrap">
+          <svg class="form-icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#admin-login-user" /></svg>
+          <input id="admin-login-username" v-model="username" name="username" autocomplete="username" placeholder="请输入管理员账号" required :readonly="loading" />
+        </div>
+      </div>
+      <div class="form-row">
+        <label class="field-label" for="admin-login-password">登录密码</label>
+        <div class="input-wrap">
+          <svg class="form-icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#admin-login-lock" /></svg>
+          <input id="admin-login-password" v-model="password" name="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="请输入登录密码" required :readonly="loading" />
+          <button class="reveal" type="button" :aria-label="showPassword ? '隐藏密码' : '显示密码'" :aria-pressed="showPassword" @click="showPassword = !showPassword">
+            <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#admin-login-eye" /></svg>
+          </button>
+        </div>
+      </div>
+      <button class="sign-in" type="submit" :disabled="loading">
+        <span>{{ loading ? '正在登录…' : '登录管理后台' }}</span>
+        <svg v-if="!loading" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><use href="#admin-login-arrow" /></svg>
+      </button>
+    </form>
+  </AdminLoginShell>
 </template>
 
 <script setup>
@@ -19,15 +34,17 @@ import { admin } from '@/shared/api'
 import { setToken } from '@/shared/http'
 import { errorText } from '@/shared/format'
 import { useAdminThemeStore } from '@/theme/adminStore'
-import AuthShell from '@/brand/AuthShell.vue'
+import AdminLoginShell from '@/brand/AdminLoginShell.vue'
 import { saveAdminName } from './adminSession'
 
 const router = useRouter()
 const username = ref('')
 const password = ref('')
 const loading = ref(false)
+const showPassword = ref(false)
 
 async function login(event) {
+  if (loading.value) return
   const fields = event ? new FormData(event.currentTarget) : null
   const account = fields?.get('username') ?? username.value
   const secret = fields?.get('password') ?? password.value

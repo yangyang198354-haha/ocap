@@ -16,3 +16,6 @@ registry_import_underground_parking.xlsx
 registry_import_underground_parking.csv
 # 会话上传的参考图/临时附件不入库（避免自动提交把二进制大文件带进历史）
 .uploads/
+# 微信文章归档数据与公众号登录凭据（本地保留，不入库）
+data/wx_articles/
+.secrets/

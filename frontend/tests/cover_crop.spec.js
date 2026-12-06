@@ -61,7 +61,7 @@ it('裁剪框等待图片加载，支持拖动、四角缩放、键盘与确认�
   vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 400, height: 400 })
   const pointer = (type, x, y) => new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true })
   document.querySelector('.crop-handle-se').dispatchEvent(pointer('pointerdown', 400, 325))
-  window.dispatchEvent(pointer('pointermove', 200, 200))
+  window.dispatchEvent(pointer('pointermove', 200, 325))
   window.dispatchEvent(pointer('pointerup', 200, 200))
   selection.dispatchEvent(pointer('pointerdown', 50, 100))
   window.dispatchEvent(pointer('pointermove', 90, 100))

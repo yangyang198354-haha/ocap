@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" class="cover-crop-dialog" title="裁剪列表封面 · 16:10" width="min(800px, 94vw)" top="4vh" append-to-body
+  <el-dialog v-model="visible" class="cover-crop-dialog" title="裁剪列表封面 · 2.35:1" width="min(800px, 94vw)" top="4vh" append-to-body
              destroy-on-close @closed="stopDrag">
     <p class="muted">拖动选框选择区域，拖动四角调整大小。封面仅用于信息公开列表，原图会保留。</p>
     <el-alert v-if="error" :title="error" type="error" :closable="false" />
@@ -36,7 +36,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import CoverImage from '@/shared/CoverImage.vue'
-import { fitCrop, isValidCrop, moveCrop, resizeCrop, scaleCrop } from '@/shared/coverCrop'
+import { COVER_ASPECT, fitCrop, isValidCrop, moveCrop, resizeCrop, scaleCrop } from '@/shared/coverCrop'
 
 const emit = defineEmits(['selected'])
 const visible = ref(false)
@@ -50,7 +50,7 @@ let previousCrop = null
 let drag = null
 const ready = computed(() => imageWidth.value > 0 && imageHeight.value > 0 && isValidCrop(crop.value) && !error.value)
 const stageStyle = computed(() => ({ width: `${imageWidth.value ? Math.min(720, 420 * imageWidth.value / imageHeight.value) : 720}px`,
-  aspectRatio: imageWidth.value ? `${imageWidth.value} / ${imageHeight.value}` : '16 / 10' }))
+  aspectRatio: imageWidth.value ? `${imageWidth.value} / ${imageHeight.value}` : '2.35 / 1' }))
 const selectionStyle = computed(() => crop.value ? ({ left: `${crop.value.x * 100}%`, top: `${crop.value.y * 100}%`,
   width: `${crop.value.width * 100}%`, height: `${crop.value.height * 100}%` }) : {})
 const cropPixels = computed(() => ready.value ? `${Math.round(crop.value.width * imageWidth.value)} × ${Math.round(crop.value.height * imageHeight.value)}` : '')
@@ -70,7 +70,7 @@ function imageLoaded(event) {
   imageHeight.value = event.target.naturalHeight
   if (!imageWidth.value || !imageHeight.value) { imageFailed(); return }
   const aspect = previousCrop?.width * imageWidth.value / (previousCrop?.height * imageHeight.value)
-  crop.value = isValidCrop(previousCrop) && Math.abs(aspect - 1.6) < .001 ? { ...previousCrop } : fitCrop(imageWidth.value, imageHeight.value)
+  crop.value = isValidCrop(previousCrop) && Math.abs(aspect - COVER_ASPECT) < .001 ? { ...previousCrop } : fitCrop(imageWidth.value, imageHeight.value)
 }
 function imageFailed() { error.value = '图片加载失败，请重新选择或刷新素材链接后重试' }
 function reset() { crop.value = fitCrop(imageWidth.value, imageHeight.value) }

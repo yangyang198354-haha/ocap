@@ -1,4 +1,5 @@
-export const COVER_ASPECT = 16 / 10
+// 与微信公众号封面首图一致（2.35:1）
+export const COVER_ASPECT = 2.35
 
 export function isValidCrop(crop) {
   return crop && ['x', 'y', 'width', 'height'].every(key => typeof crop[key] === 'number' && Number.isFinite(crop[key]))

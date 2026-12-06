@@ -44,10 +44,10 @@ class CoverThumbnailTests(ContentTestBase):
 
     def test_selected_region_is_separate_small_cached_image_and_original_unchanged(self):
         media_id, original = self.image_upload()
-        crop = {"x": .5, "y": .25, "width": .5, "height": .46875}
+        crop = {"x": .5, "y": .25, "width": .5, "height": .3191489361702128}
         url = sign_cover_url(media_id, crop)
         image, data = self.read_image(url)
-        self.assertEqual(image.size, (960, 600))
+        self.assertEqual(image.size, (960, 409))
         self.assertLess(len(data), len(original))
         r, g, b = image.getpixel((480, 300))
         self.assertGreater(b, 240)
@@ -76,7 +76,7 @@ class CoverThumbnailTests(ContentTestBase):
         publication = listing.data["results"][0]["publication"]
         self.assertNotEqual(publication["cover_url"], publication["cover_thumbnail_url"])
         image, _ = self.read_image(publication["cover_thumbnail_url"])
-        self.assertEqual(image.size, (160, 100))
+        self.assertEqual(image.size, (160, 68))
 
     def test_signed_crop_cannot_be_changed_or_reused_for_another_image(self):
         media_id, _ = self.image_upload()
@@ -86,8 +86,8 @@ class CoverThumbnailTests(ContentTestBase):
         self.assertEqual(self.client_for().get(url + "x").status_code, 403)
         self.assertEqual(self.client_for().get(sign_cover_url(media_id, ttl_seconds=-1)).status_code, 403)
         self.assertEqual(self.client_for().get(sign_media_url(media_id).replace("/file?", "/cover?")).status_code, 403)
-        red, _ = self.read_image(sign_cover_url(media_id, {"x": 0, "y": .25, "width": .5, "height": .46875}))
-        blue, _ = self.read_image(sign_cover_url(media_id, {"x": .5, "y": .25, "width": .5, "height": .46875}))
+        red, _ = self.read_image(sign_cover_url(media_id, {"x": 0, "y": .25, "width": .5, "height": .3191489361702128}))
+        blue, _ = self.read_image(sign_cover_url(media_id, {"x": .5, "y": .25, "width": .5, "height": .3191489361702128}))
         self.assertGreater(red.getpixel((480, 300))[0], 240)
         self.assertGreater(blue.getpixel((480, 300))[2], 240)
 

@@ -12,7 +12,7 @@ html .portal-shell .info-record { display: flex; align-items: flex-start; gap: 2
 .info-publication { display: flex; flex-wrap: wrap; gap: 6px 20px; color: var(--muted); font-size: var(--text-meta); line-height: 1.7; overflow-wrap: anywhere; }
 .info-summary { margin: 12px 0 0; color: var(--muted); line-height: 1.8; overflow-wrap: anywhere; }
 .info-cover-link { flex: 0 0 clamp(140px, 15vw, 240px); }
-.info-cover { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius-md); }
+.info-cover { display: block; width: 100%; aspect-ratio: 2.35 / 1; object-fit: cover; border-radius: var(--radius-md); }
 .info-detail-meta { margin-bottom: 20px; }
 /* 正文使用不透明的阅读面板，隔开主题网格；固定印刷色不适用于深色屏幕。 */
 html .portal-shell .info-detail-page {
@@ -130,7 +130,7 @@ html .portal-shell .info-reading-pagination .muted { color: var(--reader-muted);
 .info-comment-actions { gap: 8px; }
 .info-replies-toggle { margin-top: 12px; }
 .info-replies { margin-top: 12px; padding-left: clamp(12px, 2vw, 24px); border-left: 2px solid var(--reader-line); }
-.post-cover-preview { width: 100%; aspect-ratio: 16 / 10; border-radius: var(--radius-sm); }
+.post-cover-preview { width: 100%; aspect-ratio: 2.35 / 1; border-radius: var(--radius-sm); }
 @media (max-width: 880px) {
   html .portal-shell { display: block; }
   html .portal-shell .topbar-inner { justify-content: flex-start; gap: 8px; }
@@ -142,6 +142,6 @@ html .portal-shell .info-reading-pagination .muted { color: var(--reader-muted);
 @media (max-width: 540px) {
   html .portal-shell .info-record { flex-direction: column; gap: 14px; padding-block: 18px; }
   .info-cover-link { flex: none; width: 100%; }
-  .info-cover { aspect-ratio: 16 / 10; }
+  .info-cover { aspect-ratio: 2.35 / 1; }
   .info-publication { gap: 4px 14px; }
 }

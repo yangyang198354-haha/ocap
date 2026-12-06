@@ -18,7 +18,7 @@ const imageStyle = computed(() => {
 </script>
 
 <style scoped>
-.cover-image { position: relative; overflow: hidden; aspect-ratio: 16 / 10; }
+.cover-image { position: relative; overflow: hidden; aspect-ratio: 2.35 / 1; }
 .cover-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cover-image img.has-crop { position: absolute; max-width: none; object-fit: fill; }
 </style>

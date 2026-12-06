@@ -17,6 +17,9 @@ from apps.core.errors import ApiError, NotFound
 from .conf import ContentSettings
 
 SALT = "ocap.content.cover.v1"
+# 与微信公众号封面首图一致（2.35:1）
+COVER_ASPECT = 2.35
+COVER_CACHE_VERSION = 2
 
 
 def normalize_crop(crop):
@@ -71,7 +74,7 @@ def serve_cover(request, media, crop):
     original = Path(settings.MEDIA_ROOT) / media.storage_path
     if not original.is_file():
         raise NotFound("文件不存在")
-    key = hashlib.sha256(json.dumps([media.sha256, crop, 1], sort_keys=True).encode()).hexdigest()
+    key = hashlib.sha256(json.dumps([media.sha256, crop, COVER_CACHE_VERSION], sort_keys=True).encode()).hexdigest()
     folder = Path(settings.MEDIA_ROOT) / "content_covers" / str(media.id)
     for ext in ("jpg", "png"):
         cached = folder / f"{key}.{ext}"
@@ -92,8 +95,8 @@ def serve_cover(request, media, crop):
                                         (crop["y"] + crop["height"]) * h))
                 if not image.width or not image.height:
                     raise ApiError("INVALID_VALUE", "封面裁剪区域太小", 400)
-                width = max(1, min(960, image.width, int(image.height * 1.6)))
-                height = max(1, round(width / 1.6))
+                width = max(1, min(960, image.width, int(image.height * COVER_ASPECT)))
+                height = max(1, round(width / COVER_ASPECT))
                 image = ImageOps.fit(image, (width, height), method=Image.Resampling.LANCZOS)
                 data, ext = _encode(image)
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:

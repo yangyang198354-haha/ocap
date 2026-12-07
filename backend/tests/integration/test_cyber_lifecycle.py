@@ -78,7 +78,7 @@ class CyberLifecycleTests(ApiTestBase):
         """US-417 / AC-441-01/02/03: actual independent RISK executes after failed/cancelled attempts."""
         for state in ['CANCELLED','FAILED']:
             question=self.question();question.state=state;question.save()
-            job=CyberJob.objects.create(kind='RISK',object_id=str(question.pk),state='RUNNING',attempts=1)
+            job=CyberJob.objects.create(kind='RISK',object_id=str(question.pk),state='RUNNING',attempts=1,lease_until=timezone.now()+timedelta(seconds=100))
             execute_job(job.pk)
             self.assertEqual(CyberRisk.objects.get(question=question).state,'NO_SIGNAL')
             question.refresh_from_db();self.assertEqual(question.state,state)
@@ -120,7 +120,7 @@ class CyberLifecycleTests(ApiTestBase):
         before=self.user.status
         for payload,expected in [(dict(state='SUSPECTED',type='疑似套取',evidence='案件',reason='仅为推断'),'SUSPECTED'),({},'FAILED')]:
             question=self.question()
-            job=CyberJob.objects.create(kind='RISK',object_id=str(question.pk),state='RUNNING',attempts=1)
+            job=CyberJob.objects.create(kind='RISK',object_id=str(question.pk),state='RUNNING',attempts=1,lease_until=timezone.now()+timedelta(seconds=100))
             with patch('apps.cyber.audit.chat',return_value=json.dumps(payload,ensure_ascii=False)):
                 execute_job(job.pk)
             risk=CyberRisk.objects.get(question=question)

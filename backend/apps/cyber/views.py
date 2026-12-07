@@ -419,7 +419,7 @@ class Audits(APIView):
                             "delivery_notice": "仅记录服务端准备/尝试发送的片段；网络实际接收及用户阅读均未确认。",
                             "sent_events": list(row.events.filter(emitted_at__isnull=False).values("seq", "type", "payload", "emitted_at")),
                             "risk": risk or {"state": "FAILED"}, "expires_at": row.expires_at,
-                            'outcome': row.outcome, 'trace': list(row.traces.values('stage', 'expert', 'tool', 'hit_count', 'elapsed_ms', 'model', 'prompt_version', 'error_code', 'metrics'))})
+                            'outcome': row.outcome, 'orchestration': __import__('apps.cyber.execution',fromlist=['diagnostic_projection']).diagnostic_projection(row.orchestration), 'trace': list(row.traces.values('stage', 'expert', 'tool', 'hit_count', 'elapsed_ms', 'model', 'prompt_version', 'error_code', 'metrics'))})
         return Response({"count": rows.count(), "results": results, "page": page, "page_size": size})
 
 

@@ -47,16 +47,37 @@ def query_skill(user, name, query='', limit=20, *, action='search', start=None, 
     # [CODE: backend/apps/ledger/views.py:169]
     if name == "finance_summary":
         from apps.ledger.models import LedgerReport
-        from apps.ledger.views import ReportSerializer
-        return ReportSerializer(list(LedgerReport.objects.order_by("-pk")[:limit]), many=True).data
+        from .temporal import report_period, report_evidence
+        rows = LedgerReport.objects.all()
+        if start:
+            rows = rows.filter(year__gte=start.year)
+        if end:
+            rows = rows.filter(year__lte=end.year)
+        result = []
+        for report in rows.order_by('-year', '-quarter', '-pk').iterator():
+            first, last = report_period(report)
+            if (start and last < start) or (end and first > end):
+                continue
+            result.append(report_evidence(report))
+            if len(result) == limit:
+                break
+        return result
     # [CODE: backend/apps/claims/views.py:235]
     if name == "my_claims":
         from apps.claims.models import Claim
-        return list(Claim.objects.filter(submitter=user).values("id", "type", "amount", "reason", "status", "occurred_on")[:limit])
+        rows = Claim.objects.filter(submitter=user)
+        if start:
+            rows = rows.filter(occurred_on__gte=start)
+        if end:
+            rows = rows.filter(occurred_on__lte=end)
+        return list(rows.order_by('-occurred_on', '-pk').values("id", "type", "amount", "reason", "status", "occurred_on")[:limit])
     raise ValueError("SKILL_NOT_ALLOWED")
 
 
 def business_version(row, name):
+    if name == 'finance_summary':
+        # Derived period annotations do not revoke otherwise unchanged legacy answers.
+        row = {key: value for key, value in row.items() if key not in ('period_start', 'period_end', 'period_notice')}
     from django.apps import apps
     label = {'public_info': 'content.ContentPost', 'resolutions': 'resolutions.Resolution', 'my_claims': 'claims.Claim', 'finance_summary': 'ledger.LedgerReport'}[name]
     model = apps.get_model(label)
@@ -111,12 +132,12 @@ def validate_sources(user, sources, *, lock=False):
                     value = rows.filter(pk=object_id).values('id', 'type', 'amount', 'reason', 'status', 'occurred_on').first()
                 elif name == 'finance_summary':
                     from apps.ledger.models import LedgerReport
-                    from apps.ledger.views import ReportSerializer
+                    from .temporal import report_evidence
                     rows = LedgerReport.objects
                     if lock:
                         rows = rows.select_for_update()
                     row = rows.filter(pk=object_id).first()
-                    value = ReportSerializer(row).data[0] if row else None
+                    value = report_evidence(row) if row else None
                 else:
                     raise ValueError()
                 if value is None or business_version(value, name) != version or source['kind'] != name:

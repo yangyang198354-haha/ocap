@@ -7,6 +7,10 @@ from .permissions import require_eligible
 from .skills import validate_sources
 
 
+def turn_sources(row):
+    return row.context.get('source_refs') or next((p.get('sources', []) for p in row.events.filter(type='sources').values_list('payload', flat=True)), [])
+
+
 def valid_turn(user, row):
     require_eligible(user)
     if row.expires_at <= timezone.now():
@@ -16,12 +20,9 @@ def valid_turn(user, row):
     if len(originals) != len(set(dependencies)):
         return False
     try:
-        sources = row.context.get('source_refs', [])
-        if not sources:
-            sources = next((p.get('sources', []) for p in row.events.filter(type='sources').values_list('payload', flat=True)), [])
-        validate_sources(user, sources)
+        validate_sources(user, turn_sources(row))
         for original in originals:
-            validate_sources(user, original.context.get('source_refs', []))
+            validate_sources(user, turn_sources(original))
         return True
     except ValueError:
         return False
@@ -37,18 +38,21 @@ def load_context(user, session_id, *, limit=8):
             continue
         previous = json.loads(json.dumps(context))
         text = ''.join(p.get('text', '') for p in row.events.filter(type='delta').order_by('seq').values_list('payload', flat=True))
-        turn = {'origin_question_id': str(row.pk), 'question': row.question, 'text': text}
+        turn = {'origin_question_id': str(row.pk), 'question': row.question, 'text': text,
+                'source_refs': turn_sources(row), 'actions': row.context.get('actions', [])}
         if len(json.dumps(context, ensure_ascii=False)) + len(json.dumps(turn, ensure_ascii=False)) > 8000:
             break
         context['turns'].append(turn)
         context['origin_question_ids'].extend([str(row.pk), *row.context.get('origin_question_ids', [])])
-        context['source_refs'].extend(row.context.get('source_refs', []))
+        context['source_refs'].extend(turn_sources(row))
         expires = row.context.get('expires_at') or row.expires_at.isoformat()
         context['expires_at'] = min(context['expires_at'] or expires, expires)
         if not context['actions']:
             context['actions'] = row.context.get('actions', [])
-            context['entities'] = row.context.get('entities', [])
             context['time'] = row.context.get('time')
+        for entity in row.context.get('entities', []):
+            if entity not in context['entities'] and len(context['entities']) < 10:
+                context['entities'].append(entity)
         if len(json.dumps(context, ensure_ascii=False)) > 8000:
             context = previous
             break
@@ -72,8 +76,13 @@ def save_context(question_id, context):
         sources = validate_sources(row.user, context.get('source_refs', []))
         actions = context.get('actions', [])[:4]
         ids = {source['source_id'] for source in sources}
-        entities = [{'label': action['query'][:100], 'source_id': next(iter(ids)) if len(ids) == 1 else None,
-                     'origin_question_id': str(row.pk)} for action in actions if action.get('query')]
+        entities = context.get('entities')
+        if entities is None:
+            entities = [{'label': action['query'][:100], 'source_id': next(iter(ids)) if len(ids) == 1 else None,
+                         'origin_question_id': str(row.pk)} for action in actions if action.get('query')]
+        # Only locally produced, source-verified entities may enter subsequent routes.
+        entities = [entity for entity in entities if entity.get('source_id') in ids and
+                    entity.get('origin_question_id') == str(row.pk)][:10]
         expires = min([row.expires_at] + [original.expires_at for original in originals])
         data = {'entities': entities, 'time': next((a['time'] for a in actions if a.get('time')), None), 'actions': actions,
                 'source_refs': sources, 'origin_question_ids': dependencies, 'expires_at': expires.isoformat()}

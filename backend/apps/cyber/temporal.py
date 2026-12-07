@@ -1,0 +1,58 @@
+"""Calendar boundaries shared by routing and financial evidence adapters."""
+import calendar
+import re
+from datetime import date
+
+
+def relative_range(text, today):
+    """Resolve an unambiguous common period; complex expressions stay with routing."""
+    years = set(re.findall(r'(?<!\d)(20\d{2})年', text))
+    # Never widen a more specific or open-ended expression to a whole year.
+    other_month = text.replace('最近三个月', '').replace('近三个月', '').replace('本月', '').replace('上月', '')
+    if '月' in other_month or any(word in text for word in ('半年', '以来', '之前', '之后', '年起', '截至')):
+        return None
+    if years and any(word in text for word in ('前年', '去年', '今年', '本月', '上月', '近三个月')):
+        return None
+    if re.search(r'\d月|\d日|\d{4}-\d{2}-\d{2}', text) or len(re.findall(r'第?([一二三四1234])季度', text)) > 1:
+        return None
+    if len(years) > 1 or sum(word in text for word in ('前年', '去年', '今年', '本月', '上月', '近三个月')) > 1:
+        return None
+    year = int(next(iter(years))) if years else today.year
+    if '前年' in text:
+        year -= 2
+    elif '去年' in text:
+        year -= 1
+    quarter = re.search(r'第?([一二三四1234])季度', text)
+    if quarter:
+        number = int(quarter[1]) if quarter[1].isdigit() else '一二三四'.index(quarter[1]) + 1
+        month = number * 3
+        start, end = date(year, month - 2, 1), date(year, month, calendar.monthrange(year, month)[1])
+    elif '最近三个月' in text or '近三个月' in text:
+        index = today.year * 12 + today.month - 1 - 3
+        year, month = divmod(index, 12)
+        start, end = date(year, month + 1, min(today.day, calendar.monthrange(year, month + 1)[1])), today
+    elif '本月' in text or '上月' in text:
+        index = today.year * 12 + today.month - 1 - int('上月' in text)
+        year, month = divmod(index, 12)
+        start, end = date(year, month + 1, 1), date(year, month + 1, calendar.monthrange(year, month + 1)[1])
+    elif years or any(word in text for word in ('前年', '去年', '今年')):
+        start, end = date(year, 1, 1), date(year, 12, 31)
+    else:
+        return None
+    return {'start': start.isoformat(), 'end': end.isoformat()}
+
+
+def report_period(report):
+    if report.period_type == 'YEAR':
+        return date(report.year, 1, 1), date(report.year, 12, 31)
+    if report.period_type != 'QUARTER' or report.quarter not in (1, 2, 3, 4):
+        raise ValueError('REPORT_PERIOD_INVALID')
+    month = report.quarter * 3
+    return date(report.year, month - 2, 1), date(report.year, month, calendar.monthrange(report.year, month)[1])
+
+
+def report_evidence(report):
+    from apps.ledger.views import ReportSerializer
+    start, end = report_period(report)
+    return {**ReportSerializer(report).data[0], 'period_start': start.isoformat(), 'period_end': end.isoformat(),
+            'period_notice': '金额为完整报表期间金额；不得按重叠天数折算或当作其他查询区间金额。年度与季度报表可能重叠，不得重复相加。'}

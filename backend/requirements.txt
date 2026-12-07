@@ -9,3 +9,4 @@ gunicorn>=22.0
 cryptography>=42.0,<51.0
 Pillow>=11.3,<13.0
 pypdfium2==5.15.2
+langgraph==1.2.25

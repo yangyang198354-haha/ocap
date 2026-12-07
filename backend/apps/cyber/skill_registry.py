@@ -1,0 +1,58 @@
+"""MOD-455: strict trusted capability definitions; never imports user handlers."""
+import json
+from pathlib import Path
+
+
+def load_skills():
+    try:
+        raw=Path(__file__).with_name('definitions').joinpath('skills.json').read_bytes(); rows=json.loads(raw)
+        if len(raw)>32768 or not isinstance(rows,list) or not 1<=len(rows)<=16: raise ValueError()
+        result={}
+        from .experts import EXPERTS
+        known_domains={'identity','GENERAL','CASE','LAW','RISK','public_info','resolutions','finance_summary','my_claims'}
+        for row in rows:
+            if set(row)!={'id','version','description','input_schema','output_kind','allowed_experts','domains','side_effect','failure_codes'} or row['id'] in result:
+                raise ValueError()
+            if row['side_effect'] not in ('READ_ONLY','ANALYSIS') or not all(isinstance(row[k],str) and 0<len(row[k])<=500 for k in ('id','version','description','output_kind')):
+                raise ValueError()
+            if any(not isinstance(row[k],list) or any(not isinstance(x,str) or len(x)>100 for x in row[k]) for k in ('allowed_experts','domains','failure_codes')) or not isinstance(row['input_schema'],dict): raise ValueError()
+            if row['input_schema']!={'query':'string<=2000','time':'closed-date-range'}: raise ValueError()
+            if any(e not in EXPERTS for e in row['allowed_experts']) or any(d not in known_domains for d in row['domains']): raise ValueError()
+            result[row['id']]=row
+        return result
+    except (OSError,ValueError,TypeError,KeyError):
+        raise ValueError('SKILL_INVALID') from None
+
+
+def validate_assignment(task, plan):
+    import hashlib
+    from dataclasses import asdict
+    digest=hashlib.sha256(json.dumps([asdict(t) for t in plan.tasks],sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+    spec=load_skills().get(task.skill)
+    if digest!=plan.digest or task not in plan.tasks or not spec or (task.skill,spec['version']) not in plan.skill_versions or task.expert not in spec['allowed_experts'] or task.action.domain not in spec['domains'] or task.expert=='risk':
+        raise ValueError('DELEGATION_DENIED')
+    if not isinstance(task.action.query,str) or len(task.action.query)>2000: raise ValueError('SKILL_INVALID')
+    if task.action.time:
+        from datetime import date
+        start,end=(date.fromisoformat(task.action.time[k]) if task.action.time[k] else None for k in ('start','end'))
+        if start and end and start>end: raise ValueError('SKILL_INVALID')
+    return spec
+
+
+def execute_skill(task, *, user, budget, dependency_results=(), plan, fallback_question=''):
+    """Fixed read-only handler map; identity/rewrite stay with trusted coordinator."""
+    from datetime import date
+    from .skills import query_skill
+    from .rag import search
+    from .permissions import require_eligible
+    validate_assignment(task,plan); budget.check(); require_eligible(user)
+    a=task.action
+    query=a.query or fallback_question
+    start,end=(date.fromisoformat(a.time[k]) if a.time and a.time[k] else None for k in ('start','end'))
+    business={'public_info','resolutions','finance_summary','my_claims'}
+    knowledge={'community_knowledge','case_knowledge','legal_knowledge'}
+    if task.skill not in business|knowledge: raise ValueError('SKILL_NOT_ALLOWED')
+    budget.consume('tool')
+    if task.skill in business:
+        return query_skill(user,a.domain,query,limit=20,action=a.action if a.action in ('recent','history','search') else 'recent' if not a.query else 'search',start=start,end=end)
+    return search(query,kind=a.domain,limit=5,**{k:v for k,v in (('start',start),('end',end)) if v is not None})

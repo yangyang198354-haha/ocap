@@ -13,7 +13,7 @@ from .models import CyberCapacity, CyberChunk, CyberDocument, CyberJob, CyberQue
 from .parsers import extract
 
 
-def ingest(document_id, revision):
+def ingest(document_id, revision, *, job=None):
     document = CyberDocument.objects.filter(pk=document_id, revision=revision, state="QUEUED").first()
     if document is None:
         return
@@ -31,6 +31,8 @@ def ingest(document_id, revision):
                                    dimension=len(vector), model_fingerprint=providers.fingerprint()))
     with transaction.atomic():
         capacity_lock()
+        if job is not None and not CyberJob.objects.select_for_update().filter(pk=job.pk,state='RUNNING',attempts=job.attempts,lease_until__gt=timezone.now()).exists():
+            return
         current = CyberDocument.objects.select_for_update().get(pk=document_id)
         if current.revision != revision or current.state != "QUEUED":
             return
@@ -85,30 +87,44 @@ def capacity_lock():
 
 
 def execute_job(job_id):
-    job = CyberJob.objects.get(pk=job_id, state="RUNNING")
+    job = CyberJob.objects.filter(pk=job_id, state="RUNNING", lease_until__gt=timezone.now()).first()
+    if job is None:
+        return
+    def active():
+        return CyberJob.objects.filter(pk=job.pk, state='RUNNING', attempts=job.attempts, lease_until__gt=timezone.now())
     try:
         if job.kind == "INGEST":
-            ingest(int(job.object_id), job.revision)
+            ingest(int(job.object_id), job.revision, job=job)
         elif job.kind == "QUESTION":
             from .orchestrator import answer
             answer(job.object_id, attempt=job.attempts)
             if CyberQuestion.objects.filter(pk=job.object_id, state='FAILED').exists():
-                CyberJob.objects.filter(pk=job.pk, attempts=job.attempts).update(state='FAILED', error_code='ANSWER_FAILED', lease_until=None)
+                active().update(state='FAILED', error_code='ANSWER_FAILED', lease_until=None)
                 return
         elif job.kind == "RISK":
             from .audit import analyse_risk
             from .models import CyberRisk
             question = CyberQuestion.objects.get(pk=job.object_id)
             sent = "".join(event.payload.get("text", "") for event in question.events.filter(type="delta", emitted_at__isnull=False).order_by("seq"))
-            CyberRisk.objects.update_or_create(question=question, defaults=analyse_risk(question.question, sent))
+            result=analyse_risk(question.question, sent)
+            with transaction.atomic():
+                if active().select_for_update().first() is None:
+                    return
+                CyberRisk.objects.update_or_create(question=question, defaults=result)
         else:
             raise ValueError("UNKNOWN_JOB")
-        CyberJob.objects.filter(pk=job.pk, state="RUNNING", attempts=job.attempts).update(state="COMPLETE", lease_until=None)
+        active().update(state="COMPLETE", lease_until=None)
     except Exception:
         # Never put provider errors, document content or questions in process logs.
-        changed = CyberJob.objects.filter(pk=job.pk, state="RUNNING", attempts=job.attempts).update(state="FAILED", error_code="TASK_FAILED", lease_until=None)
-        if job.kind == "INGEST":
-            CyberDocument.objects.filter(pk=job.object_id, revision=job.revision, state="QUEUED").update(state="FAILED", active=False, error_code="INGEST_FAILED")
-        elif job.kind == "QUESTION" and changed:
-            from .orchestrator import terminal
-            terminal(job.object_id, 'PROVIDER_UNAVAILABLE')
+        with transaction.atomic():
+            # Match admission/publish ordering: Question before Job for QUESTION work.
+            if job.kind == 'QUESTION' and CyberQuestion.objects.select_for_update().filter(pk=job.object_id).first() is None:
+                return
+            if active().select_for_update().first() is None:
+                return
+            if job.kind == 'QUESTION':
+                from .orchestrator import terminal
+                terminal(job.object_id, 'PROVIDER_UNAVAILABLE', attempt=job.attempts)
+            changed=active().update(state='FAILED',error_code='TASK_FAILED',lease_until=None)
+            if job.kind == 'INGEST' and changed:
+                CyberDocument.objects.filter(pk=job.object_id, revision=job.revision, state='QUEUED').update(state='FAILED',active=False,error_code='INGEST_FAILED')

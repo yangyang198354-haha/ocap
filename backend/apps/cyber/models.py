@@ -79,6 +79,7 @@ class CyberQuestion(models.Model):
     session = models.ForeignKey(CyberSession, null=True, on_delete=models.CASCADE)
     outcome = models.CharField(max_length=24, null=True)
     context = models.JSONField(default=dict)
+    orchestration = models.JSONField(default=dict)
     deadline_at = models.DateTimeField(null=True)
     budget = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)

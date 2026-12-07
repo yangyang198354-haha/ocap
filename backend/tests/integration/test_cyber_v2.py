@@ -34,7 +34,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         """US-422/423 AC-446-01 AC-447-02."""
         with patch('apps.cyber.providers.embed',side_effect=AssertionError('no vector allowed')):
             q=self.ask('什么是赛博'); events=self.process_and_stream(q)
-        self.assertIn('我是小区知识助手',''.join(e['data'].get('text','') for e in events))
+        self.assertIn('我是赛博',''.join(e['data'].get('text','') for e in events))
         self.assertEqual(events[-1]['type'],'done')
     def test_tc_int_442_origin_expiry_cross_user_session(self):
         """US-424/430 AC-448-02 AC-454-01/02."""
@@ -129,7 +129,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         with patch('apps.cyber.providers.chat',side_effect=classified):
             q=self.ask('介绍你并说案件进展'); events=self.process_and_stream(q)
         text=''.join(e['data'].get('text','') for e in events)
-        self.assertIn('我是小区知识助手',text); self.assertIn('未找到匹配材料',text)
+        self.assertIn('我是赛博',text); self.assertIn('未找到匹配材料',text)
         self.risk(q); self.seed_case('案件事实'); self.upload_doc('法律规定',kind='LAW')
         def partial(messages):
             if messages[0]['content'].startswith('只输出JSON'): return plan([('case','CASE'),('legal','LAW')])
@@ -291,7 +291,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         response = self.api('get', f'/cyber/sessions/{origin.session_id}', token=self.token)
         messages = {turn['id']: turn for turn in response.data['messages']}
         self.assertTrue(messages[str(followup.pk)]['unavailable'])
-        self.assertIn('我是小区知识助手', messages[str(independent.pk)]['text'])
+        self.assertIn('我是赛博', messages[str(independent.pk)]['text'])
 
     def test_routing_outage_and_budget_use_distinct_terminal_errors(self):
         from apps.cyber.providers import ProviderError

@@ -54,7 +54,7 @@
           <span v-if="item.reopened_by_id">已由 #{{ item.reopened_by_id }} 重新发起</span>
         </div>
       </div>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" />
+      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </div>
 
     <el-dialog v-model="showCreate" title="逐条录入收入" width="560px">
@@ -118,7 +118,7 @@ import ApprovalTimeline from './ApprovalTimeline.vue'
 import { confirmDanger } from '@/shared/confirm'
 import { usePaging } from '@/shared/usePaging'
 
-const { items, total, page, pageSize, reload, goto } = usePaging({ fetch: (params) => incomeApi.adminList(params) })
+const { items, total, page, pageSize, reload, goto, setPageSize } = usePaging({ fetch: (params) => incomeApi.adminList(params) })
 const limits = ref({})
 const amountMax = ref('')
 const flows = ref([])

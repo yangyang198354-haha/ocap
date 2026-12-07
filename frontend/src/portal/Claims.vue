@@ -46,7 +46,7 @@
           <span v-if="item.reopened_by_id">已由 #{{ item.reopened_by_id }} 重新发起</span>
         </div>
       </div>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" />
+      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </div>
 
     <el-dialog v-model="showCreate" title="新建申请" width="760px">
@@ -229,7 +229,7 @@ async function loadPendingTodoCount() {
     pendingTodoCount.value = 0
   }
 }
-const { items, total, page, pageSize, reload, goto, resetAndLoad: pagingReset } = usePaging({
+const { items, total, page, pageSize, reload, goto, setPageSize, resetAndLoad: pagingReset } = usePaging({
   fetch: (params) => claimApi.list(params), filters
 })
 const flows = ref([])

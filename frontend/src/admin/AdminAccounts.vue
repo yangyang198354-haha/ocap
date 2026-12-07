@@ -45,7 +45,7 @@
           </template>
         </el-table-column>
       </el-table>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" />
+      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </div>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑账户' : '新建账户'" width="480px">
@@ -75,7 +75,7 @@ import PagerBar from '@/shared/PagerBar.vue'
 import { errorText } from '@/shared/format'
 import { usePaging } from '@/shared/usePaging'
 
-const { items: accounts, total, page, pageSize, reload, goto } = usePaging({
+const { items: accounts, total, page, pageSize, reload, goto, setPageSize } = usePaging({
   fetch: (params) => accountApi.adminList(params)
 })
 const dialogVisible = ref(false)

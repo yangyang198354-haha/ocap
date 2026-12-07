@@ -18,7 +18,7 @@
         <el-table-column label="到期时间" min-width="170"><template #default="{ row }">{{ datetime(row.expires_at) }}</template></el-table-column>
         <el-table-column label="操作" width="120" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="open(row)">查看与复核</el-button></template></el-table-column>
       </el-table>
-      <div class="cyber-pagination"><span>第 {{ page }} 页 · 共 {{ count }} 条记录</span><div><el-button :disabled="loading || page <= 1" @click="go(page - 1)">上一页</el-button><el-button :disabled="loading || page * 20 >= count" @click="go(page + 1)">下一页</el-button></div></div>
+      <PagerBar :total="count" :page="page" :page-size="pageSize" @change="go" @update:page-size="changePageSize" />
     </section>
     <el-dialog v-model="detailOpen" title="问答详情与人工复核" width="min(800px, 94vw)" :close-on-click-modal="!reviewing" :close-on-press-escape="!reviewing" :show-close="!reviewing" class="cyber-audit-dialog" @closed="selected = null">
       <div v-if="selected" class="cyber-admin cyber-audit-detail">
@@ -35,10 +35,11 @@
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { cyberApi } from '@/shared/api'
+import PagerBar from '@/shared/PagerBar.vue'
 import { datetime } from '@/shared/format'
 import { stateLabels, riskLabels, reviewLabels, stateType, answerText } from './cyberAdmin'
 const states = ['QUEUED', 'RUNNING', 'COMPLETE', 'FAILED', 'CANCELLED', 'DISCONNECTED']
-const audits = ref([]), count = ref(0), page = ref(1), loading = ref(false), error = ref(''), message = ref('')
+const audits = ref([]), count = ref(0), page = ref(1), pageSize = ref(20), loading = ref(false), error = ref(''), message = ref('')
 const filterUser = ref(''), filterState = ref(''), appliedUser = ref(''), appliedState = ref('')
 const selected = ref(null), detailOpen = ref(false), reviewing = ref(false), reviewNote = ref(''), detailError = ref('')
 const canReview = computed(() => ['SUSPECTED', 'NO_SIGNAL'].includes(selected.value?.risk?.state))
@@ -47,13 +48,14 @@ onBeforeUnmount(() => generation++)
 const deliveryLabel = value => value === 'ATTEMPTED_COMPLETE' ? '已尝试发送结束标记' : value === 'INTERRUPTED' ? '发送已中断或取消' : '发送尚未完成或未确认'
 async function load() {
   const current = ++generation; loading.value = true; error.value = ''
-  try { const data = await cyberApi.audits({ page: page.value, page_size: 20, user_id: appliedUser.value || undefined, state: appliedState.value || undefined }); if (current !== generation) return; audits.value = data.results; count.value = data.count }
+  try { const data = await cyberApi.audits({ page: page.value, page_size: pageSize.value, user_id: appliedUser.value || undefined, state: appliedState.value || undefined }); if (current !== generation) return; audits.value = data.results; count.value = data.count }
   catch (reason) { if (current === generation) error.value = reason.message }
   finally { if (current === generation) loading.value = false }
 }
 function applyFilters() { appliedUser.value = filterUser.value; appliedState.value = filterState.value; page.value = 1; load() }
 function clearFilters() { filterUser.value = ''; filterState.value = ''; applyFilters() }
 function go(value) { page.value = value; load() }
+function changePageSize(value) { pageSize.value = value; page.value = 1; load() }
 function open(row) { selected.value = row; reviewNote.value = row.risk?.review_note || ''; detailError.value = ''; detailOpen.value = true }
 async function review(result) {
   if (reviewing.value || !canReview.value) return

@@ -82,7 +82,7 @@
           <span>期末结余 {{ closingText(item) }}</span>
         </div>
       </div>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" />
+      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </section>
 
     <ReportDetailDialog
@@ -129,7 +129,7 @@ const dialogVisible = ref(false)
 const selectedId = ref(null)
 const triggerEl = ref(null)
 
-const { items: reports, total, page, pageSize, loading: reportsLoading, reload, goto, resetAndLoad, clear } = usePaging({
+const { items: reports, total, page, pageSize, loading: reportsLoading, reload, goto, setPageSize, resetAndLoad, clear } = usePaging({
   fetch: (params) => ledgerApi.reports(params),
   filters: computed(() => {
     const filters = periodFilter.value === 'ALL' ? {} : { period_type: periodFilter.value }

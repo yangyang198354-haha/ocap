@@ -85,6 +85,6 @@ it('pending risk analysis cannot be reviewed', async () => {
 it('paging keeps applied audit filters while draft fields are being edited', async () => {
   api.audits.mockResolvedValue({ results: [structuredClone(auditRow)], count: 21 })
   await ready(Audits); await wrapper.find('[aria-label="用户编号"]').setValue('8'); await wrapper.find('form').trigger('submit'); await flushPromises()
-  await wrapper.find('[aria-label="用户编号"]').setValue('99'); await button('下一页').trigger('click'); await flushPromises()
+  await wrapper.find('[aria-label="用户编号"]').setValue('99'); await wrapper.get('.btn-next').trigger('click'); await flushPromises()
   expect(api.audits).toHaveBeenLastCalledWith({ page: 2, page_size: 20, user_id: 8, state: undefined })
 })

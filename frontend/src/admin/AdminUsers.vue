@@ -43,7 +43,7 @@
           <template #default="{ row }">{{ formatDateTime(row.last_login_at) || '从未登录' }}</template>
         </el-table-column>
       </el-table>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" />
+      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </div>
 
     <el-dialog v-if="!isRegistered" v-model="showCreate" title="新建管理员" width="420px">
@@ -76,7 +76,7 @@ const showCreate = ref(false)
 const createForm = reactive({ username: '', password: '' })
 // 搜索关键词在翻页时保持不变（REQ-FUNC-152）
 const filters = computed(() => ({ q: keyword.value || undefined }))
-const { items: users, total, page, pageSize, reload, goto, resetAndLoad: pagingReset } = usePaging({
+const { items: users, total, page, pageSize, reload, goto, setPageSize, resetAndLoad: pagingReset } = usePaging({
   fetch: (params) => admin.users(params), filters
 })
 

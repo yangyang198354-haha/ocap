@@ -1,4 +1,4 @@
-<phase_status project="ocap_cyber_langgraph" mode="INCREMENTAL" created="2026-12-06T18:15:21+08:00" updated="2026-12-07T08:02:31+08:00" delivery_status="DELIVERED_WITH_ISSUES">
+<phase_status project="ocap_cyber_langgraph" mode="INCREMENTAL" created="2026-12-06T18:15:21+08:00" updated="2026-12-07T21:07:01+08:00" delivery_status="DELIVERED_WITH_ISSUES">
   <request>将后端智能体改为由 olanggraph 编排的智能体，明确的委派机制，skill 定义，上下文管理，意图识别，智能体调用，任务规划。主智能体有自己的人设 profile。参考 Freeark 项目后端智能体编排机制。先整理需求，拆分用户故事，用户确认后再开发。</request>
   <profile version="1.3.0" />
   <scope>用户本轮确认需求及三项建议并要求开始开发，授权串行推进架构、开发、测试和部署计划。采用LangGraph、统一Profile、主智能体统一委派、Skill随仓库版本管理、开始时固定计划；不部署、不提交推送。允许为实现明确指定框架在项目专用测试虚拟环境准备必要依赖，不改全局环境。</scope>
@@ -24,7 +24,9 @@
       <phase id="PHASE_10" status="APPROVED" />
       <phase id="PHASE_11a" status="APPROVED" />
     </group>
-    <group id="GROUP_E2" agent="devops-engineer" status="NOT_AUTHORIZED" environment="" />
+    <group id="GROUP_E2" agent="devops-engineer" status="APPROVED" environment="测试" gate_decision="PASS">
+      <phase id="PHASE_11b" status="APPROVED" />
+    </group>
   </groups>
   <artifacts>
     <artifact path="project_workspace/ocap/cyber_langgraph/requirements/requirements_spec.md" version="1.0.0" status="APPROVED" group="GROUP_A" />
@@ -53,6 +55,8 @@
     <artifact path="project_workspace/ocap/cyber_langgraph/deployment/cicd_pipeline.md" version="1.0.0" status="APPROVED" group="GROUP_E1" />
     <artifact path="project_workspace/ocap/cyber_langgraph/deployment/deployment_plan.md" version="1.0.0" status="APPROVED" group="GROUP_E1" />
     <artifact path="project_workspace/ocap/cyber_langgraph/delivery_report.md" version="1.0.0" status="APPROVED" group="PM" />
+    <artifact path="project_workspace/ocap/cyber_langgraph/deployment/deployment_report.md" version="0.1.0" status="SUPERSEDED" group="GROUP_E2" />
+    <artifact path="project_workspace/ocap/cyber_langgraph/deployment/deployment_report.md" version="1.0.0" status="APPROVED" group="GROUP_E2" />
   </artifacts>
   <legacy_baseline>用户明确要求在现有后端上改造；以当前 backend/apps/cyber 及刚完成的 context_synthesis_update.md 为增量事实基线，不把未确认的新方案当成已批准需求。</legacy_baseline>
   <invocations>
@@ -69,6 +73,8 @@
     <invocation id="cyber-langgraph-E1-001" agent="devops-engineer" started="2026-12-06T22:41:27+08:00" status="INTERRUPTED" />
     <invocation id="cyber-langgraph-E1-002" agent="devops-engineer" started="2026-12-07T07:57:36+08:00" status="SUCCESS" />
     <invocation id="cyber-langgraph-Z-001" agent="kb-curator" started="2026-12-07T08:00:22+08:00" status="SUCCESS" />
+    <invocation id="cyber-langgraph-E2-001" agent="devops-engineer" started="2026-12-07T08:12:31+08:00" status="PARTIAL_SUCCESS" />
+    <invocation id="cyber-langgraph-E2-002" agent="devops-engineer" started="2026-12-07T20:56:03+08:00" status="SUCCESS" />
   </invocations>
   <gate_reviews>
     <gate_review id="GR-A-001" invocation_id="cyber-langgraph-A-002" decision="PENDING" time="2026-12-06T18:24:48+08:00">
@@ -133,6 +139,9 @@
       <criterion id="J-E1" result="SATISFIED">两部署文档齐全；DEPLOY001-007均对应ROLLBACK，Pi物理backend-only符合画像；双venv预检、源码/资产manifest、0005迁移及任务排空均明确。默认保留新增列、不自动回退业务库及私有资料，回滚失败交人工。CI未改。</criterion>
       <verification>PM全文阅读两文档并核对既有ci.yml/worker模板/requirements/0005事实，手动E1-002 stop返回{}；未执行远端命令，目标布局和Python兼容性仅为E2前置检查。</verification>
     </gate_review>
+    <gate_review id="GR-E2-001" invocation_id="cyber-langgraph-E2-002" decision="PASS" time="2026-12-07T21:07:01+08:00">
+      <verification>PM全文审阅部署报告，亲自SSH只读复核两服务active、API400、外网200，exit0。7/7部署完成，双venv LangGraph1.2.25、0005迁移及452源码hash经部署日志验证。目标langchain-core1.9.2和未单跑dry-run/freeze的偏差已披露，完整venv快照及实际安装/probe通过。未调用真实模型。</verification>
+    </gate_review>
   </gate_reviews>
   <clarifications>
     <answer id="Q-PERSONA" actor="用户">重新定义人设；具体名称、身份、语气和行为规则尚待补充，已追问。</answer>
@@ -182,5 +191,9 @@
     <event time="2026-12-07T08:00:22+08:00" type="GATE" actor="pm-orchestrator">E1 PASS，两文档1.0.0/APPROVED。E2无授权，未部署。</event>
     <event time="2026-12-07T08:00:22+08:00" type="DELIVERY" actor="pm-orchestrator">交付DELIVERED_WITH_ISSUES，功能与计划完成，CR457及三项人工边界保留；不部署提交推送。</event>
     <event time="2026-12-07T08:02:31+08:00" type="DISTILLATION" actor="pm-orchestrator">Z001 SUCCESS；显式提案0，报告候选2，仅报告保留，未修改记忆/generic或既有pending_patch。报告project_workspace/_kb_distillation/distill_20261207T0801.md；交付收尾完成，E2仍未授权。</event>
+    <event time="2026-12-07T08:12:31+08:00" type="DEPLOY_AUTH" actor="pm-orchestrator">用户直接授权“提交，推送，部署”，目标为画像测试Pi。提交355cb38已完成；push被自动审批拒绝，等待用户确认具体GitHub目的地。E2先只读预检，发布前等待PM推送结果。</event>
+    <event time="2026-12-07T08:17:26+08:00" type="PROGRESS" actor="pm-orchestrator">本地commit355cb38完成。push被自动审批以具体目的地未验证拒绝，已请求用户确认origin GitHub URL。E2仅只读预检完成，双服务active、Python3.13.5、任务0、迁移至0004；无上传停机或发布。等待目的地确认和推送后续跑。</event>
+    <event time="2026-12-07T20:56:03+08:00" type="DEPLOY_AUTH" actor="pm-orchestrator">用户再次直接授权git push然后部署，具体origin已告知。push成功，origin/main=2834dd0；后端与已验收355cb38一致，合并仅远端前端分页变更。本轮按既定backend-only方案部署Pi测试环境，不更新前端。</event>
+    <event time="2026-12-07T21:07:01+08:00" type="GATE" actor="pm-orchestrator">E2 PASS DEPLOYED_SUCCESSFULLY，目标Pi backend2834dd0，快照langgraph-20261207210035；PM独立验证通过。</event>
   </audit_log>
 </phase_status>

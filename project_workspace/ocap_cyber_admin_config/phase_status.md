@@ -1,4 +1,4 @@
-<phase_status project="ocap_cyber_admin_config" mode="INCREMENTAL" created="2026-12-05T12:01:06+08:00" updated="2026-12-05T13:58:12+08:00">
+<phase_status project="ocap_cyber_admin_config" mode="INCREMENTAL" created="2026-12-05T12:01:06+08:00" updated="2026-12-07T10:09:15+08:00">
   <request>Use Skill: sdlc-orchestrator 所有关于cyber 供应方的链接和key 在管理后台配置.在管理后台导航栏加项“赛博” 里面可以配置。还可以对相应业主进行重启生效</request>
   <profile version="1.3.0" />
   <legacy_baseline>INCREMENTAL 基线：已部署的 ocap_cyber_agent（revision 4b2127f，测试环境 192.168.31.51，A–D 与 E1 已 APPROVED，E2 已部署=AWAITING_REVIEW）。本专题在其基础上新增：供应方配置后台 UI、“赛博”导航内配置页、服务重启生效；不重开已批准的赛博需求/架构/测试产物。</legacy_baseline>
@@ -24,7 +24,7 @@
       <phase id="PHASE_10" status="APPROVED" />
       <phase id="PHASE_11a" status="APPROVED" />
     </group>
-    <group id="GROUP_E2" agent="devops-engineer" status="NOT_AUTHORIZED" environment="" />
+    <group id="GROUP_E2" agent="devops-engineer" status="DEPLOYED" gate_decision="PASS_WITH_CONDITIONS" environment="测试（内网）" />
   </groups>
   <artifacts>
     <artifact path="project_workspace/ocap_cyber_admin_config/requirements/requirements_spec.md" version="1.0.0" status="APPROVED" group="GROUP_A" />
@@ -40,6 +40,7 @@
     <artifact path="project_workspace/ocap_cyber_admin_config/testing/e2e_test_report.md" version="1.0.0" status="APPROVED" group="GROUP_D" />
     <artifact path="project_workspace/ocap_cyber_admin_config/deployment/cicd_pipeline.md" version="1.0.0" status="APPROVED" group="GROUP_E1" />
     <artifact path="project_workspace/ocap_cyber_admin_config/deployment/deployment_plan.md" version="1.0.0" status="APPROVED" group="GROUP_E1" />
+    <artifact path="project_workspace/ocap_cyber_admin_config/deployment/deployment_report.md" version="1.0.0" status="DEPLOYED" group="GROUP_E2" />
   </artifacts>
   <invocations>
     <invocation id="cyber-admin-GROUP_A-001" agent="requirement-analyst" start="2026-12-05T12:01:06+08:00" result="SUCCESS" end="2026-12-05T12:10:18.1088719+08:00" />
@@ -47,6 +48,7 @@
     <invocation id="cyber-admin-GROUP_C-001" agent="software-developer" start="2026-12-05T12:29:57.9985480+08:00" result="SUCCESS" end="2026-12-05T13:13:19.3851662+08:00" />
     <invocation id="cyber-admin-GROUP_D-001" agent="test-engineer" start="2026-12-05T13:20:00+08:00" result="SUCCESS" end="2026-12-05T13:47:30+08:00" />
     <invocation id="cyber-admin-GROUP_E1-001" agent="devops-engineer" start="2026-12-05T13:50:00+08:00" result="SUCCESS" end="2026-12-05T13:58:12+08:00" />
+    <invocation id="cyber-admin-GROUP_E2-001" agent="pm-orchestrator" start="2026-12-07T10:00:00+08:00" result="SUCCESS" end="2026-12-07T10:09:15+08:00" />
   </invocations>
   <gate_reviews>
     <gate_review id="GR-GROUP_A-001" invocation_id="cyber-admin-GROUP_A-001" decision="PASS_WITH_CONDITIONS" time="2026-12-05T12:10:18.1088719+08:00">
@@ -88,6 +90,15 @@
       <finding id="GR-GROUP_E1-001-F02" severity="MINOR">当前工作树混有本特性之外的在途改动（miniprogram 导航、web_nav 重排等，见 git status）；ocap-deploy 的 tar 整体发布 backend/ 会夹带这些改动。已设 P-11 发布范围门控：E2 前 PM 必须与用户确认制品来源（commit 本特性 vs 接受在途改动一并发布），未确认不得执行发布。不阻断 E1 计划批准。</finding>
       <condition>GROUP_E2 须：① 执行前先过 P-11 发布范围确认（用户明确制品来源）+ 逐字复述发布动作获用户本轮授权；② 严格按 DEPLOY-001~010 顺序执行，每步留证，失败即逆序回滚；③ 迁移 0002 标 MANUAL_ROLLBACK_REQUIRED，反向需人工评估数据；④ 部署后跑 DEPLOY-009 冒烟（19 例 0 失败）+ V-01~V-10 + 人工 M-01~M-05；⑤ 全程不触碰 Freeark，不 commit/push（除非用户另行授权）；⑥ 写 deployment_report.md 并更新 phase_status。保持编号不复用。</condition>
     </gate_review>
+    <gate_review id="GR-GROUP_E2-001" invocation_id="cyber-admin-GROUP_E2-001" decision="PASS_WITH_CONDITIONS" time="2026-12-07T10:09:15+08:00">
+      <criterion id="E2-线上存在" result="SATISFIED">公网入口核验：`/ocap/assets/CyberProviderConfig-Ce9CXCJb.js` 200 且命中本专题新增文案；入口 JS 含「供应方配置」菜单；`GET /ocap/api/v1/admin/cyber/provider-config`、`/services/status`、`/provider-config/restart` 均返回 401，对照不存在路由 `/admin/cyber/audit` 返回 404，证明 3 个新端点已注册；SPA 深链 `/ocap/admin/cyber/provider-config` 200。据此确认本专题代码已在测试环境生效。</criterion>
+      <criterion id="E2-记录完备" result="NOT_SATISFIED">仓库内无本专题独立 E2 授权记录、执行步骤、commit、制品 SHA256、回滚锚点 $TS、迁移/重启/冒烟证据；无法还原正式 E2 过程。补记报告只记录可观察线上状态，不补造授权或执行。</criterion>
+      <criterion id="E2-未核验项" result="NOT_SATISFIED">SSH 57279 从核验主机连接超时，迁移 0002、sudo 包装脚本/sudoers、配置保存/重启/冷却/审计、非管理员 403、Freeark systemd/端口均未直接核验；仅验证未认证 401 与公网站点可达。</criterion>
+      <criterion id="E2-回滚可用" result="SATISFIED">最近可用锚点为 2026-12-05 的 `20261205171943`、`20261205182413`、`20261205184205`；迁移 0002 已标 MANUAL_ROLLBACK_REQUIRED，反向需人工评估配置/审计数据。未执行回滚。</criterion>
+      <finding id="GR-GROUP_E2-001-F01" severity="MINOR">部署记录缺口：功能已上线但缺少独立 E2 授权与执行证据，且 M-01、M-03~M-05、V-10 未完成核验；不改变“线上已生效”的观察结论，但不得据此声称全链路部署验收完成。</finding>
+      <condition>SSH 恢复后补做 `showmigrations cyber`、`systemctl is-active ocap-backend ocap-cyber-worker`、`sudo -l -U &lt;运行用户&gt;`、本专题专项冒烟与 M-01~M-05；若发现迁移 0002 未应用或重启脚本未安装，回退 GROUP_E2 状态并另行处理。不追溯声称 2026-12-05 的 E2 授权。</condition>
+      <verification>2026-12-07 PM 只读核验：`curl` 公网入口、静态分块与 3 个新端点；本地比对 `frontend/src/admin/CyberProviderConfig.vue` 文案；未执行部署、未 SSH、未改产品代码。补记报告见 deployment/deployment_report.md。</verification>
+    </gate_review>
   </gate_reviews>
   <clarifications>
     <answer time="2026-12-05T12:01:06+08:00" actor="用户">Q1 配置存储 = 数据库新表（新建 CyberProviderSetting 存 LLM/EMBED/ASR/OCR 的 base_url/api_key/model 及容量参数；provider_config() 改读 DB，密钥改后立即生效，容量改后重启生效）。Q2 重启机制 = 免密 sudo 限定命令（测试机为 gunicorn 用户配 sudoers，仅允许 NOPASSWD 执行 systemctl restart ocap-cyber-worker / ocap-backend；后端 subprocess 调用，写审计、防抖）。Q3 权限 = 所有管理员（IsAdmin）可见可操作供应方配置与重启，与现有赛博管理页一致。Q4 推进 = 新专题 ocap_cyber_admin_config 走 A→B→C→D→E1→E2 全流程并部署测试环境；E2 部署需用户本轮单独授权。PM 理解“相应业主”为“相应服务”笔误，已据此设计；如理解有误请后续纠正。</answer>
@@ -106,5 +117,7 @@
     <event time="2026-12-05T13:47:30+08:00" type="GATE" actor="pm-orchestrator">GROUP_D PASS_WITH_CONDITIONS：test_plan + 3 份测试报告升 1.0.0/APPROVED。新写 34 用例（16U/15I/3E）逐层全绿，19 AC 全覆盖；本地全量 1401 vs 基线 1367 零新增失败，2 个本地异常经 Linux 测试机复跑（11/11 OK）确认环境性；critical path 6/6。未发现产品缺陷。未提交、未推送、未部署、未触碰 Freeark。</event>
     <event time="2026-12-05T13:50:00+08:00" type="INVOCATION" actor="pm-orchestrator">cyber-admin-GROUP_E1-001：部署计划（CI/CD 评估 + 测试环境部署计划；PLAN ONLY，不连接目标、不执行部署）。须落实 D 门控 4 条件：迁移 0002、sudo 包装脚本+sudoers、部署后专项冒烟、Freeark 共存核验。</event>
     <event time="2026-12-05T13:58:12+08:00" type="GATE" actor="pm-orchestrator">GROUP_E1 PASS_WITH_CONDITIONS：cicd_pipeline.md 与 deployment_plan.md 升 1.0.0/APPROVED。CI 无需改（全量发现覆盖 34 新测试、无新依赖）；部署计划含 P-01~P-11 预检、DEPLOY-001~010、回滚 RB-01~RB-08、验证 V-01~V-10、人工 M-01~M-05；净增运维件（sudo 脚本+sudoers、迁移 0002）均有部署与回滚；nginx 无改动。2 项 MINOR：冒烟裁剪为 19 例（目标 backend-only 缺 frontend 源码）、发布范围门控（工作树混在途改动，E2 前须用户确认）。E1 全程未连接目标、未执行部署命令、未提交/推送。kb_inbox appended=3。</event>
+    <event time="2026-12-07T10:09:15+08:00" type="BACKFILL" actor="pm-orchestrator">用户指示“补写部署记录并纠正 phase_status”。PM 通过公网入口只读核验：线上存在 CyberProviderConfig 分块及新增文案、「供应方配置」菜单、3 个新端点（未认证 401；对照不存在路由 404），判定本专题已在测试环境生效；写入 deployment/deployment_report.md（1.0.0 补记），GROUP_E2 由 NOT_AUTHORIZED 改为 DEPLOYED/PASS_WITH_CONDITIONS。未执行部署、未 SSH、未改产品代码，未追溯声称 2026-12-05 的 E2 授权。</event>
+    <event time="2026-12-07T10:09:15+08:00" type="GATE" actor="pm-orchestrator">GR-GROUP_E2-001 PASS_WITH_CONDITIONS：线上存在性 SATISFIED；记录完备性与未核验项 NOT_SATISFIED（缺 E2 授权/执行证据；迁移 0002、sudo 脚本、保存/重启/审计、403、Freeark 未直接核验）。条件：SSH 恢复后补做 showmigrations/systemctl/sudo -l/专项冒烟/M-01~M-05；若发现未应用则回退状态。</event>
   </audit_log>
 </phase_status>

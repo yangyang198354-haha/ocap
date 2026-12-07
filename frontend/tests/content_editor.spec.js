@@ -590,7 +590,7 @@ describe('删除确认与素材选择器（AC-106-03、AC-121-01/03、AC-111-01�
     await search.setValue('首页')
     await search.trigger('change')
     await flushPromises()
-    expect(adminHttp.get).toHaveBeenLastCalledWith('/admin/content/posts', { params: { q: '首页', page: 1 } })
+    expect(adminHttp.get).toHaveBeenLastCalledWith('/admin/content/posts', { params: { q: '首页', page: 1, page_size: 20 } })
     expect(wrapper.text()).toContain('首页公告')
 
     await search.setValue('')

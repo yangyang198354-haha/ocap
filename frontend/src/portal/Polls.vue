@@ -14,7 +14,7 @@
           {{ item.kind === 'REP_VOTE' ? '业主代表投票' : '调查' }} · {{ statusLabel('poll', item.status) }} · 截止 {{ formatDateTime(item.deadline) }}
         </span>
       </div>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" />
+      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </div>
 
     <el-dialog v-model="showCreate" title="发起投票/调查" width="680px">
@@ -71,7 +71,7 @@ import { statusLabel } from '@/shared/labels'
 import { usePaging } from '@/shared/usePaging'
 
 const auth = useAuthStore()
-const { items, total, page, pageSize, reload, goto } = usePaging({ fetch: (params) => pollApi.list(params) })
+const { items, total, page, pageSize, reload, goto, setPageSize } = usePaging({ fetch: (params) => pollApi.list(params) })
 const limits = ref(null)
 const showCreate = ref(false)
 const newQuestion = () => ({ title: '', qtype: 'AGREE_OPPOSE_ABSTAIN', required: true, options: ['', ''] })

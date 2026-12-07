@@ -34,7 +34,7 @@
           </template>
         </el-table-column>
       </el-table>
-      <PagerBar :total="count" :page="page" :page-size="pageSize" @change="gotoPage" />
+      <PagerBar :total="count" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="changePageSize" />
     </div>
   </div>
 </template>
@@ -54,7 +54,7 @@ const status = ref('')
 const q = ref('')
 const page = ref(1)
 const count = ref(0)
-const pageSize = 20
+const pageSize = ref(20)
 let loadVersion = 0
 
 function statusText(value) {
@@ -62,16 +62,21 @@ function statusText(value) {
 }
 async function load() {
   const version = ++loadVersion
-  const data = await admin.contentPosts({ status: status.value || undefined, q: q.value || undefined, page: page.value })
+  const data = await admin.contentPosts({ status: status.value || undefined, q: q.value || undefined, page: page.value, page_size: pageSize.value })
   if (version !== loadVersion) return
   const total = data.count || 0
-  const lastPage = Math.max(1, Math.ceil(total / pageSize))
+  const lastPage = Math.max(1, Math.ceil(total / pageSize.value))
   if (page.value > lastPage) return gotoPage(lastPage)
   items.value = data.results || []
   count.value = total
 }
 function gotoPage(nextPage) {
   page.value = nextPage
+  return load()
+}
+function changePageSize(nextSize) {
+  pageSize.value = nextSize
+  page.value = 1
   return load()
 }
 async function create() {

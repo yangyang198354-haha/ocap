@@ -27,17 +27,15 @@
           <template #default="{ row }">{{ textOf(AUDIT_RESULT_TEXT, row.result) }}</template>
         </el-table-column>
       </el-table>
-      <div class="row" style="margin-top: 10px">
-        <el-button :disabled="page <= 1" @click="go(page - 1)">上一页</el-button>
-        <span class="muted">第 {{ page }} 页 / 共 {{ total }} 条</span>
-        <el-button :disabled="logs.length < pageSize" @click="go(page + 1)">下一页</el-button>
-      </div>
+      <PagerBar :total="total" :page="page" :page-size="pageSize"
+                @change="go" @update:page-size="changePageSize" />
     </div>
   </div>
 </template>
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import PagerBar from '@/shared/PagerBar.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { admin } from '@/shared/api'
@@ -51,7 +49,7 @@ const isLogs = computed(() => props.section === 'logs')
 const retention = ref(24)
 const logs = ref([])
 const page = ref(1)
-const pageSize = 20
+const pageSize = ref(20)
 const total = ref(0)
 const filters = reactive({ action: '', object_type: '' })
 
@@ -59,7 +57,7 @@ async function load() {
   try {
     const data = await admin.auditLogs({
       page: page.value,
-      page_size: pageSize,
+      page_size: pageSize.value,
       action: filters.action || undefined,
       object_type: filters.object_type || undefined
     })
@@ -72,6 +70,12 @@ async function load() {
 
 function go(next) {
   page.value = next
+  load()
+}
+
+function changePageSize(next) {
+  pageSize.value = next
+  page.value = 1
   load()
 }
 

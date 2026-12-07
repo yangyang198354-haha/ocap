@@ -18,8 +18,8 @@
           <p v-if="item.summary" class="info-summary">{{ item.summary }}</p>
         </div>
       </article>
-      <el-pagination v-model:current-page="page" :total="count" :page-size="20" layout="prev, pager, next, total"
-                     style="margin-top: 12px" @current-change="load" />
+      <PagerBar :total="count" :page="page" :page-size="pageSize"
+                @change="goto" @update:page-size="setPageSize" />
     </div>
   </div>
 </template>
@@ -27,18 +27,14 @@
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
 import CoverImage from '@/shared/CoverImage.vue'
-import { onMounted, ref } from 'vue'
+import PagerBar from '@/shared/PagerBar.vue'
+import { onMounted } from 'vue'
 import { infoApi } from '@/shared/api'
 import { formatDateTime } from '@/shared/format'
+import { usePaging } from '@/shared/usePaging'
 
-const items = ref([])
-const page = ref(1)
-const count = ref(0)
-
-async function load() {
-  const data = await infoApi.list({ page: page.value })
-  items.value = data.results || []
-  count.value = data.count || 0
-}
-onMounted(load)
+const { items, total: count, page, pageSize, reload, goto, setPageSize } = usePaging({
+  fetch: (params) => infoApi.list(params)
+})
+onMounted(reload)
 </script>

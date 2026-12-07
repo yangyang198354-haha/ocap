@@ -78,7 +78,7 @@
           </template>
         </el-table-column>
       </el-table>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" />
+      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </div>
 
     <el-dialog v-model="showDetail" title="历史支出批次明细" width="860px">
@@ -136,7 +136,7 @@ import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 
-const { items, total, page, pageSize, reload, goto } = usePaging({
+const { items, total, page, pageSize, reload, goto, setPageSize } = usePaging({
   fetch: (params) => historicalExpenseApi.batches(params)
 })
 const result = ref(null)

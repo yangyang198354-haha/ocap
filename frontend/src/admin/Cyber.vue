@@ -32,7 +32,7 @@
         <el-table-column label="处理状态" min-width="170"><template #default="{ row }"><el-tag :type="stateType(row.state)">{{ stateLabels[row.state] || row.state }}</el-tag><p v-if="row.error_code" class="cyber-row-note">{{ row.error_code === 'OCR_PARTIAL' ? '部分文字未识别，请核对原文' : row.error_code }}</p></template></el-table-column>
         <el-table-column label="操作" width="180" fixed="right"><template #default="{ row }"><el-button link type="primary" :disabled="saving || deleting !== null || ['DELETED', 'DELETE_PENDING'].includes(row.state)" @click="edit(row)">编辑资料</el-button><el-button link type="danger" :disabled="saving || deleting !== null || ['DELETED', 'DELETE_PENDING'].includes(row.state)" @click="remove(row)">删除</el-button></template></el-table-column>
       </el-table>
-      <div class="cyber-pagination"><span>第 {{ page }} 页 · 共 {{ count }} 份资料</span><div><el-button :disabled="loading || saving || page <= 1" @click="go(page - 1)">上一页</el-button><el-button :disabled="loading || saving || page * 20 >= count" @click="go(page + 1)">下一页</el-button></div></div>
+      <PagerBar :total="count" :page="page" :page-size="pageSize" @change="go" @update:page-size="changePageSize" />
     </section>
   </div>
 </template>
@@ -40,19 +40,21 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { cyberApi } from '@/shared/api'
+import PagerBar from '@/shared/PagerBar.vue'
 import { kindLabels, stateLabels, stateType } from './cyberAdmin'
-const documents = ref([]), count = ref(0), page = ref(1), loading = ref(false), saving = ref(false), deleting = ref(null)
+const documents = ref([]), count = ref(0), page = ref(1), pageSize = ref(20), loading = ref(false), saving = ref(false), deleting = ref(null)
 const title = ref(''), kind = ref('GENERAL'), sourceDate = ref(''), file = ref(null), fileInput = ref(null), editing = ref(null), dragging = ref(false), message = ref(''), error = ref('')
 let generation = 0
 onBeforeUnmount(() => generation++)
 const formatSize = size => size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`
 async function load() {
   const current = ++generation; loading.value = true; error.value = ''
-  try { const data = await cyberApi.documents({ page: page.value, page_size: 20 }); if (current !== generation) return; documents.value = data.results; count.value = data.count }
+  try { const data = await cyberApi.documents({ page: page.value, page_size: pageSize.value }); if (current !== generation) return; documents.value = data.results; count.value = data.count }
   catch (reason) { if (current === generation) error.value = reason.message }
   finally { if (current === generation) loading.value = false }
 }
 function go(value) { page.value = value; load() }
+function changePageSize(value) { pageSize.value = value; page.value = 1; load() }
 function choose(value) { if (saving.value) return; file.value = value || null; if (!title.value && value) title.value = value.name.replace(/\.[^.]+$/, '').slice(0, 200) }
 function drop(event) { dragging.value = false; if (saving.value) return; if (event.dataTransfer.files.length > 1) { error.value = '请每次选择一份资料。'; return }; choose(event.dataTransfer.files[0]) }
 function reset() { editing.value = null; title.value = ''; kind.value = 'GENERAL'; sourceDate.value = ''; file.value = null; if (fileInput.value) fileInput.value.value = '' }

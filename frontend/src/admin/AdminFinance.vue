@@ -38,7 +38,7 @@
           <template #default="{ row }"><el-button v-if="row.approval_instance_id" size="small" @click="approvalId = row.approval_instance_id; showApproval = true">审批过程</el-button></template>
         </el-table-column>
       </el-table>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" />
+      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </div>
     <el-dialog v-model="showApproval" title="审批过程" width="min(700px, 94vw)">
       <ApprovalTimeline v-if="approvalId" :instance-id="approvalId" admin />
@@ -66,7 +66,7 @@ const status = ref('')
 const amountMax = ref('')
 const approvalId = ref(null), showApproval = ref(false)
 const filters = computed(() => ({ type: type.value || undefined, status: status.value || undefined }))
-const { items: claims, total, page, pageSize, reload, goto, resetAndLoad: pagingReset } = usePaging({
+const { items: claims, total, page, pageSize, reload, goto, setPageSize, resetAndLoad: pagingReset } = usePaging({
   fetch: (params) => admin.claims(params), filters
 })
 

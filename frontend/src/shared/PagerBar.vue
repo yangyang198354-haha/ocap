@@ -29,8 +29,8 @@ defineProps({
   total: { type: Number, default: 0 },
   page: { type: Number, default: 1 },
   pageSize: { type: Number, default: 20 },
-  // REQ-FUNC-283：四个管理列表启用每页条数选择，其余列表保持原样
-  sizable: { type: Boolean, default: false }
+  // 所有分页列表统一提供每页条数选择
+  sizable: { type: Boolean, default: true }
 })
 const emit = defineEmits(['change', 'update:pageSize'])
 const sizes = [20, 50, 100]

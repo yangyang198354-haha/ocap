@@ -40,7 +40,7 @@
           </div>
         </div>
       </div>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" />
+      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </section>
 
     <el-dialog v-model="showDecide" :title="pendingAction === 'APPROVE' ? '通过审批并签字' : '拒绝审批并签字'" width="min(640px, 94vw)" :close-on-click-modal="!deciding" :close-on-press-escape="!deciding" :show-close="!deciding">
@@ -69,7 +69,7 @@ import { usePaging } from '@/shared/usePaging'
 const scope = ref('')
 const view = ref('todo')
 const filters = computed(() => ({ scope: scope.value || undefined, view: view.value }))
-const { items: tasks, total, page, pageSize, reload, goto, resetAndLoad: pagingReset } = usePaging({
+const { items: tasks, total, page, pageSize, reload, goto, setPageSize, resetAndLoad: pagingReset } = usePaging({
   fetch: ({ scope: s, view: v, ...params }) => approvalApi.tasks(s, { ...params, view: v }), filters
 })
 

@@ -29,7 +29,7 @@
           </template>
         </el-table-column>
       </el-table>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" />
+      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </div>
 
     <el-dialog v-model="showCreate" title="新建审批流程" width="640px">
@@ -129,7 +129,7 @@ import { APPROVAL_MODE_TEXT, FLOW_SCOPE_TEXT, STEP_STRATEGY_LABELS, textOf, yesN
 import { usePaging } from '@/shared/usePaging'
 import StepsEditor from './parts/StepsEditor.vue'
 
-const { items: flows, total, page, pageSize, reload, goto } = usePaging({ fetch: (params) => admin.flows(params) })
+const { items: flows, total, page, pageSize, reload, goto, setPageSize } = usePaging({ fetch: (params) => admin.flows(params) })
 const showCreate = ref(false)
 const form = reactive({ name: '', scope: 'RESOLUTION', mode: 'DESIGNATED' })
 const createSteps = ref([newStep()])

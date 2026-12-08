@@ -32,9 +32,9 @@ it('submits without a notice checkbox and types protected Unicode text increment
   expect(wrapper.find('.answer-text').text()).not.toContain('逐字显示')
   await finishTyping()
   expect(wrapper.find('.answer-text').text()).toBe('事实😀逐字显示')
-  expect(wrapper.text()).toContain('赛博正在处理问题')
+  expect(wrapper.text()).not.toContain('处理过程')
   expect(wrapper.text()).toContain('第3页')
-  expect(wrapper.find('.process-details').attributes('open')).toBeUndefined()
+  expect(wrapper.find('.process-details').exists()).toBe(false)
   expect(wrapper.find('.message-actions').text()).toContain('已完成')
 })
 it('cancels a backend question whose create response arrives after the user stops', async () => {
@@ -96,17 +96,18 @@ it('TC-INT-457 US-426 AC-450-02 failed next answer replaces prior partial-failur
   expect(wrapper.find('[role=status]').text()).toContain('未完成')
 })
 
-it('US447-451 AC473-475 renders delegated task and retains it after review error',async()=>{
+it('hides internal task steps and keeps the diagnostic id after review error',async()=>{
  const fact={version:1,request_id:'question-id',attempt:1,kind:'task',stage:'expert',task_id:'t1',expert:'case',skill:'case_knowledge',status:'COMPLETE',elapsed_ms:23}
  mockStream(frame(1,'process',fact)+frame(2,'error',{code:'PRIVACY_UNKNOWN_ENTITY',message:'回答未完成',diagnostic_id:'question-id'}))
  await ready();await send();await finishTyping()
- expect(wrapper.text()).toContain('案件专家');expect(wrapper.text()).toContain('已完成');expect(wrapper.text()).toContain('复制诊断编号')
- expect(wrapper.find('details').attributes('open')).toBeDefined()
+ expect(wrapper.text()).not.toContain('案件专家');expect(wrapper.text()).not.toContain('处理过程')
+ expect(wrapper.text()).toContain('回答未完成');expect(wrapper.text()).toContain('复制诊断编号')
 })
 
 it('streams thinking and draft, then replaces the draft with the reviewed answer', async () => {
   mockStream(frame(1,'thinking',{text:'先核对材料'})+frame(2,'draft',{text:'未审查草稿'})+frame(3,'sources',{sources:[{source_id:'2:1',locator:'第3页'}]})+frame(4,'delta',{text:'正式答案'})+frame(5,'done'))
   await ready();await send();await finishTyping()
+  expect(wrapper.find('.thinking-details').text()).toContain('已深度思考')
   expect(wrapper.find('.thinking-details').text()).toContain('先核对材料')
   expect(wrapper.find('.answer-text').text()).toBe('正式答案')
   expect(wrapper.text()).not.toContain('未审查草稿')

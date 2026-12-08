@@ -120,3 +120,11 @@ it('withdraws draft and thinking when generation fails', async () => {
   expect(wrapper.text()).not.toContain('未审查草稿')
   expect(wrapper.text()).not.toContain('思考内容')
 })
+
+it('keeps processing feedback after failure without model thinking', async () => {
+  mockStream(frame(1,'process',{version:1,request_id:'question-id',attempt:1,kind:'stage',stage:'review',status:'RUNNING'})+frame(2,'error',{code:'OUTPUT_REJECTED_PRIVACY',message:'回答未完成'}))
+  await ready(); await send(); await finishTyping()
+  expect(wrapper.find('.processing-status').text()).toContain('审核答复')
+  expect(wrapper.find('.thinking-details').exists()).toBe(false)
+  expect(wrapper.text()).toContain('回答未完成')
+})

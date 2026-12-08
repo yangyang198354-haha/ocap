@@ -313,7 +313,7 @@ class Cancel(APIView):
             if row.state in ('QUEUED', 'RUNNING'):
                 from .orchestrator import terminal
                 terminal(row.pk, 'CANCELLED')
-                CyberJob.objects.filter(kind="QUESTION", object_id=str(row.pk), state__in=["QUEUED", "RUNNING"]).update(state="CANCELLED")
+                CyberJob.objects.filter(kind="QUESTION", object_id=str(row.pk), state__in=["QUEUED", "RUNNING"]).update(state="CANCELLED", error_code="CANCELLED", lease_until=None)
         row.refresh_from_db()
         return Response({"state": row.state})
 
@@ -332,10 +332,8 @@ class Stream(APIView):
 
         def chunks():
             from .skills import validate_sources
-            from .orchestrator import terminal
             seq = after
             heartbeat = time.monotonic() + 15
-            deadline = time.monotonic() + (max(0, (row.deadline_at - timezone.now()).total_seconds()) if row.deadline_at and row.state != 'COMPLETE' else 180)
             try:
                 while True:
                     require_eligible(request.user)
@@ -371,9 +369,6 @@ class Stream(APIView):
                         yield 'data: ' + json.dumps({'seq': seq, 'type': event.type, 'data': event.payload}, ensure_ascii=False) + '\n\n'
                         if event.type in ('done', 'error'):
                             return
-                    if time.monotonic() >= deadline:
-                        terminal(row.pk, 'DEADLINE_EXCEEDED')
-                        continue
                     if time.monotonic() >= heartbeat:
                         yield ': heartbeat\n\n'
                         heartbeat = time.monotonic() + 15

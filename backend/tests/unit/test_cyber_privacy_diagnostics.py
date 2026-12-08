@@ -10,6 +10,18 @@ from apps.cyber.contracts import Budget, current_budget
 
 
 class PrivacyDiagnosticTests(SimpleTestCase):
+    def test_review_reason_is_closed_and_malformed_verdict_fails(self):
+        for reason in sorted(privacy.REVIEW_REASONS):
+            with self.assertRaisesRegex(privacy.PrivacyError, '^OUTPUT_REJECTED_' + reason + '$'):
+                privacy.review_verdict(__import__('json').dumps({'safe':False,'reason':reason}))
+        with self.assertRaisesRegex(privacy.PrivacyError, '^OUTPUT_REJECTED_OTHER$'):
+            privacy.review_verdict('{"safe":false,"reason":"secret response text"}')
+        for raw in ['[]', '{"safe":"true"}', 'bad json']:
+            with self.assertRaisesRegex(privacy.PrivacyError, '^OUTPUT_REVIEW_FAILED$'):
+                privacy.review_verdict(raw)
+        privacy.review_verdict('{"safe":true}')
+
+
     def test_source_grounded_missed_entity_is_repaired_once_then_reviewed(self):
         with patch.object(privacy, 'chat', side_effect=[
             '{"complete":true,"entities":["李某"]}',

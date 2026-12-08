@@ -19,7 +19,8 @@ def context_for_task(task, *, plan, history, results, user=None):
     dependencies=[]
     for ident in task.depends_on:
         result=results[ident]
-        sources=merge_sources(result.get('sources',[]),result.get('provenance_sources',[]))
+        unavailable = result.get('status') in ('FAILED','SKIPPED','NO_EVIDENCE')
+        sources=[] if unavailable else merge_sources(result.get('sources',[]),result.get('provenance_sources',[]))
         if user is not None: validate_sources(user,sources)
-        dependencies.append({'text':result.get('text',''),'status':result.get('status'),'sources':sources})
+        dependencies.append({'text':'' if unavailable else result.get('text',''),'status':result.get('status'),'sources':sources})
     return {'query':task.action.query,'time':task.action.time,'entities':task.action.entities,'dependency_results':dependencies}

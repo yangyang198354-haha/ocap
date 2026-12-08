@@ -83,7 +83,7 @@ class ContextRoutingTests(SimpleTestCase):
         evidence = [{'expert': EXPERTS['case'], 'sources': [{'source_id': '1:1'}], 'materials': [], 'error': None}]
         result = {'facts': [{'text': '虚构事实', 'sources': ['999:1']}], 'judgments': [], 'suggestions': [], 'uncertainties': []}
         with patch.object(providers, 'chat', return_value=json.dumps(result)):
-            self.assertEqual(synthesize('综合', [], evidence, {}, Budget(time.monotonic() + 10)), (None, 'synthesis_fallback'))
+            self.assertEqual(synthesize('综合', [], evidence, {}, Budget(time.monotonic() + 60)), (None, 'synthesis_fallback'))
         with patch.object(providers, 'chat', side_effect=AssertionError('must reserve review calls')):
             self.assertEqual(synthesize('综合', [], evidence, {}, Budget(time.monotonic() + 10, llm_remaining=4)), (None, 'synthesis_budget'))
         self.assertFalse(should_synthesize('分别列出', evidence))
@@ -246,6 +246,7 @@ class ContextSynthesisJourneys(journey_helpers.CyberJourneyTests):
         question.refresh_from_db()
         self.assertEqual(question.state, 'COMPLETE')
         self.assertTrue(question.traces.filter(tool='synthesis_fallback').exists())
+        question.refresh_from_db(); self.assertEqual(question.outcome, 'PARTIAL_FAILURE')
 
     def test_synthesis_cannot_bypass_privacy_gate(self):
         case = self.seed_case('案件事实')

@@ -24,7 +24,8 @@
       <div v-if="selected" class="cyber-admin cyber-audit-detail">
         <p class="cyber-muted">用户 #{{ selected.user_id }} · 会话 {{ selected.id }}</p>
         <section><h3>原始问题</h3><p class="cyber-detail-text">{{ selected.question }}</p></section>
-        <section><h3>运行追踪 · {{ selected.outcome || '处理中' }}</h3><ul><li v-for="(trace, index) in selected.trace || []" :key="index">{{ trace.stage }} · {{ trace.expert || trace.tool || '协调' }} · {{ trace.hit_count }} 条 · {{ trace.elapsed_ms }} ms · {{ trace.model }} · {{ trace.prompt_version }} · {{ trace.error_code || '正常' }}<span v-for="(metric, metricIndex) in trace.metrics || []" :key="metricIndex"> · cosine {{ metric.cosine }} / coverage {{ metric.coverage }}</span></li></ul></section>
+        <section v-if="timingRows(selected).length"><h3>耗时诊断</h3><p class="cyber-muted">均为服务端指标；SQL 不含事务提交耗时，并行项累计耗时可能重叠。</p><ul><li v-for="(trace,index) in timingRows(selected)" :key="index">{{ timingLabels[trace.tool] }} · {{ trace.stage }} · {{ trace.elapsed_ms }} ms<span v-if="trace.hit_count"> · {{ trace.hit_count }} 次</span></li></ul></section>
+        <section><h3>运行追踪 · {{ selected.outcome || '处理中' }}</h3><ul><li v-for="(trace, index) in (selected.trace || []).filter(row => !timingLabels[row.tool])" :key="index">{{ trace.stage }} · {{ trace.expert || trace.tool || '协调' }} · {{ trace.hit_count }} 条 · {{ trace.elapsed_ms }} ms · {{ trace.model }} · {{ trace.prompt_version }} · {{ trace.error_code || '正常' }}<span v-for="(metric, metricIndex) in trace.metrics || []" :key="metricIndex"> · cosine {{ metric.cosine }} / coverage {{ metric.coverage }}</span></li></ul></section>
         <section><h3>执行诊断</h3><p>诊断编号：{{ selected.diagnostic_id || selected.id }}</p><p v-if="!selected.process?.available">历史记录缺少过程详情</p><ul><li v-for="(trace,index) in (selected.trace || []).filter(row => row.details?.version === 1)" :key="index">{{ trace.stage }} · {{ trace.details.task_id || '主协调' }} · 尝试 {{ trace.details.attempt }} · {{ trace.details.status }} · {{ trace.details.code || '正常' }} · {{ trace.details.field_path || '' }} · {{ trace.details.output_shape || '' }} · 实体数量 {{ trace.details.entity_count || 0 }}</li></ul></section>
         <section><h3>回答记录</h3><p class="cyber-muted">{{ deliveryLabel(selected.delivery_state) }}。{{ selected.delivery_notice || '仅记录服务端发送尝试，接收及阅读未确认。' }}</p><pre class="cyber-answer">{{ answerText(selected) || '暂无已发送的回答片段' }}</pre></section>
         <section><h3>风险分析 <el-tag :type="selected.risk?.state === 'SUSPECTED' ? 'warning' : 'info'">{{ riskLabels[selected.risk?.state] || '待分析' }}</el-tag></h3><dl class="cyber-risk-fields"><dt>类型</dt><dd>{{ selected.risk?.type || '未标注' }}</dd><dt>依据</dt><dd>{{ selected.risk?.evidence || '暂无' }}</dd><dt>说明</dt><dd>{{ selected.risk?.reason || '暂无' }}</dd></dl><p class="cyber-muted">分析为疑似推断，请结合完整问答进行人工核实。</p></section>
@@ -38,7 +39,7 @@ import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { cyberApi } from '@/shared/api'
 import PagerBar from '@/shared/PagerBar.vue'
 import { datetime } from '@/shared/format'
-import { stateLabels, riskLabels, reviewLabels, stateType, answerText } from './cyberAdmin'
+import { stateLabels, riskLabels, reviewLabels, stateType, answerText, timingLabels, timingRows } from './cyberAdmin'
 const states = ['QUEUED', 'RUNNING', 'COMPLETE', 'FAILED', 'CANCELLED', 'DISCONNECTED']
 const audits = ref([]), count = ref(0), page = ref(1), pageSize = ref(20), loading = ref(false), error = ref(''), message = ref('')
 const filterUser = ref(''), filterState = ref(''), appliedUser = ref(''), appliedState = ref('')

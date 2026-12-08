@@ -41,26 +41,32 @@ class CyberLifecycleTests(ApiTestBase):
         finally:
             response.close()
 
-    def test_tc_int_026_worker_deadlines_and_cancel(self):
-        """US-401,412 / AC-425-02,436-02: worker deadline/terminate/kill and cancellation."""
-        from apps.cyber.management.commands.run_cyber_worker import Command
-        for kind,deadline in [('QUESTION',90),('INGEST',300)]:
-            with self.subTest(kind=kind):
-                obj=self.question() if kind=='QUESTION' else CyberDocument.objects.create(title='timeout',kind='GENERAL')
-                job=CyberJob.objects.create(kind=kind,object_id=str(obj.pk))
-                process=Mock();process.poll.side_effect=[None,0];process.args=['fake']
-                process.wait.side_effect=[subprocess.TimeoutExpired('fake',2),None]
-                with patch('apps.cyber.management.commands.run_cyber_worker.connections.close_all'),patch('apps.cyber.management.commands.run_cyber_worker.subprocess.Popen',return_value=process),patch('apps.cyber.management.commands.run_cyber_worker.time.monotonic',side_effect=[0,0,deadline]):
-                    Command().handle(once=True,job_id=None)
-                job.refresh_from_db();obj.refresh_from_db()
-                self.assertEqual(job.state,'FAILED');self.assertEqual(obj.state,'FAILED')
-                process.terminate.assert_called_once();process.kill.assert_called_once()
-        question=self.question();question.state='CANCELLED';question.save()
-        job=CyberJob.objects.create(kind='QUESTION',object_id=str(question.pk))
-        process=Mock();process.poll.side_effect=[None,0]
-        with patch('apps.cyber.management.commands.run_cyber_worker.connections.close_all'),patch('apps.cyber.management.commands.run_cyber_worker.subprocess.Popen',return_value=process),patch('apps.cyber.management.commands.run_cyber_worker.time.monotonic',return_value=0):
-            Command().handle(once=True,job_id=None)
-        process.terminate.assert_called_once();question.refresh_from_db();self.assertEqual(question.state,'CANCELLED')
+    def test_tc_int_026_isolated_ingest_deadline_terminate_then_kill(self):
+        """Only isolated parser work uses process termination."""
+        from apps.cyber.resident_worker import poll_child
+        document = CyberDocument.objects.create(title='timeout',kind='GENERAL')
+        job = CyberJob.objects.create(kind='INGEST',object_id=str(document.pk),state='RUNNING',attempts=1)
+        process = Mock(returncode=0)
+        process.poll.side_effect = [None, 0]
+        process.wait.side_effect = [subprocess.TimeoutExpired('fake',2), None]
+        with patch('apps.cyber.resident_worker.time.monotonic', return_value=301):
+            self.assertTrue(poll_child(job, process, 300))
+        job.refresh_from_db()
+        document.refresh_from_db()
+        self.assertEqual((job.state, job.error_code, document.state), ('FAILED','TASK_TIMEOUT','FAILED'))
+        process.terminate.assert_called_once()
+        process.kill.assert_called_once()
+
+    def test_worker_preserves_review_rejection_during_completion(self):
+        from apps.cyber.jobs import finish_question_job
+        from apps.cyber.orchestrator import terminal
+        question = self.question()
+        job = CyberJob.objects.create(kind='QUESTION',object_id=str(question.pk),
+            state='RUNNING',attempts=1,lease_until=timezone.now()+timedelta(seconds=90))
+        terminal(question.pk, 'OUTPUT_REJECTED_PRIVACY')
+        finish_question_job(job, 'TASK_FAILED')
+        job.refresh_from_db()
+        self.assertEqual((job.state, job.error_code), ('FAILED', 'OUTPUT_REJECTED_PRIVACY'))
 
     def test_tc_int_027_expired_old_revision_and_completed_state(self):
         """US-414,416 / AC-438-01,440-02: old leases cannot clobber current revision/terminal state."""
@@ -126,3 +132,104 @@ class CyberLifecycleTests(ApiTestBase):
             risk=CyberRisk.objects.get(question=question)
             self.assertEqual(risk.state,expected)
             self.user.refresh_from_db();self.assertEqual(self.user.status,before)
+
+    def test_stream_is_subscription_even_after_business_deadline_and_disconnect(self):
+        question = self.question()
+        question.deadline_at = timezone.now() - timedelta(seconds=1)
+        question.save()
+        response = self.api('get', f'/cyber/questions/{question.pk}/stream', token=self.token)
+        stream = iter(response.streaming_content)
+        # Advance the transport clock enough to send a heartbeat.
+        with patch('apps.cyber.views.time.monotonic', side_effect=[0, 16, 16]):
+            self.assertIn(b'heartbeat', next(stream))
+        response.close()
+        question.refresh_from_db()
+        self.assertEqual(question.state, 'QUEUED')
+        self.assertFalse(question.events.filter(type='error').exists())
+
+    def test_live_question_lease_renews_but_old_or_expired_owner_cannot(self):
+        from apps.cyber.jobs import renew_question_lease, QUESTION_LEASE_SECONDS
+        question = self.question()
+        job = CyberJob.objects.create(kind='QUESTION', object_id=str(question.pk),
+            state='RUNNING', attempts=1, lease_until=timezone.now()+timedelta(seconds=2))
+        now = timezone.now()
+        self.assertTrue(renew_question_lease(job, now=now))
+        job.refresh_from_db()
+        self.assertEqual(job.lease_until, now+timedelta(seconds=QUESTION_LEASE_SECONDS))
+        CyberJob.objects.filter(pk=job.pk).update(attempts=2)
+        self.assertFalse(renew_question_lease(job))
+        CyberJob.objects.filter(pk=job.pk).update(attempts=1, lease_until=now-timedelta(seconds=1))
+        self.assertFalse(renew_question_lease(job))
+
+    def test_supervisor_deadline_has_one_consistent_terminal_reason(self):
+        from apps.cyber.jobs import finish_question_job
+        question = self.question()
+        job = CyberJob.objects.create(kind='QUESTION', object_id=str(question.pk),
+            state='RUNNING', attempts=1, lease_until=timezone.now()+timedelta(seconds=90))
+        finish_question_job(job, 'DEADLINE_EXCEEDED')
+        finish_question_job(job, 'TASK_FAILED')
+        job.refresh_from_db()
+        question.refresh_from_db()
+        self.assertEqual((question.state, job.state, job.error_code), ('FAILED','FAILED','DEADLINE_EXCEEDED'))
+        self.assertEqual(question.events.filter(type='error').count(), 1)
+        self.assertEqual(question.events.get(type='error').payload['code'], job.error_code)
+
+    def test_old_supervisor_cannot_finish_new_attempt(self):
+        from apps.cyber.jobs import finish_question_job
+        question = self.question()
+        job = CyberJob.objects.create(kind='QUESTION', object_id=str(question.pk),
+            state='RUNNING', attempts=1, lease_until=timezone.now()+timedelta(seconds=90))
+        CyberJob.objects.filter(pk=job.pk).update(attempts=2)
+        finish_question_job(job, 'DEADLINE_EXCEEDED')
+        question.refresh_from_db()
+        self.assertEqual(question.state, 'QUEUED')
+        self.assertFalse(question.events.filter(type='error').exists())
+
+    def test_tool_observation_writes_one_trace_and_one_public_event(self):
+        from apps.cyber.observability import scope, observe
+        question = self.question()
+        question.state = 'RUNNING'
+        question.save()
+        token = scope.set((question.pk, None, 'route', None))
+        try:
+            observe('tool', 'COMPLETE', code='OK', entity_count=2, elapsed_ms=10)
+        finally:
+            scope.reset(token)
+        self.assertEqual(question.events.filter(type='process').count(), 1)
+        traces = question.traces.filter(tool='tool')
+        self.assertEqual(traces.count(), 1)
+        self.assertEqual(traces.get().details['entity_count'], 2)
+
+    def test_supervisor_preserves_completed_question_even_at_deadline(self):
+        from apps.cyber.jobs import finish_question_job
+        question = self.question()
+        question.state = 'COMPLETE'
+        question.save()
+        job = CyberJob.objects.create(kind='QUESTION', object_id=str(question.pk),
+            state='RUNNING', attempts=1, lease_until=timezone.now()+timedelta(seconds=90))
+        finish_question_job(job, 'DEADLINE_EXCEEDED')
+        job.refresh_from_db()
+        self.assertEqual((job.state, job.error_code), ('COMPLETE', None))
+        self.assertFalse(question.events.filter(type='error').exists())
+
+    def test_execution_exception_uses_same_job_and_question_code(self):
+        question = self.question()
+        job = CyberJob.objects.create(kind='QUESTION', object_id=str(question.pk),
+            state='RUNNING', attempts=1, lease_until=timezone.now()+timedelta(seconds=90))
+        with patch('apps.cyber.orchestrator.answer', side_effect=RuntimeError('private error')):
+            execute_job(job.pk)
+        job.refresh_from_db()
+        payload = question.events.get(type='error').payload
+        self.assertEqual(job.error_code, 'TASK_FAILED')
+        self.assertEqual(payload['code'], job.error_code)
+        self.assertNotIn('private error', str(payload))
+
+    def test_cancel_synchronizes_job_error_and_releases_lease(self):
+        question = self.question()
+        job = CyberJob.objects.create(kind='QUESTION', object_id=str(question.pk),
+            state='RUNNING', attempts=1, lease_until=timezone.now()+timedelta(seconds=90))
+        response = self.api('post', f'/cyber/questions/{question.pk}/cancel', {}, token=self.token)
+        self.assertEqual(response.status_code, 200)
+        job.refresh_from_db()
+        self.assertEqual((job.state, job.error_code, job.lease_until), ('CANCELLED', 'CANCELLED', None))
+        self.assertEqual(question.events.get(type='error').payload['code'], job.error_code)

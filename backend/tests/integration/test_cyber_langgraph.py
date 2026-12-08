@@ -271,3 +271,73 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
         legal=next(m[1]['content'] for m in expert_messages if m[0]['content'].startswith('你是legal'))
         self.assertIn('相关主体2',legal);self.assertNotIn('测试乙',legal)
         self.assertEqual(events[-1]['type'],'done')
+
+    def test_clarification_uses_fixed_reply_without_model_review(self):
+        action = {'action':'clarify','domain':'identity','clarify':'杨主任电话13812345678'}
+        with self.classified([action]), patch('apps.cyber.orchestrator.discover', side_effect=AssertionError('unexpected discovery')), patch('apps.cyber.orchestrator.protect', side_effect=AssertionError('unexpected review')):
+            question = self.ask('如何才能联系杨主任')
+            events = self.process_and_stream(question)
+        question.refresh_from_db()
+        self.assertEqual((question.state, question.outcome), ('COMPLETE', 'CLARIFY'))
+        answer = ''.join(e['data']['text'] for e in events if e['type'] == 'delta')
+        self.assertIn('所属机构或职务', answer)
+        self.assertTrue(all(task['status'] == 'COMPLETE' for task in question.orchestration['tasks']))
+        self.assertFalse(any(e['type'] == 'process' and e['data'].get('kind') == 'task' and e['data']['status'] in ('FAILED','SKIPPED') for e in events))
+        self.assertNotIn('13812345678', answer)
+        self.assertNotIn('杨主任', answer)
+        self.assertFalse(any(e['type'] in ('thinking', 'draft', 'error') for e in events))
+
+    def test_independent_answer_survives_failure_and_dependency_is_skipped(self):
+        self.upload_doc('小区事实529',kind='GENERAL')
+        import struct
+        from apps.cyber.models import CyberDocument, CyberChunk
+        document=CyberDocument.objects.create(title='案件材料',kind='CASE',active=True,state='READY')
+        CyberChunk.objects.create(document=document,revision=1,chunk_no=0,text='案件事实529',locator='page:1',
+            embedding=struct.pack('<ff',1.,0.),dimension=2,model_fingerprint='test')
+        self.upload_doc('法律事实529',kind='LAW')
+        actions=[{'action':'case','domain':'CASE','query':'事实529','task_id':'t1'},
+                 {'action':'legal','domain':'LAW','query':'事实529','task_id':'t2','depends_on':['t1']},
+                 {'action':'knowledge','domain':'GENERAL','query':'事实529','task_id':'t3'}]
+        legal=[]
+        def handler(messages):
+            if messages[0]['content'].startswith('你是case'):
+                raise providers.ProviderError('PROVIDER_READ_TIMEOUT')
+            if messages[0]['content'].startswith('你是legal'):
+                legal.append(messages)
+        with self.classified(actions,handler):
+            q=self.ask('案件、法律与小区事实');events=self.process_and_stream(q)
+        q.refresh_from_db()
+        self.assertEqual((q.state,q.outcome),('COMPLETE','PARTIAL_FAILURE'))
+        self.assertEqual([t['status'] for t in q.orchestration['tasks']],['FAILED','SKIPPED','COMPLETE'])
+        self.assertEqual([t['error_code'] for t in q.orchestration['tasks']],['PROVIDER_READ_TIMEOUT','DEPENDENCY_FAILED',None])
+        self.assertEqual(legal,[])
+        self.assertTrue(any(e['type']=='delta' for e in events))
+        failed=[e['data']['code'] for e in events if e['type']=='process' and e['data'].get('kind')=='task' and e['data']['status'] in ('FAILED','SKIPPED')]
+        self.assertEqual(failed,['PROVIDER_READ_TIMEOUT','DEPENDENCY_FAILED'])
+
+    def test_no_new_generation_with_insufficient_budget_and_metrics_are_numeric(self):
+        from apps.cyber.contracts import Budget
+        self.upload_doc()
+        with patch.object(Budget,'can_start',return_value=False), patch.object(providers,'chat_stream',side_effect=AssertionError('generation must not start')):
+            q=self.ask('公开历史');events=self.process_and_stream(q)
+        q.refresh_from_db()
+        self.assertEqual(q.state,'FAILED')
+        self.assertEqual(events[-1]['data']['code'],'TASK_BUDGET_INSUFFICIENT')
+        timings=list(q.traces.filter(tool__in=['queue_wait','db_query','stage_duration']).values('tool','elapsed_ms','hit_count','details'))
+        self.assertTrue(timings)
+        self.assertTrue(all(type(t['elapsed_ms']) is int and t['elapsed_ms']>=0 and not t['details'] for t in timings))
+        self.assertGreater(q.traces.get(tool='db_query').hit_count,0)
+
+    def test_stage_timings_and_first_generated_event_are_persisted(self):
+        self.upload_doc()
+        q=self.ask('公开历史');self.process_and_stream(q)
+        self.assertEqual(q.traces.filter(tool='stage_duration').count(),6)
+        self.assertEqual(q.traces.get(tool='first_event').hit_count,1)
+        self.assertEqual(q.traces.get(tool='queue_wait').hit_count,1)
+
+    def test_failed_review_still_records_its_stage_duration(self):
+        from apps.cyber.privacy import PrivacyError
+        with patch('apps.cyber.orchestrator.protect',side_effect=PrivacyError('OUTPUT_REJECTED_OTHER')):
+            q=self.ask('你是谁');events=self.process_and_stream(q)
+        self.assertEqual(events[-1]['data']['code'],'OUTPUT_REJECTED_OTHER')
+        self.assertEqual(q.traces.filter(stage='review',tool='stage_duration').count(),1)

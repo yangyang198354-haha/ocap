@@ -5,6 +5,8 @@ import django
 django.setup()
 from django.core.management import call_command
 if '--worker' in sys.argv:
+    from tests.e2e.cyber_fixture_provider import record
+    record('worker_started')
     call_command('run_cyber_worker')
 elif '--seed' in sys.argv:
     import struct

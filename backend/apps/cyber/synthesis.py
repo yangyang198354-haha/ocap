@@ -23,7 +23,7 @@ def synthesize(question, sections, evidence, entity_map, budget):
     """Reject malformed or invented references; caller retains the original sections."""
     budget.check()
     # Reserve calls for output entity discovery (including repair) and final review.
-    if budget.llm_remaining < 5:
+    if not budget.can_start(calls=1, reserve=4, seconds=20):
         return None, 'synthesis_budget'
     allowed = {source['source_id'] for item in evidence for source in item['sources']}
     payload = {'question': question, 'experts': sections,
@@ -44,7 +44,11 @@ def synthesize(question, sections, evidence, entity_map, budget):
     if len(json.dumps(messages, ensure_ascii=False)) > 16000:
         return None, 'synthesis_size'
     try:
-        result = json.loads(providers.chat(messages))
+        reserve_token = providers.current_reserve.set(3)
+        try:
+            result = json.loads(providers.chat(messages))
+        finally:
+            providers.current_reserve.reset(reserve_token)
         if not isinstance(result, dict) or set(result) != {'facts', 'judgments', 'suggestions', 'uncertainties'}:
             raise ValueError()
         lines = []

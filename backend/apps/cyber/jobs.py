@@ -46,6 +46,42 @@ def ingest(document_id, revision, *, job=None):
         current.save(update_fields=["active", "state", "error_code", "updated_at"])
 
 
+QUESTION_LEASE_SECONDS = 90
+LEASE_RENEW_INTERVAL = 15
+
+
+def renew_question_lease(job, *, now=None):
+    now = now or timezone.now()
+    return bool(CyberJob.objects.filter(
+        pk=job.pk, kind='QUESTION', state='RUNNING', attempts=job.attempts,
+        lease_until__gt=now,
+    ).update(lease_until=now + timedelta(seconds=QUESTION_LEASE_SECONDS)))
+
+
+def finish_question_job(job, code=None):
+    # Use the same Question -> Job lock order as publication.
+    from .orchestrator import terminal
+    from .observability import safe_code
+    with transaction.atomic():
+        question = CyberQuestion.objects.select_for_update().filter(pk=job.object_id).first()
+        current = CyberJob.objects.select_for_update().filter(
+            pk=job.pk, state='RUNNING', attempts=job.attempts,
+            lease_until__gt=timezone.now()).first()
+        if current is None:
+            return
+        if question is None:
+            state, error = 'FAILED', 'TASK_FAILED'
+        else:
+            if question.state in ('QUEUED', 'RUNNING'):
+                terminal(question.pk, code or 'TASK_FAILED', attempt=job.attempts)
+                question.refresh_from_db()
+            payload = question.events.filter(type='error').order_by('-seq').values_list('payload', flat=True).first() or {}
+            state = 'COMPLETE' if question.state == 'COMPLETE' else 'CANCELLED' if question.state == 'CANCELLED' else 'FAILED'
+            error = None if state == 'COMPLETE' else safe_code(payload.get('code', code or 'TASK_FAILED'))
+        current.state, current.error_code, current.lease_until = state, error, None
+        current.save(update_fields=['state', 'error_code', 'lease_until'])
+
+
 def claim_job(kind=None):
     now = timezone.now()
     with transaction.atomic():
@@ -74,7 +110,7 @@ def claim_job(kind=None):
             if CyberJob.objects.filter(kind__in=family, state="RUNNING", lease_until__gt=now).exists():
                 continue
             updated = CyberJob.objects.filter(pk=row.pk, state="QUEUED", attempts=row.attempts).update(
-                state="RUNNING", attempts=F("attempts") + 1, lease_until=now + timedelta(seconds=320 if row.kind == "INGEST" else 300))
+                state="RUNNING", attempts=F("attempts") + 1, lease_until=now + timedelta(seconds=QUESTION_LEASE_SECONDS if row.kind == "QUESTION" else 320 if row.kind == "INGEST" else 300))
             if updated:
                 row.refresh_from_db()
                 return row
@@ -125,8 +161,8 @@ def execute_job(job_id):
             if active().select_for_update().first() is None:
                 return
             if job.kind == 'QUESTION':
-                from .orchestrator import terminal
-                terminal(job.object_id, 'PROVIDER_UNAVAILABLE', attempt=job.attempts)
+                finish_question_job(job, 'TASK_FAILED')
+                return
             changed=active().update(state='FAILED',error_code='TASK_FAILED',lease_until=None)
             if job.kind == 'INGEST' and changed:
                 CyberDocument.objects.filter(pk=job.object_id, revision=job.revision, state='QUEUED').update(state='FAILED',active=False,error_code='INGEST_FAILED')

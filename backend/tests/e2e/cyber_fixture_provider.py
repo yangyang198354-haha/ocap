@@ -36,7 +36,10 @@ def chat(messages):
     if budget: budget.consume('llm')
     return reply(messages)
 def chat_stream(messages, *, budget):
-    budget.consume('llm'); record('stream_started')
+    from apps.cyber.runtime import current_execution
+    from apps.cyber.graph import compiled_graph
+    execution = current_execution.get()
+    budget.consume('llm'); record('stream_started', question_id=getattr(execution, 'question_id', None), graph_id=id(compiled_graph()))
     time.sleep(control().get('delay',0))
     text=reply(messages)
     for i in range(0,len(text),20):

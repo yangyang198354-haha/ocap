@@ -34,7 +34,8 @@ def diagnostic_projection(metadata):
         if t.get('attempt')!=metadata.get('owner_attempt'): raise ValueError('PLAN_INVALID')
         for key in ('elapsed_ms','hit_count'):
             if key in t and (type(t[key]) is not int or not 0<=t[key]<=1000000): raise ValueError('PLAN_INVALID')
-        if t.get('error_code') is not None and t['error_code'] not in {'PROVIDER_UNAVAILABLE','SOURCE_REVOKED','CANCELLED','DEPENDENCY_FAILED'}: raise ValueError('PLAN_INVALID')
+        from .observability import safe_code
+        if t.get('error_code') is not None and (not isinstance(t['error_code'],str) or safe_code(t['error_code']) != t['error_code']): raise ValueError('PLAN_INVALID')
         if t.get('time') is not None:
             period=t['time']
             if not isinstance(period,dict) or set(period)!={'start','end'}: raise ValueError('PLAN_INVALID')

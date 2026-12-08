@@ -39,7 +39,8 @@ class LangGraphDefinitionTests(SimpleTestCase):
         """US-437 AC-462-01/02."""
         skills=load_skills(); self.assertIn('case_knowledge',skills)
         rows=list(copy.deepcopy(skills).values()); rows[0]['allowed_experts']=['unregistered']
-        with patch.object(Path,'read_bytes',return_value=json.dumps(rows).encode()):
+        # Force a cold read: the mtime cache otherwise bypasses the malformed fixture.
+        with patch.dict('apps.cyber.skill_registry._SKILLS_CACHE', {}, clear=True), patch.object(Path,'read_bytes',return_value=json.dumps(rows).encode()):
             with self.assertRaisesRegex(ValueError,'SKILL_INVALID'):load_skills()
 
     def test_tc_unit_474_plan_valid_dependency(self):
@@ -65,7 +66,8 @@ class LangGraphDefinitionTests(SimpleTestCase):
         """US-437 AC-462-02."""
         p=self.plan([RouteAction('case','CASE')]); rows=list(load_skills().values())
         next(r for r in rows if r['id']=='case_knowledge')['version']='9.0.0'
-        with patch.object(Path,'read_bytes',return_value=json.dumps(rows).encode()):
+        # Force a cold read: the mtime cache otherwise bypasses the malformed fixture.
+        with patch.dict('apps.cyber.skill_registry._SKILLS_CACHE', {}, clear=True), patch.object(Path,'read_bytes',return_value=json.dumps(rows).encode()):
             with self.assertRaisesRegex(ValueError,'DELEGATION_DENIED'):validate_assignment(p.tasks[0],p)
 
     def test_tc_unit_478_illegal_query_is_rejected_before_tool(self):

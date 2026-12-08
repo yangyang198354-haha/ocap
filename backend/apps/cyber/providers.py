@@ -18,20 +18,25 @@ from .conf import provider_config, get_provider_config, DEEPSEEK_BASE_URL
 
 
 class ProviderError(Exception):
-    """Contains only a public error code, never provider bodies or credentials."""
+    """Contains only a public code and bounded transport retry metadata."""
+    def __init__(self, code, *, retryable=False, retry_after=None):
+        super().__init__(code)
+        self.retryable = retryable
+        self.retry_after = retry_after
 
 PROVIDER_CODES = {
     'PROVIDER_NOT_CONFIGURED', 'PROVIDER_URL_REJECTED', 'PROVIDER_HTTP_ERROR',
     'PROVIDER_AUTH_FAILED', 'PROVIDER_RATE_LIMITED', 'PROVIDER_CONNECT_TIMEOUT',
     'PROVIDER_READ_TIMEOUT', 'PROVIDER_TIMEOUT', 'PROVIDER_UNAVAILABLE',
     'PROVIDER_BAD_RESPONSE', 'PROVIDER_INPUT_TOO_LARGE', 'PROVIDER_RESPONSE_TOO_LARGE',
-    'PROVIDER_STREAM_INCOMPLETE',
+    'PROVIDER_STREAM_INCOMPLETE', 'TASK_BUDGET_INSUFFICIENT',
 }
 logger = logging.getLogger(__name__)
 
 # 思考过程旁路：调用方设置回调后，流式响应中的 reasoning_content 回调给调用方，
 # 正文 content 仍按原有 chat_stream 接口返回，保持既有调用方与测试兼容。
 current_reasoning = ContextVar('cyber_reasoning', default=None)
+current_reserve = ContextVar('cyber_review_reserve', default=0)
 
 def transport_error(error):
     pending = [error]
@@ -81,7 +86,111 @@ def fingerprint():
     return hashlib.sha256((config["base_url"] + "\n" + config["model"] + style).encode()).hexdigest()
 
 
+def _resident_attempt_frames(execution, kind, endpoint, payload, files=None, *, streaming=False, deadline, config, allowed):
+    import asyncio
+    from .async_provider import frames
+    from .contracts import current_budget
+    budget = current_budget.get()
+    queue = asyncio.Queue(maxsize=8)
+    async def pump():
+        try:
+            async for frame in frames(execution.pool, config, allowed, endpoint, payload,
+                                      deadline=deadline, streaming=streaming, files=files):
+                await queue.put(('frame', frame))
+        except Exception as error:
+            if (budget and time.monotonic() >= budget.deadline_monotonic
+                    and str(error) in {'PROVIDER_TIMEOUT', 'PROVIDER_READ_TIMEOUT'}):
+                error = ValueError('DEADLINE_EXCEEDED')
+            await queue.put(('error', error))
+        else:
+            await queue.put(('done', None))
+    producer = execution.submit(pump())
+    try:
+        while True:
+            if budget:
+                budget.check()
+            tag, value = execution.call(queue.get())
+            if tag == 'done':
+                return
+            if tag == 'error':
+                raise value
+            yield value
+    finally:
+        producer.cancel()
+
+
+def _resident_frames(execution, kind, endpoint, payload, files=None, *, streaming=False):
+    import asyncio
+    import random
+    from .contracts import current_budget
+    budget = current_budget.get()
+    config = provider_config(kind)
+    allowed = set((get_provider_config().get('hosts') or '').split(','))
+    reserve_seconds = 15 if current_reserve.get() else 0
+    deadline = min(time.monotonic() + (180 if streaming else 60),
+                   budget.deadline_monotonic - reserve_seconds if budget else float('inf'))
+    visible = False
+    for attempt in range(2):
+        try:
+            for name, value in _resident_attempt_frames(execution, kind, endpoint, payload, files,
+                    streaming=streaming, deadline=deadline, config=config, allowed=allowed):
+                if name == 'timing':
+                    if budget:
+                        metric, seconds = value
+                        budget.add_timing(metric, seconds)
+                    continue
+                if name in ('content', 'thinking') and value:
+                    visible = True
+                yield name, value
+            return
+        except ProviderError as error:
+            # The same operation deadline covers both attempts and backoff.
+            delay = error.retry_after if error.retry_after is not None else .25 + random.random() * .25
+            charge = 'llm' if kind in ('LLM','OCR') else 'tool'
+            reserve = current_reserve.get() if charge == 'llm' else 0
+            if (attempt or visible or not error.retryable or not budget
+                    or not math.isfinite(delay) or not 0 <= delay <= 30
+                    or deadline - time.monotonic() < delay + 10
+                    or not budget.can_start(reserve=reserve, seconds=delay + 10, kind=charge)):
+                raise
+            execution.call(asyncio.sleep(delay))
+            if not budget.can_start(reserve=reserve, seconds=10, kind=charge):
+                raise
+            try:
+                budget.consume(charge, reserve=reserve)
+            except ValueError as stopped:
+                if str(stopped) in ('BUDGET_EXHAUSTED','TASK_BUDGET_INSUFFICIENT'):
+                    raise error from None
+                raise
+            budget.add_timing('provider_retry', delay)
+
+
+def _resident_json(execution, kind, endpoint, payload, files):
+    for kind, value in _resident_frames(execution, kind, endpoint, payload, files):
+        return value
+    raise ProviderError('PROVIDER_BAD_RESPONSE')
+
+
+def _resident_stream(execution, kind, endpoint, payload):
+    for kind, value in _resident_frames(execution, kind, endpoint, payload, streaming=True):
+        if kind == 'thinking':
+            sink = current_reasoning.get()
+            if sink is not None:
+                try:
+                    sink(value)
+                except Exception:
+                    pass
+        elif kind == 'content':
+            yield value
+
+
 def _request(kind, endpoint, payload=None, files=None, *, streaming=False):
+    from .runtime import current_execution
+    execution = current_execution.get()
+    if execution:
+        execution.check()
+        return (_resident_stream(execution, kind, endpoint, payload) if streaming else
+                _resident_json(execution, kind, endpoint, payload, files))
     if streaming:
         return _stream_request(kind, endpoint, payload)
     from .contracts import current_budget
@@ -141,7 +250,12 @@ def chat(messages):
     from .contracts import current_budget
     budget = current_budget.get()
     if budget:
-        budget.consume('llm')
+        try:
+            budget.consume('llm', reserve=current_reserve.get())
+        except ValueError as error:
+            if str(error) == 'TASK_BUDGET_INSUFFICIENT':
+                raise ProviderError('TASK_BUDGET_INSUFFICIENT') from None
+            raise
     if len(json.dumps(messages, ensure_ascii=False)) > 16000:
         raise ProviderError("PROVIDER_INPUT_TOO_LARGE")
     config = provider_config("LLM")
@@ -165,7 +279,12 @@ def chat(messages):
 
 
 def chat_stream(messages, *, budget):
-    budget.consume('llm')
+    try:
+        budget.consume('llm', reserve=current_reserve.get())
+    except ValueError as error:
+        if str(error) == 'TASK_BUDGET_INSUFFICIENT':
+            raise ProviderError('TASK_BUDGET_INSUFFICIENT') from None
+        raise
     if len(json.dumps(messages, ensure_ascii=False)) > 16000:
         raise ProviderError('PROVIDER_INPUT_TOO_LARGE')
     config = provider_config('LLM')

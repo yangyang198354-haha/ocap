@@ -1,6 +1,7 @@
 """MOD-456: real graph controls each stage and each fixed-plan delegation."""
 from typing import TypedDict, Annotated
 import operator
+from functools import lru_cache, wraps
 from langgraph.types import Send
 from langgraph.graph import StateGraph, START, END
 from langsmith import tracing_context
@@ -28,10 +29,25 @@ class RunContext:
     budget: object = None
 
 
+def guarded_node(function):
+    @wraps(function)
+    def invoke(state, runtime):
+        from .runtime import current_execution
+        execution = current_execution.get()
+        with runtime.context.budget.measure_sql():
+            if execution:
+                with execution.node():
+                    return function(state, runtime)
+            return function(state, runtime)
+    return invoke
+
+
 def build_graph(nodes, has_task):
     graph=StateGraph(GraphState,context_schema=RunContext)
     for name in nodes:
         def invoke(state: GraphState, runtime: Runtime[RunContext], name=name):
+            from django.db import close_old_connections
+            close_old_connections()
             runtime.context.budget.check()
             if name=='delegate':
                 from .contracts import current_budget
@@ -51,13 +67,29 @@ def build_graph(nodes, has_task):
             else:
                 runtime.context.nodes[name]()
             return {'tick':state.get('tick',0)+1,**runtime.context.snapshot()}
-        graph.add_node(name,invoke)
-    for left,right in [(START,'route'),('route','plan'),('plan','retrieve'),('retrieve','expert'),('expert','dispatch'),('delegate','collect'),('collect','dispatch'),('fuse','review'),('review','publish'),('publish',END)]:
+        graph.add_node(name,guarded_node(invoke))
+    for left,right in [(START,'route'),('route','plan'),('retrieve','expert'),('expert','dispatch'),('delegate','collect'),('collect','dispatch'),('fuse','review'),('review','publish'),('publish',END)]:
         graph.add_edge(left,right)
+    graph.add_conditional_edges('plan', lambda state: 'publish' if state.get('outcome') == 'CLARIFY' else 'retrieve', {'publish':'publish','retrieve':'retrieve'})
     graph.add_conditional_edges('dispatch',lambda state:[Send('delegate',{'task_index':index}) for index in state['ready_task_ids']] if state.get('ready_task_ids') else 'fuse',{'delegate':'delegate','fuse':'fuse'})
     return graph.compile()
 
 
+@lru_cache(maxsize=1)
+def compiled_graph():
+    # Nodes use RunContext, so this graph contains no per-question closures/state.
+    return build_graph(dict.fromkeys(('route','plan','retrieve','expert','dispatch',
+                                     'delegate','collect','fuse','review','publish')), None)
+
+
 def run_graph(nodes, has_task, *, snapshot, user, budget):
+    from .runtime import current_execution
+    execution = current_execution.get()
+    graph = compiled_graph()
+    context = RunContext(nodes,snapshot,user,budget)
+    config = {'callbacks':[],'recursion_limit':32,'max_concurrency':budget.max_parallel}
     with tracing_context(enabled=False):
-        build_graph(nodes,has_task).invoke({'tick':0},context=RunContext(nodes,snapshot,user,budget),config={'callbacks':[],'recursion_limit':32,'max_concurrency':budget.max_parallel})
+        if execution:
+            execution.call(graph.ainvoke({'tick':0}, context=context, config=config))
+        else:
+            graph.invoke({'tick':0}, context=context, config=config)

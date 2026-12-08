@@ -64,9 +64,9 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
     def test_tc_int_444_real_graph_stage_order_and_trace(self):
         """US-426/429 AC-450-01 AC-453-01: actual graph persisted stages precede delta."""
         q=self.ask('什么是赛博'); events=self.process_and_stream(q)
-        stages=[(e['data']['stage'],e['data']['status']) for e in events if e['type']=='progress']
-        self.assertEqual(stages,[(stage,status) for stage in ['route','plan','retrieve','expert','fuse','review'] for status in ['STARTED','COMPLETE']])
-        self.assertLess(next(i for i,e in enumerate(events) if e['type']=='progress'),next(i for i,e in enumerate(events) if e['type']=='delta'))
+        stages=[(e['data']['stage'],e['data']['status']) for e in events if e['type']=='process' and e['data'].get('kind')=='stage']
+        self.assertEqual(stages,[(stage,status) for stage in ['route','plan','retrieve','expert','fuse','review'] for status in ['RUNNING','COMPLETE']])
+        self.assertLess(next(i for i,e in enumerate(events) if e['type']=='process'),next(i for i,e in enumerate(events) if e['type']=='delta'))
         self.assertEqual(sum(e['type']=='done' for e in events),1)
         traces=list(q.traces.values('stage','expert','tool','hit_count','elapsed_ms','model','prompt_version','error_code'))
         self.assertTrue(traces); self.assertTrue(all(len(t)==8 for t in traces))

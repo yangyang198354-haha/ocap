@@ -88,3 +88,25 @@ it('paging keeps applied audit filters while draft fields are being edited', asy
   await wrapper.find('[aria-label="用户编号"]').setValue('99'); await wrapper.get('.btn-next').trigger('click'); await flushPromises()
   expect(api.audits).toHaveBeenLastCalledWith({ page: 2, page_size: 20, user_id: 8, state: undefined })
 })
+
+it('separates numeric timing metrics from ordinary traces', async () => {
+  const { timingRows, timingLabels } = await import('../src/admin/cyberAdmin')
+  const record = { trace: [
+    {tool:'db_query',elapsed_ms:12,hit_count:30},
+    {tool:'provider_retry',elapsed_ms:250,hit_count:1},
+    {tool:'model_chat',elapsed_ms:300,hit_count:0}
+  ]}
+  expect(timingRows(record)).toHaveLength(2)
+  expect(timingLabels[timingRows(record)[0].tool]).toBe('编排 SQL 执行')
+  expect(timingRows({})).toEqual([])
+})
+
+it('renders timing diagnostics in the audit detail dialog', async () => {
+  api.audits.mockResolvedValue({results:[{...auditRow,trace:[{tool:'provider_headers',stage:'review',elapsed_ms:1200,hit_count:2,details:{}}]}],count:1})
+  await ready(Audits); await button('查看与复核').trigger('click'); await flushPromises()
+  const dialog=document.querySelector('.cyber-audit-dialog')
+  expect(dialog.textContent).toContain('耗时诊断')
+  expect(dialog.textContent).toContain('等待模型响应头')
+  expect(dialog.textContent).toContain('1200 ms')
+  expect(dialog.textContent).toContain('SQL 不含事务提交耗时')
+})

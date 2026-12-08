@@ -11,7 +11,7 @@ STATUSES = {'PENDING','WAITING','RUNNING','COMPLETE','SKIPPED','FAILED','CANCELL
 KINDS = {'request','stage','plan','task','tool','terminal'}
 EXPERTS = {'coordinator','public','community','case','legal','risk'}
 SKILLS = {'selfintro','clarify','rewrite','public_info','resolutions','finance_summary','my_claims','community_knowledge','case_knowledge','legal_knowledge','risk_analysis'}
-CODES = {'ROUTE_FORMAT_INVALID','ROUTE_CONTRACT_INVALID','ROUTE_LOW_CONFIDENCE','ROUTE_AMBIGUOUS','ROUTE_UNRESOLVED','NO_EVIDENCE','INTERNAL_ERROR','DEPENDENCY_FAILED','OBSERVABILITY_SCHEMA_INVALID','OBSERVABILITY_WRITE_FAILED'}
+CODES = {'ROUTE_FORMAT_INVALID','ROUTE_CONTRACT_INVALID','ROUTE_LOW_CONFIDENCE','ROUTE_AMBIGUOUS','ROUTE_UNRESOLVED','NO_EVIDENCE','TASK_FAILED','INTERNAL_ERROR','DEPENDENCY_FAILED','OBSERVABILITY_SCHEMA_INVALID','OBSERVABILITY_WRITE_FAILED'}
 def safe_code(code):
     if not isinstance(code,str):return 'INTERNAL_ERROR'
     from .providers import PROVIDER_CODES
@@ -41,15 +41,15 @@ def diagnostic_details(value):
     if 'entity_count' in value and (type(value['entity_count']) is not int or not 0<=value['entity_count']<=500):return {}
     return dict(value)
 
-def emit_process(question_id, *, attempt, event, supervisor=False):
+def emit_process(question_id, *, attempt, event, supervisor=False, detail=None):
     from django.db import DatabaseError
-    try:return _emit_process(question_id,attempt=attempt,event=event,supervisor=supervisor)
+    try:return _emit_process(question_id,attempt=attempt,event=event,supervisor=supervisor,detail=detail)
     except DatabaseError:
         import sys
         print('OBSERVABILITY_WRITE_FAILED',file=sys.stderr)
         raise ValueError('OBSERVABILITY_WRITE_FAILED') from None
 
-def _emit_process(question_id, *, attempt, event, supervisor=False):
+def _emit_process(question_id, *, attempt, event, supervisor=False, detail=None):
     event=_validate(event)
     with transaction.atomic():
         q=CyberQuestion.objects.select_for_update().select_related('user').filter(pk=question_id).first()
@@ -90,7 +90,7 @@ def _emit_process(question_id, *, attempt, event, supervisor=False):
         seq=(q.events.order_by('-seq').values_list('seq',flat=True).first() or 0)+1
         payload={'version':1,'request_id':str(q.pk),'attempt':attempt or 1,'occurred_at':timezone.now().isoformat(),'truncated':count>=127,**event}
         CyberEvent.objects.create(question=q,seq=seq,type='process',payload=payload)
-        _record_detail_locked(q,attempt=attempt,detail=event,supervisor=supervisor)
+        _record_detail_locked(q,attempt=attempt,detail=detail or event,supervisor=supervisor)
         return seq
 
 def _diagnostic_parts(detail):
@@ -130,9 +130,9 @@ def observe(kind,status,**fields):
     if current:
         q,attempt,stage,task=current
         detail={'kind':kind,'status':status,'stage':stage,'task_id':task,**fields}
-        result=record_diagnostic(q,attempt=attempt,detail=detail)
-        if kind=='tool':emit_process(q,attempt=attempt,event={k:v for k,v in detail.items() if k in {'kind','stage','task_id','status','code','elapsed_ms','hit_count'}})
-        return result
+        if kind == 'tool':
+            return emit_process(q,attempt=attempt,event={k:v for k,v in detail.items() if k in {'kind','stage','task_id','status','code','elapsed_ms','hit_count'}},detail=detail)
+        return record_diagnostic(q,attempt=attempt,detail=detail)
 
 def public_process(question):
     if question.expires_at<=timezone.now():return {'version':1,'available':False,'last_seq':0,'state':'EXPIRED','outcome':None,'events':[]}

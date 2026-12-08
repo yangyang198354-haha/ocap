@@ -37,11 +37,14 @@ def build_graph(nodes, has_task):
                 from .contracts import current_budget
                 from django.db import close_old_connections
                 token=current_budget.set(runtime.context.budget)
+                from .observability import scope
+                observation_token=scope.set(scope.get())
                 try:
                     with tracing_context(enabled=False):
                         return {'batch_results':[runtime.context.nodes[name](state['task_index'])]}
                 finally:
                     current_budget.reset(token)
+                    scope.reset(observation_token)
                     close_old_connections()
             if name=='collect':
                 runtime.context.nodes[name](state.get('batch_results',[]))

@@ -99,7 +99,9 @@ def execute_job(job_id):
             from .orchestrator import answer
             answer(job.object_id, attempt=job.attempts)
             if CyberQuestion.objects.filter(pk=job.object_id, state='FAILED').exists():
-                active().update(state='FAILED', error_code='ANSWER_FAILED', lease_until=None)
+                from .observability import safe_code
+                code=CyberQuestion.objects.get(pk=job.object_id).events.filter(type='error').order_by('-seq').values_list('payload',flat=True).first() or {}
+                active().update(state='FAILED', error_code=safe_code(code.get('code')), lease_until=None)
                 return
         elif job.kind == "RISK":
             from .audit import analyse_risk

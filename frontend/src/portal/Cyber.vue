@@ -29,7 +29,7 @@
           <div class="message-avatar" aria-hidden="true">{{ message.role === 'user' ? '我' : '赛' }}</div>
           <div class="message-body"><div class="message-label">{{ message.role === 'user' ? '你' : '赛博' }}</div>
             <div v-if="message.role === 'assistant'" class="assistant-content">
-              <details class="process-details" :open="message.pending"><summary><span class="process-dot" :class="{ working: message.pending }" />{{ message.pending ? '正在处理' : message.status }}<span class="process-hint">处理过程</span></summary><ol><li v-for="(step, index) in message.steps" :key="index"><UiIcon name="check" />{{ step }}</li></ol></details>
+              <details class="process-details" :open="message.processOpen ?? (message.pending || message.status === '回答未完成')"><summary @click.prevent="message.processOpen = !(message.processOpen ?? (message.pending || message.status === '回答未完成'))"><span class="process-dot" :class="{ working: message.pending }" />{{ message.pending ? '正在处理' : message.status }}<span class="process-hint">处理过程</span></summary><ol v-if="message.process?.available"><li v-for="step in message.process.events" :key="step.key">{{ step.title }} · {{ step.elapsed_ms }} ms</li></ol><ol v-else><li v-for="(step, index) in message.steps" :key="index"><UiIcon name="check" />{{ step }}</li></ol><button v-if="message.serverQuestion" @click="copyDiagnostic(message.serverQuestion)">复制诊断编号</button></details>
               <div v-if="message.text || message.pending" class="answer-text"><span>{{ message.text }}</span><span v-if="message.pending" class="typing-cursor" aria-label="正在生成">▍</span><span v-if="message.pending && !message.text" class="waiting-copy">{{ message.steps.at(-1) }}</span></div>
               <div v-if="message.sources.length" class="source-list"><span class="source-heading">参考资料 · {{ message.sources.length }}</span><div v-for="(source, index) in message.sources" :key="index" class="source-chip"><UiIcon name="doc" /><span>资料 {{ source.source_id }}<small>{{ source.locator }} · {{ source.source_date || '日期未标注' }}</small></span></div></div>
               <div v-if="!message.pending" class="message-actions"><span :class="{ incomplete: message.status !== '已完成' }">{{ message.status }}</span><button v-if="message.text" @click="copyAnswer(message)"><UiIcon name="clipboard" />{{ message.copied ? '已复制' : '复制回答' }}</button><button v-if="message.status !== '已完成'" :disabled="!canCompose" @click="question = message.question; inputArea?.focus()">重新编辑</button></div>
@@ -57,6 +57,7 @@
 import { ref, computed, reactive, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { cyberApi } from '@/shared/api'
 import { streamAnswer } from '@/shared/cyberStream'
+import {createProcessState,reduceProcess,restoreProcess} from '@/shared/cyberProcess'
 import { toWav } from '@/shared/cyberAudio'
 import UiIcon from './UiIcon.vue'
 const capability = ref({}), loading = ref(true), question = ref(''), error = ref(''), state = ref('')
@@ -83,7 +84,7 @@ function selectSession(item) { sessionId.value = item.id; sidebarOpen.value = fa
 function toMessages(turn) {
   return [
     { id: ++sequence, role: 'user', text: turn.question },
-    { id: ++sequence, role: 'assistant', question: turn.question, text: turn.text || '', sources: turn.sources || [], steps: [], pending: false, status: turn.unavailable ? '资料已失效' : outcomeLabels[turn.outcome] || '回答未完成', serverQuestion: turn.id }
+    { id: ++sequence, role: 'assistant', question: turn.question, text: turn.text || '', sources: turn.sources || [], steps: [], process:restoreProcess(turn.process,turn.id), pending: false, status: turn.unavailable ? '资料已失效' : outcomeLabels[turn.outcome] || '回答未完成', serverQuestion: turn.id }
   ]
 }
 async function loadOlder() {
@@ -143,9 +144,12 @@ async function receive(active, message, id, after = 0) {
   finally { clearTimeout(request.typingTimer); message.pending = false; if (current === request) { current = null; busy.value = false } }
 }
 async function consume(request, active, after = 0) {
+  request.message.serverQuestion ||= request.id
+  request.message.process ||= createProcessState(request.id)
   await streamAnswer(request.id, event => {
     if (leaving || request.cancelled || current !== request) return
     remember(active, request, event.seq)
+    request.message.process=reduceProcess(request.message.process,event)
     if (event.type === 'progress') step(request.message, stages[event.data.stage] || '赛博正在处理问题')
     if (event.type === 'sources') { request.message.sources = event.data.sources || []; step(request.message, '已取得参考资料') }
     if (event.type === 'delta') { request.characters.push(...Array.from(event.data.text || '')); typeText(request) }
@@ -153,6 +157,7 @@ async function consume(request, active, after = 0) {
     if (event.type === 'done') { request.message.status = outcomeLabels[event.data.outcome] || '已完成'; request.id = null; remember(active, null, event.seq) }
   }, request.controller.signal, after)
 }
+function copyDiagnostic(id) { navigator.clipboard?.writeText(id) }
 async function loadCapability() {
   loading.value = true; error.value = ''
   try { const result = await cyberApi.capabilities(); if (!leaving) { capability.value = result; if (result.eligible) await restoreSession() } }
@@ -210,6 +215,7 @@ async function cancel() {
   if (!request) return
   request.cancelled = true; request.controller.abort(); clearTimeout(request.typingTimer); request.drain?.(); current = null
   request.message.pending = false; request.message.status = '已停止，回答未完成'
+  if(request.message.process)request.message.process={...request.message.process,terminal:true,events:request.message.process.events.map(row=>['RUNNING','WAITING','PENDING'].includes(row.status)?{...row,status:'CANCELLED',title:row.title.replace(/进行中|等待前序任务|待执行/g,'已停止')}:row)}
   if (!leaving) { busy.value = false; state.value = '已停止，回答未完成' }
   if (request.id) { try { await cyberApi.cancel(request.id) } catch {} }
 }

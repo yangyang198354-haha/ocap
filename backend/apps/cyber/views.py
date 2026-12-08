@@ -245,6 +245,7 @@ class Sessions(APIView):
                              'text': ''.join(e.payload.get('text', '') for e in events if e.type == 'delta') if available else '',
                              'sources': next((e.payload.get('sources', []) for e in events if e.type == 'sources'), []) if available else [],
                              'unavailable': not available,
+                             'diagnostic_id':str(row.pk), 'process':__import__('apps.cyber.observability',fromlist=['public_process']).public_process(row),
                              'last_seq': events[-1].seq if events else 0})
         return Response({'id': str(session.pk), 'messages': messages, 'next_before': str(turns[limit - 1].pk) if len(turns) > limit else None})
 
@@ -271,7 +272,7 @@ class Questions(APIView):
                     raise ApiError("REQUEST_EXPIRED", "请求编号已到期，请创建新请求", 409)
                 if previous.question != data['question'].strip() or (data.get('session_id') and str(previous.session_id) != str(data['session_id'])):
                     raise ApiError('REQUEST_CONFLICT', '请求编号已用于不同问题或会话', 409)
-                return Response({"id": str(previous.pk), 'session_id': str(previous.session_id), "state": previous.state}, status=201)
+                return Response({"id": str(previous.pk), 'diagnostic_id':str(previous.pk), 'session_id': str(previous.session_id), "state": previous.state}, status=201)
             if CyberJob.objects.filter(kind='QUESTION', state__in=["QUEUED", "RUNNING"]).count() + 1 > MAX_QUEUED:
                 raise ApiError("CYBER_CAPACITY", "任务队列已满，请稍后重试", 429)
             if data.get('session_id'):
@@ -289,7 +290,7 @@ class Questions(APIView):
                                                notice_version=NOTICE_VERSION, client_request_id=request_id,
                                                deadline_at=timezone.now() + timedelta(seconds=config['deadline']), budget=config)
             CyberJob.objects.create(kind="QUESTION", object_id=str(row.pk))
-        return Response({"id": str(row.pk), 'session_id': str(row.session_id), "state": "QUEUED"}, status=201)
+        return Response({"id": str(row.pk), 'diagnostic_id':str(row.pk), 'session_id': str(row.session_id), "state": "QUEUED"}, status=201)
 
 
 def owned(user, question_id):
@@ -419,7 +420,8 @@ class Audits(APIView):
                             "delivery_notice": "仅记录服务端准备/尝试发送的片段；网络实际接收及用户阅读均未确认。",
                             "sent_events": list(row.events.filter(emitted_at__isnull=False).values("seq", "type", "payload", "emitted_at")),
                             "risk": risk or {"state": "FAILED"}, "expires_at": row.expires_at,
-                            'outcome': row.outcome, 'orchestration': __import__('apps.cyber.execution',fromlist=['diagnostic_projection']).diagnostic_projection(row.orchestration), 'trace': list(row.traces.values('stage', 'expert', 'tool', 'hit_count', 'elapsed_ms', 'model', 'prompt_version', 'error_code', 'metrics'))})
+                            'diagnostic_id':str(row.pk), 'process':__import__('apps.cyber.observability',fromlist=['public_process']).public_process(row),
+                            'outcome': row.outcome, 'orchestration': __import__('apps.cyber.execution',fromlist=['diagnostic_projection']).diagnostic_projection(row.orchestration), 'trace': list(row.traces.values('stage', 'expert', 'tool', 'hit_count', 'elapsed_ms', 'model', 'prompt_version', 'error_code', 'metrics', 'details'))})
         return Response({"count": rows.count(), "results": results, "page": page, "page_size": size})
 
 

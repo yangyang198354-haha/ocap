@@ -45,7 +45,8 @@ class ContextRoutingTests(SimpleTestCase):
 
     def test_unknown_rewrite_origin_rejected(self):
         with patch.object(providers, 'chat', return_value=json.dumps({'actions': [{'action': 'rewrite', 'domain': 'identity', 'origin_question_id': str(uuid.uuid4())}]})):
-            self.assertEqual(route('缩短', {}, Budget(time.monotonic() + 10)).actions[0].action, 'clarify')
+            with self.assertRaisesMessage(ValueError,'ROUTE_UNRESOLVED'):
+                route('缩短', {}, Budget(time.monotonic() + 10))
 
     def test_independent_question_does_not_inherit_time(self):
         with patch.object(providers, 'chat', return_value=json.dumps({'actions': [{'action': 'case', 'domain': 'CASE', 'query': '新案件'}]})):

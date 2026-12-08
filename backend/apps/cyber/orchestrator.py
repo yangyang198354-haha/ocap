@@ -117,6 +117,7 @@ PROMPT_VERSION = 'cyber-v2-2'
 PUBLIC_CODES = {'CANCELLED', 'DEADLINE_EXCEEDED', 'BUDGET_EXHAUSTED', 'SOURCE_REVOKED',
                 'PRIVACY_REJECTED', 'PROVIDER_UNAVAILABLE', 'LEASE_EXHAUSTED', 'EXECUTION_INTERRUPTED', 'PROFILE_INVALID', 'PLAN_INVALID', 'DELEGATION_DENIED', 'SKILL_INVALID', 'SKILL_NOT_ALLOWED'} | PRIVACY_CODES | providers.PROVIDER_CODES
 TERMINAL_MESSAGES = {
+    'ROUTE_UNRESOLVED': '暂未理解本次问题，请换一种表述；可提供诊断编号联系管理员',
     'PROVIDER_UNAVAILABLE': '模型服务暂时不可用，请稍后重试',
     'BUDGET_EXHAUSTED': '本次查询已达到处理上限，请缩小查询范围后重试',
     'DEADLINE_EXCEEDED': '本次查询已超时，请稍后重试',
@@ -140,6 +141,10 @@ def terminal(question_id, code, *, attempt=None, stage='review', elapsed_ms=0):
             return
         if attempt is not None and not CyberJob.objects.filter(kind='QUESTION', object_id=str(question_id), state='RUNNING', attempts=attempt, lease_until__gt=timezone.now()).exists():
             return
+        from .observability import emit_process, safe_code
+        code=safe_code(code)
+        emit_process(current.pk,attempt=attempt,event={'kind':'terminal','stage':stage,'status':'CANCELLED' if code=='CANCELLED' else 'FAILED','code':code,'elapsed_ms':min(1000000,elapsed_ms)},supervisor=attempt is None)
+        current.refresh_from_db(fields=['orchestration'])
         current.state = 'CANCELLED' if code == 'CANCELLED' else 'FAILED'
         if current.orchestration:
             current.orchestration['state']=current.state
@@ -148,9 +153,9 @@ def terminal(question_id, code, *, attempt=None, stage='review', elapsed_ms=0):
         current.outcome = 'REJECTED' if code in {'PRIVACY_REJECTED', 'PRIVACY_UNKNOWN_ENTITY', 'OUTPUT_REJECTED', 'CITATION_REJECTED'} else None
         current.save(update_fields=['state', 'outcome','orchestration'])
         seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
-        code = code if code in PUBLIC_CODES else 'PROVIDER_UNAVAILABLE'
+        code = code if code in PUBLIC_CODES | {'ROUTE_UNRESOLVED','INTERNAL_ERROR','OBSERVABILITY_WRITE_FAILED','OBSERVABILITY_SCHEMA_INVALID'} else 'PROVIDER_UNAVAILABLE'
         CyberEvent.objects.create(question=current, seq=seq, type='error',
-                                  payload={'code': code, 'message': TERMINAL_MESSAGES.get(code, '回答未完成，请重新提问'), 'state': current.state})
+                                  payload={'code': code, 'message': TERMINAL_MESSAGES.get(code, '回答未完成，请重新提问'), 'state': current.state,'diagnostic_id':str(current.pk),'stage':stage})
         CyberTrace.objects.create(question=current, stage=stage, elapsed_ms=elapsed_ms, error_code=code, prompt_version=PROMPT_VERSION)
 
 
@@ -196,12 +201,16 @@ def answer(question_id, *, attempt=None):
     budget = Budget(time.monotonic() + remaining, llm_remaining=config.get('llm_remaining', config.get('llm', 12)),
                     tool_remaining=config.get('tool_remaining', config.get('tools', 8)), max_parallel=config.get('parallel', 2), check_cancelled=stale, charge=charge)
     token = current_budget.set(budget)
+    from .observability import scope
+    observation_token=scope.set((question.pk,attempt,'route',None))
     started = time.monotonic()
     stage_index = -1
     def record_diagnostic(tool, code, elapsed, count):
         # Persist only closed codes and counts; worker child stdout/stderr is discarded.
         if code not in PUBLIC_CODES | {'OK'} or tool not in {'model_chat', 'model_stream', 'privacy_discovery', 'privacy_retry'}:
             return
+        from .observability import observe
+        observe('tool','COMPLETE' if code=='OK' else 'FAILED',code=code,elapsed_ms=min(elapsed,1000000),entity_count=count)
         CyberTrace.objects.create(question=question, stage=list(GRAPH)[max(stage_index, 0)], tool=tool,
                                   elapsed_ms=elapsed, hit_count=count, error_code=None if code == 'OK' else code,
                                   model=provider_config('LLM').get('model', ''), prompt_version=PROMPT_VERSION)
@@ -229,6 +238,9 @@ def answer(question_id, *, attempt=None):
             CyberEvent.objects.create(question=current, seq=seq, type='progress', payload={
                 'stage': stage, 'status': status, 'elapsed_ms': int((time.monotonic() - started) * 1000)})
         trace(stage)
+        from .observability import emit_process, scope
+        scope.set((question.pk,attempt,stage,None))
+        emit_process(question.pk,attempt=attempt,event={'kind':'stage','stage':stage,'status':'RUNNING' if status=='STARTED' else 'COMPLETE','elapsed_ms':min(1000000,int((time.monotonic()-started)*1000))})
 
     from .persona import load_profile, self_introduction, persona_instruction
     from .execution import save_orchestration
@@ -275,6 +287,9 @@ def answer(question_id, *, attempt=None):
             ready=next(t for t in pending if set(t.depends_on)<={x.id for x in ordered})
             ordered.append(ready); pending.remove(ready)
         task_specs=ordered
+        from .observability import emit_process
+        for spec in task_specs:
+            emit_process(question.pk,attempt=attempt,event={'kind':'plan','stage':'plan','task_id':spec.id,'expert':spec.expert,'skill':spec.skill,'depends_on':list(spec.depends_on),'status':'WAITING' if spec.depends_on else 'PENDING'})
         tasks=[(t.action, EXPERTS[t.expert]) for t in task_specs]
         metadata={'schema_version':1,'engine':'langgraph','graph_version':'1.0.0','profile_version':profile['version'],'plan_digest':frozen.digest,'owner_attempt':attempt,'state':'RUNNING','published':False,'tasks':[{'id':t.id,'action':t.action.action,'domain':t.action.domain,'expert':t.expert,'skill':t.skill,'skill_version':load_skills()[t.skill]['version'],'depends_on':list(t.depends_on),'on_failure':t.on_failure,'status':'PLANNED','attempt':attempt,'initiator':'coordinator','recipient':t.expert,'time':t.action.time} for t in task_specs]}
         save_orchestration(question.pk, metadata, attempt=attempt)
@@ -289,6 +304,12 @@ def answer(question_id, *, attempt=None):
             action, expert = task
             tick = time.monotonic()
             token_worker = current_budget.set(budget)
+            from .observability import emit_process, safe_code
+            spec=next(t for t in task_specs if t.action is action)
+            observation_token_worker=scope.set((question.pk,attempt,'retrieve',spec.id))
+            tool_started=False
+            def tool_event(status,code=None,count=0):
+                emit_process(question.pk,attempt=attempt,event={'kind':'tool','stage':'retrieve','task_id':spec.id,'expert':spec.expert,'skill':spec.skill,'status':status,'code':code,'hit_count':count,'elapsed_ms':min(1000000,int((time.monotonic()-tick)*1000))})
             try:
                 from .skill_registry import validate_assignment
                 validate_assignment(next(t for t in task_specs if t.action is action), frozen)
@@ -302,6 +323,8 @@ def answer(question_id, *, attempt=None):
                     return {'action': action, 'expert': expert, 'materials': [{'text': original['text'], 'notice': '仅改写已审核历史答案，禁止补充事实'}],
                             'sources': original['source_refs'], 'error': None}
                 query = action.query or question.question
+                tool_event('RUNNING')
+                tool_started=True
                 metrics = []
                 start, end = (date.fromisoformat(action.time[key]) if action.time and action.time[key] else None for key in ('start', 'end'))
                 if 'business' in expert.tools:
@@ -325,14 +348,20 @@ def answer(question_id, *, attempt=None):
                 budget.check()
                 trace('retrieve', expert=expert.id, tool=expert.tools[0], count=len(materials),
                       elapsed=int((time.monotonic() - tick) * 1000), metrics=metrics)
+                tool_event('COMPLETE',count=len(materials))
                 return {'action': action, 'expert': expert, 'materials': materials, 'sources': sources, 'error': None,
                         'labels': labels, 'periods': periods}
             except providers.ProviderError as error:
                 code = str(error) if str(error) in PUBLIC_CODES else 'PROVIDER_UNAVAILABLE'
+                if tool_started:tool_event('FAILED',safe_code(code))
                 trace('retrieve', expert=expert.id, tool=expert.tools[0], error=code)
                 return {'action': action, 'expert': expert, 'materials': [], 'sources': [], 'error': code}
+            except Exception as error:
+                if tool_started:tool_event('FAILED',safe_code(str(error)) if isinstance(error,ValueError) else 'INTERNAL_ERROR')
+                raise
             finally:
                 current_budget.reset(token_worker)
+                scope.reset(observation_token_worker)
                 close_old_connections()
 
         # SQLite in-memory tests cannot share thread connections. Production and fixture file databases can.
@@ -377,6 +406,9 @@ def answer(question_id, *, attempt=None):
         parts=[]; citations=[]; successful=failed=0; failures=[]; sections=[]; text=None
         item=evidence[cursor]
         spec=task_specs[cursor]
+        from .observability import emit_process, scope
+        scope.set((question.pk,attempt,'expert',spec.id))
+        emit_process(question.pk,attempt=attempt,event={'kind':'task','stage':'expert','task_id':spec.id,'expert':spec.expert,'skill':spec.skill,'status':'RUNNING'})
         budget.check()
         from .skill_registry import validate_assignment
         validate_assignment(spec,frozen)
@@ -495,7 +527,12 @@ def answer(question_id, *, attempt=None):
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         progress('review', 'STARTED')
         validate_sources(question.user,citations)
-        text = protect(candidate, entity_map, citations, source_text=privacy_input)
+        from .persona import identity_terms
+        intro=self_introduction(profile,question=question.question)
+        terms=identity_terms(profile,action='selfintro',candidate=intro,question=question.question) if any(a.action=='selfintro' for a in plan.actions) and intro in candidate else frozenset()
+        # Mixed plans only admit a fixed identity token occurring inside the exact selfintro segment.
+        terms=frozenset(term for term in terms if term not in candidate.replace(intro,''))
+        text = protect(candidate, entity_map, citations, source_text=privacy_input,identity_terms=terms)
         validate_sources(question.user, citations)
         progress('review', 'COMPLETE')
 
@@ -513,6 +550,8 @@ def answer(question_id, *, attempt=None):
             if stale():
                 return
             validate_sources(question.user, citations, lock=True)
+            from .observability import emit_process
+            emit_process(question.pk,attempt=attempt,event={'kind':'terminal','stage':'review','status':'COMPLETE'})
             offset = current.events.order_by('-seq').values_list('seq', flat=True).first() or 0
             events = [('sources', {'sources': citations})]
             chunk_size = min(500, max(1, len(text) // 2))
@@ -556,6 +595,8 @@ def answer(question_id, *, attempt=None):
             metadata['tasks'][index]['hit_count']=len(item['materials'])
             error=item.get('error')
             metadata['tasks'][index]['error_code']=error if error in {'SOURCE_REVOKED','CANCELLED','DEPENDENCY_FAILED'} else 'PROVIDER_UNAVAILABLE' if error else None
+            from .observability import emit_process
+            emit_process(question.pk,attempt=attempt,event={'kind':'task','stage':'expert','task_id':spec.id,'expert':spec.expert,'skill':spec.skill,'status':item['status'],'elapsed_ms':min(1000000,result['elapsed_ms']),'hit_count':len(item['materials'])})
             parts.extend(result['parts']); citations.extend(result['citations']); failures.extend(result['failures']); sections.extend(result['sections'])
             successful+=result['successful']; failed+=result['failed']
             results[spec.id]=item
@@ -576,8 +617,11 @@ def answer(question_id, *, attempt=None):
         terminal(question.pk, str(error), attempt=attempt, stage=list(GRAPH)[max(stage_index, 0)],
                  elapsed_ms=int((time.monotonic() - started) * 1000))
     except Exception as error:
-        code = str(error) if isinstance(error, (ValueError, providers.ProviderError)) and str(error) in PUBLIC_CODES else 'PROVIDER_UNAVAILABLE'
+        code = str(error) if isinstance(error, (ValueError, providers.ProviderError)) and str(error) in PUBLIC_CODES | {'ROUTE_UNRESOLVED','OBSERVABILITY_WRITE_FAILED','OBSERVABILITY_SCHEMA_INVALID'} else 'INTERNAL_ERROR'
+        from .observability import observe
+        observe('stage','FAILED',code=code,location=list(GRAPH)[max(stage_index,0)],exception_class=type(error).__name__ if type(error).__name__ in {'ValueError','TypeError','ProviderError','PrivacyError'} else 'Exception')
         terminal(question.pk, code, attempt=attempt, stage=list(GRAPH)[max(stage_index, 0)],
                  elapsed_ms=int((time.monotonic() - started) * 1000))
     finally:
         current_budget.reset(token)
+        scope.reset(observation_token)

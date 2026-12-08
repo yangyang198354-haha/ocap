@@ -30,7 +30,15 @@ export function eventDecoder(onEvent, after = 0) {
   }
 }
 
-export async function streamAnswer(id, onEvent, signal, after = 0) {
+export async function streamAnswer(id,onEvent,signal,after=0) {
+  let cursor=after
+  for(let retry=0;retry<3;retry++) {
+    try {return await streamOnce(id,event=>{onEvent(event);if(Number.isInteger(event.seq))cursor=event.seq},signal,cursor)}
+    catch(error) {if(signal?.aborted||error.code||retry===2||!['连接已中断，回答未完成','回答顺序异常'].includes(error.message))throw error}
+  }
+}
+
+async function streamOnce(id, onEvent, signal, after = 0) {
   const response = await fetch(apiUrl(`/cyber/questions/${id}/stream?after=${after}`), { headers: { Authorization: `Bearer ${getToken()}` }, signal })
   if (!response.ok || !response.body) throw new Error('无法接收回答')
   const reader = response.body.getReader(), decoder = new TextDecoder(), parser = eventDecoder(onEvent, after)

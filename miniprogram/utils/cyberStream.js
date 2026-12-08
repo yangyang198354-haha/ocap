@@ -1,7 +1,18 @@
 // MOD-406: WeChat chunk transport with incremental UTF-8 byte buffering.
 import { apiUrl, getToken } from './http'
 
-export function streamAnswer(id, onEvent, signal, after = 0) {
+export function streamAnswer(id,onEvent,signal,after=0) {
+  let current,cursor=after,cancelled=false
+  const promise=(async()=>{
+    for(let retry=0;retry<3;retry++) {
+      current=streamOnce(id,event=>{onEvent(event);if(Number.isInteger(event.seq))cursor=event.seq},signal,cursor)
+      try{return await current.promise}catch(error){if(cancelled||error.code||cursor<=after||retry===2||!['连接中断，回答未完成','回答顺序异常'].includes(error.message))throw error}
+    }
+  })()
+  return {promise,abort:()=>{cancelled=true;current?.abort()}}
+}
+
+function streamOnce(id, onEvent, signal, after = 0) {
   let bytes = [], pending = '', done = false, seq = after, task
   const promise = new Promise((resolve, reject) => {
     task = uni.request({ url: apiUrl(`/cyber/questions/${id}/stream?after=${after}`), method: 'GET', enableChunked: true, responseType: 'arraybuffer', timeout: 95000,

@@ -5,6 +5,7 @@
     <button v-if="before" :disabled="loadingOlder" @click="loadOlder">{{ loadingOlder ? '正在加载…' : '加载更早消息' }}</button>
     <view v-if="historyError">{{ historyError }}</view>
     <view v-for="turn in history" :id="'cyber-turn-' + turn.id" :key="turn.id"><view>{{ turn.question }}</view><text selectable>{{ turn.text }}</text><view>{{ turn.unavailable ? '资料已失效' : turn.status || outcomes[turn.outcome] || turnStates[turn.state] }}</view>
+      <button @click="turn.processOpen = !turn.processOpen">处理过程</button><view v-if="turn.processOpen"><view v-for="step in turn.process?.events || []" :key="step.key">{{ step.title }} · {{ step.elapsed_ms }} ms</view><view v-if="!turn.process?.available">历史记录缺少过程详情</view><text selectable>诊断编号：{{ turn.id }}</text></view>
       <view v-for="(source,index) in turn.sources || []" :key="index">来源 {{ source.source_id }} · {{ source.locator }} · {{ source.source_date || '时间未知' }}</view>
     </view>
     <textarea v-model="question" :maxlength="2000" placeholder="输入问题" />
@@ -12,6 +13,7 @@
     <button :disabled="busy || !capability.eligible" @click="record">{{ recording ? '停止录音并提问' : '语音提问' }}</button>
     <button :disabled="busy || recording" @click="newSession">开启新对话</button>
     <button v-if="busy" @click="cancel">停止回答</button><view v-if="activeTurn">{{ activeTurn.question }}</view><view>{{ state }}</view><text selectable>{{ answer }}</text>
+    <view v-if="activeTurn?.process"><button @click="activeTurn.processOpen = !(activeTurn.processOpen ?? busy)">处理过程</button><view v-if="activeTurn.processOpen ?? (busy || activeTurn.state === 'FAILED')"><view v-for="step in activeTurn.process.events" :key="step.key">{{ step.title }} · {{ step.elapsed_ms }} ms</view><text selectable>诊断编号：{{ activeTurn.id }}</text></view></view>
     <view v-for="(source,index) in sources" :key="index">来源 {{ source.source_id }} · {{ source.locator }} · {{ source.source_date || '时间未知' }}</view>
   </view></ThemeRoot>
 </template>
@@ -21,6 +23,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import { api, cyberTranscribe } from '@/utils/api'
 import { streamAnswer } from '@/utils/cyberStream'
+import {createProcessState,reduceProcess,restoreProcess} from '@/utils/cyberProcess'
 const capability = ref({}), question = ref(''), answer = ref(''), state = ref(''), busy = ref(false), recording = ref(false), sources = ref([]), history = ref([])
 const activeTurn = ref(null)
 const before = ref(null), loadingOlder = ref(false), historyError = ref('')
@@ -61,7 +64,7 @@ async function loadOlder() {
     const anchorId = history.value[0]?.id
     const anchor = await measureTurn(anchorId)
     if (leaving || sessionId !== session) return
-    history.value.unshift(...[...data.messages].reverse().filter(turn => !existing.has(turn.id)))
+    history.value.unshift(...[...data.messages].reverse().filter(turn => !existing.has(turn.id)).map(turn=>({...turn,process:restoreProcess(turn.process,turn.id)})))
     before.value = data.next_before || null
     await nextTick()
     if (anchor) {
@@ -87,7 +90,7 @@ async function restore() {
     if (leaving) return
     sessionId = data.id
     before.value = data.next_before || null
-    const turns = [...data.messages].reverse()
+    const turns = [...data.messages].reverse().map(turn=>({...turn,process:restoreProcess(turn.process,turn.id)}))
     const running = turns.find(turn => ['QUEUED', 'RUNNING'].includes(turn.state))
     history.value = turns.filter(turn => turn !== running)
     activeTurn.value = null; answer.value = ''; sources.value = []; state.value = ''
@@ -100,9 +103,11 @@ async function restore() {
   } catch (error) { if ([404, 410].includes(error.status)) uni.removeStorageSync(key); else state.value = error.message }
 }
 async function receive(request, after = 0) {
+  request.turn.process ||= createProcessState(request.id)
   request.stream = streamAnswer(request.id, event => {
     if (leaving || request.cancelled || current !== request) return
     remember(request, event.seq)
+    request.turn.process=reduceProcess(request.turn.process,event)
     if (event.type === 'progress') { request.turn.state = 'RUNNING'; state.value = stages[event.data.stage] || '处理中' }
     if (event.type === 'delta') answer.value += event.data.text
     if (event.type === 'sources') sources.value = event.data.sources
@@ -138,6 +143,7 @@ async function cancel() {
   if (!request) return
   request.cancelled = true; request.stream?.abort(); current = null
   if (request.turn.state !== 'COMPLETE') request.turn.state = 'CANCELLED'
+  if(request.turn.process)request.turn.process={...request.turn.process,terminal:true,events:request.turn.process.events.map(row=>['RUNNING','WAITING','PENDING'].includes(row.status)?{...row,status:'CANCELLED',title:row.title.replace(/进行中|等待前序任务|待执行/g,'已停止')}:row)}
   if (!leaving) { busy.value = false; state.value = '已停止，回答未完成' }
   if (request.id) { try { await api.cyberCancel(request.id) } catch {} }
 }

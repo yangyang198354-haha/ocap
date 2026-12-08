@@ -145,6 +145,8 @@ def chat(messages):
         payload["thinking"] = {"type": "disabled"}
     started = time.monotonic()
     code = 'OK'
+    from .observability import observe
+    observe('tool','RUNNING')
     try:
         return _content(_request("LLM", "/chat/completions", payload))
     except (ProviderError, ValueError) as error:

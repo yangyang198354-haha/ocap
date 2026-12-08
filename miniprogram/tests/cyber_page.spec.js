@@ -105,3 +105,14 @@ it('loads preceding turns in order and keeps the current page anchor', async () 
     uni.removeStorageSync('ocap_cyber_current:440')
   }
 })
+
+it('US447-451 AC473-475 renders delegated task and retains it after review error',async()=>{
+ boundary.cyberAsk.mockResolvedValue({id:'process-mini',session_id:'s-process'})
+ uni.request.mockImplementation(options=>({abort:vi.fn(),onChunkReceived(callback){queueMicrotask(()=>{
+ const fact={version:1,request_id:'process-mini',attempt:1,kind:'task',stage:'expert',task_id:'t1',expert:'case',skill:'case_knowledge',status:'COMPLETE',elapsed_ms:23}
+ const frames=[{seq:1,type:'process',data:fact},{seq:2,type:'error',data:{code:'PRIVACY_UNKNOWN_ENTITY',message:'回答未完成'}}].map(e=>`data: ${JSON.stringify(e)}\n\n`).join('')
+ callback({data:new TextEncoder().encode(frames).buffer});options.success({statusCode:200})
+ })}}))
+ await ready();await wrapper.findAll('button')[0].trigger('click');await flushPromises()
+ expect(wrapper.text()).toContain('案件专家');expect(wrapper.text()).toContain('已完成');expect(wrapper.text()).toContain('process-mini')
+})

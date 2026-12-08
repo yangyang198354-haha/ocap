@@ -104,6 +104,7 @@ class CyberEvent(models.Model):
 
 
 class CyberTrace(models.Model):
+    details = models.JSONField(default=dict)
     question = models.ForeignKey(CyberQuestion, on_delete=models.CASCADE, related_name='traces')
     stage = models.CharField(max_length=24)
     expert = models.CharField(max_length=24, null=True)
@@ -123,6 +124,9 @@ class CyberTrace(models.Model):
     def save(self, *args, **kwargs):
         import math
         from django.core.exceptions import ValidationError
+        from .observability import diagnostic_details
+        if not isinstance(self.details,dict) or (self.details and diagnostic_details(self.details)!=self.details):
+            raise ValidationError('INVALID_TRACE_DETAILS')
         if not isinstance(self.metrics, list) or len(self.metrics) > 5:
             raise ValidationError('INVALID_TRACE_METRICS')
         for metric in self.metrics:

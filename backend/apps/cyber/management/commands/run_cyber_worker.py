@@ -25,6 +25,8 @@ class Command(BaseCommand):
         active = {}
         last_cleanup = 0
         while True:
+            from apps.cyber.observation_logs import flush_diagnostics
+            flush_diagnostics()
             if time.monotonic() - last_cleanup >= 60:
                 from django.core.management import call_command
                 call_command('cleanup_cyber', batch_size=100, verbosity=0)

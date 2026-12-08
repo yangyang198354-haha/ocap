@@ -95,3 +95,11 @@ it('TC-INT-457 US-426 AC-450-02 failed next answer replaces prior partial-failur
   expect(wrapper.find('[role=status]').text()).not.toContain('部分失败')
   expect(wrapper.find('[role=status]').text()).toContain('未完成')
 })
+
+it('US447-451 AC473-475 renders delegated task and retains it after review error',async()=>{
+ const fact={version:1,request_id:'question-id',attempt:1,kind:'task',stage:'expert',task_id:'t1',expert:'case',skill:'case_knowledge',status:'COMPLETE',elapsed_ms:23}
+ mockStream(frame(1,'process',fact)+frame(2,'error',{code:'PRIVACY_UNKNOWN_ENTITY',message:'回答未完成',diagnostic_id:'question-id'}))
+ await ready();await send();await finishTyping()
+ expect(wrapper.text()).toContain('案件专家');expect(wrapper.text()).toContain('已完成');expect(wrapper.text()).toContain('复制诊断编号')
+ expect(wrapper.find('details').attributes('open')).toBeDefined()
+})

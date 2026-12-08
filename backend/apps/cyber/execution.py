@@ -28,7 +28,7 @@ def diagnostic_projection(metadata):
         if t.get('id') not in ('t1','t2','t3','t4') or t['id'] in ids or t.get('expert') not in EXPERTS or t.get('skill') not in skills: raise ValueError('PLAN_INVALID')
         ids.append(t['id']); spec=skills[t['skill']]
         if t.get('skill_version')!=spec['version'] or t['expert'] not in spec['allowed_experts'] or t.get('domain') not in spec['domains'] or t.get('initiator')!='coordinator' or t.get('recipient')!=t['expert']: raise ValueError('PLAN_INVALID')
-        if t.get('status') not in ('PLANNED','RUNNING','COMPLETE','NO_EVIDENCE','FAILED','SKIPPED') or t.get('on_failure') not in ('continue','skip_dependents'): raise ValueError('PLAN_INVALID')
+        if t.get('status') not in ('PLANNED','RUNNING','COMPLETE','NO_EVIDENCE','FAILED','SKIPPED','CANCELLED') or t.get('on_failure') not in ('continue','skip_dependents'): raise ValueError('PLAN_INVALID')
         from .routing import ACTIONS
         if t.get('action') not in ACTIONS or not isinstance(t.get('depends_on'),list) or any(d not in ('t1','t2','t3','t4') for d in t['depends_on']): raise ValueError('PLAN_INVALID')
         if t.get('attempt')!=metadata.get('owner_attempt'): raise ValueError('PLAN_INVALID')

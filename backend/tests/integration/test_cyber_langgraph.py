@@ -45,6 +45,45 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
             return original(messages)
         return patch.object(providers,'chat',side_effect=model)
 
+    def test_tc_int_488_repeated_query_embeds_once(self):
+        """同一问题的多专家检索复用查询向量。"""
+        self.upload_doc()
+        from apps.cyber import rag, providers
+        calls=[]
+        def embed(texts):
+            calls.append(texts)
+            return [[1.,0.] for _ in texts]
+        with patch.object(providers,'embed',side_effect=embed):
+            rag.clear_vector_cache()
+            first=rag.search('事实529',limit=5)
+            second=rag.search('事实529',limit=5)
+        self.assertTrue(first); self.assertEqual(len(calls),1)
+        self.assertEqual([hit.document_id for hit in first],[hit.document_id for hit in second])
+
+    def test_tc_int_487_generation_streams_thinking_and_draft_before_answer(self):
+        """生成期思考/草稿实时可见，正式 delta 仍只在审核通过后发布。"""
+        self.upload_doc()
+        def streaming(messages, *, budget):
+            budget.consume('llm')
+            sink = providers.current_reasoning.get()
+            if sink:
+                sink('先核对本次材料。')
+            yield '草案第一段。'
+            yield '草案第二段。'
+        with patch.object(providers, 'chat_stream', side_effect=streaming):
+            question = self.ask('公开历史')
+            events = self.process_and_stream(question)
+        types = [event['type'] for event in events]
+        self.assertIn('thinking', types)
+        self.assertIn('draft', types)
+        self.assertLess(types.index('thinking'), types.index('sources'))
+        self.assertLess(types.index('draft'), types.index('sources'))
+        self.assertIn('先核对本次材料', ''.join(e['data']['text'] for e in events if e['type'] == 'thinking'))
+        self.assertIn('草案第一段', ''.join(e['data']['text'] for e in events if e['type'] == 'draft'))
+        self.assertIn('草案第一段', ''.join(e['data']['text'] for e in events if e['type'] == 'delta'))
+        record = self.api('get', f'/admin/cyber/audits/{question.pk}', token=self.admin_token).data['results'][0]
+        self.assertFalse(any(e['type'] in ('draft', 'thinking') for e in record['sent_events']))
+
     def test_tc_int_470_graph_metadata_admin_and_replay(self):
         """US-432/436/439/443/444 AC-457-01,461-01,464-01,468-01/02,469-01."""
         question=self.ask('你是谁'); events=self.process_and_stream(question); question.refresh_from_db()

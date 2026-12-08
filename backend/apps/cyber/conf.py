@@ -12,7 +12,7 @@ import time
 NOTICE_VERSION = "2026-12-04"
 
 def orchestration_config():
-    bounds = {'deadline': (1, 300, 90), 'llm': (3, 24, 12), 'tools': (1, 16, 8), 'parallel': (1, 2, 2)}
+    bounds = {'deadline': (1, 300, 180), 'llm': (3, 24, 12), 'tools': (1, 16, 8), 'parallel': (1, 2, 2)}
     result = {}
     for key, (lo, hi, default) in bounds.items():
         try:

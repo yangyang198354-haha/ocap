@@ -103,3 +103,19 @@ it('US447-451 AC473-475 renders delegated task and retains it after review error
  expect(wrapper.text()).toContain('案件专家');expect(wrapper.text()).toContain('已完成');expect(wrapper.text()).toContain('复制诊断编号')
  expect(wrapper.find('details').attributes('open')).toBeDefined()
 })
+
+it('streams thinking and draft, then replaces the draft with the reviewed answer', async () => {
+  mockStream(frame(1,'thinking',{text:'先核对材料'})+frame(2,'draft',{text:'未审查草稿'})+frame(3,'sources',{sources:[{source_id:'2:1',locator:'第3页'}]})+frame(4,'delta',{text:'正式答案'})+frame(5,'done'))
+  await ready();await send();await finishTyping()
+  expect(wrapper.find('.thinking-details').text()).toContain('先核对材料')
+  expect(wrapper.find('.answer-text').text()).toBe('正式答案')
+  expect(wrapper.text()).not.toContain('未审查草稿')
+})
+
+it('withdraws draft and thinking when generation fails', async () => {
+  mockStream(frame(1,'thinking',{text:'思考内容'})+frame(2,'draft',{text:'未审查草稿'})+frame(3,'error',{code:'DEADLINE_EXCEEDED',message:'本次查询已超时'}))
+  await ready();await send();await finishTyping()
+  expect(wrapper.find('[role=alert]').text()).toContain('本次查询已超时')
+  expect(wrapper.text()).not.toContain('未审查草稿')
+  expect(wrapper.text()).not.toContain('思考内容')
+})

@@ -24,6 +24,30 @@ class Hit:
     coverage: float = 0.0
 
 
+_VECTOR_CACHE = {}
+_VECTOR_CACHE_LIMIT = 64
+
+
+def clear_vector_cache():
+    _VECTOR_CACHE.clear()
+
+
+def _query_vector(parts):
+    """同一问题被多个专家复用时避免重复调用嵌入服务。"""
+    key = (providers.fingerprint(), tuple(parts))
+    vector = _VECTOR_CACHE.get(key)
+    if vector is not None:
+        return vector
+    vectors = providers.embed(parts)
+    if len({len(v) for v in vectors}) != 1:
+        raise providers.ProviderError("EMBEDDING_INVALID")
+    vector = providers.normalize([sum(v[index] for v in vectors) / len(vectors) for index in range(len(vectors[0]))])
+    if len(_VECTOR_CACHE) >= _VECTOR_CACHE_LIMIT:
+        _VECTOR_CACHE.clear()
+    _VECTOR_CACHE[key] = vector
+    return vector
+
+
 def search(query: str, kind: str | None = None, limit: int = 5, *,
            start: date | None = None, end: date | None = None) -> list[Hit]:
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 2000 or not 1 <= limit <= 5 or kind not in (None, "GENERAL", "CASE", "LAW"):
@@ -40,10 +64,7 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
         rows = rows.filter(document__source_date__lte=end)
     if not rows.exists():
         return []
-    vectors = providers.embed(parts)
-    if len({len(v) for v in vectors}) != 1:
-        raise providers.ProviderError("EMBEDDING_INVALID")
-    vector = providers.normalize([sum(v[index] for v in vectors) / len(vectors) for index in range(len(vectors[0]))])
+    vector = _query_vector(parts)
     best = {}
     minimum_cosine, minimum_coverage = retrieval_thresholds()
     fingerprint = providers.fingerprint()

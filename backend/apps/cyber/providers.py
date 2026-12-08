@@ -8,6 +8,7 @@ import os
 import socket
 import time
 import logging
+from contextvars import ContextVar
 from urllib.parse import urlsplit
 
 import requests
@@ -27,6 +28,10 @@ PROVIDER_CODES = {
     'PROVIDER_STREAM_INCOMPLETE',
 }
 logger = logging.getLogger(__name__)
+
+# 思考过程旁路：调用方设置回调后，流式响应中的 reasoning_content 回调给调用方，
+# 正文 content 仍按原有 chat_stream 接口返回，保持既有调用方与测试兼容。
+current_reasoning = ContextVar('cyber_reasoning', default=None)
 
 def transport_error(error):
     pending = [error]
@@ -57,7 +62,7 @@ def request_timeout(deadline):
     if remaining <= 0:
         raise ValueError('DEADLINE_EXCEEDED')
     # Synchronous JSON classification/review may be silent while the model thinks.
-    return (min(5, remaining), min(25, remaining))
+    return (min(5, remaining), min(45, remaining))
 
 
 class PinnedHTTPSAdapter(requests.adapters.HTTPAdapter):
@@ -102,7 +107,7 @@ def _request(kind, endpoint, payload=None, files=None, *, streaming=False):
         with requests.Session() as session:
             session.trust_env = False
             session.mount("https://", PinnedHTTPSAdapter(parsed.hostname))
-            deadline = min(time.monotonic() + 30, budget.deadline_monotonic if budget else float('inf'))
+            deadline = min(time.monotonic() + 45, budget.deadline_monotonic if budget else float('inf'))
             with session.post(pinned_url,
                               headers={"Authorization": "Bearer " + config["api_key"], "Host": parsed.netloc},
                               json=payload if files is None else None,
@@ -166,7 +171,8 @@ def chat_stream(messages, *, budget):
     config = provider_config('LLM')
     payload = {'model': config['model'], 'messages': messages, 'stream': True}
     if config['base_url'] == DEEPSEEK_BASE_URL:
-        payload['thinking'] = {'type': 'disabled'}
+        # 正文生成启用思考，reasoning_content 通过 current_reasoning 旁路回调展示。
+        payload['thinking'] = {'type': 'enabled'}
     started = time.monotonic()
     code = 'OK'
     try:
@@ -196,7 +202,7 @@ def _stream_request(kind, endpoint, payload):
             raise ProviderError('PROVIDER_URL_REJECTED')
         ip = addresses[0][4][0]
         authority = ('[' + ip + ']' if ':' in ip else ip) + ':' + str(parsed.port or 443)
-        deadline = min(time.monotonic() + 30, budget.deadline_monotonic if budget else float('inf'))
+        deadline = min(time.monotonic() + 120, budget.deadline_monotonic if budget else float('inf'))
         with requests.Session() as session:
             session.trust_env = False
             session.mount('https://', PinnedHTTPSAdapter(parsed.hostname))
@@ -226,7 +232,17 @@ def _stream_request(kind, endpoint, payload):
                     choices = frame.get('choices', [])
                     if not choices:
                         continue
-                    content = choices[0].get('delta', {}).get('content')
+                    delta = choices[0].get('delta', {})
+                    reasoning = delta.get('reasoning_content')
+                    if isinstance(reasoning, str) and reasoning:
+                        sink = current_reasoning.get()
+                        if sink is not None:
+                            try:
+                                sink(reasoning)
+                            except Exception:
+                                # 思考展示失败不能中断正文生成。
+                                pass
+                    content = delta.get('content')
                     if content is None:
                         continue
                     if not isinstance(content, str):

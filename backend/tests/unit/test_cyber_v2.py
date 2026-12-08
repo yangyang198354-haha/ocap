@@ -51,3 +51,38 @@ class CyberV2UnitTests(SimpleTestCase):
         self.assertEqual(text,'safe'); self.assertNotIn('PRIVATE',text); self.assertEqual(b.llm_remaining,11)
         self.assertIs(session.__enter__.return_value.post.call_args.kwargs['json']['stream'],True)
         self.assertIs(session.__enter__.return_value.post.call_args.kwargs['allow_redirects'],False)
+    def test_tc_unit_446_reasoning_bypass_keeps_answer_text(self):
+        """思考内容只通过 current_reasoning 旁路展示，正文仍由 chat_stream 返回。"""
+        import json
+        from unittest.mock import MagicMock
+        from apps.cyber import providers
+        session=MagicMock(); response=session.__enter__.return_value.post.return_value.__enter__.return_value
+        response.status_code=200
+        response.iter_lines.return_value=iter([
+            b'data: '+json.dumps({'choices':[{'delta':{'reasoning_content':'先核对材料'}}]}).encode(),
+            b'data: '+json.dumps({'choices':[{'delta':{'content':'正文一'}}]}).encode(),
+            b'data: [DONE]'])
+        cfg={'base_url':'https://example.com','api_key':'fixture-only','model':'test'}
+        seen=[]
+        token=providers.current_reasoning.set(seen.append)
+        try:
+            with patch.object(providers,'provider_config',return_value=cfg), patch.object(providers,'get_provider_config',return_value={'hosts':'example.com'}), patch.object(providers.socket,'getaddrinfo',return_value=[(2,1,6,'',('8.8.8.8',443))]), patch.object(providers.requests,'Session',return_value=session):
+                text=''.join(providers.chat_stream([{'role':'user','content':'test'}],budget=Budget(time.monotonic()+10)))
+        finally:
+            providers.current_reasoning.reset(token)
+        self.assertEqual(text,'正文一'); self.assertEqual(seen,['先核对材料'])
+    def test_tc_unit_447_deepseek_stream_enables_thinking(self):
+        """正文流式请求启用思考，便于前端展示脱敏后的思考过程。"""
+        from apps.cyber import conf, providers
+        with patch.object(providers,'provider_config',return_value={'base_url':conf.DEEPSEEK_BASE_URL,'api_key':'fixture','model':'deepseek-flash'}), \
+             patch.object(providers,'_stream_request',return_value=iter([])) as request:
+            list(providers.chat_stream([{'role':'user','content':'问题'}],budget=Budget(time.monotonic()+10)))
+        self.assertEqual(request.call_args.args[2]['thinking'],{'type':'enabled'})
+    def test_tc_unit_448_skill_definitions_cached_by_mtime(self):
+        """技能定义只按文件版本读取一次，避免每个任务重复解析。"""
+        from pathlib import Path
+        from apps.cyber import skill_registry
+        first=skill_registry.load_skills()
+        with patch.object(Path,'read_bytes',side_effect=AssertionError('cached skills must not reread')):
+            second=skill_registry.load_skills()
+        self.assertIs(first,second)

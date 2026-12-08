@@ -74,7 +74,7 @@ def claim_job(kind=None):
             if CyberJob.objects.filter(kind__in=family, state="RUNNING", lease_until__gt=now).exists():
                 continue
             updated = CyberJob.objects.filter(pk=row.pk, state="QUEUED", attempts=row.attempts).update(
-                state="RUNNING", attempts=F("attempts") + 1, lease_until=now + timedelta(seconds=320 if row.kind == "INGEST" else 100))
+                state="RUNNING", attempts=F("attempts") + 1, lease_until=now + timedelta(seconds=320 if row.kind == "INGEST" else 300))
             if updated:
                 row.refresh_from_db()
                 return row

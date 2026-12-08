@@ -335,14 +335,14 @@ class Stream(APIView):
             from .orchestrator import terminal
             seq = after
             heartbeat = time.monotonic() + 15
-            deadline = time.monotonic() + (max(0, (row.deadline_at - timezone.now()).total_seconds()) if row.deadline_at and row.state != 'COMPLETE' else 90)
+            deadline = time.monotonic() + (max(0, (row.deadline_at - timezone.now()).total_seconds()) if row.deadline_at and row.state != 'COMPLETE' else 180)
             try:
                 while True:
                     require_eligible(request.user)
                     current = CyberQuestion.objects.filter(pk=row.pk, user=request.user).first()
                     if current is None:
                         raise ApiError('ANSWER_EXPIRED', '回答已到期', 410)
-                    events = list(current.events.filter(seq__gt=seq).order_by('seq')[:10])
+                    events = list(current.events.filter(seq__gt=seq).order_by('seq')[:30])
                     if not events and current.state in ('COMPLETE', 'FAILED', 'CANCELLED', 'DISCONNECTED'):
                         return
                     for event in events:
@@ -418,7 +418,7 @@ class Audits(APIView):
             results.append({"id": str(row.pk), "user_id": row.user_id, "question": row.question, "state": row.state,
                             "delivery_state": "INTERRUPTED" if row.state in ("DISCONNECTED", "CANCELLED") else "ATTEMPTED_COMPLETE" if row.events.filter(type="done", emitted_at__isnull=False).exists() else "UNCONFIRMED",
                             "delivery_notice": "仅记录服务端准备/尝试发送的片段；网络实际接收及用户阅读均未确认。",
-                            "sent_events": list(row.events.filter(emitted_at__isnull=False).values("seq", "type", "payload", "emitted_at")),
+                            "sent_events": list(row.events.filter(emitted_at__isnull=False).exclude(type__in=("draft", "thinking")).values("seq", "type", "payload", "emitted_at")),
                             "risk": risk or {"state": "FAILED"}, "expires_at": row.expires_at,
                             'diagnostic_id':str(row.pk), 'process':__import__('apps.cyber.observability',fromlist=['public_process']).public_process(row),
                             'outcome': row.outcome, 'orchestration': __import__('apps.cyber.execution',fromlist=['diagnostic_projection']).diagnostic_projection(row.orchestration), 'trace': list(row.traces.values('stage', 'expert', 'tool', 'hit_count', 'elapsed_ms', 'model', 'prompt_version', 'error_code', 'metrics', 'details'))})

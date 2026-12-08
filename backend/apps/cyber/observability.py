@@ -52,15 +52,15 @@ def emit_process(question_id, *, attempt, event, supervisor=False):
 def _emit_process(question_id, *, attempt, event, supervisor=False):
     event=_validate(event)
     with transaction.atomic():
-        q=CyberQuestion.objects.select_for_update().filter(pk=question_id).first()
+        q=CyberQuestion.objects.select_for_update().select_related('user').filter(pk=question_id).first()
         if not q or q.state not in ('RUNNING','QUEUED'): return None
         from .permissions import eligible
         if not eligible(q.user):return None
         if attempt is not None and not CyberJob.objects.filter(kind='QUESTION',object_id=str(q.pk),state='RUNNING',attempts=attempt,lease_until__gt=timezone.now()).exists(): return None
         count=q.events.filter(type='process').count()
         latest={}
-        for item in q.events.filter(type='process').order_by('seq'):
-            payload=item.payload
+        # 只加载任务状态相关事件，避免每次写入都解析全部过程帧。
+        for payload in q.events.filter(type='process',payload__kind__in=['plan','task','terminal']).order_by('seq').values_list('payload',flat=True):
             if payload.get('attempt') != (attempt or 1):continue
             if payload.get('kind')=='terminal':return None
             if payload.get('task_id') and payload.get('kind') in ('plan','task'):
@@ -82,7 +82,7 @@ def _emit_process(question_id, *, attempt, event, supervisor=False):
                 if count<127:
                     seq=(q.events.order_by('-seq').values_list('seq',flat=True).first() or 0)+1
                     CyberEvent.objects.create(question=q,seq=seq,type='process',payload={'version':1,'request_id':str(q.pk),'attempt':attempt or 1,'occurred_at':timezone.now().isoformat(),**closure})
-                    record_diagnostic(q.pk,attempt=attempt,detail=closure,supervisor=supervisor)
+                    _record_detail_locked(q,attempt=attempt,detail=closure,supervisor=supervisor)
                     count+=1
                 for meta in q.orchestration.get('tasks',[]):
                     if meta.get('id')==task_id and meta.get('status') in unfinished:meta['status']=status
@@ -90,10 +90,10 @@ def _emit_process(question_id, *, attempt, event, supervisor=False):
         seq=(q.events.order_by('-seq').values_list('seq',flat=True).first() or 0)+1
         payload={'version':1,'request_id':str(q.pk),'attempt':attempt or 1,'occurred_at':timezone.now().isoformat(),'truncated':count>=127,**event}
         CyberEvent.objects.create(question=q,seq=seq,type='process',payload=payload)
-        record_diagnostic(q.pk,attempt=attempt,detail=event,supervisor=supervisor)
+        _record_detail_locked(q,attempt=attempt,detail=event,supervisor=supervisor)
         return seq
 
-def record_diagnostic(question_id, *, attempt, detail, supervisor=False):
+def _diagnostic_parts(detail):
     if not isinstance(detail,dict) or set(detail)-{'kind','stage','task_id','status','expert','skill','depends_on','elapsed_ms','hit_count','code','field_path','output_shape','entity_count','exception_class','location'}:raise ValueError('OBSERVABILITY_SCHEMA_INVALID')
     base={k:v for k,v in detail.items() if k in {'kind','stage','task_id','status','expert','skill','depends_on','elapsed_ms','hit_count','code'}}
     _validate(base)
@@ -103,16 +103,27 @@ def record_diagnostic(question_id, *, attempt, detail, supervisor=False):
             if not isinstance(detail[k],str) or detail[k] not in values:raise ValueError('OBSERVABILITY_SCHEMA_INVALID')
             extras[k]=detail[k]
     if type(detail.get('entity_count')) is int:extras['entity_count']=min(500,max(0,detail['entity_count']))
+    return base,extras
+
+
+def _record_detail_locked(q, *, attempt, detail, supervisor=False):
+    """在已锁定的问题事务内写诊断，避免重复加锁与租约查询。"""
+    base,extras=_diagnostic_parts(detail)
+    count=q.traces.exclude(details={}).count()
+    if count>=256 or (count>=255 and base['kind']!='terminal'):return None
+    d={'version':1,'attempt':attempt or 1,**base,**extras}
+    return CyberTrace.objects.create(question=q,stage=base.get('stage') or 'route',expert=base.get('expert'),tool=base['kind'],error_code=base.get('code'),elapsed_ms=base.get('elapsed_ms',0),hit_count=base.get('hit_count',0),details=d).pk
+
+
+def record_diagnostic(question_id, *, attempt, detail, supervisor=False):
+    _diagnostic_parts(detail)
     with transaction.atomic():
-        q=CyberQuestion.objects.select_for_update().filter(pk=question_id).first()
+        q=CyberQuestion.objects.select_for_update().select_related('user').filter(pk=question_id).first()
         if not q or q.state not in ('QUEUED','RUNNING'):return None
         from .permissions import eligible
         if not eligible(q.user):return None
         if attempt is not None and not CyberJob.objects.filter(kind='QUESTION',object_id=str(q.pk),state='RUNNING',attempts=attempt,lease_until__gt=timezone.now()).exists():return None
-        count=q.traces.exclude(details={}).count()
-        if count>=256 or (count>=255 and detail['kind']!='terminal'):return None
-        d={'version':1,'attempt':attempt or 1,**base,**extras}
-        return CyberTrace.objects.create(question=q,stage=base.get('stage') or 'route',expert=base.get('expert'),tool=base['kind'],error_code=base.get('code'),elapsed_ms=base.get('elapsed_ms',0),hit_count=base.get('hit_count',0),details=d).pk
+        return _record_detail_locked(q,attempt=attempt,detail=detail,supervisor=supervisor)
 
 def observe(kind,status,**fields):
     current=scope.get()

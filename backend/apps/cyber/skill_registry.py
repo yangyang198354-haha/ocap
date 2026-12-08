@@ -2,10 +2,17 @@
 import json
 from pathlib import Path
 
+_SKILLS_CACHE = {}
+
 
 def load_skills():
+    path = Path(__file__).with_name('definitions').joinpath('skills.json')
     try:
-        raw=Path(__file__).with_name('definitions').joinpath('skills.json').read_bytes(); rows=json.loads(raw)
+        mtime = path.stat().st_mtime_ns
+        cached = _SKILLS_CACHE.get('skills')
+        if cached is not None and cached[0] == mtime:
+            return cached[1]
+        raw=path.read_bytes(); rows=json.loads(raw)
         if len(raw)>32768 or not isinstance(rows,list) or not 1<=len(rows)<=16: raise ValueError()
         result={}
         from .experts import EXPERTS
@@ -19,6 +26,7 @@ def load_skills():
             if row['input_schema']!={'query':'string<=2000','time':'closed-date-range'}: raise ValueError()
             if any(e not in EXPERTS for e in row['allowed_experts']) or any(d not in known_domains for d in row['domains']): raise ValueError()
             result[row['id']]=row
+        _SKILLS_CACHE['skills'] = (mtime, result)
         return result
     except (OSError,ValueError,TypeError,KeyError):
         raise ValueError('SKILL_INVALID') from None

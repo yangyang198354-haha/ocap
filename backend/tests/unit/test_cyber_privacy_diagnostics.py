@@ -92,7 +92,7 @@ class PrivacyDiagnosticTests(SimpleTestCase):
 
     def test_timeout_respects_remaining_deadline_and_allows_model_processing(self):
         with patch.object(providers.time, 'monotonic', return_value=10):
-            self.assertEqual(providers.request_timeout(40), (5, 25))
+            self.assertEqual(providers.request_timeout(40), (5, 30))
             self.assertEqual(providers.request_timeout(12), (2, 2))
             with self.assertRaisesRegex(ValueError, 'DEADLINE_EXCEEDED'):
                 providers.request_timeout(10)

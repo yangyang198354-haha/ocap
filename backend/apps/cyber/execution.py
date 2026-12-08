@@ -47,7 +47,7 @@ def diagnostic_projection(metadata):
 def save_orchestration(question_id, metadata, *, attempt=None):
     data=diagnostic_projection(metadata)
     with transaction.atomic():
-        row=CyberQuestion.objects.select_for_update().get(pk=question_id,state='RUNNING')
+        row=CyberQuestion.objects.select_for_update().select_related('user').get(pk=question_id,state='RUNNING')
         require_eligible(row.user)
         from django.utils import timezone
         if row.deadline_at and row.deadline_at<=timezone.now(): raise ValueError('DEADLINE_EXCEEDED')

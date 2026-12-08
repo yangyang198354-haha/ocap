@@ -1,4 +1,4 @@
-<phase_status project="ocap_cyber_observability" mode="INCREMENTAL" created="2026-12-07T22:05:25+08:00" updated="2026-12-08T08:19:58+08:00" delivery_status="DELIVERED_WITH_ISSUES">
+<phase_status project="ocap_cyber_observability" mode="INCREMENTAL" created="2026-12-07T22:05:25+08:00" updated="2026-12-08T23:41:35+08:00" delivery_status="DELIVERED_WITH_ISSUES">
   <request>用户要求梳理两个问答故障修复、参考FreeArk显示执行过程及子智能体调用、后台过程与逐步错误可观测性的需求及用户故事；确认后才开发。</request>
   <profile version="1.3.0" />
   <groups>
@@ -23,7 +23,9 @@
       <phase id="PHASE_10" status="APPROVED" />
       <phase id="PHASE_11a" status="APPROVED" />
     </group>
-    <group id="GROUP_E2" status="NOT_AUTHORIZED" />
+    <group id="GROUP_E2" status="APPROVED" environment="测试" gate_decision="PASS">
+      <phase id="PHASE_11b" status="APPROVED" />
+    </group>
   </groups>
   <artifacts>
     <artifact path="project_workspace/ocap/cyber_observability/requirements/requirements_spec.md" version="1.0.0" status="APPROVED" group="GROUP_A" />
@@ -44,6 +46,7 @@
     <artifact path="project_workspace/ocap/cyber_observability/deployment/cicd_pipeline.md" version="1.0.0" status="APPROVED" group="GROUP_E1" />
     <artifact path="project_workspace/ocap/cyber_observability/deployment/deployment_plan.md" version="1.0.0" status="APPROVED" group="GROUP_E1" />
     <artifact path="project_workspace/ocap/cyber_observability/delivery_report.md" version="1.0.0" status="APPROVED" group="PM" />
+    <artifact path="project_workspace/ocap/cyber_observability/deployment/deployment_report.md" version="1.0.0" status="APPROVED" group="GROUP_E2" />
   </artifacts>
   <invocations>
     <invocation id="cyber-observability-A-001" agent="requirement-analyst" started="2026-12-07T22:05:25+08:00" status="SUCCESS" />
@@ -56,6 +59,7 @@
     <invocation id="cyber-observability-D-003" agent="test-engineer" started="2026-12-08T07:49:41+08:00" status="SUCCESS" />
     <invocation id="cyber-observability-E1-001" agent="devops-engineer" started="2026-12-08T08:10:46+08:00" status="SUCCESS" />
     <invocation id="cyber-observability-Z-001" agent="kb-curator" started="2026-12-08T08:15:49+08:00" status="SUCCESS" />
+    <invocation id="cyber-observability-E2-001" agent="devops-engineer" started="2026-12-08T08:31:46+08:00" status="SUCCESS" />
   </invocations>
   <gate_reviews>
     <gate_review id="GR-A-001" invocation_id="cyber-observability-A-001" decision="PENDING" time="2026-12-07T22:11:31+08:00">
@@ -92,6 +96,9 @@
     <gate_review id="GR-E1-001" invocation_id="cyber-observability-E1-001" decision="PASS" time="2026-12-08T08:15:49+08:00">
       <verification>PM全文审阅两计划：既有CI无需变动、Pi双venv同源码、0006先迁移、日志目录权限容量、Web静态及小程序人工发布边界；7部署对应7回滚，缺目录分支及合法新状态保护明确。E1响应手动stop{}，无远端操作。</verification>
     </gate_review>
+    <gate_review id="GR-E2-001" invocation_id="cyber-observability-E2-001" decision="PASS" time="2026-12-08T23:41:35+08:00">
+      <verification>PM全文审阅部署报告，独立SSH双服务active、API400、外网200 exit0。460源码122静态及外网资源哈希匹配，0006、日志目录/cursor和快照核验通过，手动stop{}；无真实模型或微信发布。</verification>
+    </gate_review>
   </gate_reviews>
   <clarifications>
     <answer id="CLIENT-SCOPE" actor="用户">Web和小程序同步，阶段、专家调用及失败状态同语义。</answer>
@@ -114,5 +121,7 @@
     <event time="2026-12-08T08:10:46+08:00" type="GATE" actor="pm-orchestrator">D003 PASS，新旧测试冻结全部通过，E1仅计划，无本轮部署授权。</event>
     <event time="2026-12-08T08:15:49+08:00" type="DELIVERY" actor="pm-orchestrator">B/C/D/E1完成，交付DELIVERED_WITH_ISSUES（CR463及模型/设备人工边界），未部署提交推送。</event>
     <event time="2026-12-08T08:19:58+08:00" type="DISTILLATION" actor="pm-orchestrator">Z001 SUCCESS，显式提案0、报告候选2、晋升0，无记忆/generic/pendingpatch更改；报告distill_20261208T0818.md。全部交付收尾完成，未部署提交推送。</event>
+    <event time="2026-12-08T08:31:46+08:00" type="DEPLOY_AUTH" actor="pm-orchestrator">用户本轮明确提交推送部署；47文件已提交3a94b46并成功推送origin/main，授权Pi后端及Web按计划部署，小程序仅构建不上传微信。</event>
+    <event time="2026-12-08T23:41:35+08:00" type="GATE" actor="pm-orchestrator">E2 PASS DEPLOYED_SUCCESSFULLY：3a94b46 backend+Web，锚点observability-20261208083805，无回滚。</event>
   </audit_log>
 </phase_status>

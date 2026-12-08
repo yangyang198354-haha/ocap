@@ -208,9 +208,11 @@ class ResidentSchedulerTests(SimpleTestCase):
 
     async def test_idle_worker_closes_pool_and_maintenance_failure_is_isolated(self):
         worker = ResidentWorker()
-        with patch('apps.cyber.resident_worker.db_call', new=AsyncMock(return_value=None)), patch.object(worker.pool, 'aclose', new=AsyncMock()) as close:
+        with patch('apps.cyber.resident_worker.db_call', new=AsyncMock(return_value=None)), patch.object(worker.pool, 'aclose', new=AsyncMock()) as close, patch.object(asyncio.get_running_loop(), 'add_signal_handler') as signals:
             await worker.run(once=True)
             close.assert_awaited_once()
+            # Django runs async tests on a background loop, matching embedded execution.
+            signals.assert_not_called()
         with patch('apps.cyber.resident_worker.db_call', new=AsyncMock(side_effect=RuntimeError('private diagnostic'))):
             with self.assertLogs('apps.cyber.resident_worker', level='WARNING') as logs:
                 await worker.maintenance()

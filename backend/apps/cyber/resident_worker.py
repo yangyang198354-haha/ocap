@@ -8,6 +8,7 @@ import time
 import os
 import signal
 import logging
+from threading import current_thread, main_thread
 from django.utils import timezone
 from .async_provider import ProviderPool
 from .jobs import claim_job, execute_job, renew_question_lease, finish_question_job, LEASE_RENEW_INTERVAL
@@ -148,7 +149,9 @@ class ResidentWorker:
         loop = asyncio.get_running_loop()
         loop.set_default_executor(ThreadPoolExecutor(max_workers=8, thread_name_prefix='cyber'))
         handlers = []
-        for signum in (signal.SIGTERM, signal.SIGINT):
+        # Unix signal handlers can only be installed by the main thread.
+        signals = (signal.SIGTERM, signal.SIGINT) if current_thread() is main_thread() else ()
+        for signum in signals:
             try:
                 loop.add_signal_handler(signum, self.stopping.set)
                 handlers.append(signum)

@@ -40,6 +40,19 @@ class PrivacyDiagnosticTests(SimpleTestCase):
         self.assertEqual(safe, '李某明尚未判决')
         self.assertEqual(model.call_count, 2)
 
+    def test_review_receives_evidence_and_allows_public_contacts(self):
+        with patch.object(privacy, 'chat', side_effect=[
+            '{"complete":true,"entities":[]}',
+            '{"safe":true}',
+        ]) as model:
+            privacy.protect('杨扬的电话是17761280286', {}, [], source_text='通知：杨扬 17761280286',
+                            public_names={'杨扬'}, public_phones={'17761280286'})
+        verdict_messages = model.call_args_list[-1].args[0]
+        joined = '\n'.join(message['content'] for message in verdict_messages)
+        self.assertIn('原始材料', joined)
+        self.assertIn('17761280286', joined)
+        self.assertIn('公开信息', joined)
+
     def test_committee_public_names_and_phones_are_kept(self):
         with patch.object(privacy, 'chat', side_effect=[
             '{"complete":true,"entities":["杨扬"]}',

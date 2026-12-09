@@ -51,14 +51,18 @@ class CyberSafetyTests(SimpleTestCase):
 
     @patch('apps.cyber.privacy.chat')
     def test_tc_unit_005_unknown_entity_phone_citation_gate(self, chat):
-        """US-415 / AC-439-02,03: candidate privacy and citations fail closed."""
-        for candidate, citations in [('电话13800138000', []), ('案件', [{'locator':'13800138000'}])]:
-            with self.subTest(candidate=candidate), self.assertRaises(PrivacyError):
-                protect(candidate, {}, citations)
+        """US-415 / AC-439-02,03: raw privacy masked; bad citations fail closed."""
+        chat.side_effect = ['{"complete":true,"entities":[]}', '{"safe":true}']
+        result = protect('电话13800138000', {}, [])
+        self.assertNotIn('13800138000', result)
+        self.assertIn('[号码已隐藏]', result)
+        self.assertNotIn('13800138000', chat.call_args_list[0].args[0][-1]['content'])
+        chat.reset_mock()
+        with self.assertRaisesMessage(PrivacyError, 'CITATION_REJECTED'):
+            protect('案件', {}, [{'locator':'13800138000'}])
         chat.assert_not_called()
-        chat.return_value = '{"complete":true,"entities":["新人物"]}'
-        with self.assertRaises(PrivacyError):
-            protect('新人物涉案', {}, [])
+        chat.side_effect = ['{"complete":true,"entities":["新人物"]}', '{"safe":true}']
+        self.assertEqual(protect('新人物涉案', {}, []), '相关主体1涉案')
 
     @patch('apps.cyber.audit.chat')
     def test_tc_unit_006_risk_validation(self, chat):

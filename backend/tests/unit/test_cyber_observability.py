@@ -34,10 +34,14 @@ class ObservabilityUnitTests(SimpleTestCase):
             self.assertEqual(protect(text,{},[],source_text='你是谁',identity_terms=terms),text)
     def test_tc_unit_483_identity_does_not_allow_person_or_phone(self):
         """US446 NFUNC104 AC472-02/481-01."""
-        with self.assertRaisesMessage(PrivacyError,'PRIVACY_REJECTED'):
-            protect('我是赛博 13999994701',{},[],identity_terms={'赛博','红枫岭'})
-        with patch('apps.cyber.privacy.discover',return_value={'测试私人姓名':'相关主体1'}),self.assertRaisesMessage(PrivacyError,'PRIVACY_UNKNOWN_ENTITY'):
-            protect('我是赛博，测试私人姓名',{},[],source_text='你是谁',identity_terms={'赛博','红枫岭'})
+        with patch('apps.cyber.privacy.discover',return_value={}),patch('apps.cyber.privacy.chat',return_value='{"safe":true}'):
+            masked=protect('我是赛博 13999994701',{},[],identity_terms={'赛博','红枫岭'})
+        self.assertNotIn('13999994701',masked)
+        self.assertIn('[号码已隐藏]',masked)
+        with patch('apps.cyber.privacy.discover',return_value={'测试私人姓名':'相关主体1'}),patch('apps.cyber.privacy.chat',return_value='{"safe":true}'):
+            anonymized=protect('我是赛博，测试私人姓名',{},[],source_text='你是谁',identity_terms={'赛博','红枫岭'})
+        self.assertNotIn('测试私人姓名',anonymized)
+        self.assertIn('相关主体',anonymized)
     def test_tc_unit_484_diagnostic_unknown_key_closed(self):
         """US453 AC479-02: raw output must not project."""
         self.assertEqual(diagnostic_details({'version':1,'attempt':1,'kind':'stage','status':'FAILED','raw':'PRIVATE_MARKER'}),{})

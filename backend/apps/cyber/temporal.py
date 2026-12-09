@@ -7,6 +7,26 @@ from datetime import date
 def relative_range(text, today):
     """Resolve an unambiguous common period; complex expressions stay with routing."""
     years = set(re.findall(r'(?<!\d)(20\d{2})年', text))
+    month_match = re.search(r'(?<!\d)(\d{1,2})月(初|中旬|下旬|底|份)?', text)
+    if month_match and not years and not re.search(r'\d日|\d{4}-\d{2}-\d{2}', text):
+        month = int(month_match.group(1))
+        if 1 <= month <= 12:
+            year = int(next(iter(years))) if years else today.year
+            if '去年' in text:
+                year -= 1
+            elif '前年' in text:
+                year -= 2
+            last = calendar.monthrange(year, month)[1]
+            part = month_match.group(2)
+            if part == '初':
+                start, end = date(year, month, 1), date(year, month, min(10, last))
+            elif part == '中旬':
+                start, end = date(year, month, 11), date(year, month, min(20, last))
+            elif part in ('下旬', '底'):
+                start, end = date(year, month, 21), date(year, month, last)
+            else:
+                start, end = date(year, month, 1), date(year, month, last)
+            return {'start': start.isoformat(), 'end': end.isoformat()}
     # Never widen a more specific or open-ended expression to a whole year.
     other_month = text.replace('最近三个月', '').replace('近三个月', '').replace('本月', '').replace('上月', '')
     if '月' in other_month or any(word in text for word in ('半年', '以来', '之前', '之后', '年起', '截至')):

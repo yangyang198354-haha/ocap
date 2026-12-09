@@ -38,8 +38,9 @@ def load_context(user, session_id, *, limit=8):
             continue
         previous = json.loads(json.dumps(context))
         text = ''.join(p.get('text', '') for p in row.events.filter(type='delta').order_by('seq').values_list('payload', flat=True))
-        turn = {'origin_question_id': str(row.pk), 'question': row.question, 'text': text,
-                'source_refs': turn_sources(row), 'actions': row.context.get('actions', [])}
+        # 最近一轮也要保留：摘要与来源按预算裁剪，而不是整轮丢弃。
+        turn = {'origin_question_id': str(row.pk), 'question': row.question, 'text': text[:600],
+                'source_refs': turn_sources(row)[:5], 'actions': row.context.get('actions', [])}
         if len(json.dumps(context, ensure_ascii=False)) + len(json.dumps(turn, ensure_ascii=False)) > 8000:
             break
         context['turns'].append(turn)
@@ -51,8 +52,10 @@ def load_context(user, session_id, *, limit=8):
             context['actions'] = row.context.get('actions', [])
             context['time'] = row.context.get('time')
         for entity in row.context.get('entities', []):
+            entity = {**entity, 'label': str(entity.get('label', ''))[:80]}
             if entity not in context['entities'] and len(context['entities']) < 10:
                 context['entities'].append(entity)
+        context['source_refs'] = context['source_refs'][:10]
         if len(json.dumps(context, ensure_ascii=False)) > 8000:
             context = previous
             break

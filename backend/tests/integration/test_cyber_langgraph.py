@@ -27,7 +27,8 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
         q=CyberQuestion.objects.create(user=self.user,session=session,question='超长最新答复',notice_version='test',client_request_id=uuid.uuid4(),state='COMPLETE')
         CyberEvent.objects.create(question=q,seq=1,type='delta',payload={'text':'界'*8001})
         context=load_context(self.user,session.pk)
-        self.assertEqual(context['turns'],[])
+        self.assertNotEqual(context['turns'],[])
+        self.assertLessEqual(len(context['turns'][-1]['text']),600)
         self.assertLessEqual(len(json.dumps(context,ensure_ascii=False)),8000)
     test_tc_e2e_001_question_experts_sources_audit_review_retention=None
     test_tc_e2e_002_no_evidence_partial_provider_failure=None

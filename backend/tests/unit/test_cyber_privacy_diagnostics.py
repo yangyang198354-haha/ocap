@@ -55,13 +55,14 @@ class PrivacyDiagnosticTests(SimpleTestCase):
 
     def test_committee_public_names_and_phones_are_kept(self):
         with patch.object(privacy, 'chat', side_effect=[
-            '{"complete":true,"entities":["杨扬"]}',
+            '{"complete":true,"entities":["杨扬","17761280286","fengheyuan_pub@163.com"]}',
             '{"safe":true}',
         ]):
-            safe = privacy.protect('杨扬的电话是17761280286', {}, [],
+            safe = privacy.protect('杨扬的电话是17761280286，邮箱 fengheyuan_pub@163.com', {}, [],
                                    public_names={'杨扬'}, public_phones={'17761280286'})
         self.assertIn('杨扬', safe)
         self.assertIn('17761280286', safe)
+        self.assertIn('fengheyuan_pub@163.com', safe)
 
     def test_other_people_names_and_phones_are_masked(self):
         with patch.object(privacy, 'chat', side_effect=[

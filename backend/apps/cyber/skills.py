@@ -88,8 +88,11 @@ def business_version(row, name):
 
 
 def business_source(name, row):
+    title = row.get('title') or row.get('name') or row.get('reason') or row.get('type')
+    url = {'public_info': f'/info/{row["id"]}', 'resolutions': f'/resolutions/{row["id"]}'}.get(name)
     return {'source_id': f'biz:{name}:{row["id"]}:{business_version(row, name)}', 'kind': name,
-            'locator': str(row['id']), 'source_date': str(row.get('source_date') or row.get('decided_at') or row.get('occurred_on') or '') or None}
+            'locator': str(row['id']), 'source_date': str(row.get('source_date') or row.get('decided_at') or row.get('occurred_on') or '') or None,
+            'title': str(title)[:120] if title else None, 'url': url}
 
 
 def validate_sources(user, sources, *, lock=False):

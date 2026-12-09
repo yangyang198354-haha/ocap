@@ -115,7 +115,12 @@ def protect(text, entity_map, citations, *, source_text=None, identity_terms=fro
     candidate = _mask_numbers(alias(text, entity_map))
     if len(candidate) > 8000:
         raise PrivacyError("PRIVACY_REJECTED")
-    if any(set(row) != {"source_id", "kind", "locator", "source_date"} for row in citations):
+    if any(set(row) - {"source_id", "kind", "locator", "source_date", "title", "url"}
+           or {"source_id", "kind", "locator", "source_date"} - set(row) for row in citations):
+        raise PrivacyError("CITATION_REJECTED")
+    if any((row.get('title') is not None and (not isinstance(row['title'], str) or len(row['title']) > 120))
+           or (row.get('url') is not None and (not isinstance(row['url'], str) or not re.fullmatch(r'/(info|resolutions)/\d+', row['url'])))
+           for row in citations):
         raise PrivacyError("CITATION_REJECTED")
     # 输出侧去隐私：识别姓名/住址等并替换为通用称谓，不再因未知实体拒绝整条回答。
     discovered = {entity: value for entity, value in discover(candidate).items() if entity not in identity_terms}

@@ -7,7 +7,7 @@ def merge_sources(*groups):
     merged={}
     for group in groups:
         for source in group:
-            if not isinstance(source,dict) or set(source)!={'source_id','kind','locator','source_date'}:
+            if not isinstance(source,dict) or not {'source_id','kind','locator','source_date'} <= set(source) or set(source) - {'source_id','kind','locator','source_date','title','url'}:
                 raise ValueError('SOURCE_REVOKED')
             merged[(source['source_id'],source['locator'])]=dict(source)
     return list(merged.values())

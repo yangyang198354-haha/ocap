@@ -91,12 +91,12 @@ class CyberV2UnitTests(SimpleTestCase):
         from apps.cyber.temporal import relative_range
         self.assertEqual(relative_range('4月初换届',date(2026,12,9)),{'start':'2026-04-01','end':'2026-04-10'})
         context={'turns':[{'question':'上一轮'}],'actions':[{'domain':'public_info'}]}
-        with patch('apps.cyber.providers.chat',side_effect=AssertionError('model must not run')):
+        with patch('apps.cyber.providers.chat',return_value='{"actions":[{"action":"search","domain":"public_info","query":"名单","confidence":0.5,"entities":[],"time":null,"clarify":null}]}'):
             plan=route('4月初换届小组成立的时候名单不是这些，看一下是什么原因',context,Budget(time.monotonic()+10))
         self.assertEqual((plan.actions[0].action,plan.actions[0].domain),('search','public_info'))
         self.assertTrue(plan.actions[0].time['start'].endswith('-04-01'))
     def test_tc_unit_450_low_confidence_falls_back_to_previous_domain(self):
         context={'turns':[{'question':'上一轮'}],'actions':[{'domain':'public_info'}]}
-        with patch('apps.cyber.providers.chat',return_value='INVALID'):
+        with patch('apps.cyber.providers.chat',return_value='{"actions":[{"action":"search","domain":"public_info","query":"随便问问","confidence":0.5,"entities":[],"time":null,"clarify":null}]}'):
             plan=route('随便问问',context,Budget(time.monotonic()+10))
         self.assertEqual((plan.actions[0].action,plan.actions[0].domain),('search','public_info'))

@@ -370,10 +370,11 @@ def answer(question_id, *, attempt=None):
                     from .skill_registry import execute_skill
                     hits=execute_skill(next(t for t in task_specs if t.action is action),user=question.user,budget=budget,plan=frozen,fallback_question=question.question)
                     metrics = [{'cosine': round(hit.cosine, 6), 'coverage': round(hit.coverage, 6)} for hit in hits]
-                    sources = [{'source_id': f'{hit.document_id}:{hit.revision}', 'kind': action.domain,
-                                'locator': hit.locator, 'source_date': str(hit.source_date) if hit.source_date else None} for hit in hits]
-                    materials = [{**source, 'text': hit.text} for source, hit in zip(sources, hits)]
                     titles = dict(CyberDocument.objects.filter(pk__in=[hit.document_id for hit in hits]).values_list('pk', 'title'))
+                    sources = [{'source_id': f'{hit.document_id}:{hit.revision}', 'kind': action.domain,
+                                'locator': hit.locator, 'source_date': str(hit.source_date) if hit.source_date else None,
+                                'title': (titles.get(hit.document_id) or '')[:120] or None, 'url': None} for hit in hits]
+                    materials = [{**source, 'text': hit.text} for source, hit in zip(sources, hits)]
                     labels = {source['source_id']: titles[hit.document_id][:100] for source, hit in zip(sources, hits)}
                     periods = []
                 budget.check()

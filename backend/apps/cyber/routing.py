@@ -110,9 +110,10 @@ def route(question, context, budget):
             from .observability import observe
             observe('tool','FAILED',code=error.code,field_path=error.field_path,output_shape=error.shape)
             if attempt:
-                fallback = _fallback_plan(question, context)
-                if fallback is not None:
-                    return fallback
+                if error.code == 'ROUTE_LOW_CONFIDENCE':
+                    fallback = _fallback_plan(question, context)
+                    if fallback is not None:
+                        return fallback
                 raise RouteResolutionError('ROUTE_UNRESOLVED') from None
             budget.check()
     raise RouteResolutionError('ROUTE_UNRESOLVED')
@@ -127,7 +128,8 @@ def _fallback_plan(question, context):
     actions = context.get('actions') or []
     domain = next((a.get('domain') for a in actions if a.get('domain') in _FALLBACK_ACTIONS), None)
     if domain:
-        return RoutePlan([RouteAction(_FALLBACK_ACTIONS[domain], domain, query=question)])
+        return RoutePlan([RouteAction(_FALLBACK_ACTIONS[domain], domain, query=question,
+                                      time=relative_range(question, timezone.localdate()))])
     if context.get('turns'):
         return RoutePlan([RouteAction('clarify', 'identity', clarify='请明确要对比的对象或时间范围。')])
     return None
@@ -163,11 +165,6 @@ def _route_once(question, context, budget, *, repair=False):
         return RoutePlan([RouteAction('clarify', 'identity', clarify='请明确要继续查询哪个案件或资料。' + ('备选：' + '、'.join(labels) if labels else ''))])
     if question.strip('？?。 ') in ('你是谁', '什么是赛博', '介绍一下赛博', '介绍一下你自己', '你能做什么') or any(word in question for word in ('多少参数','参数规模','底层模型','底座','什么模型','供应方')):
         return RoutePlan([RouteAction('selfintro', 'identity')])
-    if context.get('turns') and context.get('actions') and any(
-            word in question for word in ('不是这些', '为什么', '什么原因', '怎么变了', '对比', '变化', '不一致')):
-        domain = next((a.get('domain') for a in context['actions'] if a.get('domain') in _FALLBACK_ACTIONS), None)
-        if domain:
-            return RoutePlan([RouteAction(_FALLBACK_ACTIONS[domain], domain, query=question, time=period)])
     if question.strip('？?。 ') in ('最近公开通知', '近期公开通知', '最近的公开通知'):
         return RoutePlan([RouteAction('recent', 'public_info')])
     entities = context.get('entities', [])

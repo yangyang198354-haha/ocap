@@ -66,6 +66,7 @@ OCAP_DEST="$OCAP_USER@$OCAP_HOST"
 |---|---|
 | 部署根 / 后端 / 前端静态 / 快照 | `/home/yangyang/ocap` / `.../backend` / `.../web/ocap` / `.../snapshots` |
 | 后端服务 | `ocap-backend.service`（gunicorn `127.0.0.1:9000`） |
+| Cyber 任务 worker | `ocap-cyber-worker.service`（`run_cyber_worker`，实际执行问答复核；代码更新后必须同步重启，否则进程内仍是旧模块） |
 | ocap nginx 站点 | `/etc/nginx/sites-available/ocap`（监听 8090） |
 | Freeark nginx | `/etc/nginx/sites-enabled/freeark`（只允许改 `location ^~ /ocap/` 段） |
 | 数据库 | MySQL `192.168.31.98:3306`，库 `ocap` |
@@ -154,11 +155,13 @@ $OCAP_SSH 'cd /home/yangyang/ocap/backend && set -a && . ./.env && set +a && ven
 ### DEPLOY-005：重启后端（目标机）　回滚：ROLLBACK-005
 
 ```bash
-$OCAP_SSH 'sudo systemctl restart ocap-backend && sleep 2 && systemctl is-active ocap-backend'
-$OCAP_SSH 'sudo journalctl -u ocap-backend -n 30 --no-pager'
+$OCAP_SSH 'sudo systemctl restart ocap-backend && sudo systemctl restart ocap-cyber-worker && sleep 2 && systemctl is-active ocap-backend ocap-cyber-worker'
+$OCAP_SSH 'sudo journalctl -u ocap-backend -n 30 --no-pager; sudo journalctl -u ocap-cyber-worker -n 20 --no-pager'
 ```
 
-预期：`active`；日志无 `Traceback`。
+预期：两者均 `active`；日志无 `Traceback`。
+
+`ocap-cyber-worker` 必须重启：问答复核等 cyber 任务在该独立进程内运行，Python 模块不会随源码替换自动重新加载，只重启 `ocap-backend` 会让 worker 继续执行旧代码。
 
 ### DEPLOY-006：构建并替换前端静态（开发机 → 目标机）　回滚：ROLLBACK-006
 
@@ -217,6 +220,7 @@ $OCAP_SSH 'systemctl is-enabled ocap-run-due-jobs.timer; systemctl is-active oca
 | 检查 | 命令 / URL | 成功标准 |
 |---|---|---|
 | 后端存活 | `$OCAP_SSH 'systemctl is-active ocap-backend'` | `active` |
+| Cyber worker 存活 | `$OCAP_SSH 'systemctl is-active ocap-cyber-worker'` | `active` |
 | 后端日志 | `$OCAP_SSH "sudo journalctl -u ocap-backend --since '-5 min' --no-pager"` | 无 `Traceback` / `ERROR` |
 | 管理端 API 可达 | 目标机上 `curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:9000/api/v1/admin/auth/login`（错误凭据，不使用真实口令） | 400/401（非 5xx/连接失败） |
 | DEF-006 后登录接口可用 | `$OCAP_SSH "curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{\"identifier\":\"nobody_$TS\",\"password\":\"wrong\"}' http://127.0.0.1:9000/api/v1/auth/login/password"` | `400`（`LOGIN_FAILED`） |

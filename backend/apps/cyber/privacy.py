@@ -185,8 +185,10 @@ def protect(text, entity_map, citations, *, source_text=None, identity_terms=fro
     # 输出侧去隐私：识别姓名/住址等并替换为通用称谓，不再因未知实体拒绝整条回答。
     # 业委会主任/副主任/委员的姓名与联系方式属于信息公开，保持原文。
     discovered = [entity for entity in discover(candidate)
-                  if entity not in identity_terms and entity not in public_names
-                  and entity not in public_phones and '@' not in entity and '*' not in entity]
+                  if entity not in identity_terms
+                  and not any(term and term in entity for term in public_names)
+                  and not any(phone and phone in entity for phone in public_phones)
+                  and '@' not in entity and '*' not in entity]
     if discovered:
         existing = [int(value) for value in re.findall(r'相关主体(\d+)', candidate)]
         start = max(existing or [0]) + 1

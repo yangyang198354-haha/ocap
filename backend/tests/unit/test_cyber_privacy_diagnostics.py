@@ -55,7 +55,7 @@ class PrivacyDiagnosticTests(SimpleTestCase):
 
     def test_committee_public_names_and_phones_are_kept(self):
         with patch.object(privacy, 'chat', side_effect=[
-            '{"complete":true,"entities":["杨扬","17761280286","fengheyuan_pub@163.com"]}',
+            '{"complete":true,"entities":["杨扬","17761280286","fengheyuan_pub@163.com","17761280286，邮箱"]}',
             '{"safe":true}',
         ]):
             safe = privacy.protect('杨扬的电话是17761280286，邮箱 fengheyuan_pub@163.com', {}, [],

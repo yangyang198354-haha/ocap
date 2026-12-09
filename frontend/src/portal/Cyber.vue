@@ -29,9 +29,9 @@
           <div class="message-avatar" aria-hidden="true">{{ message.role === 'user' ? '我' : '赛' }}</div>
           <div class="message-body"><div class="message-label">{{ message.role === 'user' ? '你' : '赛博' }}</div>
             <div v-if="message.role === 'assistant'" class="assistant-content">
-              <p v-if="message.pending || (message.status === '回答未完成' && message.progress)" class="processing-status" role="status">{{ message.progress || message.steps.at(-1) }}<span v-if="message.pending"> · 正在处理</span></p>
+              <p v-if="(message.pending && !message.text) || (message.status === '回答未完成' && message.progress)" class="processing-status" role="status"><span v-if="message.pending" class="process-dot working" />{{ message.pending ? (message.progress ? `正在思考 · ${message.progress}` : '正在思考') : message.progress }}</p>
               <details v-if="message.thinking" class="thinking-details" :open="message.pending && !message.text"><summary><span class="process-dot" :class="{ working: message.pending && !message.text }" />{{ message.thinkingDone ? `已深度思考（用时 ${message.thinkingSeconds || 1} 秒）` : '思考中…' }}</summary><p>{{ message.thinking }}</p></details>
-              <div v-if="message.text || message.pending" class="answer-text"><span>{{ message.text }}</span><span v-if="message.pending" class="typing-cursor" aria-label="正在生成">▍</span><span v-if="message.pending && !message.text" class="waiting-copy">{{ message.steps.at(-1) }}</span></div>
+              <div v-if="message.text || message.pending" class="answer-text"><span>{{ message.text }}</span><span v-if="message.pending && message.text" class="typing-cursor" aria-label="正在生成">▍</span></div>
               <details v-if="message.sources.length" class="source-details"><summary>参考资料 · {{ message.sources.length }}<span class="source-hint">点击展开</span></summary><div class="source-list"><router-link v-for="source in message.sources.filter(row => row.url)" :key="'link-' + source.source_id" :to="source.url" class="source-chip source-link"><UiIcon name="doc" /><span>{{ source.title || source.locator }}<small>{{ source.source_date || '日期未标注' }}</small></span></router-link><span v-for="source in message.sources.filter(row => !row.url)" :key="'plain-' + source.source_id" class="source-chip"><UiIcon name="doc" /><span>{{ source.title || source.locator || '位置未标注' }}<small>{{ source.source_date || '日期未标注' }}</small></span></span></div></details>
               <div v-if="!message.pending" class="message-actions"><span :class="{ incomplete: message.status !== '已完成' }">{{ message.status }}</span><button v-if="message.text" @click="copyAnswer(message)"><UiIcon name="clipboard" />{{ message.copied ? '已复制' : '复制回答' }}</button><button v-if="message.serverQuestion && message.status !== '已完成'" @click="copyDiagnostic(message.serverQuestion)">复制诊断编号</button><button v-if="message.status !== '已完成'" :disabled="!canCompose" @click="question = message.question; inputArea?.focus()">重新编辑</button></div>
             </div><div v-else class="user-bubble">{{ message.text }}</div>
@@ -138,11 +138,11 @@ async function restoreSession() {
 }
 async function receive(active, message, id, after = 0) {
   busy.value = true; message.pending = true
-  const request = { controller: new AbortController(), cancelled: false, id, message, characters: Array.from(message.text || ''), shown: Array.from(message.text || '').length, typingTimer: null, drain: null }
+  const request = { controller: new AbortController(), cancelled: false, id, message, characters: Array.from(message.text || ''), shown: Array.from(message.text || '').length, typingTimer: null, thinkingCharacters: Array.from(message.thinking || ''), thinkingShown: Array.from(message.thinking || '').length, thinkingTimer: null, drain: null }
   current = request
   try { await consume(request, active, after); if (request.typingTimer) await new Promise(resolve => { request.drain = resolve }); if (!request.cancelled) message.status ||= '已完成' }
   catch (reason) { if (!request.cancelled) { message.status = '回答未完成'; state.value = '回答未完成'; error.value = reason.message } }
-  finally { clearTimeout(request.typingTimer); message.pending = false; if (current === request) { current = null; busy.value = false } }
+  finally { clearTimeout(request.typingTimer); clearTimeout(request.thinkingTimer); message.pending = false; if (current === request) { current = null; busy.value = false } }
 }
 async function consume(request, active, after = 0) {
   request.message.serverQuestion ||= request.id
@@ -158,20 +158,20 @@ async function consume(request, active, after = 0) {
     if (event.type === 'progress') step(request.message, stages[event.data.stage] || '赛博正在处理问题')
     if (event.type === 'thinking') {
       if (!request.message.thinkingStartedAt) request.message.thinkingStartedAt = Date.now()
-      request.message.thinking = (request.message.thinking || '') + (event.data.text || '')
-      scrollBottom()
+      request.thinkingCharacters.push(...Array.from(event.data.text || ''))
+      typeThinking(request)
     }
-    if (event.type === 'draft') { finishThinking(request.message); request.message.drafting = true; request.characters.push(...Array.from(event.data.text || '')); typeText(request) }
+    if (event.type === 'draft') { finishThinking(request); request.message.drafting = true; request.characters.push(...Array.from(event.data.text || '')); typeText(request) }
     if (event.type === 'sources') {
       // 审查通过后正文以正式 delta 发布：清空草稿，切换为正式答案流。
-      finishThinking(request.message)
+      finishThinking(request)
       clearTimeout(request.typingTimer); request.typingTimer = null
       request.characters = []; request.shown = 0; request.message.text = ''; request.message.drafting = false
       request.message.sources = event.data.sources || []; step(request.message, '已取得参考资料')
     }
-    if (event.type === 'delta') { finishThinking(request.message); request.characters.push(...Array.from(event.data.text || '')); typeText(request) }
-    if (event.type === 'error') { clearTimeout(request.typingTimer); request.typingTimer = null; request.characters = []; request.shown = 0; request.message.text = ''; request.message.thinking = ''; request.message.thinkingDone = false; request.message.thinkingSeconds = 0; request.message.sources = []; request.drain?.() }
-    if (event.type === 'done') { finishThinking(request.message); request.message.status = outcomeLabels[event.data.outcome] || '已完成'; request.id = null; remember(active, null, event.seq) }
+    if (event.type === 'delta') { finishThinking(request); request.characters.push(...Array.from(event.data.text || '')); typeText(request) }
+    if (event.type === 'error') { clearTimeout(request.typingTimer); request.typingTimer = null; clearTimeout(request.thinkingTimer); request.thinkingTimer = null; request.characters = []; request.shown = 0; request.thinkingCharacters = []; request.thinkingShown = 0; request.message.text = ''; request.message.thinking = ''; request.message.thinkingDone = false; request.message.thinkingSeconds = 0; request.message.sources = []; request.drain?.() }
+    if (event.type === 'done') { finishThinking(request); request.message.status = outcomeLabels[event.data.outcome] || '已完成'; request.id = null; remember(active, null, event.seq) }
   }, request.controller.signal, after)
 }
 function copyDiagnostic(id) { navigator.clipboard?.writeText(id) }
@@ -186,13 +186,33 @@ async function newSession() { const item = makeSession(); sessions.value.unshift
 function trackScroll() { const el = messageArea.value; if (el) followBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 90 }
 async function scrollBottom() { await nextTick(); if (followBottom.value && messageArea.value) messageArea.value.scrollTop = messageArea.value.scrollHeight }
 function step(message, text) { if (message.steps.at(-1) !== text) message.steps.push(text); scrollBottom() }
-function finishThinking(message) {
+function finishThinking(request) {
+  const message = request.message
+  clearTimeout(request.thinkingTimer); request.thinkingTimer = null
+  if (request.thinkingShown < request.thinkingCharacters.length) {
+    request.thinkingShown = request.thinkingCharacters.length
+    message.thinking = request.thinkingCharacters.join('')
+  }
   if (!message.thinking || message.thinkingDone) return
   message.thinkingDone = true
   message.thinkingSeconds = Math.max(1, Math.round((Date.now() - (message.thinkingStartedAt || Date.now())) / 1000))
 }
 function onKeydown(event) { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); send() } }
 async function copyAnswer(message) { try { await navigator.clipboard.writeText(message.text); message.copied = true } catch { error.value = '复制失败，请选择回答文字手动复制。' } }
+// 思考过程按到达内容逐字吐出，避免整段突现。
+function typeThinking(request) {
+  if (request.thinkingTimer || request.cancelled || leaving) return
+  const tick = () => {
+    if (request.cancelled || leaving) return
+    const remaining = request.thinkingCharacters.length - request.thinkingShown
+    const speed = Math.max(1, Math.ceil(remaining / 40))
+    request.thinkingShown += Math.min(remaining, speed)
+    request.message.thinking = request.thinkingCharacters.slice(0, request.thinkingShown).join(''); scrollBottom()
+    if (request.thinkingShown < request.thinkingCharacters.length) request.thinkingTimer = setTimeout(tick, 20)
+    else request.thinkingTimer = null
+  }
+  request.thinkingTimer = setTimeout(tick, 20)
+}
 // Type only text already delivered by the protected answer stream, preserving Unicode characters.
 function typeText(request) {
   if (request.typingTimer || request.cancelled || leaving) return
@@ -216,14 +236,13 @@ async function send() {
   active.messages.push({ id: ++sequence, role: 'user', text: prompt })
   const message = reactive({ id: ++sequence, role: 'assistant', question: prompt, text: '', thinking: '', thinkingStartedAt: 0, thinkingDone: false, thinkingSeconds: 0, drafting: false, sources: [], steps: ['正在提交问题'], pending: true, status: '', copied: false })
   active.messages.push(message); scrollBottom()
-  const request = { controller: new AbortController(), cancelled: false, id: null, message, characters: [], shown: 0, typingTimer: null, drain: null }
+  const request = { controller: new AbortController(), cancelled: false, id: null, message, characters: [], shown: 0, typingTimer: null, thinkingCharacters: [], thinkingShown: 0, thinkingTimer: null, drain: null }
   current = request
   try {
     const response = await cyberApi.ask({ question: prompt, session_id: active.serverId || undefined, notice_version: capability.value.notice_version, client_request_id: crypto.randomUUID() })
     request.id = response.id
     active.serverId = response.session_id || active.serverId; remember(active, request)
     if (leaving || request.cancelled || current !== request) { try { await cyberApi.cancel(request.id) } catch {} return }
-    step(message, '问题已提交，等待处理')
     await consume(request, active)
     if (request.typingTimer) await new Promise(resolve => { request.drain = resolve })
     if (!request.cancelled && !leaving) { message.status ||= '已完成'; state.value = message.status; step(message, message.status) }
@@ -237,7 +256,7 @@ async function send() {
 async function cancel() {
   const request = current
   if (!request) return
-  request.cancelled = true; request.controller.abort(); clearTimeout(request.typingTimer); request.drain?.(); current = null
+  request.cancelled = true; request.controller.abort(); clearTimeout(request.typingTimer); clearTimeout(request.thinkingTimer); request.drain?.(); current = null
   request.message.pending = false; request.message.status = '已停止，回答未完成'
   if(request.message.process)request.message.process={...request.message.process,terminal:true,events:request.message.process.events.map(row=>['RUNNING','WAITING','PENDING'].includes(row.status)?{...row,status:'CANCELLED',title:row.title.replace(/进行中|等待前序任务|待执行/g,'已停止')}:row)}
   if (!leaving) { busy.value = false; state.value = '已停止，回答未完成' }

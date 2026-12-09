@@ -366,16 +366,16 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         self.assertFalse(any(event['type'] in ('delta', 'done') for event in events))
 
     def test_missed_source_entity_is_anonymized_before_sse_output(self):
-        self.seed_case('案件材料：张某尚未判决')
+        self.seed_case('案件材料：张伟尚未判决')
         question = self.ask('案件')
-        with patch('apps.cyber.providers.chat_stream', return_value=iter(['张某尚未判决'])), patch(
+        with patch('apps.cyber.providers.chat_stream', return_value=iter(['张伟尚未判决'])), patch(
             'apps.cyber.privacy.chat', side_effect=[
-                '{"complete":true,"entities":["张某"]}',
+                '{"complete":true,"entities":["张伟"]}',
                 '{"safe":true}',
             ]
         ):
             events = self.process_and_stream(question)
         self.assertEqual(events[-1]['type'], 'done')
         text = ''.join(event['data']['text'] for event in events if event['type'] == 'delta')
-        self.assertNotIn('张某', text)
-        self.assertIn('相关主体1', text)
+        self.assertNotIn('张伟', text)
+        self.assertIn('张某', text)

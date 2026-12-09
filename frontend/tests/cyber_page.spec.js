@@ -104,6 +104,18 @@ it('hides internal task steps and keeps the diagnostic id after review error',as
  expect(wrapper.text()).toContain('回答未完成');expect(wrapper.text()).toContain('复制诊断编号')
 })
 
+it('shows a single thinking status line instead of the submitted notice', async () => {
+  let resolveAsk
+  api.ask.mockImplementation(() => new Promise(resolve => { resolveAsk = resolve }))
+  mockStream(frame(1,'done'))
+  await ready()
+  await wrapper.find('form').trigger('submit')
+  expect(wrapper.text()).not.toContain('问题已提交')
+  expect(wrapper.findAll('.processing-status')).toHaveLength(1)
+  expect(wrapper.find('.processing-status').text()).toContain('正在思考')
+  resolveAsk({ id: 'question-id' }); await finishTyping()
+})
+
 it('streams thinking and draft, then replaces the draft with the reviewed answer', async () => {
   mockStream(frame(1,'thinking',{text:'先核对材料'})+frame(2,'draft',{text:'未审查草稿'})+frame(3,'sources',{sources:[{source_id:'2:1',locator:'第3页'}]})+frame(4,'delta',{text:'正式答案'})+frame(5,'done'))
   await ready();await send();await finishTyping()

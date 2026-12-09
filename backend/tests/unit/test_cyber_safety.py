@@ -55,14 +55,14 @@ class CyberSafetyTests(SimpleTestCase):
         chat.side_effect = ['{"complete":true,"entities":[]}', '{"safe":true}']
         result = protect('电话13800138000', {}, [])
         self.assertNotIn('13800138000', result)
-        self.assertIn('[号码已隐藏]', result)
+        self.assertIn('138****8000', result)
         self.assertNotIn('13800138000', chat.call_args_list[0].args[0][-1]['content'])
         chat.reset_mock()
         with self.assertRaisesMessage(PrivacyError, 'CITATION_REJECTED'):
             protect('案件', {}, [{'locator':'13800138000'}])
         chat.assert_not_called()
         chat.side_effect = ['{"complete":true,"entities":["新人物"]}', '{"safe":true}']
-        self.assertEqual(protect('新人物涉案', {}, []), '相关主体1涉案')
+        self.assertEqual(protect('新人物涉案', {}, []), '新某物涉案')
 
     @patch('apps.cyber.audit.chat')
     def test_tc_unit_006_risk_validation(self, chat):

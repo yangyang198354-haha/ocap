@@ -260,7 +260,7 @@ class ContextSynthesisJourneys(journey_helpers.CyberJourneyTests):
             events = self.process_and_stream(self.ask('综合案件和法律'))
         text = ''.join(e['data'].get('text', '') for e in events if e['type'] == 'delta')
         self.assertNotIn('13812345678', text)
-        self.assertIn('已隐藏', text)
+        self.assertIn('138****5678', text)
         self.assertEqual(events[-1]['type'], 'done')
 
     def test_partial_expert_failure_is_visible_after_successful_synthesis(self):

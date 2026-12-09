@@ -37,7 +37,7 @@ class ObservabilityUnitTests(SimpleTestCase):
         with patch('apps.cyber.privacy.discover',return_value={}),patch('apps.cyber.privacy.chat',return_value='{"safe":true}'):
             masked=protect('我是赛博 13999994701',{},[],identity_terms={'赛博','红枫岭'})
         self.assertNotIn('13999994701',masked)
-        self.assertIn('[号码已隐藏]',masked)
+        self.assertIn('139****4701',masked)
         with patch('apps.cyber.privacy.discover',return_value={'测试私人姓名':'相关主体1'}),patch('apps.cyber.privacy.chat',return_value='{"safe":true}'):
             anonymized=protect('我是赛博，测试私人姓名',{},[],source_text='你是谁',identity_terms={'赛博','红枫岭'})
         self.assertNotIn('测试私人姓名',anonymized)

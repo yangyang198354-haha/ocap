@@ -24,21 +24,39 @@ class PrivacyDiagnosticTests(SimpleTestCase):
 
     def test_output_entity_is_anonymized_then_reviewed(self):
         with patch.object(privacy, 'chat', side_effect=[
-            '{"complete":true,"entities":["李某"]}',
+            '{"complete":true,"entities":["李小明"]}',
             '{"safe":true}',
         ]) as model:
-            safe = privacy.protect('相关主体1与李某尚未判决', {'张某': '相关主体1'}, [], source_text='张某与李某尚未判决')
-        self.assertEqual(safe, '相关主体1与相关主体2尚未判决')
+            safe = privacy.protect('相关主体1与李小明尚未判决', {'张某': '相关主体1'}, [], source_text='张某与李小明尚未判决')
+        self.assertEqual(safe, '相关主体1与李某明尚未判决')
         self.assertEqual(model.call_count, 2)
 
     def test_invented_output_entity_is_anonymized_not_rejected(self):
         with patch.object(privacy, 'chat', side_effect=[
-            '{"complete":true,"entities":["李某"]}',
+            '{"complete":true,"entities":["李小明"]}',
             '{"safe":true}',
         ]) as model:
-            safe = privacy.protect('李某尚未判决', {}, [])
-        self.assertEqual(safe, '相关主体1尚未判决')
+            safe = privacy.protect('李小明尚未判决', {}, [])
+        self.assertEqual(safe, '李某明尚未判决')
         self.assertEqual(model.call_count, 2)
+
+    def test_committee_public_names_and_phones_are_kept(self):
+        with patch.object(privacy, 'chat', side_effect=[
+            '{"complete":true,"entities":["杨扬"]}',
+            '{"safe":true}',
+        ]):
+            safe = privacy.protect('杨扬的电话是17761280286', {}, [],
+                                   public_names={'杨扬'}, public_phones={'17761280286'})
+        self.assertIn('杨扬', safe)
+        self.assertIn('17761280286', safe)
+
+    def test_other_people_names_and_phones_are_masked(self):
+        with patch.object(privacy, 'chat', side_effect=[
+            '{"complete":true,"entities":["王小明"]}',
+            '{"safe":true}',
+        ]):
+            safe = privacy.protect('王小明 13812345678', {}, [])
+        self.assertEqual(safe, '王某明 138****5678')
 
     def test_direct_phone_and_id_numbers_are_masked(self):
         with patch.object(privacy, 'chat', side_effect=[
@@ -52,14 +70,14 @@ class PrivacyDiagnosticTests(SimpleTestCase):
 
     def test_incomplete_rechecks_whole_input_and_aliases_real_entities(self):
         replies = [
-            '{"complete":false,"entities":["张某"]}',
-            '{"complete":true,"entities":["张某","李某"]}',
+            '{"complete":false,"entities":["张三"]}',
+            '{"complete":true,"entities":["张三","李四"]}',
         ]
         with patch.object(privacy, 'chat', side_effect=replies) as chat:
-            entities = privacy.discover('张某与李某的案件')
-        self.assertEqual(entities, {'张某': '相关主体1', '李某': '相关主体2'})
+            entities = privacy.discover('张三与李四的案件')
+        self.assertEqual(entities, {'张三': '张某', '李四': '李某'})
         self.assertEqual(chat.call_count, 2)
-        self.assertIn('张某与李某的案件', chat.call_args.args[0][1]['content'])
+        self.assertIn('张三与李四的案件', chat.call_args.args[0][1]['content'])
 
     def test_incomplete_retry_is_bounded_and_not_marked_safe(self):
         with patch.object(privacy, 'chat', return_value='{"complete":false,"entities":["张某"]}') as chat:

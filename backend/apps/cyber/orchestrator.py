@@ -10,7 +10,7 @@ from . import providers
 from .audit import analyse_risk
 from .models import CyberDocument, CyberEvent, CyberQuestion, CyberRisk
 from .permissions import require_eligible
-from .privacy import discover, alias, protect, PRIVACY_CODES
+from .privacy import discover, alias, protect, mask_stream, public_official_identity, PRIVACY_CODES
 from .rag import search
 from .skills import query_skill
 
@@ -262,6 +262,7 @@ def answer(question_id, *, attempt=None):
     from .execution import save_orchestration
     profile=None
     context=plan=tasks=evidence=raw=privacy_input=entity_map=parts=citations=failures=sections=expert_labels=candidate=outcome=text=used_entities=frozen=task_specs=metadata=retrieve=None
+    public_names=public_phones=frozenset()
     successful=failed=cursor=0
     results={}
     from threading import Lock
@@ -410,6 +411,7 @@ def answer(question_id, *, attempt=None):
 
     def node_expert():
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
+        nonlocal public_names, public_phones
         progress('expert', 'STARTED')
         raw = json.dumps([{'expert': item['expert'].id, 'materials': item['materials']} for item in evidence], ensure_ascii=False)
         # Bounded material truncation removes whole evidence records, never silently invents coverage.
@@ -426,6 +428,7 @@ def answer(question_id, *, attempt=None):
         privacy_input = question.question + '\n' + raw + '\n' + json.dumps({'entities': used_entities, 'queries': [action.query for action in plan.actions]}, ensure_ascii=False)
         # 输入侧不做隐私识别：保留原始问题与材料用于检索和生成，只在输出侧去隐私。
         entity_map = {}
+        public_names, public_phones = public_official_identity()
         parts, citations, successful, failed = [], [], 0, 0
         failures = []
         sections = []
@@ -453,7 +456,7 @@ def answer(question_id, *, attempt=None):
                 # 慢速生成也须按时可见，不能等积攒到固定长度。
                 chunk, state['buffer'] = text, ''
             try:
-                safe = alias(chunk, entity_map)
+                safe = mask_stream(alias(chunk, entity_map), public_phones=public_phones)
                 if not safe:
                     return
                 with transaction.atomic():
@@ -635,13 +638,15 @@ def answer(question_id, *, attempt=None):
 
     def node_review():
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
+        nonlocal public_names, public_phones
         progress('review', 'STARTED')
         from .persona import identity_terms
         intro=self_introduction(profile,question=question.question)
         terms=identity_terms(profile,action='selfintro',candidate=intro,question=question.question) if any(a.action=='selfintro' for a in plan.actions) and intro in candidate else frozenset()
         # Mixed plans only admit a fixed identity token occurring inside the exact selfintro segment.
         terms=frozenset(term for term in terms if term not in candidate.replace(intro,''))
-        text = protect(candidate, entity_map, citations, source_text=privacy_input,identity_terms=terms)
+        text = protect(candidate, entity_map, citations, source_text=privacy_input, identity_terms=terms,
+                       public_names=public_names, public_phones=public_phones)
         validate_sources(question.user, citations)
         progress('review', 'COMPLETE')
 

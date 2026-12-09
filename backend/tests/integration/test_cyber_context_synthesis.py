@@ -248,7 +248,7 @@ class ContextSynthesisJourneys(journey_helpers.CyberJourneyTests):
         self.assertTrue(question.traces.filter(tool='synthesis_fallback').exists())
         question.refresh_from_db(); self.assertEqual(question.outcome, 'PARTIAL_FAILURE')
 
-    def test_synthesis_cannot_bypass_privacy_gate(self):
+    def test_synthesis_output_phone_is_masked(self):
         case = self.seed_case('案件事实')
         self.upload_doc('法律资料', kind='LAW')
         original_chat = providers.chat
@@ -258,8 +258,10 @@ class ContextSynthesisJourneys(journey_helpers.CyberJourneyTests):
             return original_chat(messages)
         with patch.object(providers, 'chat', side_effect=combined):
             events = self.process_and_stream(self.ask('综合案件和法律'))
-        self.assertFalse(any(e['type'] == 'delta' for e in events))
-        self.assertEqual(events[-1]['type'], 'error')
+        text = ''.join(e['data'].get('text', '') for e in events if e['type'] == 'delta')
+        self.assertNotIn('13812345678', text)
+        self.assertIn('已隐藏', text)
+        self.assertEqual(events[-1]['type'], 'done')
 
     def test_partial_expert_failure_is_visible_after_successful_synthesis(self):
         case = self.seed_case('案件事实')

@@ -336,9 +336,9 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         self.assertEqual(question.events.filter(type='delta').count(), 0)
         diagnostics = list(question.traces.filter(tool__in=['privacy_discovery', 'privacy_retry']))
         self.assertEqual(len(diagnostics), 2)
-        self.assertTrue(all(trace.stage == 'expert' and trace.error_code == 'PRIVACY_DISCOVERY_INCOMPLETE' for trace in diagnostics))
+        self.assertTrue(all(trace.stage == 'review' and trace.error_code == 'PRIVACY_DISCOVERY_INCOMPLETE' for trace in diagnostics))
         final = question.traces.filter(tool__isnull=True).last()
-        self.assertEqual(final.stage, 'expert')
+        self.assertEqual(final.stage, 'review')
         self.assertEqual(final.error_code, 'PRIVACY_DISCOVERY_INCOMPLETE')
 
     def test_privacy_retry_recovers_without_bypassing_final_gate(self):
@@ -346,12 +346,11 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         with patch('apps.cyber.privacy.chat', side_effect=[
             '{"complete":false,"entities":[]}',
             '{"complete":true,"entities":[]}',
-            '{"complete":true,"entities":[]}',
             '{"safe":true}',
         ]) as model:
             events = self.process_and_stream(question)
         self.assertEqual(events[-1]['type'], 'done')
-        self.assertEqual(model.call_count, 4)
+        self.assertEqual(model.call_count, 3)
         self.assertTrue(question.traces.filter(tool='privacy_retry', error_code__isnull=True).exists())
 
     def test_generation_failure_keeps_specific_code_and_never_emits_partial_text(self):
@@ -371,9 +370,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         question = self.ask('案件')
         with patch('apps.cyber.providers.chat_stream', return_value=iter(['张某尚未判决'])), patch(
             'apps.cyber.privacy.chat', side_effect=[
-                '{"complete":true,"entities":[]}',
                 '{"complete":true,"entities":["张某"]}',
-                '{"complete":true,"entities":[]}',
                 '{"safe":true}',
             ]
         ):

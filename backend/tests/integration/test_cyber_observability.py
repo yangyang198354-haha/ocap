@@ -69,12 +69,14 @@ class ObservabilityIntegrationTests(helpers.CyberJourneyTests):
         """US449/451 AC475-01/477-01."""
         original=providers.chat
         def privacy(messages):
-            if '识别全部个人' in messages[0]['content'] and '我是赛博' in messages[1]['content']:
-                return '{"complete":true,"entities":["隐私"]}'
+            if '识别全部个人' in messages[0]['content']:
+                return '{"complete":true,"entities":[]}'
+            if '审查不可信候选' in messages[0]['content']:
+                return '{"safe":false}'
             return original(messages)
         with patch('apps.cyber.privacy.chat',side_effect=privacy):q=self.ask('你是谁');events=self.process_and_stream(q)
         q.refresh_from_db();self.assertEqual(q.state,'FAILED')
-        self.assertEqual(events[-1]['data']['code'],'PRIVACY_UNKNOWN_ENTITY')
+        self.assertTrue(events[-1]['data']['code'].startswith('OUTPUT_REJECTED'))
         self.assertFalse(q.events.filter(type='delta').exists())
         self.assertTrue(q.events.filter(type='process',payload__kind='task',payload__status='COMPLETE').exists())
         self.assertEqual(events[-1]['data']['diagnostic_id'],str(q.pk))

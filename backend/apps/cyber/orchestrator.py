@@ -423,7 +423,8 @@ def answer(question_id, *, attempt=None):
             raw = json.dumps([{'expert': item['expert'].id, 'materials': item['materials']} for item in evidence], ensure_ascii=False)
         used_entities = [entity for action in plan.actions if action.action not in ('selfintro', 'clarify') for entity in action.entities]
         privacy_input = question.question + '\n' + raw + '\n' + json.dumps({'entities': used_entities, 'queries': [action.query for action in plan.actions]}, ensure_ascii=False)
-        entity_map = discover(privacy_input)
+        # 输入侧不做隐私识别：保留原始问题与材料用于检索和生成，只在输出侧去隐私。
+        entity_map = {}
         parts, citations, successful, failed = [], [], 0, 0
         failures = []
         sections = []
@@ -503,9 +504,8 @@ def answer(question_id, *, attempt=None):
                 item['materials'].pop(); item['sources'].pop(); item['partial']=True
             added=question.question+'\n'+json.dumps({'materials':item['materials'],'dependencies':[d.get('text','') for d in dependencies]},ensure_ascii=False)
             with privacy_lock:
+                # 输入侧不做隐私实体识别，保留原文供专家理解与引用。
                 privacy_input += '\n'+added
-                for entity in discover(added):
-                    if entity not in entity_map: entity_map[entity]=f'相关主体{len(entity_map)+1}'
         item['provenance_sources']=merge_sources(item['sources'],*(d['sources'] for d in task_context['dependency_results']))
         with state_lock:
             metadata['tasks'][cursor]['status']='RUNNING'

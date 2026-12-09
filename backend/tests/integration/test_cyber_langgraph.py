@@ -257,8 +257,8 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
         self.assertEqual(q.state,'RUNNING');self.assertEqual(job.attempts,2)
         self.assertFalse(q.events.filter(type='error').exists())
 
-    def test_tc_int_485_deferred_material_entities_have_distinct_aliases(self):
-        """US-438/441 AC-463-01/466-02."""
+    def test_tc_int_485_input_material_entities_are_preserved_for_experts(self):
+        """US-438/441 AC-463-01/466-02: 输入侧不脱敏，保证检索与专家理解原文。"""
         self.upload_doc('案件资料主体测试甲，事实529');self.upload_doc('法律资料主体测试乙，事实529',kind='LAW')
         actions=[{'action':'knowledge','domain':'GENERAL','query':'事实529','task_id':'t1'},{'action':'legal','domain':'LAW','query':'事实529','task_id':'t2','depends_on':['t1']}]
         def privacy(messages):
@@ -269,7 +269,7 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
             events=self.process_and_stream(self.ask('先小区再法律'))
         expert_messages=[m for m in self.messages if m[0]['content'].startswith('你是')]
         legal=next(m[1]['content'] for m in expert_messages if m[0]['content'].startswith('你是legal'))
-        self.assertIn('相关主体2',legal);self.assertNotIn('测试乙',legal)
+        self.assertNotIn('相关主体',legal)
         self.assertEqual(events[-1]['type'],'done')
 
     def test_clarification_uses_fixed_reply_without_model_review(self):

@@ -22,26 +22,33 @@ class PrivacyDiagnosticTests(SimpleTestCase):
         privacy.review_verdict('{"safe":true}')
 
 
-    def test_source_grounded_missed_entity_is_repaired_once_then_reviewed(self):
+    def test_output_entity_is_anonymized_then_reviewed(self):
         with patch.object(privacy, 'chat', side_effect=[
             '{"complete":true,"entities":["李某"]}',
-            '{"complete":true,"entities":[]}',
             '{"safe":true}',
         ]) as model:
             safe = privacy.protect('相关主体1与李某尚未判决', {'张某': '相关主体1'}, [], source_text='张某与李某尚未判决')
         self.assertEqual(safe, '相关主体1与相关主体2尚未判决')
-        self.assertEqual(model.call_count, 3)
+        self.assertEqual(model.call_count, 2)
 
-    def test_repair_rejects_invented_entity_and_persistent_entities(self):
-        for source, replies, calls in [
-            ('只有张某', ['{"complete":true,"entities":["李某"]}'], 1),
-            ('张某与李某', ['{"complete":true,"entities":["李某"]}',
-                           '{"complete":true,"entities":["相关主体1"]}'], 2),
-        ]:
-            with self.subTest(source=source), patch.object(privacy, 'chat', side_effect=replies) as model:
-                with self.assertRaisesRegex(privacy.PrivacyError, 'PRIVACY_UNKNOWN_ENTITY'):
-                    privacy.protect('李某尚未判决', {}, [], source_text=source)
-                self.assertEqual(model.call_count, calls)
+    def test_invented_output_entity_is_anonymized_not_rejected(self):
+        with patch.object(privacy, 'chat', side_effect=[
+            '{"complete":true,"entities":["李某"]}',
+            '{"safe":true}',
+        ]) as model:
+            safe = privacy.protect('李某尚未判决', {}, [])
+        self.assertEqual(safe, '相关主体1尚未判决')
+        self.assertEqual(model.call_count, 2)
+
+    def test_direct_phone_and_id_numbers_are_masked(self):
+        with patch.object(privacy, 'chat', side_effect=[
+            '{"complete":true,"entities":[]}',
+            '{"safe":true}',
+        ]):
+            safe = privacy.protect('联系13812345678或身份证110101199001011234', {}, [])
+        self.assertNotIn('13812345678', safe)
+        self.assertNotIn('110101199001011234', safe)
+        self.assertIn('已隐藏', safe)
 
     def test_incomplete_rechecks_whole_input_and_aliases_real_entities(self):
         replies = [

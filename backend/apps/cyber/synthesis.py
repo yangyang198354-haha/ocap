@@ -37,7 +37,8 @@ def synthesize(question, sections, evidence, entity_map, budget):
         '"uncertainties":["证据不足、来源冲突及日期差异、未完成部分"]}。'
         '前三类每项必须有真实来源；不得凭专家意见新增事实。不得凭偏好消除冲突。'
         '案件事实不足时法律判断必须列明前提。不得将失败或无证据部分当已确认。'
-        '财务金额只属于报表完整期间，不得把重叠报表相加或折算金额。区分事实、判断、建议，减少重复。'},
+        '财务金额只属于报表完整期间，不得把重叠报表相加或折算金额。区分事实、判断、建议，减少重复。'
+        '涉及法律法规判定时严格列明法规名称与条款；普通事实直接给结论，不罗列证据清单。'},
         {'role': 'user', 'content': alias(json.dumps(payload, ensure_ascii=False), entity_map)}]
     from .persona import persona_instruction
     messages[0]['content'] += persona_instruction()

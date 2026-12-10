@@ -416,6 +416,11 @@ def answer(question_id, *, attempt=None):
                     sources = [business_source(action.domain, row) for row in rows]
                     materials = [{**source, 'text': row['text'] if row.get('evidence_version') == 2 else json.dumps(row, ensure_ascii=False, default=str)} for source, row in zip(sources, rows)]
                     if action.evidence_only:
+                        # Keep image identities, not repeated content hashes, in the model material budget.
+                        materials=[{k:v for k,v in m.items() if k not in ('images','evidence_version')} |
+                            {'image_ids':[img['media_id'] for img in source.get('images',[])],
+                             'text':m['text'][:1200]+ ('\n（该公告文字为节选，未覆盖全部内容。）' if len(m['text'])>1200 else '')}
+                            for m,source in zip(materials,sources)]
                         while len(json.dumps(materials, ensure_ascii=False)) > 6000 and len(materials) > 1:
                             materials.pop(); sources.pop()
                     labels = {source['source_id']: str(row.get('title') or row.get('reason') or action.query or action.domain)[:100]
@@ -585,8 +590,9 @@ def answer(question_id, *, attempt=None):
             parts.append(label + '：未找到匹配材料，无法确认事实或案件进展。')
         elif spec.completion == 'EVIDENCE_ONLY':
             validate_sources(question.user, item['sources'])
+            per_record=min(1200,1800//max(1,len(item['materials']))) if spec.depends_on else 1200
             item['text'] = '\n\n'.join(str(m.get('title') or '')+'\n'+str(m.get('source_date') or '')+'\n'+
-                m['text'][:1200]+ ('\n（该公告文字为节选，未覆盖全部内容。）' if len(m['text'])>1200 else '') for m in item['materials'])
+                m['text'][:per_record]+ ('\n（该公告文字为节选，未覆盖全部内容。）' if len(m['text'])>per_record else '') for m in item['materials'])
             item['answered'] = True
             # Raw evidence goes only to the dependent expert, never directly to public output.
         else:

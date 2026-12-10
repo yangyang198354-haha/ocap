@@ -110,7 +110,14 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
             if '决定书' in row['title'] or ('责令' in row['title'] and '退出' in row['title']):
                 score += 12
         ranked.append((score, post.published_at, post.pk, row))
-    selected = [entry[3] for entry in sorted(ranked, key=lambda x: x[:3], reverse=True)[:limit]]
+    ordered=sorted(ranked,key=lambda x:x[:3],reverse=True)
+    if followup:
+        # Reserve the first slot for the latest event-bearing publication, not a long older judgment.
+        recent=[entry for entry in ranked if entry[0]>0]
+        if recent:
+            newest=max(recent,key=lambda x:(x[1],x[2]))
+            ordered=[newest]+[entry for entry in ordered if entry[2]!=newest[2]]
+    selected = [entry[3] for entry in ordered[:limit]]
     update_current(method='body_ocr_relevance', candidate_count=len(candidates), scan_limit=SCAN_LIMIT,
         query_hash=sha(query), ranking_mode='followup' if followup else 'primary',
         truncated=truncated, ocr_image_count=sum(len(r['images']) for r in selected),

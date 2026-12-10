@@ -101,3 +101,35 @@ class ReActTests(helpers.CyberJourneyTests):
         q.refresh_from_db()
         self.assertEqual(q.orchestration['react']['state'],'WAITING_INPUT')
         self.assertEqual(q.outcome,'CLARIFY')
+
+    def test_many_image_hashes_do_not_evict_later_fulfillment_notice(self):
+        primary=self.fixture()
+        from apps.content.models import MediaItem,MediaText,ContentPostMedia
+        images=[]
+        for i in range(8):
+            image=MediaItem.objects.create(media_type='IMAGE',source='UPLOAD',state='SAVED',sha256='a'*64,
+                storage_path=f'test/{i}.png',created_by_admin_id=self.admin.pk)
+            MediaText.objects.create(media=image,sha256=image.sha256,state='READY',text='中房物业最新履行核验：仍未交接。'+'正文'*180)
+            images.append(image)
+        later=ContentPost.objects.create(title='中房物业最新履行通报',status='PUBLISHED',published_at=timezone.now(),
+            created_by_admin_id=self.admin.pk,doc={'type':'doc','content':[{'type':'image','attrs':{'mediaId':str(img.pk)}} for img in images]})
+        for image in images: ContentPostMedia.objects.create(post=later,media=image)
+        from apps.cyber.skills import query_skill
+        def rows(user,name,query='',**kwargs):
+            result=query_skill(user,name,query,**kwargs)
+            if name=='public_info':
+                result.sort(key=lambda r:r['id']!=primary.pk)
+                if query=='中房物业': result=[r for r in result if r['id']==primary.pk]
+            return result
+        def planner(messages):
+            if messages[0]['content'].startswith('你是证据协调器'):
+                return '{"decision":"query","gaps":["handover"],"actions":[{"action":"search","domain":"public_info","query":"中房物业 后续履行 交接"}]}'
+            return self.default(messages)
+        captured=[]
+        def stream(messages,*,budget):
+            captured.append(messages);budget.consume('llm');yield '后续材料显示仍未交接。'
+        with patch('apps.cyber.skills.query_skill',side_effect=rows),patch.object(providers,'chat',side_effect=planner),patch.object(providers,'chat_stream',side_effect=stream):
+            q=self.ask('中房物业拒不退场是否违法');self.process_and_stream(q)
+        q.refresh_from_db();self.assertEqual(q.state,'COMPLETE')
+        self.assertIn('最新履行通报',captured[0][1]['content'])
+        self.assertIn(str(later.pk),str(q.events.get(type='sources').payload))

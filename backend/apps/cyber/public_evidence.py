@@ -105,6 +105,8 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
         # Administrative orders about the requested event outrank incidental mentions.
         if event_terms & {'退出', '退场'} and any(word in searchable for word in ('责令', '决定书')):
             score += 12
+            if '决定书' in row['title'] or ('责令' in row['title'] and '退出' in row['title']):
+                score += 12
         ranked.append((score, post.published_at, post.pk, row))
     selected = [entry[3] for entry in sorted(ranked, key=lambda x: x[:3], reverse=True)[:limit]]
     update_current(method='body_ocr_relevance', candidate_count=len(candidates), scan_limit=SCAN_LIMIT,

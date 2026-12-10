@@ -38,8 +38,9 @@ class PublicOCRTests(helpers.CyberJourneyTests):
     def test_old_ocr_order_ranks_above_recent_incidental_mentions(self):
         post, image, cache = self.order()
         for i in range(12):
-            ContentPost.objects.create(title=f'中房物业日常活动{i}', status='PUBLISHED', published_at=timezone.now(),
-                created_by_admin_id=self.admin.pk, doc={'type':'doc','content':[]})
+            ContentPost.objects.create(title=f'中房物业退场交接移交通报{i}', status='PUBLISHED', published_at=timezone.now(),
+                created_by_admin_id=self.admin.pk, doc={'type':'doc','content':[{'type':'paragraph','content':[
+                    {'type':'text','text':'请求主管部门责令退出并办理交接移交，尚未收到决定。'}]}]})
         rows = self.search()
         self.assertEqual(rows[0]['id'], post.pk)
         self.assertIn('中房集团成都物业有限公司', rows[0]['text'])

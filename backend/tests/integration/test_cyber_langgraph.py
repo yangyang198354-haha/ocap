@@ -17,8 +17,11 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
         from apps.cyber.models import CyberSession, CyberEvent
         from apps.cyber.sessions import load_context
         session=CyberSession.objects.create(user=self.user)
+        history_start=timezone.now()-timedelta(seconds=10)
         for index in range(10):
             q=CyberQuestion.objects.create(user=self.user,session=session,question=f'历史{index}',notice_version='test',client_request_id=uuid.uuid4(),state='COMPLETE')
+            # Native Windows can give several inserts the same wall-clock timestamp.
+            CyberQuestion.objects.filter(pk=q.pk).update(created_at=history_start+timedelta(seconds=index))
             CyberEvent.objects.create(question=q,seq=1,type='delta',payload={'text':'短答'})
         context=load_context(self.user,session.pk,limit=100)
         self.assertEqual(len(context['turns']),8)

@@ -585,7 +585,8 @@ def answer(question_id, *, attempt=None):
             parts.append(label + '：未找到匹配材料，无法确认事实或案件进展。')
         elif spec.completion == 'EVIDENCE_ONLY':
             validate_sources(question.user, item['sources'])
-            item['text'] = '\n\n'.join(str(m.get('title') or '')+'\n'+str(m.get('source_date') or '')+'\n'+m['text'] for m in item['materials'])
+            item['text'] = '\n\n'.join(str(m.get('title') or '')+'\n'+str(m.get('source_date') or '')+'\n'+
+                m['text'][:1200]+ ('\n（该公告文字为节选，未覆盖全部内容。）' if len(m['text'])>1200 else '') for m in item['materials'])
             item['answered'] = True
             # Raw evidence goes only to the dependent expert, never directly to public output.
         else:

@@ -37,3 +37,13 @@ class ReActContractTests(SimpleTestCase):
         raw=json.dumps({'decision':'query','gaps':[],'actions':[{'action':'search','domain':'public_info','query':'中房物业'}]})
         with patch('apps.cyber.providers.chat',return_value=raw):
             self.assertEqual(decide('问题',[],round_number=1,seen={signature(action)})[0],'no_new_query')
+
+    def test_date_range_contract_and_json_fence(self):
+        row={'action':'search','domain':'public_info','query':'中房物业 后续履行','time':{'start':'2026-02-02','end':None}}
+        value={'decision':'query','gaps':['current_status'],'actions':[row]}
+        with patch('apps.cyber.providers.chat',return_value='```json\n'+json.dumps(value)+'\n```') as model:
+            self.assertEqual(decide('问题',[],round_number=1,seen=set())[0],'query')
+            self.assertIn('禁止把time写成日期字符串',model.call_args[0][0][0]['content'])
+        row['time']='2026-02-02'
+        with patch('apps.cyber.providers.chat',return_value=json.dumps(value)):
+            self.assertEqual(decide('问题',[],round_number=1,seen=set())[0],'invalid_decision')

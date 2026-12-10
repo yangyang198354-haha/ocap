@@ -24,6 +24,8 @@ def decide(question, observations, *, round_number, seen):
         '发现行政决定但后续履行未知时，必须查决定之后的退场、交接、整改、执行、处罚及撤销/停止执行信息；'
         '同时寻找已履行与未履行证据。查不到不等于不存在；未交接不等于未退出。'
         '补查query保留主体及具体事件词，time按材料有据日期限定；不能只重复主体名称。'
+        'time严格为null或对象{"start":"YYYY-MM-DD或null","end":"YYYY-MM-DD或null"}；禁止把time写成日期字符串。'
+        '查询某日之后的信息时用{"start":"2026-02-02","end":null}这种对象结构，日期必须来自实际材料。'
         '最多2个动作，可查询public_info、CASE、GENERAL、LAW；不得查询私人信息或执行写操作。'
         '需要专业分析可增加legal/LAW或knowledge/GENERAL任务。无新查询价值时结束。'
         '只输出JSON {"decision":"query或finish或ask_user","gaps":["current_status或handover或service_exit或delivery或contradiction或other"],'
@@ -34,7 +36,10 @@ def decide(question, observations, *, round_number, seen):
     if len(json.dumps(messages,ensure_ascii=False)) > 15000:
         return 'input_limit', [], []
     try:
-        raw = json.loads(providers.chat(messages))
+        reply=providers.chat(messages).strip()
+        if reply.startswith('```json') and reply.endswith('```'):
+            reply=reply[7:-3].strip()
+        raw = json.loads(reply)
         if not isinstance(raw,dict) or set(raw) != {'decision','gaps','actions'}:
             raise ValueError()
         if raw['decision'] not in ('query','finish','ask_user') or not isinstance(raw['gaps'],list) or len(raw['gaps'])>6 or any(g not in GAPS for g in raw['gaps']):

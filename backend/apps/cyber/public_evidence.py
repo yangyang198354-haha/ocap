@@ -89,15 +89,35 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
         for field in ('title', 'doc', 'search_index__body_text', 'search_index__ocr_text', 'media_links__media__text__text'):
             condition |= Q(**{field + '__icontains': term})
         condition |= Q(doc__icontains=json.dumps(term, ensure_ascii=True)[1:-1])
-    candidates = list(rows.filter(condition).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
-    truncated = len(candidates) > SCAN_LIMIT
+    from .contracts import current_budget
+    budget=current_budget.get()
+    cache_key=(tuple(terms),str(start),str(end))
+    cacheable=budget and getattr(budget,'execution_user',None) is not None
+    cached=budget.publication_catalogs.get(cache_key) if cacheable else None
+    catalog=rows.filter(condition).distinct().order_by('-published_at','-pk')[:SCAN_LIMIT+1]
+    signature=list(catalog.values_list('pk','updated_at')) if cached else None
+    cache_hit=False
+    if cached and cached[0]==signature:
+        from .skills import validate_sources,business_source
+        # Fresh ACL, current doc, image and OCR checks remain mandatory on reuse.
+        try:
+            validate_sources(budget.execution_user,[business_source('public_info',r) for r in cached[3]])
+            candidates,media=cached[1],cached[2]
+            cache_hit=True
+        except ValueError as error:
+            if str(error)!='SOURCE_REVOKED': raise
+    if not cache_hit:
+        candidates=list(catalog)
+        signature=[(post.pk,post.updated_at) for post in candidates]
+    truncated = len(signature) > SCAN_LIMIT
     candidates = candidates[:SCAN_LIMIT]
-    media = media_map(candidates)
-    ranked = []
+    if not cache_hit: media = media_map(candidates)
+    ranked, snapshots = [], []
     topic = query if followup else evidence_query or query
     event_terms = set(word for group in EVENT_GROUPS if any(word in topic for word in group) for word in group)
     for post in candidates:
         row = snapshot(post, media)
+        snapshots.append(row)
         searchable = row['title'] + '\n' + row['text']
         if subject and not any(term in searchable for term in subject_terms):
             continue
@@ -118,8 +138,10 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
             newest=max(recent,key=lambda x:(x[1],x[2]))
             ordered=[newest]+[entry for entry in ordered if entry[2]!=newest[2]]
     selected = [entry[3] for entry in ordered[:limit]]
+    if cacheable and (cache_key in budget.publication_catalogs or len(budget.publication_catalogs)<8):
+        budget.publication_catalogs[cache_key]=(signature,candidates,media,snapshots)
     update_current(method='body_ocr_relevance', candidate_count=len(candidates), scan_limit=SCAN_LIMIT,
-        query_hash=sha(query), ranking_mode='followup' if followup else 'primary',
+        query_hash=sha(query), ranking_mode='followup' if followup else 'primary',cache_hit=cache_hit,
         truncated=truncated, ocr_image_count=sum(len(r['images']) for r in selected),
         references=[{'post_id': r['id'], 'evidence_hash': version(r), 'images': image_refs(r)} for r in selected])
     return selected

@@ -343,7 +343,17 @@ class Stream(APIView):
                     events = list(current.events.filter(seq__gt=seq).order_by('seq')[:30])
                     if not events and current.state in ('COMPLETE', 'FAILED', 'CANCELLED', 'DISCONNECTED'):
                         return
+                    # Process facts already waiting together share one durable
+                    # delivery intent. Content frames retain individual revocation
+                    # boundaries, including sources -> delta -> done.
+                    batches = []
                     for event in events:
+                        if event.type == 'process' and batches and batches[-1][0].type == 'process':
+                            batches[-1].append(event)
+                        else:
+                            batches.append([event])
+                    for batch in batches:
+                        event = batch[0]
                         require_eligible(request.user)
                         with transaction.atomic():
                             locked = CyberQuestion.objects.select_for_update().filter(pk=row.pk, user=request.user).first()
@@ -360,13 +370,17 @@ class Stream(APIView):
                                         raise ValueError('SOURCE_REVOKED')
                                 except ValueError:
                                     raise ApiError('SOURCE_REVOKED', '资料已变更，请重新提问', 409) from None
-                            event.emitted_at = timezone.now()
-                            event.save(update_fields=['emitted_at'])
+                            emitted_at = timezone.now()
+                            if len(batch) > 1:
+                                locked.events.filter(pk__in=[item.pk for item in batch]).update(emitted_at=emitted_at)
+                            else:
+                                event.emitted_at = emitted_at
+                                event.save(update_fields=['emitted_at'])
                             if event.type == 'done' and not CyberJob.objects.filter(kind='RISK', object_id=str(row.pk)).exists():
                                 CyberJob.objects.create(kind='RISK', object_id=str(row.pk))
                         # Intent is durably committed before handing bytes to the network.
-                        seq = event.seq
-                        yield 'data: ' + json.dumps({'seq': seq, 'type': event.type, 'data': event.payload}, ensure_ascii=False) + '\n\n'
+                        seq = batch[-1].seq
+                        yield ''.join('data: ' + json.dumps({'seq': item.seq, 'type': item.type, 'data': item.payload}, ensure_ascii=False) + '\n\n' for item in batch)
                         if event.type in ('done', 'error'):
                             return
                     if time.monotonic() >= heartbeat:

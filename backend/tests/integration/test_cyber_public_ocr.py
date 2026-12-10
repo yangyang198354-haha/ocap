@@ -54,6 +54,49 @@ class PublicOCRTests(helpers.CyberJourneyTests):
         post.search_index.delete()
         self.assertEqual(self.search()[0]['id'], post.pk)
 
+    def test_execution_catalog_reuse_reranks_and_refreshes_ocr_and_publication(self):
+        import time
+        from apps.cyber.contracts import Budget, current_budget
+        from apps.cyber.public_evidence import search
+        post, image, cache = self.order()
+        later=ContentPost.objects.create(title='中房物业交接进度',status='PUBLISHED',published_at=timezone.now(),
+            created_by_admin_id=self.admin.pk,doc={'type':'doc','content':[]})
+        budget = Budget(time.monotonic()+60)
+        budget.execution_user = self.user
+        token = current_budget.set(budget)
+        try:
+            first = self.search()
+            self.assertTrue(budget.publication_catalogs)
+            with patch('apps.cyber.public_evidence.media_map', wraps=__import__('apps.cyber.public_evidence',fromlist=['media_map']).media_map) as load:
+                second = search('中房物业后续交接履行', limit=4, subject=True)
+                self.assertEqual(second[0]['id'], later.pk)
+                self.assertEqual(load.call_count, 1)  # Only fresh validation, no second catalog media load.
+            cache.text = '中房集团成都物业有限公司已办理交接。'
+            cache.save(update_fields=['text'])
+            updated = self.search()
+            self.assertIn('已办理交接', updated[0]['text'])
+            self.assertNotEqual(business_source('public_info',first[0]), business_source('public_info',updated[0]))
+            post.status = 'OFFLINE'; post.save(update_fields=['status'])
+            self.assertNotIn(post.pk,[row['id'] for row in self.search()])
+            with self.assertRaisesMessage(ValueError, 'SOURCE_REVOKED'):
+                validate_sources(self.user, [business_source('public_info',first[0])])
+        finally:
+            current_budget.reset(token)
+
+    def test_catalog_cache_does_not_bypass_account_revocation(self):
+        import time
+        from apps.cyber.contracts import Budget, current_budget
+        self.order()
+        budget=Budget(time.monotonic()+60); budget.execution_user=self.user
+        token=current_budget.set(budget)
+        try:
+            self.search()
+            from apps.accounts.models import User
+            User.objects.filter(pk=self.user.pk).update(status='DISABLED')
+            from apps.core.errors import ApiError
+            with self.assertRaises(ApiError): self.search()
+        finally: current_budget.reset(token)
+
     def test_stale_removed_and_wrong_company_ocr_are_not_evidence(self):
         post, image, cache = self.order()
         image.sha256 = 'b'*64

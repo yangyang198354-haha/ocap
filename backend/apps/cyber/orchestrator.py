@@ -239,6 +239,7 @@ def answer(question_id, *, attempt=None):
     from threading import Lock
     trace_lock = Lock()
     budget.question_id = question.pk
+    budget.execution_user = question.user
     budget.trace_sink = pending_traces.append
     diagnostic_count = question.traces.exclude(details={}).count()
 
@@ -330,6 +331,7 @@ def answer(question_id, *, attempt=None):
         progress('route', 'COMPLETE')
 
 
+    @transaction.atomic
     def node_plan():
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         progress('plan', 'STARTED')
@@ -554,7 +556,6 @@ def answer(question_id, *, attempt=None):
         spec=task_specs[cursor]
         from .observability import emit_process, scope
         scope.set((question.pk,attempt,'expert',spec.id))
-        emit_process(question.pk,attempt=attempt,event={'kind':'task','stage':'expert','task_id':spec.id,'expert':spec.expert,'skill':spec.skill,'status':'RUNNING'})
         budget.check()
         from .skill_registry import validate_assignment
         validate_assignment(spec,frozen)
@@ -572,7 +573,8 @@ def answer(question_id, *, attempt=None):
                 # 输入侧不做隐私实体识别，保留原文供专家理解与引用。
                 privacy_input += '\n'+added
         item['provenance_sources']=merge_sources(item['sources'],*(d['sources'] for d in task_context['dependency_results']))
-        with state_lock:
+        with state_lock, transaction.atomic():
+            emit_process(question.pk,attempt=attempt,event={'kind':'task','stage':'expert','task_id':spec.id,'expert':spec.expert,'skill':spec.skill,'status':'RUNNING'})
             metadata['tasks'][cursor]['status']='RUNNING'
             save_orchestration(question.pk,metadata,attempt=attempt)
         action, expert = item['action'], item['expert']
@@ -850,9 +852,10 @@ def answer(question_id, *, attempt=None):
         else:
             react['state']='DECIDE'
             observations=[]
+            from .context import merge_sources
+            validate_sources(question.user,merge_sources(*(results[t.id].get('sources',[]) for t in facts)))
             for task in facts:
                 result=results[task.id]
-                validate_sources(question.user,result.get('sources',[]))
                 observations.append({'task_id':task.id,'status':result['status'],
                     'result_summary':result.get('text','')[:800] if task.completion!='EVIDENCE_ONLY' else '',
                     'materials':result.get('materials',[])[:4]})
@@ -899,6 +902,7 @@ def answer(question_id, *, attempt=None):
             added_tasks=react['revisions'][-1]['added_tasks'] if react['state']=='ACT' else [])
         save_orchestration(question.pk,metadata,attempt=attempt)
 
+    @transaction.atomic
     def node_collect(batch):
         nonlocal cursor, successful, failed
         for result in sorted(batch,key=lambda r:r['index']):

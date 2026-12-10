@@ -54,7 +54,7 @@ def _code(error):
 
 class ExecutionAudit:
     MAX_OPERATIONS = 256
-    MAX_SQL_GROUPS = 256
+    MAX_SQL_GROUPS = 1024
 
     def __init__(self, *, attempt, queued_at, started=None, started_at=None):
         self.started = time.perf_counter() if started is None else started
@@ -345,6 +345,7 @@ def validate_snapshot(data):
     op_keys |= {'candidate_hash', 'quote_hash'}
     op_keys |= {'ocr_image_count'}
     op_keys |= {'query_hash','ranking_mode'}
+    op_keys |= {'cache_hit'}
     decision_keys = {'stage', 'code', 'occurred_at', 'expert', 'task_id', 'skill', 'depends_on',
                      'status', 'citation_count', 'actions', 'domains', 'history_used', 'rule', 'mode', 'wait_ms', 'action', 'on_failure', 'completion'}
     decision_keys |= {'round','gaps','stop_reason','previous_digest','digest','added_tasks'}
@@ -358,7 +359,7 @@ def validate_snapshot(data):
         if isinstance(value, str):
             return len(value) <= 200 and not any(ord(c) < 32 for c in value)
         if isinstance(value, list):
-            return len(value) <= 257 and all(safe(v) for v in value)
+            return len(value) <= 1025 and all(safe(v) for v in value)
         if isinstance(value, dict):
             return len(value) <= 40 and all(isinstance(k, str) and safe(v) for k, v in value.items())
         return False
@@ -368,7 +369,7 @@ def validate_snapshot(data):
         if not safe(data) or len(data['operations']) > 256 or len(data['decisions']) > 128:
             return False
         sql = data['sql']
-        if set(sql) != {'count', 'elapsed_ms', 'groups', 'overflow_count', 'transactions', 'scope'} or len(sql['groups']) > 257:
+        if set(sql) != {'count', 'elapsed_ms', 'groups', 'overflow_count', 'transactions', 'scope'} or len(sql['groups']) > 1025:
             return False
         if set(sql['transactions']) != {'begin', 'commit', 'rollback', 'savepoint', 'savepoint_release', 'savepoint_rollback'} or any(set(t) != {'count', 'elapsed_ms', 'failures'} for t in sql['transactions'].values()):
             return False

@@ -163,13 +163,19 @@ async function consume(request, active, after = 0) {
     }
     if (event.type === 'draft') { finishThinking(request); request.message.drafting = true; request.characters.push(...Array.from(event.data.text || '')); typeText(request) }
     if (event.type === 'sources') {
-      // 审查通过后正文以正式 delta 发布：清空草稿，切换为正式答案流。
+      // 正式流独立累积；已有草稿直接衔接审核结果，避免整篇重新打字。
       finishThinking(request)
       clearTimeout(request.typingTimer); request.typingTimer = null
-      request.characters = []; request.shown = 0; request.message.text = ''; request.message.drafting = false
+      request.hadDraft = request.message.drafting
+      request.characters = []; request.shown = 0; request.message.drafting = false
+      if (!request.hadDraft) request.message.text = ''
       request.message.sources = event.data.sources || []; step(request.message, '已取得参考资料')
     }
-    if (event.type === 'delta') { finishThinking(request); request.characters.push(...Array.from(event.data.text || '')); typeText(request) }
+    if (event.type === 'delta') {
+      finishThinking(request); request.characters.push(...Array.from(event.data.text || ''))
+      if (request.hadDraft) { request.shown = request.characters.length; request.message.text = request.characters.join(''); scrollBottom() }
+      else typeText(request)
+    }
     if (event.type === 'error') { clearTimeout(request.typingTimer); request.typingTimer = null; clearTimeout(request.thinkingTimer); request.thinkingTimer = null; request.characters = []; request.shown = 0; request.thinkingCharacters = []; request.thinkingShown = 0; request.message.text = ''; request.message.thinking = ''; request.message.thinkingDone = false; request.message.thinkingSeconds = 0; request.message.sources = []; request.drain?.() }
     if (event.type === 'done') { finishThinking(request); request.message.status = outcomeLabels[event.data.outcome] || '已完成'; request.id = null; remember(active, null, event.seq) }
   }, request.controller.signal, after)
@@ -211,7 +217,7 @@ function typeThinking(request) {
     if (request.thinkingShown < request.thinkingCharacters.length) request.thinkingTimer = setTimeout(tick, 20)
     else request.thinkingTimer = null
   }
-  request.thinkingTimer = setTimeout(tick, 20)
+  tick()
 }
 // Type only text already delivered by the protected answer stream, preserving Unicode characters.
 function typeText(request) {
@@ -226,7 +232,7 @@ function typeText(request) {
     if (request.shown < request.characters.length) request.typingTimer = setTimeout(tick, 20)
     else { request.typingTimer = null; request.drain?.(); request.drain = null }
   }
-  request.typingTimer = setTimeout(tick, 20)
+  tick()
 }
 async function send() {
   if (leaving || !canCompose.value || !question.value.trim()) return

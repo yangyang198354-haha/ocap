@@ -29,6 +29,7 @@ class Budget:
     _cancelled_cached: bool = field(default=False, repr=False)
     query_vectors: dict = field(default_factory=dict, repr=False)
     retrieval_lock: object = field(default_factory=Lock, repr=False)
+    publication_catalogs: dict = field(default_factory=dict, repr=False)
 
     def check(self):
         from .runtime import current_execution

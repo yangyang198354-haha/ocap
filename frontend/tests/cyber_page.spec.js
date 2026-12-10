@@ -125,6 +125,24 @@ it('streams thinking and draft, then replaces the draft with the reviewed answer
   expect(wrapper.text()).not.toContain('未审查草稿')
 })
 
+it('renders the first live draft before the response completes and does not replay reviewed text', async () => {
+  let release, ended = false
+  const reader = { read: vi.fn(() => ended ? Promise.resolve({done:true}) : new Promise(resolve => { release = resolve })), cancel: vi.fn(), releaseLock: vi.fn() }
+  vi.stubGlobal('fetch', vi.fn(async () => ({ok:true,body:{getReader:()=>reader}})))
+  await ready(); await send()
+  release({done:false,value:new TextEncoder().encode(frame(1,'draft',{text:'正在生成中的回答'}))})
+  await flushPromises()
+  expect(wrapper.find('.answer-text').text()).toContain('正在')
+  expect(wrapper.find('.stop-button').exists()).toBe(true)
+  await vi.advanceTimersByTimeAsync(200)
+  expect(wrapper.find('.answer-text').text()).toContain('生成中的回答')
+  ended = true
+  release({done:false,value:new TextEncoder().encode(frame(2,'sources',{sources:[]})+frame(3,'delta',{text:'正在生成中的回答'})+frame(4,'done'))})
+  await flushPromises()
+  expect(wrapper.find('.answer-text').text()).toBe('正在生成中的回答')
+  expect(wrapper.find('.stop-button').exists()).toBe(false)
+})
+
 it('withdraws draft and thinking when generation fails', async () => {
   mockStream(frame(1,'thinking',{text:'思考内容'})+frame(2,'draft',{text:'未审查草稿'})+frame(3,'error',{code:'DEADLINE_EXCEEDED',message:'本次查询已超时'}))
   await ready();await send();await finishTyping()

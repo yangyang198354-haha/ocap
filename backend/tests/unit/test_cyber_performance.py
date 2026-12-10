@@ -86,6 +86,31 @@ class AuditFactsTests(SimpleTestCase):
         self.assertEqual(result['limits']['operations_dropped'], 3)
         self.assertEqual(sum(r['batch_count'] for r in result['sql']['groups']), 5)
 
+    def test_react_sql_groups_above_legacy_cap_keep_source_attribution(self):
+        audit = self.audit()
+        for index in range(400):
+            audit.sql(f'SELECT col_{index} FROM cyber_document', many=False,
+                      seconds=.001, failed=False, vendor='sqlite')
+        result = audit.snapshot()
+        self.assertEqual(result['sql']['overflow_count'], 0)
+        self.assertEqual(len(result['sql']['groups']), 400)
+        self.assertEqual(sum(r['count'] for r in result['sql']['groups']), 400)
+        self.assertTrue(validate_snapshot(result))
+
+    def test_closed_diagnostic_buffer_needs_no_database_roundtrip(self):
+        from apps.cyber.observability import record_diagnostic
+        audit=self.audit()
+        budget=Budget(time.monotonic()+10,audit=audit)
+        budget.question_id='request-1'
+        budget.diagnostic_sink=MagicMock()
+        token=current_budget.set(budget)
+        try:
+            record_diagnostic('request-1',attempt=1,detail={'kind':'stage','stage':'expert','status':'COMPLETE'})
+            budget.diagnostic_sink.assert_called_once()
+            with self.assertRaisesMessage(ValueError,'OBSERVABILITY_SCHEMA_INVALID'):
+                record_diagnostic('request-1',attempt=1,detail={'kind':'stage','status':'COMPLETE','raw':'secret'})
+        finally: current_budget.reset(token)
+
     def test_stream_closes_on_early_consumer_close_without_storing_content(self):
         audit = self.audit()
         budget = Budget(time.monotonic() + 10, audit=audit)

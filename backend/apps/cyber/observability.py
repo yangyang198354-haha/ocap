@@ -125,7 +125,16 @@ def _record_detail_locked(q, *, attempt, detail, supervisor=False):
 
 
 def record_diagnostic(question_id, *, attempt, detail, supervisor=False):
-    _diagnostic_parts(detail)
+    base,extras=_diagnostic_parts(detail)
+    from .contracts import current_budget
+    budget=current_budget.get()
+    sink=getattr(budget,'diagnostic_sink',None)
+    if (sink and not supervisor and getattr(budget,'question_id',None)==question_id
+            and getattr(getattr(budget,'audit',None),'attempt',None)==attempt):
+        # Closed diagnostic facts have no data access or public side effects. Buffer
+        # locally; the durable batch is locked at flush. Tool/public writes still
+        # perform their own fresh account, lease and question checks.
+        return sink(base,extras,attempt)
     with transaction.atomic():
         q=CyberQuestion.objects.select_for_update().select_related('user').filter(pk=question_id).first()
         if not q or q.state not in ('QUEUED','RUNNING'):return None

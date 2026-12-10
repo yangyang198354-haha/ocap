@@ -22,6 +22,26 @@ class PerformanceIntegrationTests(helpers.CyberJourneyTests):
     test_tc_e2e_004_replace_delete_and_new_question = None
     test_tc_e2e_005_privacy_refusal_and_failed_generation_still_analyzed = None
 
+    def test_process_delivery_batches_keep_order_and_next_content_permission_fence(self):
+        from apps.cyber.models import CyberEvent
+        from apps.accounts.models import User
+        question=self.ask('公开历史')
+        for seq in (1,2):
+            CyberEvent.objects.create(question=question,seq=seq,type='process',payload={'stage':'plan','status':'COMPLETE'})
+        draft=CyberEvent.objects.create(question=question,seq=3,type='draft',payload={'text':'不可发送'})
+        response=self.api('get',f'/cyber/questions/{question.pk}/stream',token=self.token)
+        stream=iter(response.streaming_content)
+        payload=next(stream).decode()
+        frames=[json.loads(frame[6:]) for frame in payload.split('\n\n') if frame.startswith('data: ')]
+        self.assertEqual([frame['seq'] for frame in frames],[1,2])
+        dates=list(question.events.filter(type='process').values_list('emitted_at',flat=True))
+        self.assertIsNotNone(dates[0]); self.assertEqual(dates[0],dates[1])
+        User.objects.filter(pk=self.user.pk).update(status='DISABLED')
+        remaining=b''.join(stream)
+        self.assertIn(b'CYBER_INELIGIBLE',remaining)
+        self.assertNotIn('不可发送'.encode(),remaining)
+        draft.refresh_from_db(); self.assertIsNone(draft.emitted_at)
+
     def summary(self, question):
         rows = list(CyberTrace.objects.filter(question=question, tool='execution_audit'))
         self.assertEqual(len(rows), 1)

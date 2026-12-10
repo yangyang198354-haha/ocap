@@ -197,7 +197,8 @@ class ExecutionAudit:
                     if location == 'unknown':
                         location = f'{relative}:{frame.f_lineno}:{frame.f_code.co_name}'
                     if frame.f_code.co_name in PURPOSES:
-                        purpose = PURPOSES[frame.f_code.co_name]
+                        purpose = ('business' if relative == 'apps/cyber/public_evidence.py'
+                                   else PURPOSES[frame.f_code.co_name])
                         location = f'{relative}:{frame.f_lineno}:{frame.f_code.co_name}'
                         break
                 frame = frame.f_back

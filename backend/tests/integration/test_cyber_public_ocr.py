@@ -115,6 +115,9 @@ class PublicOCRTests(helpers.CyberJourneyTests):
         query = next(o for o in audit['operations'] if o.get('name') == 'business_query')
         self.assertEqual(query['references'][0]['post_id'], post.pk)
         self.assertEqual(query['ocr_image_count'], 1)
+        retrieval_groups = [g for g in audit['sql']['groups'] if g['location'].startswith('apps/cyber/public_evidence.py:')]
+        self.assertTrue(retrieval_groups)
+        self.assertTrue(all(g['purpose'] == 'business' for g in retrieval_groups))
         self.assertNotIn('中房集团成都物业有限公司', json.dumps(audit, ensure_ascii=False))
 
     def test_unpublished_images_never_enter_member_retrieval(self):

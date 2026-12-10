@@ -6,7 +6,7 @@
     <view v-if="historyError">{{ historyError }}</view>
     <view v-for="turn in history" :id="'cyber-turn-' + turn.id" :key="turn.id"><view>{{ turn.question }}</view><text selectable>{{ turn.text }}</text><view>{{ turn.unavailable ? '资料已失效' : turn.status || outcomes[turn.outcome] || turnStates[turn.state] }}</view>
       <button @click="turn.processOpen = !turn.processOpen">处理过程</button><view v-if="turn.processOpen"><view v-for="step in turn.process?.events || []" :key="step.key">{{ step.title }} · {{ step.elapsed_ms }} ms</view><view v-if="!turn.process?.available">历史记录缺少过程详情</view><text selectable>诊断编号：{{ turn.id }}</text></view>
-      <view v-for="(source,index) in turn.sources || []" :key="index">来源 {{ source.source_id }} · {{ source.locator }} {{ source.article || '' }} · {{ source.source_date || '时间未知' }}</view>
+      <view v-for="(source,index) in turn.sources || []" :key="index">来源 {{ source.source_id }} · {{ source.locator }} {{ source.article || '' }}{{ source.images && source.images.length ? ' OCR' : '' }} · {{ source.source_date || '时间未知' }}</view>
     </view>
     <textarea v-model="question" :maxlength="2000" placeholder="输入问题" />
     <button :disabled="busy || !capability.eligible" @click="send">发送</button>
@@ -14,7 +14,7 @@
     <button :disabled="busy || recording" @click="newSession">开启新对话</button>
     <button v-if="busy" @click="cancel">停止回答</button><view v-if="activeTurn">{{ activeTurn.question }}</view><view>{{ state }}</view><text selectable>{{ answer }}</text>
     <view v-if="activeTurn?.process"><button @click="activeTurn.processOpen = !(activeTurn.processOpen ?? busy)">处理过程</button><view v-if="activeTurn.processOpen ?? (busy || activeTurn.state === 'FAILED')"><view v-for="step in activeTurn.process.events" :key="step.key">{{ step.title }} · {{ step.elapsed_ms }} ms</view><text selectable>诊断编号：{{ activeTurn.id }}</text></view></view>
-    <view v-for="(source,index) in sources" :key="index">来源 {{ source.source_id }} · {{ source.locator }} {{ source.article || '' }} · {{ source.source_date || '时间未知' }}</view>
+    <view v-for="(source,index) in sources" :key="index">来源 {{ source.source_id }} · {{ source.locator }} {{ source.article || '' }}{{ source.images && source.images.length ? ' OCR' : '' }} · {{ source.source_date || '时间未知' }}</view>
   </view></ThemeRoot>
 </template>
 <script setup>

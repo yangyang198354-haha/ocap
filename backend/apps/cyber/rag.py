@@ -110,7 +110,8 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
         if len(stored) != len(vector):
             raise providers.ProviderError("INDEX_DIMENSION_MISMATCH")
         score = sum(a * b for a, b in zip(vector, stored))
-        if exact_subject and exact_subject not in row.text and exact_subject not in row.document.title:
+        from .subjects import matches
+        if exact_subject and not matches(exact_subject, row.text + '\n' + row.document.title):
             continue
         coverage = sum(term.lower() in row.text.lower() for term in terms) / max(1, len(terms))
         if kind == 'LAW' and focus:

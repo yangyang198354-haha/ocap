@@ -19,7 +19,7 @@ def title_filter(query):
 
 
 @audited('business_query', kind='query', actor='tool')
-def query_skill(user, name, query='', limit=20, *, action='search', start=None, end=None, exact_subject=False):
+def query_skill(user, name, query='', limit=20, *, action='search', start=None, end=None, exact_subject=False, evidence_query=None):
     require_eligible(user)
     if not isinstance(query, str) or len(query) > 2000 or type(limit) is not int or not 1 <= limit <= 20 or action not in ('search', 'recent', 'history') or any(value is not None and type(value) is not date for value in (start, end)) or (start and end and start > end):
         raise ValueError("SKILL_INPUT_INVALID")
@@ -28,14 +28,11 @@ def query_skill(user, name, query='', limit=20, *, action='search', start=None, 
                    access_scope='current_user' if name == 'my_claims' else 'member_visible')
     # [CODE: backend/apps/content/views_member.py:27]
     if name == "public_info":
+        if action == 'search':
+            from .public_evidence import search
+            return search(query, limit=limit, start=start, end=end, subject=exact_subject, evidence_query=evidence_query)
         from apps.content.posts import PostService
         rows = PostService.member_queryset()
-        if action == 'search':
-            if exact_subject:
-                encoded = json.dumps(query, ensure_ascii=True)[1:-1]
-                rows = rows.filter(Q(title__icontains=query) | Q(doc__icontains=query) | Q(doc__icontains=encoded))
-            else:
-                rows = rows.filter(title_filter(query))
         if start:
             rows = rows.filter(published_at__date__gte=start)
         if end:
@@ -84,6 +81,9 @@ def query_skill(user, name, query='', limit=20, *, action='search', start=None, 
 
 
 def business_version(row, name):
+    if name == 'public_info' and row.get('evidence_version') == 2:
+        from .public_evidence import version
+        return version(row)
     if name == 'finance_summary':
         # Derived period annotations do not revoke otherwise unchanged legacy answers.
         row = {key: value for key, value in row.items() if key not in ('period_start', 'period_end', 'period_notice')}
@@ -97,11 +97,14 @@ def business_version(row, name):
 
 
 def business_source(name, row):
+    from .public_evidence import image_refs
     title = row.get('title') or row.get('name') or row.get('reason') or row.get('type')
     url = {'public_info': f'/info/{row["id"]}', 'resolutions': f'/resolutions/{row["id"]}'}.get(name)
     return {'source_id': f'biz:{name}:{row["id"]}:{business_version(row, name)}', 'kind': name,
             'locator': str(row['id']), 'source_date': str(row.get('source_date') or row.get('decided_at') or row.get('occurred_on') or '') or None,
-            'title': str(title)[:120] if title else None, 'url': url}
+            'title': str(title)[:120] if title else None, 'url': url,
+            **({'evidence_version': 2, 'images': image_refs(row)}
+               if name == 'public_info' and row.get('evidence_version') == 2 else {})}
 
 
 @audited('validate_sources', actor='source_validator')
@@ -144,8 +147,22 @@ def validate_sources(user, sources, *, lock=False):
             chunk_rows = chunk_rows.select_for_update()
         for chunk in chunk_rows:
             chunks_by_doc.setdefault(chunk.document_id, []).append(chunk)
+    public_ids = {int(s['source_id'].split(':')[2]) for s in sources
+                  if s['source_id'].startswith('biz:public_info:') and s.get('evidence_version') == 2}
+    public_rows, public_media = {}, {}
+    if public_ids:
+        from apps.content.posts import PostService
+        from .public_evidence import media_map
+        rows = PostService.member_queryset().filter(pk__in=public_ids)
+        if lock:
+            rows = rows.select_for_update()
+        public_rows = {row.pk: row for row in rows}
+        public_media = media_map(list(public_rows.values()), lock=lock)
     for source in sorted(sources, key=lambda value: value['source_id']):
         try:
+            from .passages import valid_reference
+            if not valid_reference(source):
+                raise ValueError()
             parts = source['source_id'].split(':')
             if parts[0] != 'biz':
                 document_id, revision = map(int, parts)
@@ -167,11 +184,18 @@ def validate_sources(user, sources, *, lock=False):
                 object_id = int(object_id)
                 if name == 'public_info':
                     from apps.content.posts import PostService
-                    rows = PostService.member_queryset()
-                    if lock:
-                        rows = rows.select_for_update()
-                    row = rows.filter(pk=object_id).first()
-                    value = {'id': row.pk, 'title': row.title, 'text': PostService.summary(row, 2000), 'source_date': str(row.published_at)} if row else None
+                    if source.get('evidence_version') == 2:
+                        from .public_evidence import snapshot, image_refs
+                        row = public_rows.get(object_id)
+                        value = snapshot(row, public_media) if row else None
+                        if value is not None and image_refs(value) != source.get('images'):
+                            raise ValueError()
+                    else:
+                        rows = PostService.member_queryset()
+                        if lock:
+                            rows = rows.select_for_update()
+                        row = rows.filter(pk=object_id).first()
+                        value = {'id': row.pk, 'title': row.title, 'text': PostService.summary(row, 2000), 'source_date': str(row.published_at)} if row else None
                 elif name == 'resolutions':
                     from apps.resolutions.models import Resolution
                     rows = Resolution.objects.filter(Q(status__in=['APPROVED', 'REJECTED']) | Q(status='PENDING', approval_mode='HALF_MAJORITY'))

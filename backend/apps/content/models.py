@@ -101,6 +101,32 @@ class ContentPostMedia(models.Model):
         constraints = [models.UniqueConstraint(fields=["post", "media"], name="uniq_content_post_media")]
 
 
+class ContentPostSearch(models.Model):
+    """Existing publication search cache; evidence is checked against the live doc."""
+    post = models.OneToOneField(ContentPost, primary_key=True, serialize=False,
+        on_delete=models.CASCADE, related_name='search_index')
+    body_text = models.TextField(blank=True, default='')
+    ocr_text = models.TextField(blank=True, default='')
+    image_count = models.PositiveIntegerField(default=0)
+    ocr_ready = models.PositiveIntegerField(default=0)
+    ocr_pending = models.PositiveIntegerField(default=0)
+    ocr_failed = models.PositiveIntegerField(default=0)
+    ocr_state = models.CharField(max_length=12, default='NO_IMAGES', choices=[
+        ('NO_IMAGES', '无图片'), ('PENDING', '待识别'), ('PARTIAL', '部分完成'),
+        ('COMPLETE', '已完成'), ('FAILED', '识别失败')])
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class MediaText(models.Model):
+    media = models.OneToOneField(MediaItem, on_delete=models.CASCADE, related_name='text')
+    sha256 = models.CharField(max_length=64, blank=True, default='')
+    text = models.TextField(blank=True, default='')
+    state = models.CharField(max_length=8, default='EMPTY', choices=[
+        ('READY', '已识别'), ('EMPTY', '无文字'), ('FAILED', '识别失败')])
+    error_code = models.CharField(max_length=32, blank=True, default='')
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class StyleTemplate(models.Model):
     name = models.CharField(max_length=64, unique=True)
     tokens = models.JSONField(default=dict)
@@ -157,7 +183,7 @@ class PlatformAccount(models.Model):
 
 class ContentJob(models.Model):
     KINDS = [("LLM_TEXT", "文案生成"), ("IMAGE_GEN", "配图生成"),
-             ("VIDEO_GEN", "视频生成"), ("DRAFT_PUSH", "保存草稿")]
+             ("VIDEO_GEN", "视频生成"), ("DRAFT_PUSH", "保存草稿"), ("POST_INDEX", "检索索引")]
     STATUSES = [("QUEUED", "排队"), ("RUNNING", "执行中"), ("WAITING_REMOTE", "等待远端"),
                 ("SUCCEEDED", "成功"), ("FAILED", "失败")]
 

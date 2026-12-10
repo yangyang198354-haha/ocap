@@ -342,6 +342,7 @@ def validate_snapshot(data):
                'truncated', 'minimum_cosine', 'minimum_coverage', 'access_scope', 'reference_count', 'locking'}
     op_keys |= {'dispatched', 'prompt_version', 'dns_ms', 'headers_ms', 'first_delta_ms', 'references', 'entity_count'}
     op_keys |= {'candidate_hash', 'quote_hash'}
+    op_keys |= {'ocr_image_count'}
     decision_keys = {'stage', 'code', 'occurred_at', 'expert', 'task_id', 'skill', 'depends_on',
                      'status', 'citation_count', 'actions', 'domains', 'history_used', 'rule', 'mode', 'wait_ms', 'action', 'on_failure', 'completion'}
     group_keys = {'stage', 'task_id', 'purpose', 'location', 'fingerprint', 'command', 'database',
@@ -374,9 +375,18 @@ def validate_snapshot(data):
             return False
         if any(set(r) - op_keys for r in data['operations']) or any(set(r) - decision_keys for r in data['decisions']) or any(set(r) != group_keys for r in sql['groups']):
             return False
-        from .passages import valid_reference
-        if any(len(r.get('references', [])) > 5 or any(not {'document_id', 'revision', 'locator'} <= set(ref) or set(ref) - {'document_id', 'revision', 'locator', 'article', 'chunk_ids', 'excerpt_hash'} or not valid_reference(ref) for ref in r.get('references', [])) for r in data['operations']):
-            return False
+        from .passages import valid_reference, valid_images
+        import re
+        for operation in data['operations']:
+            refs = operation.get('references', [])
+            if len(refs) > (20 if operation.get('name') == 'business_query' else 5):
+                return False
+            for ref in refs:
+                if operation.get('name') == 'business_query':
+                    if set(ref) != {'post_id', 'evidence_hash', 'images'} or type(ref['post_id']) is not int or ref['post_id'] <= 0 or not re.fullmatch('[0-9a-f]{24}', ref['evidence_hash']) or not valid_images(ref['images']):
+                        return False
+                elif not {'document_id', 'revision', 'locator'} <= set(ref) or set(ref) - {'document_id', 'revision', 'locator', 'article', 'chunk_ids', 'excerpt_hash'} or not valid_reference(ref):
+                    return False
         if any(r.get('kind') not in {'stage', 'operation', 'query', 'external_request'} or r.get('status') not in {'RUNNING', 'COMPLETE', 'NO_EVIDENCE', 'SKIPPED', 'FAILED', 'CANCELLED'} for r in data['operations']):
             return False
         return sum(g['count'] for g in sql['groups']) == sql['count']

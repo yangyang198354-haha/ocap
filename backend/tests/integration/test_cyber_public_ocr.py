@@ -1,0 +1,128 @@
+import json
+from datetime import timedelta
+from unittest.mock import patch
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+from apps.content.models import ContentPost, ContentPostMedia, ContentPostSearch, MediaItem, MediaText
+from apps.cyber import providers
+from apps.cyber.skills import query_skill, business_source, validate_sources
+from apps.cyber.context import merge_sources
+from apps.cyber.performance import validate_snapshot
+from tests.e2e import test_cyber_journeys as helpers
+
+
+class PublicOCRTests(helpers.CyberJourneyTests):
+    test_tc_e2e_001_question_experts_sources_audit_review_retention = None
+    test_tc_e2e_002_no_evidence_partial_provider_failure = None
+    test_tc_e2e_003_voice_cancel_risk_then_text = None
+    test_tc_e2e_004_replace_delete_and_new_question = None
+    test_tc_e2e_005_privacy_refusal_and_failed_generation_still_analyzed = None
+
+    def order(self, **kwargs):
+        image = MediaItem.objects.create(media_type='IMAGE', source='UPLOAD', state='SAVED', sha256='a'*64,
+            storage_path='private/test-order.png', created_by_admin_id=self.admin.pk)
+        text = '成华区住房建设和交通运输局\n责令限期退出物业服务区域决定书\n中房集团成都物业有限公司：限期退出红枫岭三期。落款2026年1月30日。'
+        cache = MediaText.objects.create(media=image, sha256=image.sha256, text=text, state='READY')
+        doc = {'type':'doc','content':[{'type':'image','attrs':{'mediaId':str(image.pk)}}]}
+        post = ContentPost.objects.create(title='关于《责令限期退出物业服务区域决定书》的情况更新', doc=doc,
+            status='PUBLISHED', published_at=timezone.now()-timedelta(days=300), created_by_admin_id=self.admin.pk, **kwargs)
+        ContentPostMedia.objects.create(post=post, media=image)
+        ContentPostSearch.objects.create(post=post, ocr_text=text, image_count=1, ocr_ready=1, ocr_state='COMPLETE')
+        return post, image, cache
+
+    def search(self):
+        return query_skill(self.user, 'public_info', '中房物业', limit=4, exact_subject=True,
+            evidence_query='中房物业拒不退场是否违法')
+
+    def test_old_ocr_order_ranks_above_recent_incidental_mentions(self):
+        post, image, cache = self.order()
+        for i in range(12):
+            ContentPost.objects.create(title=f'中房物业日常活动{i}', status='PUBLISHED', published_at=timezone.now(),
+                created_by_admin_id=self.admin.pk, doc={'type':'doc','content':[]})
+        rows = self.search()
+        self.assertEqual(rows[0]['id'], post.pk)
+        self.assertIn('中房集团成都物业有限公司', rows[0]['text'])
+        source = business_source('public_info', rows[0])
+        self.assertEqual(source['images'][0]['media_id'], str(image.pk))
+        self.assertEqual(merge_sources([source]), [source])
+        validate_sources(self.user, [source], lock=False)
+
+    def test_missing_aggregate_index_still_finds_current_media_text(self):
+        post, _, _ = self.order()
+        post.search_index.delete()
+        self.assertEqual(self.search()[0]['id'], post.pk)
+
+    def test_stale_removed_and_wrong_company_ocr_are_not_evidence(self):
+        post, image, cache = self.order()
+        image.sha256 = 'b'*64
+        image.save(update_fields=['sha256'])
+        self.assertEqual(self.search(), [])
+        image.sha256 = 'a'*64
+        image.save(update_fields=['sha256'])
+        post.doc = {'type':'doc','content':[]}
+        post.save(update_fields=['doc'])
+        self.assertEqual(self.search(), [])
+        post.doc = {'type':'doc','content':[{'type':'image','attrs':{'mediaId':str(image.pk)}}]}
+        post.save(update_fields=['doc'])
+        cache.text = '其他物业有限公司：责令退出。'
+        cache.save(update_fields=['text'])
+        self.assertEqual(self.search(), [])
+
+    def test_ocr_mutation_failure_media_removal_and_unpublish_revoke_sources(self):
+        post, image, cache = self.order()
+        source = business_source('public_info', self.search()[0])
+        for field, changed in [('text', '内容变化'), ('state', 'FAILED'), ('sha256', 'f'*64)]:
+            old = getattr(cache, field)
+            setattr(cache, field, changed); cache.save(update_fields=[field])
+            with self.assertRaisesMessage(ValueError, 'SOURCE_REVOKED'):
+                validate_sources(self.user, [source])
+            setattr(cache, field, old); cache.save(update_fields=[field])
+        post.status = 'OFFLINE'; post.save(update_fields=['status'])
+        with self.assertRaisesMessage(ValueError, 'SOURCE_REVOKED'):
+            validate_sources(self.user, [source])
+
+    def test_public_validation_batches_images_and_does_not_infer_dates(self):
+        self.order()
+        sources = [business_source('public_info', row) for row in self.search()]
+        with CaptureQueriesContext(connection) as captured:
+            validate_sources(self.user, sources)
+        self.assertEqual(sum('content_contentpost' in q['sql'] for q in captured), 1)
+        self.assertEqual(sum('content_mediaitem' in q['sql'] for q in captured), 1)
+
+    def test_real_graph_expert_receives_order_images_and_audit_has_closed_references(self):
+        post, image, _ = self.order()
+        self.upload_doc('第六十九条\n拒不退出的可以请求责令限期移交退出。', kind='LAW')
+        seen = []
+        def stream(messages, *, budget):
+            seen.append(messages)
+            budget.consume('llm')
+            yield '公告中的决定书识别文字显示已责令退出，当前履行及送达情况仍需核实。'
+        with patch.object(providers, 'chat_stream', side_effect=stream):
+            q = self.ask('中房物业拒不退场是否违法')
+            self.process_and_stream(q)
+        q.refresh_from_db()
+        self.assertEqual(q.state, 'COMPLETE')
+        self.assertEqual(len(seen), 1)
+        material = json.loads(seen[0][1]['content'])['dependency_results'][0]
+        self.assertIn('责令限期退出物业服务区域决定书', material['text'])
+        self.assertIn('中房集团成都物业有限公司', material['text'])
+        self.assertIn('发布日期不等于', material['text'])
+        self.assertEqual(material['sources'][0]['images'][0]['media_id'], str(image.pk))
+        audit = q.traces.get(tool='execution_audit').details
+        self.assertTrue(validate_snapshot(audit))
+        query = next(o for o in audit['operations'] if o.get('name') == 'business_query')
+        self.assertEqual(query['references'][0]['post_id'], post.pk)
+        self.assertEqual(query['ocr_image_count'], 1)
+        self.assertNotIn('中房集团成都物业有限公司', json.dumps(audit, ensure_ascii=False))
+
+    def test_unpublished_images_never_enter_member_retrieval(self):
+        post, _, _ = self.order()
+        post.status='DRAFT'; post.save(update_fields=['status'])
+        self.assertEqual(self.search(), [])
+
+    def test_company_short_name_is_not_masked_as_person(self):
+        from apps.cyber.privacy import protect
+        with patch('apps.cyber.privacy.chat', side_effect=[
+                '{"complete":true,"entities":["中房物业"]}', '{"safe":true}']):
+            self.assertEqual(protect('中房物业的情况尚需核实。', {}, []), '中房物业的情况尚需核实。')

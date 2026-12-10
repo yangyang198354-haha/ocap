@@ -30,7 +30,12 @@
         <p v-if="row.dns_ms != null">域名解析 {{ ms(row.dns_ms) }} · 响应头等待 {{ ms(row.headers_ms) }} · 首个有效增量 {{ ms(row.first_delta_ms) }}</p>
         <p v-if="row.reference_count != null">校验来源 {{ row.reference_count }} 条</p>
         <p v-if="row.entity_count != null">识别隐私实体 {{ row.entity_count }} 个</p>
-        <p v-for="ref in row.references || []" :key="`${ref.document_id}:${ref.revision}:${ref.locator}:${ref.article || ''}`">资料 #{{ ref.document_id }} · 版本 {{ ref.revision }} · 位置 {{ ref.locator }} {{ ref.article || '' }}<span v-if="ref.excerpt_hash"> · 摘要 {{ ref.excerpt_hash }}</span></p>
+        <div v-for="ref in row.references || []" :key="`${ref.post_id || ref.document_id}:${ref.revision}:${ref.locator}:${ref.article || ''}`">
+          <p v-if="ref.post_id">公告 #{{ ref.post_id }} · 证据摘要 {{ ref.evidence_hash }}</p>
+          <p v-else>资料 #{{ ref.document_id }} · 版本 {{ ref.revision }} · 位置 {{ ref.locator }} {{ ref.article || '' }}<span v-if="ref.excerpt_hash"> · 摘要 {{ ref.excerpt_hash }}</span></p>
+          <p v-for="img in ref.images || []" :key="img.media_id">OCR 图片 {{ img.media_id }} · 原图 {{ img.sha256 }} · 文字 {{ img.text_hash }}</p>
+        </div>
+        <p v-if="row.ocr_image_count != null">已引用 OCR 图片 {{ row.ocr_image_count }} 张</p>
         <p v-if="row.candidate_hash">审核候选摘要 {{ row.candidate_hash }}<span v-if="row.quote_hash"> · 拒绝句摘要 {{ row.quote_hash }}</span></p>
         <small>操作 {{ row.id }}<span v-if="row.parent_id"> · 父操作 {{ row.parent_id }}</span></small>
       </div>
@@ -54,7 +59,7 @@ const statuses = { RUNNING: '执行中', COMPLETE: '成功', NO_EVIDENCE: '无�
 const purposes = { knowledge: '知识检索', business: '业务数据查询', source_validation: '来源校验', permissions: '账户与权限', scheduling: '调度与预算', context: '会话上下文', audit: '过程审计', draft: '思考与草稿写入', publish: '最终发布', unclassified: '未分类', overflow: '分组上限溢出' }
 const names = { delegate: '任务执行', knowledge_search: '知识检索', business_query: '业务查询', provider_request: '实际服务请求', privacy_discovery: '隐私识别', output_review: '输出审核', validate_sources: '来源校验' }
 const sources = { LAW: '法律知识库 · CyberChunk', CASE: '案件知识库 · CyberChunk', GENERAL: '小区资料库 · CyberChunk', public_info: '信息公开', resolutions: '决议', finance_summary: '财务报表', my_claims: '本人报销' }
-const methods = { database_and_application_similarity: '数据库读取＋应用内相似度计算', search: '关键词检索', recent: '近期列表', history: '历史列表' }
+const methods = { body_ocr_relevance: '\u6b63\u6587\u4e0eOCR\u8054\u5408\u68c0\u7d22\uff0b\u76f8\u5173\u6027\u6392\u5e8f', database_and_application_similarity: '数据库读取＋应用内相似度计算', search: '关键词检索', recent: '近期列表', history: '历史列表' }
 const decisions = { legal_gap_fallback: '\u5ba1\u6838\u62d2\u7edd\u539f\u7a3f\uff0c\u4ec5\u53d1\u5e03\u5f85\u6838\u5b9e\u63d0\u793a', route_resolved: '路由完成', route_rule: '命中规则', route_classifier: '调用路由模型', task_assigned: '任务分配并校验计划', result_persisted: '最终结果已保存', provider_retry: '服务请求重试', synthesis_not_needed: '无需模型综合，直接整理专家结果', synthesis_complete: '模型综合完成', synthesis_fallback: '综合失败，保留独立专家结果', synthesis_budget: '预算不足，跳过模型综合', synthesis_size: '输入过大，跳过模型综合', synthesis_comparison: '执行对比综合', synthesis_advice: '执行建议综合', synthesis_combined: '执行关联综合', context_independent: '独立问题', context_followup: '继承历史对象', context_rewrite: '改写历史答案' }
 const rules = { relative_history: '历史时间范围延续', history_followup: '历史对象追问', identity: '身份介绍', recent_public: '近期公开通知', intent_domain: '独立问题领域规则', intent_0: '案件与司法关键词规则', intent_1: '法律判定关键词规则', intent_2: '财务关键词规则', intent_3: '小区知识关键词规则', intent_4: '法律类别规则', intent_5: '公开信息关键词规则' }
 const actions = { selfintro: '身份介绍', clarify: '澄清问题', recent: '近期列表', search: '关键词检索', history: '历史列表', knowledge: '小区知识查询', case: '案件查询', legal: '法律查询', followup: '延续查询', rewrite: '改写历史答案' }

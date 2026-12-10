@@ -12,7 +12,8 @@ it('shows Beijing time, actual actors, independent timings and query / SQL meani
   const audit = { attempt: 2, started_at: '2026-12-10T01:00:00.123Z', ended_at: '2026-12-10T01:00:02.123Z', queue_ms: 100, execution_ms: 2000, total_ms: 2100, first_event_ms: null, final_answer_ms: 2000,
     operations: [{ id: 's1', kind: 'stage', stage: 'retrieve', actor: 'tool', started_at: '2026-12-10T01:00:00.123Z', ended_at: '2026-12-10T01:00:00.143Z', elapsed_ms: 20, offset_ms: 1500, status: 'COMPLETE' },
       { id: 'q1', kind: 'query', name: 'knowledge_search', stage: 'retrieve', actor: 'tool', task_id: 't1', source: 'LAW', method: 'database_and_application_similarity', candidate_count: 70, returned_count: 3, limit: 5, status: 'COMPLETE', references: [{ document_id: 13, revision: 1, locator: 'body', article: '第六十九条', excerpt_hash: 'abc123', chunk_ids: [1, 2] }] },
-      { id: 'm1', kind: 'external_request', name: 'provider_request', stage: 'expert', actor: 'legal', dispatched: true, model: 'test-model', provider: 'LLM', task_id: 't1', status: 'FAILED' }],
+      { id: 'm1', kind: 'external_request', name: 'provider_request', stage: 'expert', actor: 'legal', dispatched: true, model: 'test-model', provider: 'LLM', task_id: 't1', status: 'FAILED' },
+      { id: 'p1', kind: 'query', name: 'business_query', stage: 'retrieve', source: 'public_info', method: 'body_ocr_relevance', ocr_image_count: 2, references: [{ post_id: 73, evidence_hash: 'evidence123', images: [{ media_id: 'order-image-id', sha256: 'image-sha', text_hash: 'ocr-sha' }] }] }],
     decisions: [{ stage: 'fuse', code: 'synthesis_not_needed' }], sql: { count: 15, elapsed_ms: 10, groups: [{ stage: 'retrieve', task_id: 't1', purpose: 'source_validation', count: 15, failures: 1, batch_count: 0, elapsed_ms: 10, average_ms: .67, max_ms: 2, location: 'apps/cyber/skills.py:100:validate_sources', fingerprint: 'abc', tables: ['cyber_document'] }] } }
   const wrapper = mount(ExecutionAudit, { props: { audits: [audit] } })
   const text = wrapper.text()
@@ -27,5 +28,9 @@ it('shows Beijing time, actual actors, independent timings and query / SQL meani
   expect(text).toContain('来源校验')
   expect(text).toContain('第六十九条')
   expect(text).toContain('abc123')
+  expect(text).toContain('公告 #73')
+  expect(text).toContain('已引用 OCR 图片 2 张')
+  expect(text).toContain('order-image-id')
+  expect(text).toContain('ocr-sha')
   expect(text).toContain('未记录')
 })

@@ -179,7 +179,7 @@ def protect(text, entity_map, citations, *, source_text=None, identity_terms=fro
     if len(candidate) > 8000:
         raise PrivacyError("PRIVACY_REJECTED")
     from .passages import valid_reference, digest
-    if any(set(row) - {"source_id", "kind", "locator", "source_date", "title", "url", "article", "chunk_ids", "excerpt_hash"}
+    if any(set(row) - {"source_id", "kind", "locator", "source_date", "title", "url", "article", "chunk_ids", "excerpt_hash", "evidence_version", "images"}
            or {"source_id", "kind", "locator", "source_date"} - set(row) for row in citations):
         raise PrivacyError("CITATION_REJECTED")
     if any(not valid_reference(row) for row in citations):
@@ -195,6 +195,10 @@ def protect(text, entity_map, citations, *, source_text=None, identity_terms=fro
                   and not any(term and term in entity for term in public_names)
                   and not any(phone and phone in entity for phone in public_phones)
                   and '@' not in entity and '*' not in entity]
+    # Explicit project organization aliases are not personal names (including four-character short names).
+    from .subjects import ALIASES
+    organization_names = {name for group in ALIASES for name in group}
+    discovered = [entity for entity in discovered if entity not in organization_names]
     if discovered:
         existing = [int(value) for value in re.findall(r'相关主体(\d+)', candidate)]
         start = max(existing or [0]) + 1

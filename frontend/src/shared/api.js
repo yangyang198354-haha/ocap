@@ -339,3 +339,5 @@ export const infoApi = {
 export { admin }
 
 // Cyber SourceRef: optional article, chunk_ids and excerpt_hash are passed through unchanged.
+
+// Cyber SourceRef v2 publication evidence: evidence_version=2, images[{media_id,sha256,text_hash}].

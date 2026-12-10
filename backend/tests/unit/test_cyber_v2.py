@@ -100,3 +100,24 @@ class CyberV2UnitTests(SimpleTestCase):
         with patch('apps.cyber.providers.chat',return_value='{"actions":[{"action":"search","domain":"public_info","query":"随便问问","confidence":0.5,"entities":[],"time":null,"clarify":null}]}'):
             plan=route('随便问问',context,Budget(time.monotonic()+10))
         self.assertEqual((plan.actions[0].action,plan.actions[0].domain),('search','public_info'))
+    def test_tc_unit_451_intent_based_retrieval_routing(self):
+        """信息咨询按类别落到对应检索库，不依赖分类器是否追问身份。"""
+        cases=[('第四届业委会杨主任的联系电话是多少','search','public_info'),
+               ('杨主任的联系电话是多少','search','public_info'),
+               ('业委会值班通知里公布的联系电话是多少？','search','public_info'),
+               ('小区公共收益收支明细','search','finance_summary'),
+               ('起诉物业公司','case','CASE'),
+               ('物业合同是否合法','legal','LAW'),
+               ('小区管理规约是什么','knowledge','GENERAL')]
+        for question,action,domain in cases:
+            with self.subTest(question=question),patch('apps.cyber.providers.chat',side_effect=AssertionError('intent rule must not call classifier')):
+                result=route(question,{},Budget(time.monotonic()+10)).actions[0]
+            self.assertEqual((result.action,result.domain),(action,domain))
+    def test_tc_unit_452_context_followup_keeps_classifier(self):
+        """指代历史轮次或多意图组合的追问仍由分类器处理，不被类别规则截断。"""
+        context={'turns':[{'question':'上一轮'}],'entities':[]}
+        for question in ['比较前面两个案件的进展','案件法律','公开法律','公开历史法律案件及本人报销']:
+            with self.subTest(question=question),patch('apps.cyber.providers.chat',return_value='{"actions":[{"action":"search","domain":"public_info","query":"名单","confidence":0.9,"entities":[],"time":null,"clarify":null}]}') as model:
+                plan=route(question,context,Budget(time.monotonic()+10))
+            self.assertEqual(model.call_count,1)
+            self.assertEqual(plan.actions[0].query,'名单')

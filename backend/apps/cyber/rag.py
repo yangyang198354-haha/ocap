@@ -23,6 +23,10 @@ class Hit:
     source_date: date | None
     cosine: float = 0.0
     coverage: float = 0.0
+    title: str = ''
+    article: str = ''
+    chunk_ids: tuple = ()
+    excerpt_hash: str = ''
 
 
 _VECTOR_CACHE = {}
@@ -35,23 +39,32 @@ def clear_vector_cache():
 
 def _query_vector(parts):
     """同一问题被多个专家复用时避免重复调用嵌入服务。"""
+    from .contracts import current_budget
+    budget = current_budget.get()
+    if budget:
+        with budget.retrieval_lock:
+            return _cached_vector(parts, budget.query_vectors)
+    return _cached_vector(parts, _VECTOR_CACHE)
+
+
+def _cached_vector(parts, cache):
     key = (providers.fingerprint(), tuple(parts))
-    vector = _VECTOR_CACHE.get(key)
+    vector = cache.get(key)
     if vector is not None:
         return vector
     vectors = providers.embed(parts)
     if len({len(v) for v in vectors}) != 1:
         raise providers.ProviderError("EMBEDDING_INVALID")
     vector = providers.normalize([sum(v[index] for v in vectors) / len(vectors) for index in range(len(vectors[0]))])
-    if len(_VECTOR_CACHE) >= _VECTOR_CACHE_LIMIT:
-        _VECTOR_CACHE.clear()
-    _VECTOR_CACHE[key] = vector
+    if len(cache) >= _VECTOR_CACHE_LIMIT:
+        cache.clear()
+    cache[key] = vector
     return vector
 
 
 @audited('knowledge_search', kind='query', actor='tool')
 def search(query: str, kind: str | None = None, limit: int = 5, *,
-           start: date | None = None, end: date | None = None) -> list[Hit]:
+           start: date | None = None, end: date | None = None, exact_subject: str | None = None) -> list[Hit]:
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 2000 or not 1 <= limit <= 5 or kind not in (None, "GENERAL", "CASE", "LAW"):
         raise ValueError("SEARCH_INPUT_INVALID")
     if any(value is not None and type(value) is not date for value in (start, end)) or (start and end and start > end):
@@ -71,6 +84,12 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
         return []
     vector = _query_vector(parts)
     best = {}
+    law_rows = {}
+    from .passages import FOCUS, passages, digest
+    focus = [term for term in FOCUS if term in query]
+    withdrawal = any(term in query for term in ('退场', '退出', '交接', '移交'))
+    if withdrawal:
+        focus = list(FOCUS)
     minimum_cosine, minimum_coverage = retrieval_thresholds()
     update_current(minimum_cosine=minimum_cosine, minimum_coverage=minimum_coverage)
     fingerprint = providers.fingerprint()
@@ -91,14 +110,50 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
         if len(stored) != len(vector):
             raise providers.ProviderError("INDEX_DIMENSION_MISMATCH")
         score = sum(a * b for a, b in zip(vector, stored))
+        if exact_subject and exact_subject not in row.text and exact_subject not in row.document.title:
+            continue
         coverage = sum(term.lower() in row.text.lower() for term in terms) / max(1, len(terms))
+        if kind == 'LAW' and focus:
+            law_rows.setdefault(key, []).append((row, score))
         if not terms or (score < minimum_cosine and (len(terms) < 2 or coverage < minimum_coverage)):
             continue
         cosine = score
         score = 0.7 * score + 0.3 * coverage
-        entry = (score, row.pk, Hit(row.document_id, row.revision, row.locator, row.text, score, row.document.source_date, cosine, coverage))
+        entry = (score, row.pk, Hit(row.document_id, row.revision, row.locator, row.text, score, row.document.source_date, cosine, coverage, row.document.title))
         if key not in best or entry[:2] > best[key][:2]:
             best[key] = entry
-    hits = [entry[2] for entry in sorted(best.values(), reverse=True)[:limit]]
-    update_current(references=[{'document_id': hit.document_id, 'revision': hit.revision, 'locator': hit.locator} for hit in hits])
+    if law_rows:
+        article_hits = []
+        headed = set()
+        for key, entries in law_rows.items():
+            for article, text, ids in passages([row for row, _ in entries]):
+                headed.add(key)
+                matches = sum(term in text for term in focus)
+                if not matches:
+                    continue
+                if withdrawal and not any(term in text for term in ('退场', '退出', '交接')):
+                    continue
+                row = entries[0][0]
+                cosine = max(score for chunk, score in entries if chunk.pk in ids)
+                coverage = matches / len(focus)
+                score = .7 * cosine + .3 * coverage
+                if withdrawal:
+                    refusal = '拒' in query and '拒' in text and any(term in text for term in ('退出', '退场', '交接'))
+                    score = .5 * cosine + .2 * coverage + .3 * bool(refusal)
+                article_hits.append(Hit(row.document_id, row.revision, row.locator, text, score,
+                    row.document.source_date, cosine, coverage, row.document.title, article, tuple(ids), digest(text)))
+        # Prefer topic clauses; generic document-level overlap must not reintroduce irrelevant laws.
+        for key in headed:
+            best.pop(key, None)
+        per_doc = {}
+        selected = []
+        for hit in sorted(article_hits, key=lambda h: (-h.score, h.document_id, h.article)):
+            if per_doc.get(hit.document_id, 0) < 3:
+                selected.append(hit)
+                per_doc[hit.document_id] = per_doc.get(hit.document_id, 0) + 1
+        hits = (selected + [entry[2] for entry in sorted(best.values(), reverse=True)])[:limit]
+    else:
+        hits = [entry[2] for entry in sorted(best.values(), reverse=True)[:limit]]
+    update_current(references=[{'document_id': hit.document_id, 'revision': hit.revision, 'locator': hit.locator,
+        **({'article': hit.article, 'chunk_ids': list(hit.chunk_ids), 'excerpt_hash': hit.excerpt_hash} if hit.article else {})} for hit in hits])
     return hits

@@ -64,6 +64,8 @@ def execute_skill(task, *, user, budget, dependency_results=(), plan, fallback_q
     if task.skill in business:
         action = a.action if a.action in ('recent', 'history', 'search') else 'recent' if not a.query else 'search'
         # 列表类保留 20 条；关键词检索只取 8 条，避免无关公告挤占材料与参考资料。
-        return query_skill(user, a.domain, query, limit=20 if action in ('recent', 'history') else 8,
-                           action=action, start=start, end=end)
-    return search(query,kind=a.domain,limit=5,**{k:v for k,v in (('start',start),('end',end)) if v is not None})
+        rows = query_skill(user, a.domain, query, limit=20 if action in ('recent', 'history') else 8,
+                           action=action, start=start, end=end, **({'exact_subject': True} if a.evidence_only else {}))
+        return [row for row in rows if query in row.get('title', '') or query in row.get('text', '')] if a.evidence_only else rows
+    return search(query,kind=a.domain,limit=5,**({'exact_subject': query} if a.evidence_only else {}),
+                  **{k:v for k,v in (('start',start),('end',end)) if v is not None})

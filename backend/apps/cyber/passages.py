@@ -1,0 +1,43 @@
+"""Reconstruct indexed overlaps and retain complete, attributable articles."""
+import hashlib
+import re
+
+ARTICLE = re.compile(r'第[一二三四五六七八九十百千万零〇0-9]+条(?:之[一二三四五六七八九十0-9]+)?')
+FOCUS = ('退场', '退出', '交接', '移交', '解除', '终止')
+
+
+def digest(text):
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def passages(rows):
+    """Only join consecutive chunks with an exact ingestion overlap."""
+    runs = []
+    for row in sorted(rows, key=lambda row: row.chunk_no):
+        if runs and row.chunk_no == runs[-1][2] + 1 and runs[-1][0][-100:] == row.text[:100]:
+            text, spans, _ = runs[-1]
+            offset = len(text) - 100
+            runs[-1] = (text + row.text[100:], spans + [(row.pk, offset, offset + len(row.text))], row.chunk_no)
+        else:
+            runs.append((row.text, [(row.pk, 0, len(row.text))], row.chunk_no))
+    for text, spans, _ in runs:
+        matches = list(ARTICLE.finditer(text))
+        # A heading must begin a paragraph, not a cross-reference inside a clause.
+        headings = [m for m in matches if m.start() == 0 or text[m.start()-1] in '\n\r']
+        for index, match in enumerate(headings):
+            end = headings[index+1].start() if index+1 < len(headings) else len(text)
+            excerpt = text[match.start():end].strip()
+            # Overlong articles are omitted rather than silently losing conditions.
+            if len(excerpt) <= 2400:
+                boundary = headings[index+1].end() if index+1 < len(headings) else end
+                ids = [pk for pk, first, last in spans if first < boundary and last > match.start()]
+                yield match[0], excerpt, ids
+
+
+def valid_reference(source):
+    extra = {'article', 'chunk_ids', 'excerpt_hash'} & source.keys()
+    return not extra or (extra == {'article', 'chunk_ids', 'excerpt_hash'}
+        and isinstance(source['article'], str) and ARTICLE.fullmatch(source['article']) is not None
+        and isinstance(source['chunk_ids'], list) and 1 <= len(source['chunk_ids']) <= 256
+        and all(type(value) is int and value > 0 for value in source['chunk_ids'])
+        and isinstance(source['excerpt_hash'], str) and re.fullmatch('[0-9a-f]{64}', source['excerpt_hash']) is not None)

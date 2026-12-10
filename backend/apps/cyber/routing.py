@@ -28,6 +28,7 @@ class RouteAction:
     task_id: str | None = None
     depends_on: list = field(default_factory=list)
     on_failure: str = 'skip_dependents'
+    evidence_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,8 @@ def _validate_route(raw):
         if not isinstance(row, dict) or set(row) - set(RouteAction.__dataclass_fields__) or row.get('action') not in ACTIONS or row.get('domain') not in DOMAINS:
             raise ValueError('ROUTE_INVALID')
         value = RouteAction(**row)
+        if type(value.evidence_only) is not bool or (value.evidence_only and value.domain not in ('public_info', 'CASE')):
+            raise ValueError('ROUTE_INVALID')
         if value.task_id is not None and value.task_id not in ('t1','t2','t3','t4') or not isinstance(value.depends_on,list) or len(value.depends_on)>3 or any(d not in ('t1','t2','t3','t4') for d in value.depends_on) or value.on_failure not in ('continue','skip_dependents'):
             raise ValueError('ROUTE_INVALID')
         if value.domain not in COMPATIBLE[value.action]:
@@ -169,6 +172,15 @@ def _intent_plan(question, period):
         return None
     if _LEGAL_WEAK_RE.search(text) and not _LEGAL_STRONG_RE.search(text) and _PUBLIC_RE.search(text):
         return None
+    # Named-party legality requires current facts as well as general rules.
+    named = re.match(r'^(?:请问)?([\u4e00-\u9fffA-Za-z0-9]{2,20}物业(?:公司)?)(?:拒不|拒绝|不肯|未|不)(?:退场|退出|移交|交接)', text)
+    if named and _LEGAL_STRONG_RE.search(text) and named[1] not in ('某某物业', '这家物业', '这个物业', '某家物业'):
+        party = named[1]
+        return RoutePlan([
+            RouteAction('search', 'public_info', query=party, task_id='t1', evidence_only=True),
+            RouteAction('case', 'CASE', query=party, task_id='t2', evidence_only=True),
+            RouteAction('legal', 'LAW', query=text, task_id='t3', depends_on=['t1', 't2'], on_failure='continue'),
+        ])
     for index, (pattern, action, domain) in enumerate(_INTENT_RULES):
         if pattern.search(text):
             from .performance import collector

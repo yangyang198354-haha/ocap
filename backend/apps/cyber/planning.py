@@ -35,7 +35,8 @@ def build_plan(route_plan, *, question='', profile):
         spec=skills.get(skill)
         if not spec or expert not in spec['allowed_experts'] or a.domain not in spec['domains']:
             raise ValueError('DELEGATION_DENIED')
-        tasks.append(TaskSpec(a.task_id or f't{i+1}',a,expert,skill,tuple(a.depends_on),a.on_failure))
+        tasks.append(TaskSpec(a.task_id or f't{i+1}',a,expert,skill,tuple(a.depends_on),a.on_failure,
+                              'EVIDENCE_ONLY' if a.evidence_only else 'ANSWER_OR_EXPLICIT_GAP'))
     ids=[t.id for t in tasks]
     if not 1<=len(tasks)<=4 or len(set(ids))!=len(ids) or any(t.id not in ('t1','t2','t3','t4') or t.id in t.depends_on or any(d not in ids for d in t.depends_on) for t in tasks):
         raise ValueError('PLAN_INVALID')
@@ -45,7 +46,7 @@ def build_plan(route_plan, *, question='', profile):
     if len(completed)!=len(tasks): raise ValueError('PLAN_INVALID')
     digest=hashlib.sha256(json.dumps([asdict(t) for t in tasks],sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     from .synthesis import should_synthesize
-    return ExecutionPlan(tuple(tasks),digest,profile['version'],tuple((t.skill,skills[t.skill]['version']) for t in tasks),should_synthesize(question,[{'expert':EXPERTS[t.expert]} for t in tasks]))
+    return ExecutionPlan(tuple(tasks),digest,profile['version'],tuple((t.skill,skills[t.skill]['version']) for t in tasks),should_synthesize(question,[{'expert':EXPERTS[t.expert]} for t in tasks if t.completion != 'EVIDENCE_ONLY']))
 
 
 def validate_plan(plan):

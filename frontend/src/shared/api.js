@@ -337,3 +337,5 @@ export const infoApi = {
 }
 
 export { admin }
+
+// Cyber SourceRef: optional article, chunk_ids and excerpt_hash are passed through unchanged.

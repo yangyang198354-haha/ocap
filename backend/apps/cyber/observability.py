@@ -112,6 +112,12 @@ def _diagnostic_parts(detail):
 def _record_detail_locked(q, *, attempt, detail, supervisor=False):
     """在已锁定的问题事务内写诊断，避免重复加锁与租约查询。"""
     base,extras=_diagnostic_parts(detail)
+    from .contracts import current_budget
+    budget = current_budget.get()
+    sink = getattr(budget, 'diagnostic_sink', None)
+    if sink and getattr(budget, 'question_id', None) == q.pk:
+        # Public process events remain durable immediately; duplicate admin facts are batched.
+        return sink(base, extras, attempt)
     count=q.traces.exclude(details={}).count()
     if count>=256 or (count>=255 and base['kind']!='terminal'):return None
     d={'version':1,'attempt':attempt or 1,**base,**extras}

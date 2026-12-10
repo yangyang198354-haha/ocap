@@ -27,6 +27,8 @@ class Budget:
     _sql_scope: object = field(default_factory=local, repr=False)
     _cancel_checked_at: float = field(default=float('-inf'), repr=False)
     _cancelled_cached: bool = field(default=False, repr=False)
+    query_vectors: dict = field(default_factory=dict, repr=False)
+    retrieval_lock: object = field(default_factory=Lock, repr=False)
 
     def check(self):
         from .runtime import current_execution

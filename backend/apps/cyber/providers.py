@@ -284,7 +284,8 @@ def chat(messages):
     started = time.monotonic()
     code = 'OK'
     from .observability import observe
-    observe('tool','RUNNING')
+    if not budget or not budget.audit:
+        observe('tool','RUNNING')
     try:
         return _content(_request("LLM", "/chat/completions", payload))
     except (ProviderError, ValueError) as error:

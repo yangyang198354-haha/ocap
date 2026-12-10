@@ -19,7 +19,7 @@ def title_filter(query):
 
 
 @audited('business_query', kind='query', actor='tool')
-def query_skill(user, name, query='', limit=20, *, action='search', start=None, end=None):
+def query_skill(user, name, query='', limit=20, *, action='search', start=None, end=None, exact_subject=False):
     require_eligible(user)
     if not isinstance(query, str) or len(query) > 2000 or type(limit) is not int or not 1 <= limit <= 20 or action not in ('search', 'recent', 'history') or any(value is not None and type(value) is not date for value in (start, end)) or (start and end and start > end):
         raise ValueError("SKILL_INPUT_INVALID")
@@ -31,7 +31,11 @@ def query_skill(user, name, query='', limit=20, *, action='search', start=None, 
         from apps.content.posts import PostService
         rows = PostService.member_queryset()
         if action == 'search':
-            rows = rows.filter(title_filter(query))
+            if exact_subject:
+                encoded = json.dumps(query, ensure_ascii=True)[1:-1]
+                rows = rows.filter(Q(title__icontains=query) | Q(doc__icontains=query) | Q(doc__icontains=encoded))
+            else:
+                rows = rows.filter(title_filter(query))
         if start:
             rows = rows.filter(published_at__date__gte=start)
         if end:
@@ -107,17 +111,57 @@ def validate_sources(user, sources, *, lock=False):
     update_current(reference_count=len(sources), locking=lock)
     from .models import CyberDocument
     validated = []
+    # One fresh document read and one fresh chunk read per boundary, including publish.
+    ids = set()
+    plain_ids, clause_ids = set(), set()
+    for source in sources:
+        parts = source['source_id'].split(':')
+        if parts[0] != 'biz':
+            try:
+                ident, revision = map(int, parts)
+                ids.add(ident)
+                from .passages import valid_reference
+                if not valid_reference(source):
+                    raise ValueError()
+                if source.get('article'):
+                    clause_ids.update(source['chunk_ids'])
+                else:
+                    plain_ids.add(ident)
+            except (ValueError, TypeError):
+                raise ValueError('SOURCE_REVOKED') from None
+    docs = CyberDocument.objects.filter(pk__in=ids, active=True, state='READY')
+    if lock:
+        docs = docs.select_for_update()
+    documents = {doc.pk: doc for doc in docs} if ids else {}
+    from .models import CyberChunk
+    chunks_by_doc = {}
+    if ids:
+        from django.db.models import F
+        chunk_rows = CyberChunk.objects.filter(Q(document_id__in=plain_ids) | Q(pk__in=clause_ids),
+            document_id__in=ids, revision=F('document__revision')).only(
+                'id', 'document_id', 'revision', 'locator', 'chunk_no', 'text').order_by('document_id', 'chunk_no')
+        if lock:
+            chunk_rows = chunk_rows.select_for_update()
+        for chunk in chunk_rows:
+            chunks_by_doc.setdefault(chunk.document_id, []).append(chunk)
     for source in sorted(sources, key=lambda value: value['source_id']):
         try:
             parts = source['source_id'].split(':')
             if parts[0] != 'biz':
                 document_id, revision = map(int, parts)
-                rows = CyberDocument.objects
-                if lock:
-                    rows = rows.select_for_update()
-                doc = rows.filter(pk=document_id, revision=revision, active=True, state='READY', kind=source['kind']).first()
-                if not doc or not doc.chunks.filter(revision=revision, locator=source['locator']).exists():
+                doc = documents.get(document_id)
+                chunks = [c for c in chunks_by_doc.get(document_id, []) if c.revision == revision and c.locator == source['locator']]
+                if not doc or doc.revision != revision or doc.kind != source['kind'] or not chunks:
                     raise ValueError()
+                from .passages import valid_reference, passages, digest
+                if not valid_reference(source):
+                    raise ValueError()
+                if source.get('article'):
+                    chunks = [c for c in chunks if c.pk in source['chunk_ids']]
+                    if len(chunks) != len(source['chunk_ids']) or not any(
+                        article == source['article'] and digest(text) == source['excerpt_hash']
+                        for article, text, _ in passages(chunks)):
+                        raise ValueError()
             else:
                 _, name, object_id, version = parts
                 object_id = int(object_id)

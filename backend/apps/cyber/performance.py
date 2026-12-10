@@ -341,8 +341,9 @@ def validate_snapshot(data):
                'source', 'storage', 'method', 'limit', 'scan_limit', 'start', 'end', 'candidate_count',
                'truncated', 'minimum_cosine', 'minimum_coverage', 'access_scope', 'reference_count', 'locking'}
     op_keys |= {'dispatched', 'prompt_version', 'dns_ms', 'headers_ms', 'first_delta_ms', 'references', 'entity_count'}
+    op_keys |= {'candidate_hash', 'quote_hash'}
     decision_keys = {'stage', 'code', 'occurred_at', 'expert', 'task_id', 'skill', 'depends_on',
-                     'status', 'citation_count', 'actions', 'domains', 'history_used', 'rule', 'mode', 'wait_ms', 'action', 'on_failure'}
+                     'status', 'citation_count', 'actions', 'domains', 'history_used', 'rule', 'mode', 'wait_ms', 'action', 'on_failure', 'completion'}
     group_keys = {'stage', 'task_id', 'purpose', 'location', 'fingerprint', 'command', 'database',
                   'tables', 'count', 'elapsed_ms', 'max_ms', 'failures', 'batch_count', 'average_ms'}
     def safe(value):
@@ -373,7 +374,8 @@ def validate_snapshot(data):
             return False
         if any(set(r) - op_keys for r in data['operations']) or any(set(r) - decision_keys for r in data['decisions']) or any(set(r) != group_keys for r in sql['groups']):
             return False
-        if any(len(r.get('references', [])) > 5 or any(set(ref) != {'document_id', 'revision', 'locator'} for ref in r.get('references', [])) for r in data['operations']):
+        from .passages import valid_reference
+        if any(len(r.get('references', [])) > 5 or any(not {'document_id', 'revision', 'locator'} <= set(ref) or set(ref) - {'document_id', 'revision', 'locator', 'article', 'chunk_ids', 'excerpt_hash'} or not valid_reference(ref) for ref in r.get('references', [])) for r in data['operations']):
             return False
         if any(r.get('kind') not in {'stage', 'operation', 'query', 'external_request'} or r.get('status') not in {'RUNNING', 'COMPLETE', 'NO_EVIDENCE', 'SKIPPED', 'FAILED', 'CANCELLED'} for r in data['operations']):
             return False

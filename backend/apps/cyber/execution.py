@@ -6,7 +6,7 @@ from .permissions import require_eligible
 
 
 KEYS={'schema_version','engine','graph_version','profile_version','plan_digest','owner_attempt','state','published','tasks'}
-TASK_KEYS={'id','action','domain','expert','skill','skill_version','depends_on','on_failure','status','attempt','elapsed_ms','hit_count','error_code','time','initiator','recipient'}
+TASK_KEYS={'id','action','domain','expert','skill','skill_version','depends_on','on_failure','completion','status','attempt','elapsed_ms','hit_count','error_code','time','initiator','recipient'}
 
 
 def diagnostic_projection(metadata):
@@ -25,6 +25,7 @@ def diagnostic_projection(metadata):
     if metadata.get('owner_attempt') is not None and (type(metadata['owner_attempt']) is not int or not 0<=metadata['owner_attempt']<=2): raise ValueError('PLAN_INVALID')
     skills=load_skills(); ids=[]
     for t in metadata['tasks']:
+        if t.get('completion', 'ANSWER_OR_EXPLICIT_GAP') not in ('ANSWER_OR_EXPLICIT_GAP', 'EVIDENCE_ONLY'): raise ValueError('PLAN_INVALID')
         if t.get('id') not in ('t1','t2','t3','t4') or t['id'] in ids or t.get('expert') not in EXPERTS or t.get('skill') not in skills: raise ValueError('PLAN_INVALID')
         ids.append(t['id']); spec=skills[t['skill']]
         if t.get('skill_version')!=spec['version'] or t['expert'] not in spec['allowed_experts'] or t.get('domain') not in spec['domains'] or t.get('initiator')!='coordinator' or t.get('recipient')!=t['expert']: raise ValueError('PLAN_INVALID')

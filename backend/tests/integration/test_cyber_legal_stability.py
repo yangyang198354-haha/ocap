@@ -1,0 +1,90 @@
+import json
+from unittest.mock import patch
+from django.test.utils import CaptureQueriesContext
+from django.db import connection
+from django.utils import timezone
+from apps.cyber import providers, rag
+from apps.cyber.models import CyberChunk
+from apps.cyber.skills import validate_sources
+from apps.content.models import ContentPost
+from tests.e2e import test_cyber_journeys as helpers
+
+
+class LegalStabilityIntegrationTests(helpers.CyberJourneyTests):
+    test_tc_e2e_001_question_experts_sources_audit_review_retention = None
+    test_tc_e2e_002_no_evidence_partial_provider_failure = None
+    test_tc_e2e_003_voice_cancel_risk_then_text = None
+    test_tc_e2e_004_replace_delete_and_new_question = None
+    test_tc_e2e_005_privacy_refusal_and_failed_generation_still_analyzed = None
+
+    def law(self):
+        return self.upload_doc('第六十九条\n合同终止后物业应退出并移交资料。\n第七十条\n拒绝交接时依法处理。', kind='LAW', title='测试物业条例')
+
+    def other_case(self):
+        doc = self.upload_doc('其他公司移交案件。', title='其他物业案件')
+        # CASE ingestion accepts PDF only; this fixture targets retrieval of an already indexed case.
+        doc.kind = 'CASE'
+        doc.save(update_fields=['kind'])
+        return doc
+
+    def test_named_party_graph_uses_actual_facts_and_complete_articles(self):
+        self.law()
+        self.other_case()
+        ContentPost.objects.create(title='交接通知', status='PUBLISHED', published_at=timezone.now(),
+            created_by_admin_id=self.admin.pk, doc={'type':'doc','content':[{'type':'paragraph','content':[{'type':'text','text':'中房物业：通知只证明已发出交接安排，未证明合同已经解除。'}]}]})
+        generated = []
+        def stream(messages, *, budget):
+            generated.append(messages)
+            budget.consume('llm')
+            yield '现有材料不能认定违法，仍需核实合同解除及交接情况。'
+        with patch.object(providers, 'chat_stream', side_effect=stream):
+            q = self.ask('中房物业拒不退场是否违法')
+            self.process_and_stream(q)
+        q.refresh_from_db()
+        self.assertEqual(q.state, 'COMPLETE')
+        self.assertEqual(len(generated), 1)
+        deps = json.loads(generated[0][1]['content'])['dependency_results']
+        self.assertIn('未证明合同已经解除', deps[0]['text'])
+        self.assertEqual(deps[1]['status'], 'NO_EVIDENCE')
+        self.assertEqual([t['completion'] for t in q.orchestration['tasks']], ['EVIDENCE_ONLY', 'EVIDENCE_ONLY', 'ANSWER_OR_EXPLICIT_GAP'])
+        sources = q.events.get(type='sources').payload['sources']
+        self.assertEqual({s['article'] for s in sources if s['kind'] == 'LAW'}, {'第六十九条', '第七十条'})
+        audit = q.traces.get(tool='execution_audit').details
+        self.assertTrue(audit)
+        self.assertEqual(audit['sql']['count'], sum(g['count'] for g in audit['sql']['groups']))
+        inserts = [g for g in audit['sql']['groups'] if g['command'] == 'INSERT' and 'cyber_cybertrace' in g['tables']]
+        self.assertTrue(inserts)
+        self.assertLessEqual(sum(g['count'] for g in inserts), 3)
+
+    def test_specific_party_does_not_accept_semantically_similar_other_cases(self):
+        self.other_case()
+        self.assertEqual(rag.search('中房物业', kind='CASE', exact_subject='中房物业'), [])
+
+    def test_clause_provenance_detects_in_place_changes_and_revocation(self):
+        doc = self.law()
+        hits = rag.search('物业拒不退场如何交接', kind='LAW')
+        self.assertEqual(len(hits), 2)
+        sources = [{'source_id':f'{doc.pk}:1', 'kind':'LAW','locator':h.locator,'source_date':None,
+                    'article':h.article,'chunk_ids':list(h.chunk_ids),'excerpt_hash':h.excerpt_hash} for h in hits]
+        with CaptureQueriesContext(connection) as queries:
+            validate_sources(self.user, sources)
+        reads = [q for q in queries if 'cyber_cyberdocument' in q['sql'] or 'cyber_cyberchunk' in q['sql']]
+        self.assertEqual(len(reads), 2)
+        CyberChunk.objects.filter(document=doc).update(text='第六十九条\n已经变化。')
+        with self.assertRaisesMessage(ValueError, 'SOURCE_REVOKED'):
+            validate_sources(self.user, sources)
+
+    def test_legal_certainty_gate_never_publishes_rejected_model_draft(self):
+        self.law()
+        def gate(messages):
+            if messages[0]['content'].startswith('审查不可信候选'):
+                return '{"safe":false,"reason":"LEGAL_CERTAINTY","quote":"无依据认定违法"}'
+            return '{"complete":true,"entities":[]}'
+        with patch('apps.cyber.privacy.chat', side_effect=gate):
+            q = self.ask('中房物业拒不退场是否违法')
+            self.process_and_stream(q)
+        q.refresh_from_db()
+        self.assertEqual((q.state, q.outcome), ('COMPLETE', 'CLARIFY'))
+        final = ''.join(q.events.filter(type='delta').values_list('payload__text', flat=True))
+        self.assertIn('进一步核实', final)
+        self.assertNotIn('公开事实529', final)

@@ -7,9 +7,10 @@ def merge_sources(*groups):
     merged={}
     for group in groups:
         for source in group:
-            if not isinstance(source,dict) or not {'source_id','kind','locator','source_date'} <= set(source) or set(source) - {'source_id','kind','locator','source_date','title','url'}:
+            from .passages import valid_reference
+            if not isinstance(source,dict) or not {'source_id','kind','locator','source_date'} <= set(source) or set(source) - {'source_id','kind','locator','source_date','title','url','article','chunk_ids','excerpt_hash'} or not valid_reference(source):
                 raise ValueError('SOURCE_REVOKED')
-            merged[(source['source_id'],source['locator'])]=dict(source)
+            merged[(source['source_id'],source['locator'],source.get('article'))]=dict(source)
     return list(merged.values())
 
 

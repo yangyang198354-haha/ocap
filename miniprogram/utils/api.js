@@ -103,3 +103,5 @@ export const api = {
 }
 
 export { setToken, getToken }
+
+// Cyber SourceRef: optional article, chunk_ids and excerpt_hash are passed through unchanged.

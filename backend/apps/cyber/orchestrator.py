@@ -136,7 +136,10 @@ TERMINAL_MESSAGES = {
 
 def terminal(question_id, code, *, attempt=None, stage='review', elapsed_ms=0):
     from .models import CyberJob, CyberTrace
-    with transaction.atomic():
+    from .audit_buffer import current_buffer
+    from contextlib import nullcontext
+    buffer=current_buffer()
+    with buffer.lock if buffer else nullcontext(), transaction.atomic():
         current = CyberQuestion.objects.select_for_update().filter(pk=question_id).first()
         if not current or current.state == 'COMPLETE' or current.events.filter(type__in=['done', 'error']).exists():
             return
@@ -163,6 +166,7 @@ def terminal(question_id, code, *, attempt=None, stage='review', elapsed_ms=0):
         sink = getattr(budget, 'trace_sink', None)
         if sink and getattr(budget, 'question_id', None) == current.pk:
             sink(row)
+            if buffer: buffer.flush(materialize=True)
         else:
             row.save()
 
@@ -194,7 +198,10 @@ def answer(question_id, *, attempt=None):
             return True
         return attempt is not None and not CyberJob.objects.filter(kind='QUESTION', object_id=str(question.pk), state='RUNNING', attempts=attempt, lease_until__gt=timezone.now()).exists()
     def charge(key):
-        with transaction.atomic():
+        from .audit_buffer import current_buffer
+        from contextlib import nullcontext
+        buffer=current_buffer()
+        with buffer.lock if buffer else nullcontext(), transaction.atomic():
             current = CyberQuestion.objects.select_for_update().get(pk=question.pk)
             if stale():
                 raise ValueError('CANCELLED')
@@ -202,6 +209,7 @@ def answer(question_id, *, attempt=None):
             if remaining <= 0:
                 raise ValueError('BUDGET_EXHAUSTED')
             current.budget = {**current.budget, key: remaining - 1}
+            if buffer: buffer.flush()
             current.save(update_fields=['budget'])
     with transaction.atomic():
         admitted = CyberQuestion.objects.select_for_update().filter(pk=question.pk, state__in=['QUEUED','RUNNING']).first()
@@ -235,9 +243,10 @@ def answer(question_id, *, attempt=None):
     budget.record = record_diagnostic
     if audit.queue_ms is not None:
         budget.add_timing('queue_wait', audit.queue_ms / 1000)
-    pending_traces = []
-    from threading import Lock
-    trace_lock = Lock()
+    from .audit_buffer import ExecutionBuffer
+    budget.event_buffer = buffer = ExecutionBuffer(question.pk,attempt,audit)
+    pending_traces = buffer
+    trace_lock = buffer.lock
     budget.question_id = question.pk
     budget.execution_user = question.user
     budget.trace_sink = pending_traces.append
@@ -256,23 +265,6 @@ def answer(question_id, *, attempt=None):
                 details={'version': 1, 'attempt': owner_attempt or 1, **base, **extras}))
             diagnostic_count += 1
     budget.diagnostic_sink = diagnostic_sink
-
-    def flush_traces():
-        if not pending_traces:
-            return
-        with trace_lock:
-            rows = pending_traces[:]
-            pending_traces.clear()
-        with transaction.atomic():
-            current = CyberQuestion.objects.select_for_update().get(pk=question.pk)
-            available = max(0, 255 - current.traces.exclude(details={}).count())
-            plain = [row for row in rows if not row.details]
-            detailed = [row for row in rows if row.details]
-            # A concurrent supervisor may already have consumed diagnostic capacity.
-            terminal_rows = [row for row in detailed if row.details.get('kind') == 'terminal']
-            other_rows = [row for row in detailed if row.details.get('kind') != 'terminal']
-            detailed = (terminal_rows + other_rows)[:available]
-            CyberTrace.objects.bulk_create(plain + detailed)
 
     def trace(stage, *, expert=None, tool=None, count=0, error=None, elapsed=None, metrics=None):
         budget.check()
@@ -301,6 +293,7 @@ def answer(question_id, *, attempt=None):
         if status == 'COMPLETE':
             stage_finished.add(stage)
             trace(stage, tool='stage_duration', elapsed=int((time.monotonic() - stage_started[stage]) * 1000))
+            buffer.flush()
 
 
     from .persona import load_profile, self_introduction, persona_instruction
@@ -331,7 +324,7 @@ def answer(question_id, *, attempt=None):
         progress('route', 'COMPLETE')
 
 
-    @transaction.atomic
+    @buffer.atomic()
     def node_plan():
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         progress('plan', 'STARTED')
@@ -521,10 +514,11 @@ def answer(question_id, *, attempt=None):
                 safe = mask_stream(alias(chunk, entity_map), public_phones=public_phones)
                 if not safe:
                     return
-                with transaction.atomic():
+                with buffer.atomic():
                     current = CyberQuestion.objects.select_for_update().filter(pk=question.pk).first()
                     if current is None or current.state != 'RUNNING' or stale():
                         return
+                    buffer.flush()
                     seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
                     CyberEvent.objects.create(question=current, seq=seq, type=kind,
                                               payload={'version': 1, 'task_id': spec.id, 'expert': spec.expert, 'text': safe})
@@ -573,7 +567,7 @@ def answer(question_id, *, attempt=None):
                 # 输入侧不做隐私实体识别，保留原文供专家理解与引用。
                 privacy_input += '\n'+added
         item['provenance_sources']=merge_sources(item['sources'],*(d['sources'] for d in task_context['dependency_results']))
-        with state_lock, transaction.atomic():
+        with state_lock, buffer.atomic():
             emit_process(question.pk,attempt=attempt,event={'kind':'task','stage':'expert','task_id':spec.id,'expert':spec.expert,'skill':spec.skill,'status':'RUNNING'})
             metadata['tasks'][cursor]['status']='RUNNING'
             save_orchestration(question.pk,metadata,attempt=attempt)
@@ -779,7 +773,7 @@ def answer(question_id, *, attempt=None):
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         budget.check()
         audit.stage('publish', 'STARTED')
-        with transaction.atomic():
+        with buffer.atomic():
             current = CyberQuestion.objects.select_for_update().get(pk=question.pk)
             budget.check()
             if attempt is not None:
@@ -791,6 +785,7 @@ def answer(question_id, *, attempt=None):
             validate_sources(question.user, citations, lock=True)
             from .observability import emit_process
             emit_process(question.pk,attempt=attempt,event={'kind':'terminal','stage':'review','status':'COMPLETE'})
+            buffer.flush(materialize=True)
             offset = current.events.order_by('-seq').values_list('seq', flat=True).first() or 0
             events = [('sources', {'sources': citations})]
             chunk_size = min(500, max(1, len(text) // 2))
@@ -902,7 +897,7 @@ def answer(question_id, *, attempt=None):
             added_tasks=react['revisions'][-1]['added_tasks'] if react['state']=='ACT' else [])
         save_orchestration(question.pk,metadata,attempt=attempt)
 
-    @transaction.atomic
+    @buffer.atomic()
     def node_collect(batch):
         nonlocal cursor, successful, failed
         for result in sorted(batch,key=lambda r:r['index']):
@@ -964,17 +959,18 @@ def answer(question_id, *, attempt=None):
             for metric, (elapsed, count) in budget.timings().items():
                 if metric in timing_tools:
                     record_diagnostic(metric, 'OK', elapsed, count)
-            flush_traces()
         except Exception:
-            pass
+            import logging
+            logging.getLogger(__name__).error('AUDIT_COLLECTION_FAILED')
         finally:
             sql_context.__exit__(None, None, None)
         try:
-            CyberTrace.objects.create(question=question, stage='all', tool='execution_audit',
-                elapsed_ms=min(4294967295, int(audit.finished or 0)), details=audit.snapshot())
+            pending_traces.append(CyberTrace(question=question, stage='all', tool='execution_audit',
+                elapsed_ms=min(4294967295, int(audit.finished or 0)), details=audit.snapshot()))
+            buffer.flush(final=True)
         except Exception:
             import logging
-            logging.getLogger(__name__).error('AUDIT_SUMMARY_WRITE_FAILED')
+            logging.getLogger(__name__).error('AUDIT_BATCH_RETRY_PENDING')
         finally:
             current_budget.reset(token)
             scope.reset(observation_token)

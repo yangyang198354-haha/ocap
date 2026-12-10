@@ -121,7 +121,7 @@ class CyberTrace(models.Model):
     class Meta:
         indexes = [models.Index(fields=['question', 'created_at'], name='cyber_trace_question_idx')]
 
-    def save(self, *args, **kwargs):
+    def clean(self):
         import math
         from django.core.exceptions import ValidationError
         from .observability import diagnostic_details
@@ -134,7 +134,25 @@ class CyberTrace(models.Model):
                 raise ValidationError('INVALID_TRACE_METRICS')
             if any(type(value) not in (int, float) or not math.isfinite(value) for value in metric.values()) or not -1.000001 <= metric['cosine'] <= 1.000001 or not 0 <= metric['coverage'] <= 1:
                 raise ValidationError('INVALID_TRACE_METRICS')
+    def save(self, *args, **kwargs):
+        self.clean()
         return super().save(*args, **kwargs)
+
+
+class CyberAuditCheckpoint(models.Model):
+    question = models.ForeignKey(CyberQuestion, on_delete=models.CASCADE, related_name='audit_checkpoints')
+    attempt = models.PositiveSmallIntegerField(default=1)
+    batches = models.JSONField(default=dict)
+    snapshot = models.JSONField(default=dict)
+    diagnostics = models.JSONField(default=list)
+    trace_count = models.PositiveIntegerField(default=0)
+    trace_digest = models.CharField(max_length=64, default='', blank=True)
+    ordinal = models.PositiveIntegerField(default=0)
+    state = models.CharField(max_length=16, default='RUNNING')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['question', 'attempt'], name='cyber_audit_attempt_unique')]
 
 
 class CyberRisk(models.Model):

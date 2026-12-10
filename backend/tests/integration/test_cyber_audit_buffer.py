@@ -1,0 +1,165 @@
+import copy
+import os
+import tempfile
+import time
+import uuid
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.db import OperationalError, transaction
+from django.test import TransactionTestCase
+from django.test.utils import CaptureQueriesContext
+from django.db import connection
+from django.utils import timezone
+
+from apps.accounts.models import User
+from apps.registry.models import RegistryUnit
+from apps.residency.models import Membership
+from apps.cyber.models import CyberQuestion,CyberJob,CyberTrace,CyberAuditCheckpoint
+from apps.cyber.performance import ExecutionAudit
+from apps.cyber.audit_buffer import ExecutionBuffer,apply_batch,recover_batches,spool_root
+
+
+class AuditBufferTests(TransactionTestCase):
+    def setUp(self):
+        self.directory=tempfile.TemporaryDirectory();self.addCleanup(self.directory.cleanup)
+        env=patch.dict(os.environ,{'CYBER_PRIVATE_ROOT':self.directory.name});env.start();self.addCleanup(env.stop)
+        self.user=User.objects.create(account_no='audit-buffer',phone='13912345678')
+        unit=RegistryUnit.objects.create(specific_part='audit-buffer')
+        Membership.objects.create(user=self.user,unit=unit,role='OWNER',source='REGISTRY')
+        self.q=CyberQuestion.objects.create(user=self.user,question='test',notice_version='test',
+            client_request_id=uuid.uuid4(),state='RUNNING')
+        self.job=CyberJob.objects.create(kind='QUESTION',object_id=str(self.q.pk),state='RUNNING',attempts=1,
+            lease_until=timezone.now()+timedelta(minutes=5))
+        self.audit=ExecutionAudit(attempt=1,queued_at=timezone.now())
+        self.buffer=ExecutionBuffer(self.q.pk,1,self.audit)
+
+    def row(self):
+        return CyberTrace(question=self.q,stage='expert',tool='stage_duration',elapsed_ms=3)
+
+    def events(self,n=3):
+        for i in range(n): self.buffer.process({'kind':'plan','stage':'plan','task_id':f't{i+1}',
+            'expert':'public','skill':'public_info','status':'PENDING'})
+
+    def test_batch_keeps_events_and_diagnostics_with_one_receipt(self):
+        self.events();self.buffer.append(self.row())
+        with CaptureQueriesContext(connection) as queries:self.buffer.flush()
+        self.assertEqual(sum(q['sql'].startswith('INSERT INTO "cyber_cyberevent"') for q in queries),1)
+        self.assertEqual(list(self.q.events.values_list('seq',flat=True)),[1,2,3])
+        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).diagnostics),4)
+        self.assertFalse(self.q.traces.exists())
+        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).batches),1)
+        self.assertFalse(self.buffer.inflight);self.assertEqual(list(spool_root().glob('*.batch')),[])
+
+    def test_materialized_prefix_is_not_inserted_twice_or_rewritten(self):
+        self.events();self.buffer.append(self.row());self.buffer.flush(materialize=True)
+        self.assertEqual(self.q.traces.count(),4)
+        self.buffer.flush(checkpoint=True)
+        self.assertEqual(self.q.traces.count(),4)
+        self.buffer.traces[0].elapsed_ms=99
+        with self.assertRaisesMessage(ValueError,'AUDIT_BATCH_PREFIX_INVALID'):self.buffer.flush(checkpoint=True)
+
+    def test_database_failure_retains_frozen_data_and_restart_recovers(self):
+        self.events();self.buffer.append(self.row())
+        with patch('apps.cyber.audit_buffer.apply_batch',side_effect=OperationalError('offline')) as write:
+            with self.assertRaises(OperationalError): self.buffer.flush()
+        self.assertEqual(write.call_count,3)
+        self.assertEqual(len(self.buffer.inflight),1)
+        self.assertEqual(len(list(spool_root().glob('*.batch'))),1)
+        self.assertFalse(self.q.events.exists())
+        self.assertEqual(recover_batches(),1)
+        self.assertEqual(self.q.events.count(),3)
+        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).diagnostics),4)
+        self.assertFalse(list(spool_root().glob('*.batch')))
+        self.buffer.flush()  # Original caller may also retry after recovery.
+        self.assertEqual(self.q.events.count(),3)
+        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).diagnostics),4)
+
+    def test_outer_rollback_does_not_ack_or_discard_batch(self):
+        self.events();self.buffer.append(self.row())
+        with self.assertRaises(RuntimeError):
+            with transaction.atomic():
+                self.buffer.flush()
+                self.assertTrue(self.buffer.inflight)
+                raise RuntimeError('rollback')
+        self.assertFalse(self.q.events.exists())
+        self.assertTrue(self.buffer.inflight)
+        self.buffer.flush()
+        self.assertEqual(self.q.events.count(),3)
+        self.assertFalse(self.buffer.inflight)
+
+    def test_commit_confirmation_loss_is_idempotent(self):
+        self.events();self.buffer.append(self.row())
+        calls=[]
+        def uncertain(body):
+            apply_batch(body);calls.append(body['id'])
+            if len(calls)==1: raise OperationalError('commit response lost')
+        with patch('apps.cyber.audit_buffer.apply_batch',side_effect=uncertain): self.buffer.flush()
+        self.assertEqual(len(calls),2);self.assertEqual(calls[0],calls[1])
+        self.assertEqual(self.q.events.count(),3)
+        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).diagnostics),4)
+
+    def test_failed_journal_keeps_pending_memory(self):
+        self.buffer.append(self.row())
+        with patch('apps.cyber.audit_buffer.journal',side_effect=OSError('disk full')):
+            with self.assertRaises(OSError): self.buffer.flush()
+        self.assertEqual(len(self.buffer.traces),1)
+        self.buffer.flush(materialize=True);self.assertEqual(self.q.traces.count(),1)
+
+    def test_id_collision_rejects_changed_body(self):
+        self.buffer.append(self.row())
+        with patch('apps.cyber.audit_buffer.apply_batch',side_effect=OperationalError('offline')):
+            with self.assertRaises(OperationalError):self.buffer.flush()
+        body=copy.deepcopy(next(iter(self.buffer.inflight.values())))
+        apply_batch(body)
+        body['traces'][0]['elapsed_ms']=9
+        with self.assertRaisesMessage(ValueError,'AUDIT_BATCH_CONFLICT'):apply_batch(body)
+        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).diagnostics),1)
+
+    def test_account_revoked_before_flush_blocks_public_events(self):
+        self.events()
+        User.objects.filter(pk=self.user.pk).update(status='DISABLED')
+        self.buffer.flush()
+        self.assertFalse(self.q.events.exists())
+        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).diagnostics),3)
+
+    def test_expired_lease_does_not_replay_public_state(self):
+        self.events()
+        CyberJob.objects.filter(pk=self.job.pk).update(lease_until=timezone.now()-timedelta(seconds=1))
+        self.buffer.flush()
+        self.assertFalse(self.q.events.exists())
+        recover_batches()
+        self.assertEqual(CyberAuditCheckpoint.objects.get(question=self.q).state,'INTERRUPTED')
+
+    def test_deleted_question_is_not_resurrected_by_retry(self):
+        self.buffer.append(self.row())
+        with patch('apps.cyber.audit_buffer.apply_batch',side_effect=OperationalError('offline')):
+            with self.assertRaises(OperationalError):self.buffer.flush()
+        self.q.delete();recover_batches()
+        self.assertFalse(CyberAuditCheckpoint.objects.exists());self.assertFalse(CyberTrace.objects.exists())
+        self.assertFalse(list(spool_root().glob('*.batch')))
+
+    def test_final_summary_write_failure_is_recovered_exactly_once(self):
+        self.audit.finish('COMPLETE')
+        self.buffer.append(CyberTrace(question=self.q,stage='all',tool='execution_audit',details=self.audit.snapshot()))
+        with patch('apps.cyber.audit_buffer.apply_batch',side_effect=OperationalError('offline')):
+            with self.assertRaises(OperationalError):self.buffer.flush(final=True)
+        recover_batches();recover_batches()
+        self.assertEqual(self.q.traces.filter(tool='execution_audit').count(),1)
+        checkpoint=CyberAuditCheckpoint.objects.get(question=self.q)
+        self.assertEqual(checkpoint.state,'FINAL');self.assertEqual(checkpoint.snapshot,{})
+
+    def test_invalid_signature_is_visible_and_not_imported(self):
+        self.buffer.append(self.row())
+        with patch('apps.cyber.audit_buffer.apply_batch',side_effect=OperationalError('offline')):
+            with self.assertRaises(OperationalError):self.buffer.flush()
+        path=next(spool_root().glob('*.batch'));path.write_text('tampered')
+        with self.assertLogs('apps.cyber.audit_buffer',level='ERROR') as logs:recover_batches()
+        self.assertIn('AUDIT_BATCH_RECOVERY_INVALID',str(logs.output))
+        self.assertFalse(self.q.traces.exists());self.assertTrue(path.exists())
+
+    def test_async_transport_commits_checkpoint_before_sending_request(self):
+        import subprocess,sys
+        result=subprocess.run([sys.executable,'-m','tests.e2e.cyber_audit_async_runner'],capture_output=True,text=True,timeout=60)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        self.assertIn('ASYNC_AUDIT_CHECKPOINT_BEFORE_HTTP_OK',result.stdout)

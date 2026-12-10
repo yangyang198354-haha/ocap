@@ -135,8 +135,10 @@ class ResidentWorker:
 
     async def maintenance(self):
         from .observation_logs import flush_diagnostics
+        from .audit_buffer import recover_batches
         from django.core.management import call_command
         try:
+            await db_call(recover_batches)
             await db_call(flush_diagnostics)
             await db_call(call_command, 'cleanup_cyber', batch_size=100, verbosity=0)
         except Exception:
@@ -146,8 +148,10 @@ class ResidentWorker:
     async def run(self, *, once=False):
         maintenance = None
         configure_database_reuse()
+        from .audit_buffer import recover_batches
         loop = asyncio.get_running_loop()
         loop.set_default_executor(ThreadPoolExecutor(max_workers=8, thread_name_prefix='cyber'))
+        await db_call(recover_batches)
         handlers = []
         # Unix signal handlers can only be installed by the main thread.
         signals = (signal.SIGTERM, signal.SIGINT) if current_thread() is main_thread() else ()

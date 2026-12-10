@@ -56,7 +56,8 @@ async def frames(pool, config, allowed, endpoint, payload, *, deadline, streamin
             headers_started = time.perf_counter()
             first_delta = True
             from .performance import mark_request
-            mark_request(model=config.get('model', ''))
+            from .runtime import db_call
+            await db_call(mark_request,model=config.get('model', ''))
             async with client.stream('POST', url,
                     headers={'Authorization':'Bearer ' + config['api_key'], 'Host':parsed.netloc},
                     json=payload if files is None else None, data=payload if files else None, files=files,

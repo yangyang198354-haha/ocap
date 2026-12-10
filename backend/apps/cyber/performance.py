@@ -23,6 +23,7 @@ PURPOSES = {
     '_emit_process': 'audit', '_record_detail_locked': 'audit',
     'record_diagnostic': 'audit', 'flush_traces': 'audit',
     'save_orchestration': 'audit', 'flush': 'draft',
+    'apply_batch': 'audit', '_emit_process_batch_locked': 'audit',
     'node_publish': 'publish', 'terminal': 'publish',
 }
 
@@ -324,6 +325,13 @@ def mark_request(kind=None, *, model=None):
             audit.counters['model_requests'] += int(kind == 'LLM')
     update_current(dispatched=True, model=model if model is not None else provider_config(kind).get('model', ''),
                    **({'prompt_version': PROMPT_VERSION} if kind == 'LLM' else {}))
+    from .audit_buffer import current_buffer
+    buffer=current_buffer()
+    if buffer:
+        # Async transports invoke this on a DB thread; collect that connection too.
+        from .contracts import current_budget
+        budget=current_budget.get()
+        with budget.measure_sql(): buffer.flush(checkpoint=True)
 
 
 def audits_for(question):

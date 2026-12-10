@@ -82,6 +82,17 @@ it('pending risk analysis cannot be reviewed', async () => {
   expect(dialog.textContent).toContain('暂不能复核'); expect([...dialog.querySelectorAll('button')].find(item => item.textContent.includes('确认疑似记录')).disabled).toBe(true)
   expect(api.review).not.toHaveBeenCalled()
 })
+
+it('distinguishes complete audit persistence from interrupted checkpoints',async()=>{
+  api.audits.mockResolvedValue({results:[{...auditRow,audit_persistence:[
+    {attempt:1,state:'INTERRUPTED',batch_count:4},{attempt:2,state:'FINAL',batch_count:12}]}],count:1})
+  await ready(Audits); await button('查看与复核').trigger('click'); await flushPromises()
+  const text=document.querySelector('.cyber-audit-dialog').textContent
+  expect(text).toContain('执行中断，保留最后检查点')
+  expect(text).toContain('已完整落库')
+  expect(text).toContain('已提交 12 批')
+  expect(text).toContain('不能将检查点视为完整结果')
+})
 it('paging keeps applied audit filters while draft fields are being edited', async () => {
   api.audits.mockResolvedValue({ results: [structuredClone(auditRow)], count: 21 })
   await ready(Audits); await wrapper.find('[aria-label="用户编号"]').setValue('8'); await wrapper.find('form').trigger('submit'); await flushPromises()

@@ -61,7 +61,10 @@ def diagnostic_projection(metadata):
 
 def save_orchestration(question_id, metadata, *, attempt=None):
     data=diagnostic_projection(metadata)
-    with transaction.atomic():
+    from .audit_buffer import current_buffer
+    from contextlib import nullcontext
+    buffer=current_buffer()
+    with buffer.lock if buffer else nullcontext(), transaction.atomic():
         row=CyberQuestion.objects.select_for_update().select_related('user').get(pk=question_id,state='RUNNING')
         require_eligible(row.user)
         from django.utils import timezone
@@ -83,4 +86,5 @@ def save_orchestration(question_id, metadata, *, attempt=None):
                     raise ValueError('PLAN_INVALID')
                 if task['status']=='PLANNED' and {k:v for k,v in task.items() if k!='depends_on'} != {k:v for k,v in updated.items() if k!='depends_on'}:
                     raise ValueError('PLAN_INVALID')
+        if buffer: buffer.flush(checkpoint=True)
         row.orchestration=data; row.save(update_fields=['orchestration'])

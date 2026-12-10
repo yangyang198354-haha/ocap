@@ -46,11 +46,53 @@ def diagnostic_details(value):
 
 def emit_process(question_id, *, attempt, event, supervisor=False, detail=None):
     from django.db import DatabaseError
-    try:return _emit_process(question_id,attempt=attempt,event=event,supervisor=supervisor,detail=detail)
+    try:
+        from .audit_buffer import current_buffer
+        buffer=current_buffer()
+        if buffer and buffer.question_id==question_id and attempt==buffer.attempt and not supervisor:
+            if event.get('kind')=='terminal':
+                buffer.flush(checkpoint=True)
+            else:
+                buffer.process(event,detail)
+                # First feedback is immediate. Later stage starts share the next
+                # mandatory tool/plan/delivery transaction instead of adding one.
+                if event.get('kind')=='stage' and event.get('status')=='RUNNING' and event.get('stage')=='route': buffer.flush()
+                return None
+        return _emit_process(question_id,attempt=attempt,event=event,supervisor=supervisor,detail=detail)
     except DatabaseError:
         import sys
         print('OBSERVABILITY_WRITE_FAILED',file=sys.stderr)
         raise ValueError('OBSERVABILITY_WRITE_FAILED') from None
+
+
+def _emit_process_batch_locked(q, entries, *, attempt):
+    """One fresh fence and one sequence allocation for a whole process batch."""
+    if not entries: return
+    from django.db.models import Count,Max,Q
+    from .permissions import eligible
+    owner=q.state in ('RUNNING','QUEUED') and eligible(q.user) and CyberJob.objects.filter(
+        kind='QUESTION',object_id=str(q.pk),state='RUNNING',attempts=attempt,lease_until__gt=timezone.now()).exists()
+    aggregate=q.events.aggregate(count=Count('pk',filter=Q(type='process')),seq=Max('seq'))
+    count,seq=aggregate['count'],aggregate['seq'] or 0
+    latest={}
+    for payload in q.events.filter(type='process',payload__kind__in=['plan','task','terminal']).order_by('seq').values_list('payload',flat=True):
+        if payload.get('attempt')!=attempt: continue
+        if payload.get('kind')=='terminal': owner=False
+        if payload.get('task_id'): latest[payload['task_id']]=payload
+    for task in q.orchestration.get('tasks',[]):
+        latest.setdefault(task['id'],{'status':task.get('status')})
+    events=[]
+    for entry in entries:
+        event=_validate(entry['event'])
+        if event['kind']=='terminal': raise ValueError('AUDIT_BATCH_INVALID')
+        _diagnostic_parts(entry['detail'])
+        reserve=sum(task.get('status') in ('PLANNED','PENDING','WAITING','RUNNING') for task in latest.values())
+        if not owner or count>=127-reserve: continue
+        seq+=1; count+=1
+        events.append(CyberEvent(question=q,seq=seq,type='process',payload={'version':1,'request_id':str(q.pk),
+            'attempt':attempt,'occurred_at':entry['occurred_at'],'truncated':count>=127,**event}))
+        if event.get('task_id'): latest[event['task_id']]=event
+    CyberEvent.objects.bulk_create(events)
 
 def _emit_process(question_id, *, attempt, event, supervisor=False, detail=None):
     event=_validate(event)

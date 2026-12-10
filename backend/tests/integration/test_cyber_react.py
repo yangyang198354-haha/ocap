@@ -121,15 +121,22 @@ class ReActTests(helpers.CyberJourneyTests):
                 result.sort(key=lambda r:r['id']!=primary.pk)
                 if query=='中房物业': result=[r for r in result if r['id']==primary.pk]
             return result
+        rounds=[]
         def planner(messages):
             if messages[0]['content'].startswith('你是证据协调器'):
-                return '{"decision":"query","gaps":["handover"],"actions":[{"action":"search","domain":"public_info","query":"中房物业 后续履行 交接"}]}'
+                rounds.append(1)
+                return json.dumps({'decision':'query','gaps':['handover'],'actions':[
+                    {'action':'search','domain':'public_info','query':f'中房物业 后续履行 交接 {len(rounds)}'},
+                    {'action':'search','domain':'public_info','query':f'中房物业 后续退出 证据 {len(rounds)}'}]})
             return self.default(messages)
         captured=[]
         def stream(messages,*,budget):
+            self.assertLessEqual(len(json.dumps(messages,ensure_ascii=False)),16000)
             captured.append(messages);budget.consume('llm');yield '后续材料显示仍未交接。'
         with patch('apps.cyber.skills.query_skill',side_effect=rows),patch.object(providers,'chat',side_effect=planner),patch.object(providers,'chat_stream',side_effect=stream):
             q=self.ask('中房物业拒不退场是否违法');self.process_and_stream(q)
         q.refresh_from_db();self.assertEqual(q.state,'COMPLETE')
         self.assertIn('最新履行通报',captured[0][1]['content'])
         self.assertIn(str(later.pk),str(q.events.get(type='sources').payload))
+        self.assertEqual(len(rounds),2)
+        self.assertEqual(len(q.orchestration['tasks']),7)

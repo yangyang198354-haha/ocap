@@ -224,6 +224,21 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
         self.assertIn('模型标识',text)
         self.assertNotIn('5520',text)
 
+    def test_tc_int_487_business_search_source_limit(self):
+        """关键词检索只取 8 条依据，列表类查询仍保留 20 条。"""
+        import time
+        from apps.cyber.planning import build_plan
+        from apps.cyber.routing import RouteAction, RoutePlan
+        from apps.cyber.persona import load_profile
+        from apps.cyber.skill_registry import execute_skill
+        from apps.cyber.contracts import Budget
+        profile=load_profile()
+        for action,query,expected in [('search','物业',8),('recent','',20)]:
+            plan=build_plan(RoutePlan([RouteAction(action,'public_info',query=query)]),profile=profile)
+            with patch('apps.cyber.skills.query_skill',return_value=[]) as query_skill:
+                execute_skill(plan.tasks[0],user=self.user,budget=Budget(time.monotonic()+10),plan=plan)
+            self.assertEqual(query_skill.call_args.kwargs['limit'],expected)
+
     def test_tc_int_482_skill_bad_input_executes_no_query(self):
         """US-437 AC-462-02: reject actual runtime input before charging/query."""
         import time

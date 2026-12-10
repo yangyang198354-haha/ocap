@@ -62,5 +62,8 @@ def execute_skill(task, *, user, budget, dependency_results=(), plan, fallback_q
     if task.skill not in business|knowledge: raise ValueError('SKILL_NOT_ALLOWED')
     budget.consume('tool')
     if task.skill in business:
-        return query_skill(user,a.domain,query,limit=20,action=a.action if a.action in ('recent','history','search') else 'recent' if not a.query else 'search',start=start,end=end)
+        action = a.action if a.action in ('recent', 'history', 'search') else 'recent' if not a.query else 'search'
+        # 列表类保留 20 条；关键词检索只取 8 条，避免无关公告挤占材料与参考资料。
+        return query_skill(user, a.domain, query, limit=20 if action in ('recent', 'history') else 8,
+                           action=action, start=start, end=end)
     return search(query,kind=a.domain,limit=5,**{k:v for k,v in (('start',start),('end',end)) if v is not None})

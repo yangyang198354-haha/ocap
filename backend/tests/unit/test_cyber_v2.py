@@ -105,9 +105,13 @@ class CyberV2UnitTests(SimpleTestCase):
         cases=[('第四届业委会杨主任的联系电话是多少','search','public_info'),
                ('杨主任的联系电话是多少','search','public_info'),
                ('业委会值班通知里公布的联系电话是多少？','search','public_info'),
+               ('小区停车收费规定','search','public_info'),
                ('小区公共收益收支明细','search','finance_summary'),
                ('起诉物业公司','case','CASE'),
                ('物业合同是否合法','legal','LAW'),
+               ('业主如何依法参与物业管理？','legal','LAW'),
+               ('物业管理条例','legal','LAW'),
+               ('业主大会怎么成立','legal','LAW'),
                ('小区管理规约是什么','knowledge','GENERAL')]
         for question,action,domain in cases:
             with self.subTest(question=question),patch('apps.cyber.providers.chat',side_effect=AssertionError('intent rule must not call classifier')):

@@ -19,6 +19,7 @@ class Budget:
     check_cancelled: object = None
     charge: object = None
     record: object = None
+    audit: object = None
     privacy_retries_remaining: int = 1
     _lock: object = field(default_factory=Lock, repr=False)
     _timing_lock: object = field(default_factory=Lock, repr=False)
@@ -63,16 +64,48 @@ class Budget:
             return
         from django.db import connection
         def measure(execute, sql, params, many, context):
-            started = time.monotonic()
+            started = time.perf_counter()
+            failed = False
             try:
                 return execute(sql, params, many, context)
+            except BaseException:
+                failed = True
+                raise
             finally:
-                self.add_timing('db_query', time.monotonic() - started)
+                seconds = time.perf_counter() - started
+                from .performance import transaction_statement
+                control = transaction_statement(sql)
+                if control:
+                    if self.audit:
+                        self.audit.transaction(control, seconds, failed)
+                else:
+                    self.add_timing('db_query', seconds)
+                    if self.audit:
+                        self.audit.sql(sql, many=many, seconds=seconds, failed=failed, vendor=connection.vendor)
         self._sql_scope.active = True
+        originals = {}
+        # Django commit()/rollback() do not pass through execute_wrapper.
+        if self.audit:
+            for kind in ('commit', 'rollback'):
+                original = getattr(connection, kind)
+                originals[kind] = original
+                def measured_transaction(*args, _kind=kind, _original=original, **kwargs):
+                    tick = time.perf_counter()
+                    failed = False
+                    try:
+                        return _original(*args, **kwargs)
+                    except BaseException:
+                        failed = True
+                        raise
+                    finally:
+                        self.audit.transaction(_kind, time.perf_counter() - tick, failed)
+                setattr(connection, kind, measured_transaction)
         try:
             with connection.execute_wrapper(measure):
                 yield
         finally:
+            for kind, original in originals.items():
+                setattr(connection, kind, original)
             self._sql_scope.active = False
 
     def consume(self, kind, *, reserve=0):

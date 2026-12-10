@@ -32,6 +32,9 @@ def _validate(event):
 
 def diagnostic_details(value):
     if not value:return {}
+    if isinstance(value, dict) and value.get('version') == 2:
+        from .performance import validate_snapshot
+        return value if validate_snapshot(value) else {}
     allowed={'version','attempt','kind','stage','task_id','status','expert','skill','depends_on','elapsed_ms','hit_count','code','field_path','output_shape','entity_count','exception_class','location'}
     if not isinstance(value,dict) or set(value)-allowed or type(value.get('version')) is not int or value['version']!=1 or type(value.get('attempt')) is not int or not 1<=value['attempt']<=100:return {}
     try:_validate({k:v for k,v in value.items() if k in {'kind','stage','task_id','status','expert','skill','depends_on','elapsed_ms','hit_count','code'}})

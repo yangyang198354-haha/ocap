@@ -161,11 +161,13 @@ def terminal(question_id, code, *, attempt=None, stage='review', elapsed_ms=0):
 
 
 def answer(question_id, *, attempt=None):
+    execution_started = time.monotonic()
+    audit_started = time.perf_counter()
+    execution_started_at = timezone.now()
     from concurrent.futures import ThreadPoolExecutor
     from contextvars import copy_context
     from datetime import date
     from django.db import close_old_connections
-    from django.utils import timezone
     from .contracts import Budget, current_budget, measured_sql
     from .routing import route
     from .experts import EXPERTS
@@ -201,12 +203,15 @@ def answer(question_id, *, attempt=None):
         CyberQuestion.objects.filter(pk=question.pk, state='QUEUED').update(state='RUNNING')
     budget = Budget(time.monotonic() + remaining, llm_remaining=config.get('llm_remaining', config.get('llm', 12)),
                     tool_remaining=config.get('tool_remaining', config.get('tools', 8)), max_parallel=config.get('parallel', 2), check_cancelled=stale, charge=charge)
+    from .performance import ExecutionAudit
+    budget.audit = audit = ExecutionAudit(attempt=attempt, queued_at=question.created_at,
+        started=audit_started, started_at=execution_started_at)
     from .rag import clear_vector_cache
     clear_vector_cache()
     token = current_budget.set(budget)
     from .observability import scope
     observation_token=scope.set((question.pk,attempt,'route',None))
-    started = time.monotonic()
+    started = execution_started
     stage_index = -1
     timing_tools = {'queue_wait','provider_dns','provider_headers','provider_first_delta',
                     'provider_retry','db_query','first_event','stage_duration'}
@@ -219,9 +224,10 @@ def answer(question_id, *, attempt=None):
             observe('tool','COMPLETE' if code=='OK' else 'FAILED',code=code,elapsed_ms=min(elapsed,1000000),entity_count=count)
         CyberTrace.objects.create(question=question, stage=list(GRAPH)[max(stage_index, 0)], tool=tool,
                                   elapsed_ms=elapsed, hit_count=count, error_code=None if code == 'OK' else code,
-                                  model=provider_config('LLM').get('model', ''), prompt_version=PROMPT_VERSION)
+                                  model=provider_config('LLM').get('model', '') if tool in {'model_chat', 'model_stream'} else '', prompt_version=PROMPT_VERSION)
     budget.record = record_diagnostic
-    budget.add_timing('queue_wait', max(0, (timezone.now() - question.created_at).total_seconds()))
+    if audit.queue_ms is not None:
+        budget.add_timing('queue_wait', audit.queue_ms / 1000)
     pending_traces = []
 
     def flush_traces():
@@ -234,8 +240,10 @@ def answer(question_id, *, attempt=None):
     def trace(stage, *, expert=None, tool=None, count=0, error=None, elapsed=None, metrics=None):
         budget.check()
         pending_traces.append(CyberTrace(question=question, stage=stage, expert=expert, tool=tool, hit_count=count,
-                                         elapsed_ms=elapsed if elapsed is not None else int((time.monotonic() - started) * 1000),
-                                         model=provider_config('LLM').get('model', ''), error_code=error, metrics=metrics or [], prompt_version=PROMPT_VERSION))
+                                         elapsed_ms=elapsed if elapsed is not None else 0,
+                                         error_code=error, metrics=metrics or [], prompt_version=PROMPT_VERSION))
+        if tool and not tool.startswith('time:'):
+            audit.decision(stage, tool, **({'expert': expert} if expert else {}))
         if len(pending_traces) >= 8:
             flush_traces()
 
@@ -244,6 +252,7 @@ def answer(question_id, *, attempt=None):
     def progress(stage, status):
         nonlocal stage_index
         budget.check()
+        audit.stage(stage, status)
         index = list(GRAPH).index(stage)
         if status == 'STARTED':
             if index != stage_index + 1:
@@ -305,8 +314,11 @@ def answer(question_id, *, attempt=None):
             ready=next(t for t in pending if set(t.depends_on)<={x.id for x in ordered})
             ordered.append(ready); pending.remove(ready)
         task_specs=ordered
+        audit.tasks = dict(enumerate(task_specs))
         from .observability import emit_process
         for spec in task_specs:
+            audit.decision('plan', 'task_assigned', task_id=spec.id, expert=spec.expert,
+                           skill=spec.skill, depends_on=list(spec.depends_on), action=spec.action.action, on_failure=spec.on_failure)
             emit_process(question.pk,attempt=attempt,event={'kind':'plan','stage':'plan','task_id':spec.id,'expert':spec.expert,'skill':spec.skill,'depends_on':list(spec.depends_on),'status':'WAITING' if spec.depends_on else 'PENDING'})
         tasks=[(t.action, EXPERTS[t.expert]) for t in task_specs]
         metadata={'schema_version':1,'engine':'langgraph','graph_version':'1.0.0','profile_version':profile['version'],'plan_digest':frozen.digest,'owner_attempt':attempt,'state':'RUNNING','published':False,'tasks':[{'id':t.id,'action':t.action.action,'domain':t.action.domain,'expert':t.expert,'skill':t.skill,'skill_version':skills[t.skill]['version'],'depends_on':list(t.depends_on),'on_failure':t.on_failure,'status':'PLANNED','attempt':attempt,'initiator':'coordinator','recipient':t.expert,'time':t.action.time} for t in task_specs]}
@@ -466,9 +478,10 @@ def answer(question_id, *, attempt=None):
                     seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
                     CyberEvent.objects.create(question=current, seq=seq, type=kind,
                                               payload={'version': 1, 'task_id': spec.id, 'expert': spec.expert, 'text': safe})
-                    if not first_event_recorded:
-                        first_event_recorded = True
-                        budget.add_timing('first_event', time.monotonic() - started)
+                if not first_event_recorded:
+                    first_event_recorded = True
+                    budget.add_timing('first_event', time.monotonic() - started)
+                    audit.mark_first_event()
 
             except Exception:
                 return
@@ -576,6 +589,9 @@ def answer(question_id, *, attempt=None):
                 parts.append(label + '：生成失败，该部分尚未确认。')
                 failed += 1
         trace('expert', expert=expert.id, count=len(item['materials']))
+        from .performance import update_current
+        update_current(status='SKIPPED' if item.get('status') == 'SKIPPED' else 'FAILED' if failed else
+                       'COMPLETE' if successful or action.action in ('selfintro', 'clarify') else 'NO_EVIDENCE')
         return {'index':index,'parts':parts,'citations':citations,'successful':successful,'failed':failed,'failures':failures,'sections':sections,'elapsed_ms':int((time.monotonic()-tick)*1000)}
 
 
@@ -654,6 +670,7 @@ def answer(question_id, *, attempt=None):
     def node_publish():
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         budget.check()
+        audit.stage('publish', 'STARTED')
         with transaction.atomic():
             current = CyberQuestion.objects.select_for_update().get(pk=question.pk)
             budget.check()
@@ -692,6 +709,9 @@ def answer(question_id, *, attempt=None):
             current.orchestration=metadata
             current.state, current.outcome = 'COMPLETE', outcome
             current.save(update_fields=['state', 'outcome','orchestration'])
+        audit.stage('publish', 'COMPLETE')
+        audit.decision('publish', 'result_persisted', status='COMPLETE', citation_count=len(citations))
+        audit.finish('COMPLETE')
 
 
     def node_dispatch():
@@ -725,6 +745,8 @@ def answer(question_id, *, attempt=None):
         ready=[i for i,t in enumerate(task_specs or []) if t.id not in results and set(t.depends_on)<=set(results)][:limit]
         return {'plan':frozen,'ready_task_ids':ready,'results':dict(results),'candidate':candidate,'citations':citations,'outcome':outcome}
 
+    sql_context = budget.measure_sql()
+    sql_context.__enter__()
     try:
         from .graph import run_graph
         run_graph({name:fn for name,fn in [('route',node_route),('plan',node_plan),('retrieve',node_retrieve),('expert',node_expert),('dispatch',node_dispatch),('delegate',node_delegate),('collect',node_collect),('fuse',node_fuse),('review',node_review),('publish',node_publish)]},lambda:cursor<len(tasks), snapshot=snapshot,user=question.user,budget=budget)
@@ -738,6 +760,12 @@ def answer(question_id, *, attempt=None):
         terminal(question.pk, code, attempt=attempt, stage=list(GRAPH)[max(stage_index, 0)],
                  elapsed_ms=int((time.monotonic() - started) * 1000))
     finally:
+        scope.set((question.pk, attempt, 'all', None))
+        try:
+            final_state = CyberQuestion.objects.filter(pk=question.pk).values_list('state', flat=True).first()
+        except Exception:
+            final_state = 'FAILED'
+        audit.finish(final_state)
         try:
             for stage, tick in stage_started.items():
                 if stage not in stage_finished:
@@ -749,5 +777,14 @@ def answer(question_id, *, attempt=None):
                     record_diagnostic(metric, 'OK', elapsed, count)
         except Exception:
             pass
-        current_budget.reset(token)
-        scope.reset(observation_token)
+        finally:
+            sql_context.__exit__(None, None, None)
+        try:
+            CyberTrace.objects.create(question=question, stage='all', tool='execution_audit',
+                elapsed_ms=min(4294967295, int(audit.finished or 0)), details=audit.snapshot())
+        except Exception:
+            import logging
+            logging.getLogger(__name__).error('AUDIT_SUMMARY_WRITE_FAILED')
+        finally:
+            current_budget.reset(token)
+            scope.reset(observation_token)

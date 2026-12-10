@@ -416,7 +416,7 @@ class Audits(APIView):
                             "sent_events": list(row.events.filter(emitted_at__isnull=False).exclude(type__in=("draft", "thinking")).values("seq", "type", "payload", "emitted_at")),
                             "risk": risk or {"state": "FAILED"}, "expires_at": row.expires_at,
                             'diagnostic_id':str(row.pk), 'process':__import__('apps.cyber.observability',fromlist=['public_process']).public_process(row),
-                            'outcome': row.outcome, 'orchestration': __import__('apps.cyber.execution',fromlist=['diagnostic_projection']).diagnostic_projection(row.orchestration), 'trace': list(row.traces.values('stage', 'expert', 'tool', 'hit_count', 'elapsed_ms', 'model', 'prompt_version', 'error_code', 'metrics', 'details'))})
+                            'outcome': row.outcome, 'execution_audits': __import__('apps.cyber.performance',fromlist=['audits_for']).audits_for(row), 'orchestration': __import__('apps.cyber.execution',fromlist=['diagnostic_projection']).diagnostic_projection(row.orchestration), 'trace': list(row.traces.exclude(tool='execution_audit').values('stage', 'expert', 'tool', 'hit_count', 'elapsed_ms', 'model', 'prompt_version', 'error_code', 'metrics', 'details'))})
         return Response({"count": rows.count(), "results": results, "page": page, "page_size": size})
 
 

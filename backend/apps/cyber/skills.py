@@ -6,6 +6,7 @@ import json
 from datetime import date
 
 from .permissions import require_eligible
+from .performance import audited, update_current
 
 
 def title_filter(query):
@@ -17,10 +18,14 @@ def title_filter(query):
     return condition
 
 
+@audited('business_query', kind='query', actor='tool')
 def query_skill(user, name, query='', limit=20, *, action='search', start=None, end=None):
     require_eligible(user)
     if not isinstance(query, str) or len(query) > 2000 or type(limit) is not int or not 1 <= limit <= 20 or action not in ('search', 'recent', 'history') or any(value is not None and type(value) is not date for value in (start, end)) or (start and end and start > end):
         raise ValueError("SKILL_INPUT_INVALID")
+    update_current(source=name, method=action, limit=limit,
+                   start=str(start) if start else None, end=str(end) if end else None,
+                   access_scope='current_user' if name == 'my_claims' else 'member_visible')
     # [CODE: backend/apps/content/views_member.py:27]
     if name == "public_info":
         from apps.content.posts import PostService
@@ -95,9 +100,11 @@ def business_source(name, row):
             'title': str(title)[:120] if title else None, 'url': url}
 
 
+@audited('validate_sources', actor='source_validator')
 def validate_sources(user, sources, *, lock=False):
     """Validate actual tool snapshots, including current business ACL and content."""
     require_eligible(user)
+    update_current(reference_count=len(sources), locking=lock)
     from .models import CyberDocument
     validated = []
     for source in sorted(sources, key=lambda value: value['source_id']):

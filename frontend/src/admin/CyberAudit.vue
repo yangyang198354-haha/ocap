@@ -20,13 +20,12 @@
       </el-table>
       <PagerBar :total="count" :page="page" :page-size="pageSize" @change="go" @update:page-size="changePageSize" />
     </section>
-    <el-dialog v-model="detailOpen" title="问答详情与人工复核" width="min(800px, 94vw)" :close-on-click-modal="!reviewing" :close-on-press-escape="!reviewing" :show-close="!reviewing" class="cyber-audit-dialog" @closed="selected = null">
+    <el-dialog v-model="detailOpen" title="问答详情与人工复核" width="min(1100px, 94vw)" :close-on-click-modal="!reviewing" :close-on-press-escape="!reviewing" :show-close="!reviewing" class="cyber-audit-dialog" @closed="selected = null">
       <div v-if="selected" class="cyber-admin cyber-audit-detail">
         <p class="cyber-muted">用户 #{{ selected.user_id }} · 会话 {{ selected.id }}</p>
         <section><h3>原始问题</h3><p class="cyber-detail-text">{{ selected.question }}</p></section>
-        <section v-if="timingRows(selected).length"><h3>耗时诊断</h3><p class="cyber-muted">均为服务端指标；SQL 不含事务提交耗时，并行项累计耗时可能重叠。</p><ul><li v-for="(trace,index) in timingRows(selected)" :key="index">{{ timingLabels[trace.tool] }} · {{ trace.stage }} · {{ trace.elapsed_ms }} ms<span v-if="trace.hit_count"> · {{ trace.hit_count }} 次</span></li></ul></section>
-        <section><h3>运行追踪 · {{ selected.outcome || '处理中' }}</h3><ul><li v-for="(trace, index) in (selected.trace || []).filter(row => !timingLabels[row.tool])" :key="index">{{ trace.stage }} · {{ trace.expert || trace.tool || '协调' }} · {{ trace.hit_count }} 条 · {{ trace.elapsed_ms }} ms · {{ trace.model }} · {{ trace.prompt_version }} · {{ trace.error_code || '正常' }}<span v-for="(metric, metricIndex) in trace.metrics || []" :key="metricIndex"> · cosine {{ metric.cosine }} / coverage {{ metric.coverage }}</span></li></ul></section>
-        <section><h3>执行诊断</h3><p>诊断编号：{{ selected.diagnostic_id || selected.id }}</p><p v-if="!selected.process?.available">历史记录缺少过程详情</p><ul><li v-for="(trace,index) in (selected.trace || []).filter(row => row.details?.version === 1)" :key="index">{{ trace.stage }} · {{ trace.details.task_id || '主协调' }} · 尝试 {{ trace.details.attempt }} · {{ trace.details.status }} · {{ trace.details.code || '正常' }} · {{ trace.details.field_path || '' }} · {{ trace.details.output_shape || '' }} · 实体数量 {{ trace.details.entity_count || 0 }}</li></ul></section>
+        <CyberExecutionAudit :audits="selected.execution_audits" />
+        <details><summary>原始追踪（历史记录不补算缺失信息）</summary><section v-if="timingRows(selected).length"><h4>历史耗时诊断（原口径）</h4><p class="cyber-muted">SQL 不含事务提交耗时。旧版 SQL、排队和模型等待为全程汇总，不能按旧阶段标签归因；其他旧记录缺少操作起止，不参与新统计。</p><ul><li v-for="(row, index) in timingRows(selected)" :key="index">{{ timingLabels[row.tool] }} · {{ row.elapsed_ms }} ms · {{ row.hit_count }} 次</li></ul></section><pre class="cyber-answer">{{ JSON.stringify(selected.trace || [], null, 2) }}</pre></details>
         <section><h3>回答记录</h3><p class="cyber-muted">{{ deliveryLabel(selected.delivery_state) }}。{{ selected.delivery_notice || '仅记录服务端发送尝试，接收及阅读未确认。' }}</p><pre class="cyber-answer">{{ answerText(selected) || '暂无已发送的回答片段' }}</pre></section>
         <section><h3>风险分析 <el-tag :type="selected.risk?.state === 'SUSPECTED' ? 'warning' : 'info'">{{ riskLabels[selected.risk?.state] || '待分析' }}</el-tag></h3><dl class="cyber-risk-fields"><dt>类型</dt><dd>{{ selected.risk?.type || '未标注' }}</dd><dt>依据</dt><dd>{{ selected.risk?.evidence || '暂无' }}</dd><dt>说明</dt><dd>{{ selected.risk?.reason || '暂无' }}</dd></dl><p class="cyber-muted">分析为疑似推断，请结合完整问答进行人工核实。</p></section>
         <section><h3>人工复核</h3><p>当前结果：{{ reviewLabels[selected.risk?.review_result] || '未复核' }}</p><label class="cyber-review-label">复核说明<textarea v-model="reviewNote" maxlength="1000" rows="3" :disabled="reviewing" aria-label="复核说明" placeholder="填写核实依据或纠正原因"></textarea></label><p v-if="detailError" class="cyber-error" role="alert">{{ detailError }}</p><div class="cyber-actions"><el-button v-for="(label, value) in reviewLabels" :key="value" :type="value === 'FALSE_POSITIVE' ? 'primary' : 'default'" :disabled="reviewing || !canReview" @click="review(value)">{{ label }}</el-button></div><p v-if="!canReview" class="cyber-muted">分析结果尚未就绪，暂不能复核。</p></section>
@@ -38,8 +37,9 @@
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { cyberApi } from '@/shared/api'
 import PagerBar from '@/shared/PagerBar.vue'
+import CyberExecutionAudit from './CyberExecutionAudit.vue'
 import { datetime } from '@/shared/format'
-import { stateLabels, riskLabels, reviewLabels, stateType, answerText, timingLabels, timingRows } from './cyberAdmin'
+import { stateLabels, riskLabels, reviewLabels, stateType, answerText, timingRows, timingLabels } from './cyberAdmin'
 const states = ['QUEUED', 'RUNNING', 'COMPLETE', 'FAILED', 'CANCELLED', 'DISCONNECTED']
 const audits = ref([]), count = ref(0), page = ref(1), pageSize = ref(20), loading = ref(false), error = ref(''), message = ref('')
 const filterUser = ref(''), filterState = ref(''), appliedUser = ref(''), appliedState = ref('')

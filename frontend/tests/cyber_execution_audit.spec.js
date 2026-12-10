@@ -1,0 +1,29 @@
+import { mount } from '@vue/test-utils'
+import { expect, it } from 'vitest'
+import ExecutionAudit from '../src/admin/CyberExecutionAudit.vue'
+
+it('marks missing historical data instead of inventing zero or a coordinator', () => {
+  const wrapper = mount(ExecutionAudit, { props: {} })
+  expect(wrapper.text()).toContain('未记录')
+  expect(wrapper.text()).not.toContain('0.0 ms')
+})
+
+it('shows Beijing time, actual actors, independent timings and query / SQL meanings', () => {
+  const audit = { attempt: 2, started_at: '2026-12-10T01:00:00.123Z', ended_at: '2026-12-10T01:00:02.123Z', queue_ms: 100, execution_ms: 2000, total_ms: 2100, first_event_ms: null, final_answer_ms: 2000,
+    operations: [{ id: 's1', kind: 'stage', stage: 'retrieve', actor: 'tool', started_at: '2026-12-10T01:00:00.123Z', ended_at: '2026-12-10T01:00:00.143Z', elapsed_ms: 20, offset_ms: 1500, status: 'COMPLETE' },
+      { id: 'q1', kind: 'query', name: 'knowledge_search', stage: 'retrieve', actor: 'tool', task_id: 't1', source: 'LAW', method: 'database_and_application_similarity', candidate_count: 70, returned_count: 3, limit: 5, status: 'COMPLETE' },
+      { id: 'm1', kind: 'external_request', name: 'provider_request', stage: 'expert', actor: 'legal', dispatched: true, model: 'test-model', provider: 'LLM', task_id: 't1', status: 'FAILED' }],
+    decisions: [{ stage: 'fuse', code: 'synthesis_not_needed' }], sql: { count: 15, elapsed_ms: 10, groups: [{ stage: 'retrieve', task_id: 't1', purpose: 'source_validation', count: 15, failures: 1, batch_count: 0, elapsed_ms: 10, average_ms: .67, max_ms: 2, location: 'apps/cyber/skills.py:100:validate_sources', fingerprint: 'abc', tables: ['cyber_document'] }] } }
+  const wrapper = mount(ExecutionAudit, { props: { audits: [audit] } })
+  const text = wrapper.text()
+  expect(text).toContain('09:00:00.123')
+  expect(text).toContain('数据查询 retrieve')
+  expect(text).toContain('距启动 1500.0 ms')
+  expect(text).toContain('候选 70 · 返回 3')
+  expect(text).toContain('数据库读取＋应用内相似度计算')
+  expect(text).toContain('法律专家')
+  expect(text).toContain('test-model')
+  expect(text).toContain('无需模型综合')
+  expect(text).toContain('来源校验')
+  expect(text).toContain('未记录')
+})

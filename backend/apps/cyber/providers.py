@@ -15,6 +15,7 @@ import requests
 from urllib3.exceptions import ReadTimeoutError
 
 from .conf import provider_config, get_provider_config, DEEPSEEK_BASE_URL
+from .performance import audited, mark_request, update_current
 
 
 class ProviderError(Exception):
@@ -86,6 +87,7 @@ def fingerprint():
     return hashlib.sha256((config["base_url"] + "\n" + config["model"] + style).encode()).hexdigest()
 
 
+@audited('provider_request', kind='external_request')
 def _resident_attempt_frames(execution, kind, endpoint, payload, files=None, *, streaming=False, deadline, config, allowed):
     import asyncio
     from .async_provider import frames
@@ -138,6 +140,9 @@ def _resident_frames(execution, kind, endpoint, payload, files=None, *, streamin
                     if budget:
                         metric, seconds = value
                         budget.add_timing(metric, seconds)
+                        field = {'provider_dns': 'dns_ms', 'provider_headers': 'headers_ms', 'provider_first_delta': 'first_delta_ms'}.get(metric)
+                        if field:
+                            update_current(**{field: round(seconds * 1000, 3)})
                     continue
                 if name in ('content', 'thinking') and value:
                     visible = True
@@ -163,11 +168,19 @@ def _resident_frames(execution, kind, endpoint, payload, files=None, *, streamin
                     raise error from None
                 raise
             budget.add_timing('provider_retry', delay)
+            if budget.audit:
+                from .performance import active_stage
+                budget.audit.decision(active_stage.get() or 'initialization', 'provider_retry', wait_ms=round(delay * 1000, 3))
 
 
 def _resident_json(execution, kind, endpoint, payload, files):
+    result = None
+    received = False
     for kind, value in _resident_frames(execution, kind, endpoint, payload, files):
-        return value
+        result = value
+        received = True
+    if received:
+        return result
     raise ProviderError('PROVIDER_BAD_RESPONSE')
 
 
@@ -193,6 +206,11 @@ def _request(kind, endpoint, payload=None, files=None, *, streaming=False):
                 _resident_json(execution, kind, endpoint, payload, files))
     if streaming:
         return _stream_request(kind, endpoint, payload)
+    return _json_request(kind, endpoint, payload, files)
+
+
+@audited('provider_request', kind='external_request')
+def _json_request(kind, endpoint, payload=None, files=None):
     from .contracts import current_budget
     budget = current_budget.get()
     if budget:
@@ -217,6 +235,7 @@ def _request(kind, endpoint, payload=None, files=None, *, streaming=False):
             session.trust_env = False
             session.mount("https://", PinnedHTTPSAdapter(parsed.hostname))
             deadline = min(time.monotonic() + 45, budget.deadline_monotonic if budget else float('inf'))
+            mark_request(kind, model=config.get('model', ''))
             with session.post(pinned_url,
                               headers={"Authorization": "Bearer " + config["api_key"], "Host": parsed.netloc},
                               json=payload if files is None else None,
@@ -306,6 +325,7 @@ def chat_stream(messages, *, budget):
             budget.record('model_stream', code, elapsed, 0)
 
 
+@audited('provider_request', kind='external_request')
 def _stream_request(kind, endpoint, payload):
     # [P11: project_workspace/ocap/cyber_orchestration_v2/architecture/module_design.md:IFC-443]
     from .contracts import current_budget
@@ -325,6 +345,7 @@ def _stream_request(kind, endpoint, payload):
         with requests.Session() as session:
             session.trust_env = False
             session.mount('https://', PinnedHTTPSAdapter(parsed.hostname))
+            mark_request(kind, model=config.get('model', ''))
             with session.post('https://' + authority + parsed.path.rstrip('/') + endpoint,
                               headers={'Authorization': 'Bearer ' + config['api_key'], 'Host': parsed.netloc},
                               json=payload, stream=True, allow_redirects=False,

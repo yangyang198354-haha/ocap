@@ -10,6 +10,7 @@ from django.db.models import F
 from . import providers
 from .models import CyberChunk
 from .conf import MAX_CHUNKS, retrieval_thresholds
+from .performance import audited, update_current
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,7 @@ def _query_vector(parts):
     return vector
 
 
+@audited('knowledge_search', kind='query', actor='tool')
 def search(query: str, kind: str | None = None, limit: int = 5, *,
            start: date | None = None, end: date | None = None) -> list[Hit]:
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 2000 or not 1 <= limit <= 5 or kind not in (None, "GENERAL", "CASE", "LAW"):
@@ -55,6 +57,9 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     if any(value is not None and type(value) is not date for value in (start, end)) or (start and end and start > end):
         raise ValueError("SEARCH_INPUT_INVALID")
     parts = [query.strip()[offset:offset + 800] for offset in range(0, len(query.strip()), 800)]
+    update_current(source=kind or 'GENERAL', storage='CyberChunk', method='database_and_application_similarity',
+                   limit=limit, scan_limit=MAX_CHUNKS, start=str(start) if start else None,
+                   end=str(end) if end else None, candidate_count=0, truncated=False)
     rows = CyberChunk.objects.filter(document__active=True, document__state="READY", revision=F("document__revision"))
     if kind:
         rows = rows.filter(document__kind=kind)
@@ -67,9 +72,16 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     vector = _query_vector(parts)
     best = {}
     minimum_cosine, minimum_coverage = retrieval_thresholds()
+    update_current(minimum_cosine=minimum_cosine, minimum_coverage=minimum_coverage)
     fingerprint = providers.fingerprint()
     terms = set(re.findall(r'[A-Za-z0-9]{2,}|[\u4e00-\u9fff]{2}', query)) - {'什么', '如何', '请问', '最近', '一下', '这个', '那个'}
-    for row in rows.select_related("document").order_by('pk')[:MAX_CHUNKS].iterator(chunk_size=100):
+    scanned = 0
+    for row in rows.select_related("document").order_by('pk')[:MAX_CHUNKS + 1].iterator(chunk_size=100):
+        if scanned == MAX_CHUNKS:
+            update_current(truncated=True)
+            break
+        scanned += 1
+        update_current(candidate_count=scanned)
         key = (row.document_id, row.revision, row.locator)
         if row.model_fingerprint != fingerprint or row.dimension != len(vector):
             raise providers.ProviderError("INDEX_MODEL_MISMATCH")
@@ -87,4 +99,6 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
         entry = (score, row.pk, Hit(row.document_id, row.revision, row.locator, row.text, score, row.document.source_date, cosine, coverage))
         if key not in best or entry[:2] > best[key][:2]:
             best[key] = entry
-    return [entry[2] for entry in sorted(best.values(), reverse=True)[:limit]]
+    hits = [entry[2] for entry in sorted(best.values(), reverse=True)[:limit]]
+    update_current(references=[{'document_id': hit.document_id, 'revision': hit.revision, 'locator': hit.locator} for hit in hits])
+    return hits

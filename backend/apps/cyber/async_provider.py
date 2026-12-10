@@ -42,25 +42,27 @@ async def frames(pool, config, allowed, endpoint, payload, *, deadline, streamin
         raise ProviderError('PROVIDER_URL_REJECTED')
     try:
         async with asyncio.timeout(max(0, deadline - time.monotonic())):
-            dns_started = time.monotonic()
+            dns_started = time.perf_counter()
             addresses = await asyncio.get_running_loop().getaddrinfo(
                 parsed.hostname, parsed.port or 443, type=socket.SOCK_STREAM)
             if not addresses or any(not ipaddress.ip_address(row[4][0]).is_global for row in addresses):
                 raise ProviderError('PROVIDER_URL_REJECTED')
-            yield ('timing', ('provider_dns', time.monotonic() - dns_started))
+            yield ('timing', ('provider_dns', time.perf_counter() - dns_started))
             ip = addresses[0][4][0]
             authority = ('[' + ip + ']' if ':' in ip else ip) + ':' + str(parsed.port or 443)
             url = 'https://' + authority + parsed.path.rstrip('/') + endpoint
             client = pool.client((parsed.hostname, parsed.port or 443))
             remaining = max(.001, deadline - time.monotonic())
-            headers_started = time.monotonic()
+            headers_started = time.perf_counter()
             first_delta = True
+            from .performance import mark_request
+            mark_request(model=config.get('model', ''))
             async with client.stream('POST', url,
                     headers={'Authorization':'Bearer ' + config['api_key'], 'Host':parsed.netloc},
                     json=payload if files is None else None, data=payload if files else None, files=files,
                     extensions={'sni_hostname':parsed.hostname},
                     timeout=httpx.Timeout(min(90, remaining), connect=min(5, remaining))) as response:
-                yield ('timing', ('provider_headers', time.monotonic() - headers_started))
+                yield ('timing', ('provider_headers', time.perf_counter() - headers_started))
                 if response.status_code != 200:
                     delay = None
                     value = response.headers.get('retry-after')
@@ -105,7 +107,7 @@ async def frames(pool, config, allowed, endpoint, payload, *, deadline, streamin
                     reasoning = delta.get('reasoning_content')
                     if first_delta and ((isinstance(reasoning, str) and reasoning) or delta.get('content')):
                         first_delta = False
-                        yield ('timing', ('provider_first_delta', time.monotonic() - headers_started))
+                        yield ('timing', ('provider_first_delta', time.perf_counter() - headers_started))
                     if isinstance(reasoning, str) and reasoning:
                         yield ('thinking', reasoning)
                     content = delta.get('content')

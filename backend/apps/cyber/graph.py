@@ -29,16 +29,36 @@ class RunContext:
     budget: object = None
 
 
-def guarded_node(function):
+def guarded_node(function, *, name):
     @wraps(function)
     def invoke(state, runtime):
         from .runtime import current_execution
         execution = current_execution.get()
-        with runtime.context.budget.measure_sql():
-            if execution:
-                with execution.node():
-                    return function(state, runtime)
-            return function(state, runtime)
+        audit = runtime.context.budget.audit
+        from contextlib import nullcontext
+        stage = 'expert' if name in ('delegate', 'dispatch', 'collect') else name
+        task = None
+        actor = 'coordinator'
+        if name == 'delegate':
+            task = getattr(audit, 'tasks', {}).get(state['task_index'])
+            if task:
+                actor = task.expert
+        operation = audit.operation(name, stage=stage, task_id=task.id if task else None, actor=actor) if audit else nullcontext()
+        from .contracts import current_budget
+        token = current_budget.set(runtime.context.budget)
+        from .observability import scope
+        observation = scope.get()
+        observation_token = scope.set((observation[0], observation[1], stage, task.id if task else None)) if observation else None
+        try:
+            with runtime.context.budget.measure_sql(), operation:
+                if execution:
+                    with execution.node():
+                        return function(state, runtime)
+                return function(state, runtime)
+        finally:
+            current_budget.reset(token)
+            if observation_token is not None:
+                scope.reset(observation_token)
     return invoke
 
 
@@ -67,7 +87,7 @@ def build_graph(nodes, has_task):
             else:
                 runtime.context.nodes[name]()
             return {'tick':state.get('tick',0)+1,**runtime.context.snapshot()}
-        graph.add_node(name,guarded_node(invoke))
+        graph.add_node(name,guarded_node(invoke, name=name))
     for left,right in [(START,'route'),('route','plan'),('retrieve','expert'),('expert','dispatch'),('delegate','collect'),('collect','dispatch'),('fuse','review'),('review','publish'),('publish',END)]:
         graph.add_edge(left,right)
     graph.add_conditional_edges('plan', lambda state: 'publish' if state.get('outcome') == 'CLARIFY' else 'retrieve', {'publish':'publish','retrieve':'retrieve'})

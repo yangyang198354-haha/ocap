@@ -6,7 +6,7 @@ from django.db.models import Q
 from apps.content.models import MediaItem
 from apps.content.posts import PostService
 from apps.content.richtext import extract_media_ids, render_text
-from .subjects import aliases, matches
+from .subjects import aliases, matches, ALIASES
 from .performance import update_current
 
 SCAN_LIMIT = 200
@@ -80,7 +80,9 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
         rows = rows.filter(published_at__date__gte=start)
     if end:
         rows = rows.filter(published_at__date__lte=end)
-    terms = aliases(query) if subject else tuple(dict.fromkeys(
+    subject_terms=next((group for group in ALIASES if any(name in query for name in group)),aliases(query.split()[0] if query.split() else query))
+    followup=subject and query not in subject_terms
+    terms = subject_terms if subject else tuple(dict.fromkeys(
         [query] + [query[i:i+2] for i in range(len(query)-1) if query[i:i+2].isalpha()]))[:40]
     condition = Q(pk__in=[])
     for term in terms:
@@ -92,24 +94,25 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
     candidates = candidates[:SCAN_LIMIT]
     media = media_map(candidates)
     ranked = []
-    topic = evidence_query or query
+    topic = query if followup else evidence_query or query
     event_terms = set(word for group in EVENT_GROUPS if any(word in topic for word in group) for word in group)
     for post in candidates:
         row = snapshot(post, media)
         searchable = row['title'] + '\n' + row['text']
-        if subject and not matches(query, searchable):
+        if subject and not any(term in searchable for term in subject_terms):
             continue
         if not subject and not any(term in searchable for term in terms):
             continue
         score = sum(3 if word in row['title'] else 1 for word in event_terms if word in searchable)
         # Administrative orders about the requested event outrank incidental mentions.
-        if event_terms & {'退出', '退场'} and any(word in searchable for word in ('责令', '决定书')):
+        if not followup and event_terms & {'退出', '退场'} and any(word in searchable for word in ('责令', '决定书')):
             score += 12
             if '决定书' in row['title'] or ('责令' in row['title'] and '退出' in row['title']):
                 score += 12
         ranked.append((score, post.published_at, post.pk, row))
     selected = [entry[3] for entry in sorted(ranked, key=lambda x: x[:3], reverse=True)[:limit]]
     update_current(method='body_ocr_relevance', candidate_count=len(candidates), scan_limit=SCAN_LIMIT,
+        query_hash=sha(query), ranking_mode='followup' if followup else 'primary',
         truncated=truncated, ocr_image_count=sum(len(r['images']) for r in selected),
         references=[{'post_id': r['id'], 'evidence_hash': version(r), 'images': image_refs(r)} for r in selected])
     return selected

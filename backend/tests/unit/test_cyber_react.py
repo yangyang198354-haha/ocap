@@ -1,0 +1,39 @@
+import json
+from unittest.mock import patch
+from django.test import SimpleTestCase
+from apps.cyber.react import decide,extend,signature
+from apps.cyber.planning import build_plan
+from apps.cyber.routing import RouteAction,RoutePlan
+from apps.cyber.persona import load_profile
+
+
+class ReActContractTests(SimpleTestCase):
+    def test_append_preserves_executed_tasks_and_adds_pending_dependencies(self):
+        plan=build_plan(RoutePlan([RouteAction('search','public_info',query='中房物业',evidence_only=True,task_id='t1'),
+            RouteAction('legal','LAW',query='是否合法',task_id='t2',depends_on=['t1'])]),profile=load_profile())
+        updated,added=extend(plan,[RouteAction('search','public_info',query='中房物业 后续履行',evidence_only=True)],completed={'t1'})
+        self.assertEqual(updated.tasks[0],plan.tasks[0])
+        self.assertEqual(len(plan.tasks),2)
+        self.assertIn(added[0].id,updated.tasks[1].depends_on)
+        self.assertNotEqual(updated.digest,plan.digest)
+        from apps.cyber.planning import validate_plan
+        validate_plan(updated)
+
+    def test_append_specialist_is_allowed_but_never_risk_or_write(self):
+        value={'decision':'query','gaps':['contradiction'],'actions':[{'action':'legal','domain':'LAW','query':'核对条款适用'}]}
+        with patch('apps.cyber.providers.chat',return_value=json.dumps(value)):
+            decision,gaps,actions=decide('问题',[],round_number=1,seen=set())
+        self.assertEqual(decision,'query');self.assertFalse(actions[0].evidence_only)
+        for row in [{'action':'search','domain':'my_claims','query':'隐私'}, {'action':'legal','domain':'LAW','query':'x','raw':'secret'}]:
+            value['actions']=[row]
+            with patch('apps.cyber.providers.chat',return_value=json.dumps(value)):
+                self.assertEqual(decide('问题',[],round_number=1,seen=set())[0],'invalid_decision')
+
+    def test_invalid_decisions_and_duplicates_stop(self):
+        for raw in ('not-json','[]','{"decision":"finish","gaps":[],"actions":[{}]}'):
+            with patch('apps.cyber.providers.chat',return_value=raw):
+                self.assertEqual(decide('问题',[],round_number=1,seen=set())[0],'invalid_decision')
+        action=RouteAction('search','public_info',query='中房物业')
+        raw=json.dumps({'decision':'query','gaps':[],'actions':[{'action':'search','domain':'public_info','query':'中房物业'}]})
+        with patch('apps.cyber.providers.chat',return_value=raw):
+            self.assertEqual(decide('问题',[],round_number=1,seen={signature(action)})[0],'no_new_query')

@@ -344,8 +344,10 @@ def validate_snapshot(data):
     op_keys |= {'dispatched', 'prompt_version', 'dns_ms', 'headers_ms', 'first_delta_ms', 'references', 'entity_count'}
     op_keys |= {'candidate_hash', 'quote_hash'}
     op_keys |= {'ocr_image_count'}
+    op_keys |= {'query_hash','ranking_mode'}
     decision_keys = {'stage', 'code', 'occurred_at', 'expert', 'task_id', 'skill', 'depends_on',
                      'status', 'citation_count', 'actions', 'domains', 'history_used', 'rule', 'mode', 'wait_ms', 'action', 'on_failure', 'completion'}
+    decision_keys |= {'round','gaps','stop_reason','previous_digest','digest','added_tasks'}
     group_keys = {'stage', 'task_id', 'purpose', 'location', 'fingerprint', 'command', 'database',
                   'tables', 'count', 'elapsed_ms', 'max_ms', 'failures', 'batch_count', 'average_ms'}
     def safe(value):

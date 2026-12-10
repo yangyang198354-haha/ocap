@@ -44,6 +44,10 @@ def load_context(user, session_id, *, limit=8):
         if len(json.dumps(context, ensure_ascii=False)) + len(json.dumps(turn, ensure_ascii=False)) > 8000:
             break
         context['turns'].append(turn)
+        if 'agent_state' not in context and row.orchestration.get('react'):
+            state=row.orchestration['react']
+            context['agent_state']={'state':state['state'],'gaps':state['gaps'],
+                'stop_reason':state['stop_reason'],'origin_question_id':str(row.pk)}
         context['origin_question_ids'].extend([str(row.pk), *row.context.get('origin_question_ids', [])])
         context['source_refs'].extend(turn_sources(row))
         expires = row.context.get('expires_at') or row.expires_at.isoformat()

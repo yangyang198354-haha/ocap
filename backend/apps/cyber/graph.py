@@ -36,7 +36,7 @@ def guarded_node(function, *, name):
         execution = current_execution.get()
         audit = runtime.context.budget.audit
         from contextlib import nullcontext
-        stage = 'expert' if name in ('delegate', 'dispatch', 'collect') else name
+        stage = 'expert' if name in ('delegate', 'dispatch', 'collect', 'assess') else name
         task = None
         actor = 'coordinator'
         if name == 'delegate':
@@ -85,10 +85,10 @@ def build_graph(nodes, has_task):
             if name=='collect':
                 runtime.context.nodes[name](state.get('batch_results',[]))
             else:
-                runtime.context.nodes[name]()
+                runtime.context.nodes.get(name, lambda: None)()
             return {'tick':state.get('tick',0)+1,**runtime.context.snapshot()}
         graph.add_node(name,guarded_node(invoke, name=name))
-    for left,right in [(START,'route'),('route','plan'),('retrieve','expert'),('expert','dispatch'),('delegate','collect'),('collect','dispatch'),('fuse','review'),('review','publish'),('publish',END)]:
+    for left,right in [(START,'route'),('route','plan'),('retrieve','expert'),('expert','dispatch'),('delegate','collect'),('collect','assess'),('assess','dispatch'),('fuse','review'),('review','publish'),('publish',END)]:
         graph.add_edge(left,right)
     graph.add_conditional_edges('plan', lambda state: 'publish' if state.get('outcome') == 'CLARIFY' else 'retrieve', {'publish':'publish','retrieve':'retrieve'})
     graph.add_conditional_edges('dispatch',lambda state:[Send('delegate',{'task_index':index}) for index in state['ready_task_ids']] if state.get('ready_task_ids') else 'fuse',{'delegate':'delegate','fuse':'fuse'})
@@ -99,7 +99,7 @@ def build_graph(nodes, has_task):
 def compiled_graph():
     # Nodes use RunContext, so this graph contains no per-question closures/state.
     return build_graph(dict.fromkeys(('route','plan','retrieve','expert','dispatch',
-                                     'delegate','collect','fuse','review','publish')), None)
+                                     'delegate','collect','assess','fuse','review','publish')), None)
 
 
 def run_graph(nodes, has_task, *, snapshot, user, budget):
@@ -107,7 +107,7 @@ def run_graph(nodes, has_task, *, snapshot, user, budget):
     execution = current_execution.get()
     graph = compiled_graph()
     context = RunContext(nodes,snapshot,user,budget)
-    config = {'callbacks':[],'recursion_limit':32,'max_concurrency':budget.max_parallel}
+    config = {'callbacks':[],'recursion_limit':64,'max_concurrency':budget.max_parallel}
     with tracing_context(enabled=False):
         if execution:
             execution.call(graph.ainvoke({'tick':0}, context=context, config=config))

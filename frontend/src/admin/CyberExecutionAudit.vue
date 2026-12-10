@@ -36,6 +36,7 @@
           <p v-for="img in ref.images || []" :key="img.media_id">OCR 图片 {{ img.media_id }} · 原图 {{ img.sha256 }} · 文字 {{ img.text_hash }}</p>
         </div>
         <p v-if="row.ocr_image_count != null">已引用 OCR 图片 {{ row.ocr_image_count }} 张</p>
+        <p v-if="row.query_hash">查询摘要 {{ row.query_hash }} · {{ row.ranking_mode === 'followup' ? '后续事实补查排序' : '初始证据排序' }}</p>
         <p v-if="row.candidate_hash">审核候选摘要 {{ row.candidate_hash }}<span v-if="row.quote_hash"> · 拒绝句摘要 {{ row.quote_hash }}</span></p>
         <small>操作 {{ row.id }}<span v-if="row.parent_id"> · 父操作 {{ row.parent_id }}</span></small>
       </div>
@@ -77,6 +78,12 @@ function date(value) {
 }
 function decision(row) {
   const pieces = [decisions[row.code] || row.code]
+  if (row.code === 'react_decision') pieces[0] = '证据缺口检查与补充规划'
+  if (row.round != null) pieces.push(`第 ${row.round} 轮`)
+  if (row.gaps?.length) pieces.push(`待核实：${row.gaps.join(', ')}`)
+  if (row.added_tasks?.length) pieces.push(`追加任务 ${row.added_tasks.join(', ')}`)
+  if (row.stop_reason) pieces.push(`停止原因 ${row.stop_reason}`)
+  if (row.digest) pieces.push(`计划 ${row.digest}`)
   if (row.rule) pieces.push(rules[row.rule] || row.rule)
   if (row.task_id) pieces.push(row.task_id)
   if (row.expert) pieces.push(actor(row.expert))

@@ -14,7 +14,7 @@ it('shows Beijing time, actual actors, independent timings and query / SQL meani
       { id: 'q1', kind: 'query', name: 'knowledge_search', stage: 'retrieve', actor: 'tool', task_id: 't1', source: 'LAW', method: 'database_and_application_similarity', candidate_count: 70, returned_count: 3, limit: 5, status: 'COMPLETE', references: [{ document_id: 13, revision: 1, locator: 'body', article: '第六十九条', excerpt_hash: 'abc123', chunk_ids: [1, 2] }] },
       { id: 'm1', kind: 'external_request', name: 'provider_request', stage: 'expert', actor: 'legal', dispatched: true, model: 'test-model', provider: 'LLM', task_id: 't1', status: 'FAILED' },
       { id: 'p1', kind: 'query', name: 'business_query', stage: 'retrieve', source: 'public_info', method: 'body_ocr_relevance', ocr_image_count: 2, references: [{ post_id: 73, evidence_hash: 'evidence123', images: [{ media_id: 'order-image-id', sha256: 'image-sha', text_hash: 'ocr-sha' }] }] }],
-    decisions: [{ stage: 'fuse', code: 'synthesis_not_needed' }], sql: { count: 15, elapsed_ms: 10, groups: [{ stage: 'retrieve', task_id: 't1', purpose: 'source_validation', count: 15, failures: 1, batch_count: 0, elapsed_ms: 10, average_ms: .67, max_ms: 2, location: 'apps/cyber/skills.py:100:validate_sources', fingerprint: 'abc', tables: ['cyber_document'] }] } }
+    decisions: [{ stage: 'fuse', code: 'synthesis_not_needed' }, {stage:'expert',code:'react_decision',round:1,gaps:['current_status'],added_tasks:['t4'],digest:'plan-hash'}], sql: { count: 15, elapsed_ms: 10, groups: [{ stage: 'retrieve', task_id: 't1', purpose: 'source_validation', count: 15, failures: 1, batch_count: 0, elapsed_ms: 10, average_ms: .67, max_ms: 2, location: 'apps/cyber/skills.py:100:validate_sources', fingerprint: 'abc', tables: ['cyber_document'] }] } }
   const wrapper = mount(ExecutionAudit, { props: { audits: [audit] } })
   const text = wrapper.text()
   expect(text).toContain('09:00:00.123')
@@ -32,5 +32,7 @@ it('shows Beijing time, actual actors, independent timings and query / SQL meani
   expect(text).toContain('已引用 OCR 图片 2 张')
   expect(text).toContain('order-image-id')
   expect(text).toContain('ocr-sha')
+  expect(text).toContain('证据缺口检查与补充规划')
+  expect(text).toContain('追加任务 t4')
   expect(text).toContain('未记录')
 })

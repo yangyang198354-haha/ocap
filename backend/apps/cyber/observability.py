@@ -22,11 +22,11 @@ def _validate(event):
     allowed={'kind','stage','task_id','status','expert','skill','depends_on','elapsed_ms','hit_count','code'}
     if not isinstance(event,dict) or set(event)-allowed or not isinstance(event.get('kind'),str) or event['kind'] not in KINDS or not isinstance(event.get('status'),str) or event['status'] not in STATUSES:
         raise ValueError('OBSERVABILITY_SCHEMA_INVALID')
-    for key,values in [('stage',STAGES),('task_id',{'t1','t2','t3','t4'}),('expert',EXPERTS),('skill',SKILLS)]:
+    for key,values in [('stage',STAGES),('task_id',{f't{i}' for i in range(1,9)}),('expert',EXPERTS),('skill',SKILLS)]:
         if event.get(key) is not None and (not isinstance(event[key],str) or event[key] not in values): raise ValueError('OBSERVABILITY_SCHEMA_INVALID')
     for key in ('elapsed_ms','hit_count'):
         if key in event and (type(event[key]) is not int or not 0<=event[key]<=1000000): raise ValueError('OBSERVABILITY_SCHEMA_INVALID')
-    if 'depends_on' in event and (not isinstance(event['depends_on'],list) or len(event['depends_on'])>3 or any(not isinstance(d,str) or d not in {'t1','t2','t3','t4'} for d in event['depends_on'])): raise ValueError('OBSERVABILITY_SCHEMA_INVALID')
+    if 'depends_on' in event and (not isinstance(event['depends_on'],list) or len(event['depends_on'])>7 or any(not isinstance(d,str) or d not in {f't{i}' for i in range(1,9)} for d in event['depends_on'])): raise ValueError('OBSERVABILITY_SCHEMA_INVALID')
     if event.get('code') is not None and (not isinstance(event['code'],str) or not event['code'] or safe_code(event['code'])!=event['code']): raise ValueError('OBSERVABILITY_SCHEMA_INVALID')
     return dict(event)
 

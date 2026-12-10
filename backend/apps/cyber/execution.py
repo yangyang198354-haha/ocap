@@ -5,15 +5,28 @@ from .models import CyberQuestion, CyberJob
 from .permissions import require_eligible
 
 
-KEYS={'schema_version','engine','graph_version','profile_version','plan_digest','owner_attempt','state','published','tasks'}
+KEYS={'schema_version','engine','graph_version','profile_version','plan_digest','owner_attempt','state','published','tasks','react'}
 TASK_KEYS={'id','action','domain','expert','skill','skill_version','depends_on','on_failure','completion','status','attempt','elapsed_ms','hit_count','error_code','time','initiator','recipient'}
 
 
 def diagnostic_projection(metadata):
     if not isinstance(metadata,dict) or not metadata: return {}
-    if set(metadata)-KEYS or len(json.dumps(metadata))>32768 or not isinstance(metadata.get('tasks'),list) or len(metadata['tasks'])>4:
+    if set(metadata)-KEYS or len(json.dumps(metadata))>32768 or not isinstance(metadata.get('tasks'),list) or len(metadata['tasks'])>8:
         raise ValueError('PLAN_INVALID')
     if any(not isinstance(t,dict) or set(t)-TASK_KEYS for t in metadata['tasks']): raise ValueError('PLAN_INVALID')
+    react=metadata.get('react')
+    if react is not None:
+        allowed={'state','round','gaps','stop_reason','revisions','observed_tasks'}
+        if not isinstance(react,dict) or set(react)!=allowed or react['state'] not in ('OBSERVE','DECIDE','ACT','READY','WAITING_INPUT','COMPLETE') or type(react['round']) is not int or not 0<=react['round']<=2:
+            raise ValueError('PLAN_INVALID')
+        from .react import GAPS
+        if not isinstance(react['gaps'],list) or len(react['gaps'])>6 or any(g not in GAPS for g in react['gaps']): raise ValueError('PLAN_INVALID')
+        if react['stop_reason'] not in (None,'finish','ask_user','no_new_query','no_new_evidence','invalid_decision','input_limit','round_limit','budget_limit','task_limit'): raise ValueError('PLAN_INVALID')
+        import re
+        if not isinstance(react['revisions'],list) or len(react['revisions'])>2: raise ValueError('PLAN_INVALID')
+        for revision in react['revisions']:
+            if not isinstance(revision,dict) or set(revision)!={'previous_digest','digest','added_tasks'} or any(not re.fullmatch('[0-9a-f]{64}',revision.get(k,'')) for k in ('previous_digest','digest')) or not isinstance(revision['added_tasks'],list) or len(revision['added_tasks'])>2 or any(t not in [f't{i}' for i in range(1,9)] for t in revision['added_tasks']): raise ValueError('PLAN_INVALID')
+        if not isinstance(react['observed_tasks'],list) or len(react['observed_tasks'])>8 or any(t not in [f't{i}' for i in range(1,9)] for t in react['observed_tasks']): raise ValueError('PLAN_INVALID')
     from datetime import date
     from .experts import EXPERTS
     from .skill_registry import load_skills
@@ -26,12 +39,12 @@ def diagnostic_projection(metadata):
     skills=load_skills(); ids=[]
     for t in metadata['tasks']:
         if t.get('completion', 'ANSWER_OR_EXPLICIT_GAP') not in ('ANSWER_OR_EXPLICIT_GAP', 'EVIDENCE_ONLY'): raise ValueError('PLAN_INVALID')
-        if t.get('id') not in ('t1','t2','t3','t4') or t['id'] in ids or t.get('expert') not in EXPERTS or t.get('skill') not in skills: raise ValueError('PLAN_INVALID')
+        if t.get('id') not in tuple(f't{i}' for i in range(1,9)) or t['id'] in ids or t.get('expert') not in EXPERTS or t.get('skill') not in skills: raise ValueError('PLAN_INVALID')
         ids.append(t['id']); spec=skills[t['skill']]
         if t.get('skill_version')!=spec['version'] or t['expert'] not in spec['allowed_experts'] or t.get('domain') not in spec['domains'] or t.get('initiator')!='coordinator' or t.get('recipient')!=t['expert']: raise ValueError('PLAN_INVALID')
         if t.get('status') not in ('PLANNED','RUNNING','COMPLETE','NO_EVIDENCE','FAILED','SKIPPED','CANCELLED') or t.get('on_failure') not in ('continue','skip_dependents'): raise ValueError('PLAN_INVALID')
         from .routing import ACTIONS
-        if t.get('action') not in ACTIONS or not isinstance(t.get('depends_on'),list) or any(d not in ('t1','t2','t3','t4') for d in t['depends_on']): raise ValueError('PLAN_INVALID')
+        if t.get('action') not in ACTIONS or not isinstance(t.get('depends_on'),list) or any(d not in tuple(f't{i}' for i in range(1,9)) for d in t['depends_on']): raise ValueError('PLAN_INVALID')
         if t.get('attempt')!=metadata.get('owner_attempt'): raise ValueError('PLAN_INVALID')
         for key in ('elapsed_ms','hit_count'):
             if key in t and (type(t[key]) is not int or not 0<=t[key]<=1000000): raise ValueError('PLAN_INVALID')
@@ -55,5 +68,19 @@ def save_orchestration(question_id, metadata, *, attempt=None):
         if row.deadline_at and row.deadline_at<=timezone.now(): raise ValueError('DEADLINE_EXCEEDED')
         if attempt is not None and not CyberJob.objects.filter(kind='QUESTION',object_id=str(row.pk),state='RUNNING',attempts=attempt,lease_until__gt=timezone.now()).exists():
             raise ValueError('CANCELLED')
-        if row.orchestration and row.orchestration.get('plan_digest') != data['plan_digest']: raise ValueError('PLAN_INVALID')
+        if row.orchestration and row.orchestration.get('plan_digest') != data['plan_digest']:
+            old = row.orchestration
+            revisions = data.get('react', {}).get('revisions', [])
+            previous = old.get('react', {}).get('revisions', [])
+            if len(revisions) != len(previous)+1 or revisions[:-1] != previous or revisions[-1].get('previous_digest') != old['plan_digest'] or revisions[-1].get('digest') != data['plan_digest']:
+                raise ValueError('PLAN_INVALID')
+            if len(data['tasks'])<=len(old['tasks']) or [t['id'] for t in data['tasks'][:len(old['tasks'])]] != [t['id'] for t in old['tasks']]:
+                raise ValueError('PLAN_INVALID')
+            if revisions[-1]['added_tasks'] != [t['id'] for t in data['tasks'][len(old['tasks']):]]:
+                raise ValueError('PLAN_INVALID')
+            for task,updated in zip(old['tasks'],data['tasks']):
+                if task['status'] != 'PLANNED' and task != updated:
+                    raise ValueError('PLAN_INVALID')
+                if task['status']=='PLANNED' and {k:v for k,v in task.items() if k!='depends_on'} != {k:v for k,v in updated.items() if k!='depends_on'}:
+                    raise ValueError('PLAN_INVALID')
         row.orchestration=data; row.save(update_fields=['orchestration'])

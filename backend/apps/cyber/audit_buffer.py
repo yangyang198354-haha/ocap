@@ -1,11 +1,13 @@
 """Execution-scoped batches, commit acknowledgements and signed durable retries."""
 import copy
+import base64
 import hashlib
 import json
 import logging
 import os
 import time
 import uuid
+import zlib
 from pathlib import Path
 from threading import RLock
 from contextlib import contextmanager
@@ -56,6 +58,30 @@ def digest(body):
     return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
 
+def pack_checkpoint(snapshot, diagnostics):
+    raw=json.dumps({'snapshot':snapshot,'diagnostics':diagnostics},ensure_ascii=False,separators=(',',':')).encode()
+    return {'format':'zlib-json-v1','data':base64.b64encode(zlib.compress(raw)).decode('ascii')}
+
+
+def checkpoint_data(checkpoint):
+    """Lossless, bounded decoding; accepts pre-compression checkpoints too."""
+    snapshot,diagnostics=checkpoint.snapshot,checkpoint.diagnostics
+    if snapshot.get('format')=='zlib-json-v1':
+        try:
+            decoder=zlib.decompressobj()
+            raw=decoder.decompress(base64.b64decode(snapshot['data'],validate=True),4*1024*1024+1)
+            if len(raw)>4*1024*1024 or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail: raise ValueError()
+            data=json.loads(raw)
+            if set(data)!={'snapshot','diagnostics'}: raise ValueError()
+            snapshot,diagnostics=data['snapshot'],data['diagnostics']
+        except Exception:
+            raise ValueError('AUDIT_CHECKPOINT_INVALID') from None
+    from .performance import validate_snapshot
+    if not validate_snapshot(snapshot) or not isinstance(diagnostics,list) or len(diagnostics)>512:
+        raise ValueError('AUDIT_CHECKPOINT_INVALID')
+    return snapshot,diagnostics
+
+
 def apply_batch(body):
     """Question lock serializes receipt lookup, sequence allocation and all writes."""
     from .observability import _emit_process_batch_locked, diagnostic_details
@@ -75,9 +101,12 @@ def apply_batch(body):
         rows.append(row)
     checksum=digest(body)
     with transaction.atomic():
-        question=CyberQuestion.objects.select_for_update().filter(pk=body['question']).first()
+        questions=CyberQuestion.objects
+        if body['events'] or body['materialize']:
+            questions=questions.select_for_update().select_related('user')
+        question=questions.filter(pk=body['question']).first()
         if question is None: return  # Expired/deleted questions must never be resurrected.
-        checkpoint,_=CyberAuditCheckpoint.objects.get_or_create(question=question,attempt=body['attempt'])
+        checkpoint,_=CyberAuditCheckpoint.objects.select_for_update().get_or_create(question=question,attempt=body['attempt'])
         previous=checkpoint.batches.get(body['id'])
         if previous:
             if previous!=checksum: raise ValueError('AUDIT_BATCH_CONFLICT')
@@ -96,8 +125,8 @@ def apply_batch(body):
         checkpoint.batches={**checkpoint.batches,body['id']:checksum}
         if body['ordinal']>=checkpoint.ordinal:
             checkpoint.ordinal=body['ordinal']
-            checkpoint.snapshot={} if body['final'] else body['snapshot']
-            checkpoint.diagnostics=[] if body['final'] else body['traces']
+            checkpoint.snapshot={} if body['final'] else pack_checkpoint(body['snapshot'],body['traces'])
+            checkpoint.diagnostics=[]
         checkpoint.state='FINAL' if body['final'] else 'RUNNING'
         checkpoint.save(update_fields=['batches','snapshot','diagnostics','trace_count','trace_digest','ordinal','state','updated_at'])
 
@@ -206,8 +235,14 @@ def recover_batches(limit=32):
 
 
 def persistence_for(question):
-    return [{'attempt':row.attempt,'state':row.state,'batch_count':len(row.batches),
-             'ordinal':row.ordinal,'updated_at':row.updated_at,
-             'checkpoint_diagnostics':row.diagnostics if row.state=='INTERRUPTED' else None,
-             'checkpoint':row.snapshot if row.state=='INTERRUPTED' else None}
-            for row in question.audit_checkpoints.order_by('attempt')]
+    rows=[]
+    for row in question.audit_checkpoints.order_by('attempt'):
+        snapshot=diagnostics=None
+        state=row.state
+        if state=='INTERRUPTED':
+            try: snapshot,diagnostics=checkpoint_data(row)
+            except ValueError: state='INVALID'
+        rows.append({'attempt':row.attempt,'state':state,'batch_count':len(row.batches),
+            'ordinal':row.ordinal,'updated_at':row.updated_at,
+            'checkpoint_diagnostics':diagnostics,'checkpoint':snapshot})
+    return rows

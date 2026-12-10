@@ -17,7 +17,7 @@ from apps.registry.models import RegistryUnit
 from apps.residency.models import Membership
 from apps.cyber.models import CyberQuestion,CyberJob,CyberTrace,CyberAuditCheckpoint
 from apps.cyber.performance import ExecutionAudit
-from apps.cyber.audit_buffer import ExecutionBuffer,apply_batch,recover_batches,spool_root
+from apps.cyber.audit_buffer import ExecutionBuffer,apply_batch,recover_batches,spool_root,checkpoint_data
 
 
 class AuditBufferTests(TransactionTestCase):
@@ -46,10 +46,24 @@ class AuditBufferTests(TransactionTestCase):
         with CaptureQueriesContext(connection) as queries:self.buffer.flush()
         self.assertEqual(sum(q['sql'].startswith('INSERT INTO "cyber_cyberevent"') for q in queries),1)
         self.assertEqual(list(self.q.events.values_list('seq',flat=True)),[1,2,3])
-        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).diagnostics),4)
+        self.assertEqual(len(checkpoint_data(CyberAuditCheckpoint.objects.get(question=self.q))[1]),4)
         self.assertFalse(self.q.traces.exists())
         self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).batches),1)
         self.assertFalse(self.buffer.inflight);self.assertEqual(list(spool_root().glob('*.batch')),[])
+
+    def test_compressed_checkpoint_preserves_full_sql_and_diagnostics(self):
+        import json
+        for index in range(400):
+            self.audit.sql(f'SELECT col_{index} FROM cyber_document',many=False,seconds=.001,failed=False,vendor='sqlite')
+        self.buffer.append(self.row())
+        original=self.audit.snapshot()
+        self.buffer.flush(checkpoint=True)
+        checkpoint=CyberAuditCheckpoint.objects.get(question=self.q)
+        snapshot,diagnostics=checkpoint_data(checkpoint)
+        self.assertEqual(snapshot,original);self.assertEqual(len(diagnostics),1)
+        self.assertLess(len(json.dumps(checkpoint.snapshot)),len(json.dumps(original))//2)
+        checkpoint.snapshot['data']='invalid'
+        with self.assertRaisesMessage(ValueError,'AUDIT_CHECKPOINT_INVALID'):checkpoint_data(checkpoint)
 
     def test_materialized_prefix_is_not_inserted_twice_or_rewritten(self):
         self.events();self.buffer.append(self.row());self.buffer.flush(materialize=True)
@@ -69,11 +83,11 @@ class AuditBufferTests(TransactionTestCase):
         self.assertFalse(self.q.events.exists())
         self.assertEqual(recover_batches(),1)
         self.assertEqual(self.q.events.count(),3)
-        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).diagnostics),4)
+        self.assertEqual(len(checkpoint_data(CyberAuditCheckpoint.objects.get(question=self.q))[1]),4)
         self.assertFalse(list(spool_root().glob('*.batch')))
         self.buffer.flush()  # Original caller may also retry after recovery.
         self.assertEqual(self.q.events.count(),3)
-        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).diagnostics),4)
+        self.assertEqual(len(checkpoint_data(CyberAuditCheckpoint.objects.get(question=self.q))[1]),4)
 
     def test_outer_rollback_does_not_ack_or_discard_batch(self):
         self.events();self.buffer.append(self.row())
@@ -97,7 +111,7 @@ class AuditBufferTests(TransactionTestCase):
         with patch('apps.cyber.audit_buffer.apply_batch',side_effect=uncertain): self.buffer.flush()
         self.assertEqual(len(calls),2);self.assertEqual(calls[0],calls[1])
         self.assertEqual(self.q.events.count(),3)
-        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).diagnostics),4)
+        self.assertEqual(len(checkpoint_data(CyberAuditCheckpoint.objects.get(question=self.q))[1]),4)
 
     def test_failed_journal_keeps_pending_memory(self):
         self.buffer.append(self.row())
@@ -114,14 +128,14 @@ class AuditBufferTests(TransactionTestCase):
         apply_batch(body)
         body['traces'][0]['elapsed_ms']=9
         with self.assertRaisesMessage(ValueError,'AUDIT_BATCH_CONFLICT'):apply_batch(body)
-        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).diagnostics),1)
+        self.assertEqual(len(checkpoint_data(CyberAuditCheckpoint.objects.get(question=self.q))[1]),1)
 
     def test_account_revoked_before_flush_blocks_public_events(self):
         self.events()
         User.objects.filter(pk=self.user.pk).update(status='DISABLED')
         self.buffer.flush()
         self.assertFalse(self.q.events.exists())
-        self.assertEqual(len(CyberAuditCheckpoint.objects.get(question=self.q).diagnostics),3)
+        self.assertEqual(len(checkpoint_data(CyberAuditCheckpoint.objects.get(question=self.q))[1]),3)
 
     def test_expired_lease_does_not_replay_public_state(self):
         self.events()

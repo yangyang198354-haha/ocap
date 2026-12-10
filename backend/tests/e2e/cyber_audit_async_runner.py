@@ -24,7 +24,7 @@ from apps.registry.models import RegistryUnit
 from apps.residency.models import Membership
 from apps.cyber.models import CyberQuestion,CyberJob,CyberAuditCheckpoint
 from apps.cyber.performance import ExecutionAudit
-from apps.cyber.audit_buffer import ExecutionBuffer
+from apps.cyber.audit_buffer import ExecutionBuffer,checkpoint_data
 from apps.cyber.async_provider import ProviderPool,frames
 from apps.cyber.contracts import Budget,current_budget
 from apps.cyber.runtime import db_call
@@ -41,8 +41,9 @@ async def run():
     seen=[]
     async def transport(request):
         checkpoint=await db_call(CyberAuditCheckpoint.objects.get,question=question)
-        assert checkpoint.snapshot['counters']['external_requests']==1
-        assert checkpoint.snapshot['operations'][0]['dispatched']
+        snapshot,_=checkpoint_data(checkpoint)
+        assert snapshot['counters']['external_requests']==1
+        assert snapshot['operations'][0]['dispatched']
         seen.append(True)
         return httpx.Response(200,json={'result':'ok'})
     pool=ProviderPool(httpx.MockTransport(transport))

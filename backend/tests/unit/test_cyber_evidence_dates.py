@@ -1,7 +1,7 @@
 import copy
 from types import SimpleNamespace
 from django.test import SimpleTestCase
-from apps.cyber.evidence_dates import extract,sha,render,conflicts,audit_facts,valid_audit_facts,ORDER
+from apps.cyber.evidence_dates import extract,sha,render,conflicts,audit_facts,valid_audit_facts,model_facts,ORDER
 from apps.cyber.public_evidence import version
 
 MEDIA='4d9c8646-9145-4322-82cc-5a0e8de07393'
@@ -85,6 +85,7 @@ class DateEvidenceTests(SimpleTestCase):
                      '决定落款日期为2026-02-02。','公告发布日期2026年1月31日。','送达日期为2026年2月2日。'):
             with self.subTest(text=text):self.assertTrue(conflicts(text,[fact]))
         for text in ('落款2026年1月31日，送达仍不详。','尚未提供决定书送达回证。',
+                     '材料仍缺少送达回证，不能仅凭落款推断当前履行。',
                      '公告发布日期2026-02-02，决定落款日期2026-01-31；未见送达日期。'):
             with self.subTest(text=text):self.assertFalse(conflicts(text,[fact]))
 
@@ -92,6 +93,10 @@ class DateEvidenceTests(SimpleTestCase):
         _,fact=self.evidence(other='2026年1月31日')
         rows=audit_facts([fact]);self.assertTrue(valid_audit_facts(rows))
         self.assertNotIn(ISSUER,str(rows))
+        view=model_facts([fact])[0]
+        self.assertEqual(view['signature']['date'],'2026-01-31')
+        self.assertEqual(view['signature']['candidates'][0]['quote'],fact['signature']['candidates'][0]['quote'])
+        self.assertNotIn('text_hash',view['signature']['candidates'][0])
         tampered=copy.deepcopy(rows);tampered[0]['post_id']=99
         self.assertFalse(valid_audit_facts(tampered))
         tampered=copy.deepcopy(rows);tampered[0]['quote']='untrusted'

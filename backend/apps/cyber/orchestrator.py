@@ -569,7 +569,7 @@ def answer(question_id, *, attempt=None):
                 # 输入侧不做隐私实体识别，保留原文供专家理解与引用。
                 privacy_input += '\n'+added
         item['provenance_sources']=merge_sources(item['sources'],*(d['sources'] for d in task_context['dependency_results']))
-        from .evidence_dates import collect as collect_dates,merge as merge_dates,audit_facts,sha,conflicts
+        from .evidence_dates import collect as collect_dates,merge as merge_dates,audit_facts,sha,conflicts,model_facts
         item['date_evidence']=merge_dates(collect_dates(item['materials'],item['sources']),task_context.get('evidence_dates',[]))
         with state_lock, buffer.atomic():
             emit_process(question.pk,attempt=attempt,event={'kind':'task','stage':'expert','task_id':spec.id,'expert':spec.expert,'skill':spec.skill,'status':'RUNNING'})
@@ -623,6 +623,7 @@ def answer(question_id, *, attempt=None):
                     compact={**task_context,'dependency_results':[
                         {**d,'sources':[model_reference(s) for s in d['sources']]}
                         for d in task_context['dependency_results']]}
+                    if 'evidence_dates' in compact:compact['evidence_dates']=model_facts(item['date_evidence'])
                     allowance=min(2000,6000//max(1,len(compact['dependency_results'])))
                     model_views=set()
                     for dependency in compact['dependency_results']:
@@ -648,7 +649,7 @@ def answer(question_id, *, attempt=None):
                     allowed_dates={source['source_id'] for source in item['provenance_sources']}
                     item['date_evidence']=[fact for fact in item['date_evidence'] if fact['source_id'] in allowed_dates]
                     if 'evidence_dates' in compact:
-                        compact['evidence_dates']=item['date_evidence']
+                        compact['evidence_dates']=model_facts(item['date_evidence'])
                         messages[1]['content']=alias(json.dumps({'question':action.query or question.question,'materials':item['materials'],**compact},ensure_ascii=False),entity_map)
                     with privacy_lock:
                         review_inputs[spec.id]=messages[1]['content']

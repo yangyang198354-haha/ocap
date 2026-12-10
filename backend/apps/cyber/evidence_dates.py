@@ -98,6 +98,13 @@ def merge(*groups):
     return list({item['source_id']:item for group in groups for item in group}.values())
 
 
+def model_facts(facts):
+    # Models need the source/quote/date, not repeated cryptographic metadata.
+    return [{**fact,**{name:{**fact[name],'candidates':[
+        {key:item[key] for key in ('date','media_id','quote')} for item in fact[name]['candidates']]}
+        for name in ('signature','delivery')}} for fact in facts]
+
+
 def audit_facts(facts):
     rows=[]
     for fact in facts:
@@ -147,7 +154,7 @@ def conflicts(text,facts):
     if signature['status']=='observed':
         for sentence in re.split(r'[。；\n]',text):
             if '行政复议决定书' in sentence and '责令' not in sentence:continue
-            if re.search(r'(?:未提供|未见|缺少|未显示)[^。；\n]{0,80}(?:决定书)?落款',sentence):return True
+            if re.search(r'(?:未提供|未见|缺少|未显示)[^，,。；\n但而]{0,80}(?:决定书)?落款',sentence):return True
             if re.search(r'(?:决定书)?落款(?:日期|时间)?\s*(?:尚|仍|均)?(?:未提供|不明|不详|未核实|未完整核实)',sentence):return True
             for match in re.finditer(rf'(?:决定书)?落款(?:日期|时间)?\s*(?:为|是|[:：])?\s*(?:{DATE})',sentence):
                 if iso(match)!=signature['date']:return True

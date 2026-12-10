@@ -25,4 +25,9 @@ def context_for_task(task, *, plan, history, results, user=None):
         dependencies.append({'text':'' if unavailable else result.get('text',''),'status':result.get('status'),'sources':sources})
     if user is not None:
         validate_sources(user,merge_sources(*(d['sources'] for d in dependencies)))
-    return {'query':task.action.query,'time':task.action.time,'entities':task.action.entities,'dependency_results':dependencies}
+    from .evidence_dates import merge
+    dates=merge(*(results[ident].get('date_evidence',[]) for ident in task.depends_on
+        if results[ident].get('status') not in ('FAILED','SKIPPED','NO_EVIDENCE')))
+    allowed={source['source_id'] for dependency in dependencies for source in dependency['sources']}
+    return {'query':task.action.query,'time':task.action.time,'entities':task.action.entities,'dependency_results':dependencies,
+        **({'evidence_dates':[fact for fact in dates if fact['source_id'] in allowed]} if dates else {})}

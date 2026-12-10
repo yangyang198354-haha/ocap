@@ -38,6 +38,7 @@
         <p v-if="row.ocr_image_count != null">已引用 OCR 图片 {{ row.ocr_image_count }} 张</p>
         <p v-if="row.query_hash">查询摘要 {{ row.query_hash }} · {{ row.ranking_mode === 'followup' ? '后续事实补查排序' : '初始证据排序' }}</p>
         <p v-if="row.candidate_hash">审核候选摘要 {{ row.candidate_hash }}<span v-if="row.quote_hash"> · 拒绝句摘要 {{ row.quote_hash }}</span></p>
+        <div v-if="row.date_facts?.length" class="execution-scroll" aria-label="日期证据传递"><strong>{{ row.name === 'delegate' ? '专家收到的日期证据' : '检索返回的日期证据' }}</strong><table><thead><tr><th>公告</th><th>日期角色</th><th>值与状态</th><th>OCR 图片</th></tr></thead><tbody><tr v-for="(fact,index) in row.date_facts" :key="index"><td>#{{ fact.post_id }}</td><td>{{ ({publication:'公告发布日期（北京时间）',signature:'决定落款日期（OCR）',delivery:'送达日期'})[fact.role] }}</td><td>{{ fact.date || ({not_observed:'该材料未见，不能确认',conflict:'OCR 日期冲突，需核对图片'})[fact.status] }}</td><td>{{ fact.media_ids.join(', ') || '公告元数据或正文' }}</td></tr></tbody></table><p v-if="row.evidence_input_hash">模型证据输入摘要 {{ row.evidence_input_hash }}</p></div>
         <small>操作 {{ row.id }}<span v-if="row.parent_id"> · 父操作 {{ row.parent_id }}</span></small>
       </div>
       <h3>性能诊断 · SQL 来源</h3>

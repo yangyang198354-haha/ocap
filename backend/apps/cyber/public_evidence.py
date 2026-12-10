@@ -67,7 +67,8 @@ def snapshot(post, media):
 
 
 def version(row):
-    return sha(json.dumps(row, sort_keys=True, ensure_ascii=False))[:24]
+    # Derived prompt annotations must not revoke historical v2 source references.
+    return sha(json.dumps({k:v for k,v in row.items() if k!='date_evidence'}, sort_keys=True, ensure_ascii=False))[:24]
 
 
 def image_refs(row):
@@ -138,10 +139,17 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
             newest=max(recent,key=lambda x:(x[1],x[2]))
             ordered=[newest]+[entry for entry in ordered if entry[2]!=newest[2]]
     selected = [entry[3] for entry in ordered[:limit]]
+    from .evidence_dates import extract
+    selected=[{**row,**({'date_evidence':dates} if (dates:=extract(row,media)) else {})} for row in selected]
     if cacheable and (cache_key in budget.publication_catalogs or len(budget.publication_catalogs)<8):
         budget.publication_catalogs[cache_key]=(signature,candidates,media,snapshots)
     update_current(method='body_ocr_relevance', candidate_count=len(candidates), scan_limit=SCAN_LIMIT,
         query_hash=sha(query), ranking_mode='followup' if followup else 'primary',cache_hit=cache_hit,
         truncated=truncated, ocr_image_count=sum(len(r['images']) for r in selected),
         references=[{'post_id': r['id'], 'evidence_hash': version(r), 'images': image_refs(r)} for r in selected])
+    dated=[row for row in selected if row.get('date_evidence')]
+    if dated:
+        from .skills import business_source
+        from .evidence_dates import audit_facts
+        update_current(date_facts=audit_facts([{**row['date_evidence'],'source_id':business_source('public_info',row)['source_id']} for row in dated]))
     return selected

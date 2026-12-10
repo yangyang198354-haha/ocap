@@ -354,6 +354,7 @@ def validate_snapshot(data):
     op_keys |= {'ocr_image_count'}
     op_keys |= {'query_hash','ranking_mode'}
     op_keys |= {'cache_hit'}
+    op_keys |= {'date_facts','evidence_input_hash'}
     decision_keys = {'stage', 'code', 'occurred_at', 'expert', 'task_id', 'skill', 'depends_on',
                      'status', 'citation_count', 'actions', 'domains', 'history_used', 'rule', 'mode', 'wait_ms', 'action', 'on_failure', 'completion'}
     decision_keys |= {'round','gaps','stop_reason','previous_digest','digest','added_tasks'}
@@ -390,6 +391,10 @@ def validate_snapshot(data):
         from .passages import valid_reference, valid_images
         import re
         for operation in data['operations']:
+            if 'date_facts' in operation:
+                from .evidence_dates import valid_audit_facts
+                if not valid_audit_facts(operation['date_facts']):return False
+            if 'evidence_input_hash' in operation and not re.fullmatch('[a-f0-9]{64}',operation['evidence_input_hash']):return False
             refs = operation.get('references', [])
             if len(refs) > (20 if operation.get('name') == 'business_query' else 5):
                 return False

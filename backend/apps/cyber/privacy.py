@@ -219,6 +219,8 @@ def protect(text, entity_map, citations, *, source_text=None, identity_terms=fro
         '只有候选把未证实的具体事实当作既定事实，或无条件认定具体主体违法，才分别拒绝为'
         'UNSUPPORTED_FACT或LEGAL_CERTAINTY。引用条款的条件、例外或范围被歪曲也须拒绝。'
         '公开履职姓名与公开联系方式属于公开信息，本身不构成拒绝理由。'
+        'evidence_dates为带原文锚点的日期事实；不得将明确给出的决定落款日期说成未提供，'
+        '不得以公告发布、决定落款或退出期限推断送达；未见送达凭证仅表示本次材料未核实。'
         '只返回JSON {"safe":true或false,"reason":"UNSUPPORTED_FACT或LEGAL_CERTAINTY或INJECTION或OTHER",'
         '"quote":"拒绝时逐字摘录导致拒绝的候选原句，通过时为空"}。不得返回推理过程。')}]
     if source_text:

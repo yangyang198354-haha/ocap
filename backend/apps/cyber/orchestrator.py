@@ -626,7 +626,12 @@ def answer(question_id, *, attempt=None):
                             {'media_id':img['media_id']} for img in s.get('images',[])[:2]]} for s in d['sources']]} for d in task_context['dependency_results']],
                     'evidence_packet':packet(item['materials'],dependencies),
                     'evidence_dates':model_facts(item['date_evidence'])}
-                messages=[{'role':'system','content':expert_prompt(expert.id,dates=bool(item['date_evidence']))},
+                system_prompt=expert_prompt(expert.id,dates=bool(item['date_evidence']))
+                # 材料被裁剪时只向模型说明覆盖范围，由模型自行组织自然语言说明，不使用固定提示句。
+                if item.get('partial'):
+                    payload['coverage']={'provided':len(item['materials']),'truncated':True}
+                    system_prompt+='coverage.truncated=true 表示程序只提供了部分检索材料；请在answer末尾用一到两句自然口语说明本次依据的材料不完整、可能未覆盖全部，不要使用固定模板句。'
+                messages=[{'role':'system','content':system_prompt},
                           {'role':'user','content':alias(json.dumps(payload,ensure_ascii=False),entity_map)}]
                 maximum=6500
                 while len(json.dumps(messages,ensure_ascii=False))>12000 and maximum>2500:
@@ -682,8 +687,6 @@ def answer(question_id, *, attempt=None):
                 sections.append({'expert': expert.id, 'text': text, 'sources': item['provenance_sources']})
                 item['answered'] = True
                 successful += 1
-                if item.get('partial'):
-                    parts.append('消息容量有限，仅纳入部分查询结果。')
             except providers.ProviderError as error:
                 code = str(error) if str(error) in PUBLIC_CODES else 'PROVIDER_UNAVAILABLE'
                 failures.append(code)
@@ -721,26 +724,40 @@ def answer(question_id, *, attempt=None):
         successful=sum(r['successful'] for r in presentations)
         failed=sum(r['failed'] for r in presentations)
         failures=[f for r in presentations for f in r['failures']]
+        # 已有成功回答时，内部补查子任务的无结果提示不展示给用户，避免被误读为整体查询失败。
+        if successful:
+            parts=[p for p in parts if not p.endswith('：未找到匹配材料，无法确认事实或案件进展。')]
         progress('fuse', 'STARTED')
         # Deterministic evidence sections keep each fact tied to its actual tool sources.
         candidate = '\n\n'.join(parts)
         citations = list({(source['source_id'], source['locator'], source.get('article')): source for source in citations}.values())
         validate_sources(question.user,citations)
         synthesis_incomplete = False
+        # 材料裁剪、未解决缺口与补查停止原因交给综合模型用自然语言说明，不再拼接固定模板句。
+        react = metadata.get('react') or {}
+        limitations = {}
+        truncated = [expert_labels.get(item['expert'].id, item['expert'].id) for item in active if item.get('partial')]
+        if truncated:
+            limitations['truncated_materials'] = truncated
+        unresolved = [gap.get('needed') or gap.get('kind') for item in active if item.get('answered')
+                      for gap in (item.get('contract') or {}).get('gaps', []) if gap.get('blocking')]
+        if unresolved:
+            limitations['unresolved_gaps'] = unresolved[:6]
+        if react.get('stop_reason'):
+            limitations['stop_reason'] = react['stop_reason']
         from .synthesis import should_synthesize
         if should_synthesize(question.question,[item for item in active if not item['action'].evidence_only]) and successful:
             trace('fuse', tool='synthesis_' + synthesis_reason(question.question, evidence), expert='coordinator')
             combined, reason = synthesize(question.question, sections,
                                           [{**item, 'materials': item['materials'] if item.get('answered') else [],
-                                            'sources': item['sources'] if item.get('answered') else []} for item in active], entity_map, budget)
+                                            'sources': item['sources'] if item.get('answered') else []} for item in active], entity_map, budget,
+                                          limitations=limitations)
             trace('fuse', tool=reason, expert='coordinator')
             if combined:
-                # Keep deterministic failure/no-evidence notices even if the model omits them.
-                notices = [expert_labels.get(item['expert'].id, '赛博') + ('：查询或生成失败，该部分尚未确认。' if item['error'] or item['materials'] else '：未找到匹配材料，无法确认事实或案件进展。')
-                           for item in evidence if not item.get('answered') and item['action'].action not in ('selfintro', 'clarify')]
+                # 已有成功结果，只保留真实的失败提示；无材料的内部补查不向用户声明“未找到材料”。
+                notices = [expert_labels.get(item['expert'].id, '赛博') + '：查询或生成失败，该部分尚未确认。'
+                           for item in evidence if not item.get('answered') and (item['error'] or item['materials']) and item['action'].action not in ('selfintro', 'clarify')]
                 notices += [part for part in parts if part.startswith('赛博：') or any(part == (a.clarify or '请补充要查询的资料、案件或时间范围。') for a in plan.actions if a.action == 'clarify')]
-                if any(item.get('partial') for item in evidence):
-                    notices.append('消息容量有限，仅纳入部分查询结果。')
                 candidate = combined + ('\n\n' + '\n'.join(notices) if notices else '')
                 if failed:
                     candidate += '\n部分专家未完成，相关结论尚无法判断。'
@@ -780,7 +797,6 @@ def answer(question_id, *, attempt=None):
         contracts=[item['contract'] for item in active if item.get('contract')]
         if not failed and contracts and all(c['kind']=='uncertainty' for r in contracts for c in r['claims']):
             outcome='CLARIFY'
-        react=metadata.get('react')
         if react:
             notices={'round_limit':'本次已达到补查轮数上限，仍有未核实事项。',
                 'budget_limit':'剩余处理预算不足，后续查询范围未穷尽。',
@@ -788,8 +804,8 @@ def answer(question_id, *, attempt=None):
                 'input_limit':'补充规划材料超过容量，未能完成该轮补查。',
                 'task_limit':'本次已达到任务数量上限，仍有未核实事项。',
                 'ask_user':clarification.get('question','请补充能够核实剩余事实的时间、对象或材料。'),
-                'reanalysis_limit':'本次不再追加分析，仍未核实的事实保留为条件。',
                 'request_exhausted':'本次不再重复查询；剩余缺口尚不能由现有证据确认。'}
+            # reanalysis_limit 等补查上限由综合模型用自然语言说明，这里不再追加固定句式。
             if react['stop_reason'] in notices: candidate+='\n'+notices[react['stop_reason']]
             if react['state']=='WAITING_INPUT': outcome='CLARIFY'
         progress('fuse', 'COMPLETE')

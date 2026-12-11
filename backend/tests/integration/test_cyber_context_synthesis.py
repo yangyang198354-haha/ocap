@@ -93,6 +93,20 @@ class ContextRoutingTests(SimpleTestCase):
             with self.assertRaisesRegex(ValueError, 'CANCELLED'):
                 synthesize('综合', [], [], {}, Budget(time.monotonic() + 10, cancelled=True))
 
+    def test_synthesis_receives_limitations_for_natural_disclaimer(self):
+        """材料限制以结构化输入交给协调员，由模型自然表述，不拼接固定提示句。"""
+        evidence = [{'expert': EXPERTS['case'], 'sources': [{'source_id': '1:1'}], 'materials': [], 'error': None}]
+        result = {'facts': [{'text': '已确认事实', 'sources': ['1:1']}], 'judgments': [], 'suggestions': [],
+                  'uncertainties': ['本次只采用了部分材料，仍有未覆盖事项。']}
+        limitations = {'truncated_materials': ['public'], 'unresolved_gaps': ['未读取的公告全文'], 'stop_reason': 'reanalysis_limit'}
+        with patch.object(providers, 'chat', return_value=json.dumps(result)) as chat:
+            text, reason = synthesize('综合', [], evidence, {}, Budget(time.monotonic() + 60), limitations=limitations)
+        self.assertEqual(reason, 'synthesis_complete')
+        self.assertIn('本次只采用了部分材料', text)
+        self.assertEqual(json.loads(chat.call_args.args[0][1]['content'])['limitations'], limitations)
+        self.assertIn('limitations', chat.call_args.args[0][0]['content'])
+        self.assertNotIn('消息容量有限', chat.call_args.args[0][0]['content'])
+
 
 class ContextSynthesisJourneys(journey_helpers.CyberJourneyTests):
     test_tc_e2e_001_question_experts_sources_audit_review_retention = None

@@ -129,7 +129,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         with patch('apps.cyber.providers.chat',side_effect=classified):
             q=self.ask('介绍你并说案件进展'); events=self.process_and_stream(q)
         text=''.join(e['data'].get('text','') for e in events)
-        self.assertIn('我是赛博',text); self.assertIn('未找到匹配材料',text)
+        self.assertIn('我是赛博',text); self.assertNotIn('未找到匹配材料',text)
         self.risk(q); self.seed_case('案件事实'); self.upload_doc('法律规定',kind='LAW')
         def partial(messages):
             if messages[0]['content'].startswith('只输出JSON'): return plan([('case','CASE'),('legal','LAW')])

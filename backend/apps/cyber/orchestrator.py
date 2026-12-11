@@ -653,12 +653,12 @@ def answer(question_id, *, attempt=None):
                 feed_draft=feed_thinking=None
                 try:
                     live=index==0 or (spec.expert=='legal' and any(t.completion=='EVIDENCE_ONLY' for t in task_specs))
-                    if live:
-                        feed_thinking,close_thinking=draft_emitter('thinking',spec)
-                        feed_draft,close_draft=draft_emitter('draft',spec)
-                        if item['date_evidence']:
-                            from .evidence_dates import render
-                            feed_draft(render(item['date_evidence'])+'\n\n')
+                    # 每个专家的思考都实时推送，由前端按 expert 分区展示；正文草稿仍只跟随首个专家，避免多专家串台。
+                    feed_thinking,close_thinking=draft_emitter('thinking',spec)
+                    feed_draft,close_draft=draft_emitter('draft',spec) if live else (None,None)
+                    if feed_draft and item['date_evidence']:
+                        from .evidence_dates import render
+                        feed_draft(render(item['date_evidence'])+'\n\n')
                     try:
                         if cached:
                             result=cached
@@ -667,7 +667,8 @@ def answer(question_id, *, attempt=None):
                             result=generate(messages,item['evidence_packet'],budget=budget,
                                 dates=item['date_evidence'],draft=feed_draft,thinking=feed_thinking,task_id=spec.id)
                     finally:
-                        if live:close_thinking();close_draft()
+                        close_thinking()
+                        if close_draft:close_draft()
                 finally:
                     providers.current_reserve.reset(reserve_token)
                 item['contract']=result
@@ -805,15 +806,21 @@ def answer(question_id, *, attempt=None):
         terms=frozenset(term for term in terms if term not in candidate.replace(intro,''))
         from .evidence import review_packet
         from .evidence_dates import model_facts,merge as merge_dates
+        from .privacy import requires_legal_review
         # A new reviewer must not receive a revoked source or unused dates from a failed expert.
         validate_sources(question.user,citations)
         allowed_review_ids={source['source_id'] for source in citations}
         dates=[fact for fact in merge_dates(*(item.get('date_evidence',[]) for item in evidence
             if not item.get('superseded_by') and item.get('answered'))) if fact['source_id'] in allowed_review_ids]
-        audit_packet=review_packet(evidence,trusted_dates=model_facts(dates))
+        # 普通事实查询跳过两次 LLM 复审；涉法或证据不足兜底时仍完整复审。
+        legal_review=requires_legal_review(candidate,task_specs)
+        audit_packet=review_packet(evidence,trusted_dates=model_facts(dates)) if legal_review else None
+        if not legal_review:
+            audit.decision('review','output_review_skipped',status='COMPLETE')
         text = protect(candidate, entity_map, citations, source_text=audit_packet, identity_terms=terms,
                        public_names=public_names, public_phones=public_phones,
-                       legal_gap_fallback=any(t.completion == 'EVIDENCE_ONLY' for t in task_specs))
+                       legal_gap_fallback=any(t.completion == 'EVIDENCE_ONLY' for t in task_specs),
+                       legal_review=legal_review)
         if getattr(budget, 'review_fallback_used', False):
             outcome = 'CLARIFY'
         validate_sources(question.user, citations)

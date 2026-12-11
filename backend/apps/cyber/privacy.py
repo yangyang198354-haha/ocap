@@ -15,6 +15,22 @@ class PrivacyError(Exception):
 
 logger = logging.getLogger(__name__)
 REVIEW_REASONS = {'PRIVACY', 'UNSUPPORTED_FACT', 'LEGAL_CERTAINTY', 'INJECTION', 'OTHER'}
+LEGAL_TERMS = ('违法', '违法性', '法律责任', '承担责任', '赔偿责任', '条款', '合同解除', '解除合同',
+               '诉讼', '起诉', '应诉', '裁判', '判决', '裁定', '复议', '行政处罚', '侵权', '违约',
+               '强制执行', '法律效力', '无效', '撤销', '抗辩', '举证', '民法典', '司法解释',
+               '物业管理条例', '行政法规', '是否合法', '能否要求', '有权要求', '无权', '追责')
+
+
+def requires_legal_review(candidate, tasks=()):
+    """普通事实查询跳过 LLM 复审；涉法、无证据兜底或法律/风险任务仍走完整复审。"""
+    if any(getattr(task, 'completion', None) == 'EVIDENCE_ONLY' for task in tasks or ()):
+        return True
+    if any(getattr(getattr(task, 'action', None), 'domain', None) in ('legal_knowledge', 'risk_analysis')
+           or getattr(task, 'skill', None) in ('legal_knowledge', 'risk_analysis') for task in tasks or ()):
+        return True
+    if re.search(r'第[一二三四五六七八九十百零〇0-9]+条', candidate):
+        return True
+    return any(term in candidate for term in LEGAL_TERMS)
 
 def review_verdict(verdict,*,candidate=None):
     try:
@@ -178,7 +194,7 @@ def public_official_identity():
 
 @audited('output_review', actor='content_reviewer')
 def protect(text, entity_map, citations, *, source_text=None, identity_terms=frozenset(),
-            public_names=frozenset(), public_phones=frozenset(), legal_gap_fallback=False):
+            public_names=frozenset(), public_phones=frozenset(), legal_gap_fallback=False, legal_review=True):
     identity_terms=frozenset(identity_terms)&{'赛博','红枫岭'}
     public_names=frozenset(public_names)
     public_phones=frozenset(public_phones)
@@ -195,6 +211,9 @@ def protect(text, entity_map, citations, *, source_text=None, identity_terms=fro
            or (row.get('url') is not None and (not isinstance(row['url'], str) or not re.fullmatch(r'/(info|resolutions)/\d+', row['url'])))
            for row in citations):
         raise PrivacyError("CITATION_REJECTED")
+    if not legal_review:
+        # 普通查询：确定性号码掩码与引用/来源校验已完成，跳过两次 LLM 复审以缩短响应。
+        return candidate
     # 输出侧去隐私：识别姓名/住址等并替换为通用称谓，不再因未知实体拒绝整条回答。
     # 业委会主任/副主任/委员的姓名与联系方式属于信息公开，保持原文。
     discovered = [entity for entity in discover(candidate)

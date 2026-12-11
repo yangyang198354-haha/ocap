@@ -30,7 +30,13 @@
           <div class="message-body"><div class="message-label">{{ message.role === 'user' ? '你' : '赛博' }}</div>
             <div v-if="message.role === 'assistant'" class="assistant-content">
               <p v-if="(message.pending && !message.text) || (message.status === '回答未完成' && message.progress)" class="processing-status" role="status"><span v-if="message.pending" class="process-dot working" />{{ message.pending ? (message.progress ? `正在思考 · ${message.progress}` : '正在思考') : message.progress }}</p>
-              <details v-if="message.thinking" class="thinking-details" :open="message.pending && !message.text"><summary><span class="process-dot" :class="{ working: message.pending && !message.text }" />{{ message.thinkingDone ? `已深度思考（用时 ${message.thinkingSeconds || 1} 秒）` : '思考中…' }}</summary><p>{{ message.thinking }}</p></details>
+              <div v-if="message.thinkingBlocks?.length" class="thinking-stack">
+                <details v-for="(block, index) in message.thinkingBlocks" :key="block.expert" class="thinking-details" :open="message.pending && !message.text">
+                  <summary><span class="process-dot" :class="{ working: message.pending && !message.text }" />{{ thinkingLabels[block.expert] || '专家' }} · {{ message.thinkingDone ? (index === 0 ? `已深度思考（用时 ${message.thinkingSeconds || 1} 秒）` : '已深度思考') : '思考中…' }}</summary>
+                  <p>{{ block.text }}</p>
+                </details>
+              </div>
+              <details v-else-if="message.thinking" class="thinking-details" :open="message.pending && !message.text"><summary><span class="process-dot" :class="{ working: message.pending && !message.text }" />{{ message.thinkingDone ? `已深度思考（用时 ${message.thinkingSeconds || 1} 秒）` : '思考中…' }}</summary><p>{{ message.thinking }}</p></details>
               <div v-if="message.text || message.pending" class="answer-text"><span>{{ message.text }}</span><span v-if="message.pending && message.text" class="typing-cursor" aria-label="正在生成">▍</span></div>
               <details v-if="message.sources.length" class="source-details"><summary>参考资料 · {{ message.sources.length }}<span class="source-hint">点击展开</span></summary><div class="source-list"><router-link v-for="source in message.sources.filter(row => row.url)" :key="'link-' + source.source_id + (source.article || '')" :to="source.url" class="source-chip source-link"><UiIcon name="doc" /><span>{{ source.title || source.locator }}<small>{{ source.article || '' }}{{ source.images?.length ? ' OCR' : '' }} {{ source.source_date || '日期未标注' }}</small></span></router-link><span v-for="source in message.sources.filter(row => !row.url)" :key="'plain-' + source.source_id + (source.article || '')" class="source-chip"><UiIcon name="doc" /><span>{{ source.title || source.locator || '位置未标注' }}<small>{{ source.article || '' }}{{ source.images?.length ? ' OCR' : '' }} {{ source.source_date || '日期未标注' }}</small></span></span></div></details>
               <div v-if="!message.pending" class="message-actions"><span :class="{ incomplete: message.status !== '已完成' }">{{ message.status }}</span><button v-if="message.text" @click="copyAnswer(message)"><UiIcon name="clipboard" />{{ message.copied ? '已复制' : '复制回答' }}</button><button v-if="message.serverQuestion && message.status !== '已完成'" @click="copyDiagnostic(message.serverQuestion)">复制诊断编号</button><button v-if="message.status !== '已完成'" :disabled="!canCompose" @click="question = message.question; inputArea?.focus()">重新编辑</button></div>
@@ -136,9 +142,11 @@ async function restoreSession() {
     scrollBottom()
   } catch (reason) { if ([404, 410].includes(reason.status)) localStorage.removeItem(key); else error.value = reason.message }
 }
+const thinkingLabels = { community: '小区信息', public: '公开查询', case: '案件', legal: '法律', risk: '风险', coordinator: '协调' }
 async function receive(active, message, id, after = 0) {
   busy.value = true; message.pending = true
-  const request = { controller: new AbortController(), cancelled: false, id, message, characters: Array.from(message.text || ''), shown: Array.from(message.text || '').length, typingTimer: null, thinkingCharacters: Array.from(message.thinking || ''), thinkingShown: Array.from(message.thinking || '').length, thinkingTimer: null, drain: null }
+  message.thinkingBlocks ||= []
+  const request = { controller: new AbortController(), cancelled: false, id, message, characters: Array.from(message.text || ''), shown: Array.from(message.text || '').length, typingTimer: null, thinkingBlocks: {}, thinkingChars: {}, thinkingShown: {}, thinkingTimer: null, drain: null }
   current = request
   try { await consume(request, active, after); if (request.typingTimer) await new Promise(resolve => { request.drain = resolve }); if (!request.cancelled) message.status ||= '已完成' }
   catch (reason) { if (!request.cancelled) { message.status = '回答未完成'; state.value = '回答未完成'; error.value = reason.message } }
@@ -158,7 +166,13 @@ async function consume(request, active, after = 0) {
     if (event.type === 'progress') step(request.message, stages[event.data.stage] || '赛博正在处理问题')
     if (event.type === 'thinking') {
       if (!request.message.thinkingStartedAt) request.message.thinkingStartedAt = Date.now()
-      request.thinkingCharacters.push(...Array.from(event.data.text || ''))
+      const expert = event.data.expert || 'public'
+      if (!request.thinkingBlocks[expert]) {
+        request.thinkingBlocks[expert] = { expert, text: '' }
+        request.message.thinkingBlocks.push(request.thinkingBlocks[expert])
+      }
+      ;(request.thinkingChars[expert] ||= []).push(...Array.from(event.data.text || ''))
+      request.thinkingShown[expert] ||= 0
       typeThinking(request)
     }
     if (event.type === 'draft') { finishThinking(request); request.message.drafting = true; request.characters.push(...Array.from(event.data.text || '')); typeText(request) }
@@ -176,7 +190,7 @@ async function consume(request, active, after = 0) {
       if (request.hadDraft) { request.shown = request.characters.length; request.message.text = request.characters.join(''); scrollBottom() }
       else typeText(request)
     }
-    if (event.type === 'error') { clearTimeout(request.typingTimer); request.typingTimer = null; clearTimeout(request.thinkingTimer); request.thinkingTimer = null; request.characters = []; request.shown = 0; request.thinkingCharacters = []; request.thinkingShown = 0; request.message.text = ''; request.message.thinking = ''; request.message.thinkingDone = false; request.message.thinkingSeconds = 0; request.message.sources = []; request.drain?.() }
+    if (event.type === 'error') { clearTimeout(request.typingTimer); request.typingTimer = null; clearTimeout(request.thinkingTimer); request.thinkingTimer = null; request.characters = []; request.shown = 0; request.thinkingChars = {}; request.thinkingShown = {}; request.message.text = ''; request.message.thinking = ''; request.message.thinkingBlocks = []; request.message.thinkingDone = false; request.message.thinkingSeconds = 0; request.message.sources = []; request.drain?.() }
     if (event.type === 'done') { finishThinking(request); request.message.status = outcomeLabels[event.data.outcome] || '已完成'; request.id = null; remember(active, null, event.seq) }
   }, request.controller.signal, after)
 }
@@ -195,27 +209,34 @@ function step(message, text) { if (message.steps.at(-1) !== text) message.steps.
 function finishThinking(request) {
   const message = request.message
   clearTimeout(request.thinkingTimer); request.thinkingTimer = null
-  if (request.thinkingShown < request.thinkingCharacters.length) {
-    request.thinkingShown = request.thinkingCharacters.length
-    message.thinking = request.thinkingCharacters.join('')
+  for (const [expert, chars] of Object.entries(request.thinkingChars)) {
+    request.thinkingShown[expert] = chars.length
+    if (request.thinkingBlocks[expert]) request.thinkingBlocks[expert].text = chars.join('')
   }
-  if (!message.thinking || message.thinkingDone) return
+  if ((!Object.keys(request.thinkingChars).length && !message.thinking) || message.thinkingDone) return
   message.thinkingDone = true
   message.thinkingSeconds = Math.max(1, Math.round((Date.now() - (message.thinkingStartedAt || Date.now())) / 1000))
 }
 function onKeydown(event) { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); send() } }
 async function copyAnswer(message) { try { await navigator.clipboard.writeText(message.text); message.copied = true } catch { error.value = '复制失败，请选择回答文字手动复制。' } }
-// 思考过程按到达内容逐字吐出，避免整段突现。
+// 思考过程按专家分块、按到达内容逐字吐出，避免整段突现。
 function typeThinking(request) {
   if (request.thinkingTimer || request.cancelled || leaving) return
   const tick = () => {
     if (request.cancelled || leaving) return
-    const remaining = request.thinkingCharacters.length - request.thinkingShown
-    const speed = Math.max(1, Math.ceil(remaining / 40))
-    request.thinkingShown += Math.min(remaining, speed)
-    request.message.thinking = request.thinkingCharacters.slice(0, request.thinkingShown).join(''); scrollBottom()
-    if (request.thinkingShown < request.thinkingCharacters.length) request.thinkingTimer = setTimeout(tick, 20)
-    else request.thinkingTimer = null
+    let pending = 0
+    for (const [expert, chars] of Object.entries(request.thinkingChars)) {
+      const shown = request.thinkingShown[expert] || 0
+      const remaining = chars.length - shown
+      if (remaining > 0) {
+        const speed = Math.max(1, Math.ceil(remaining / 40))
+        request.thinkingShown[expert] = shown + Math.min(remaining, speed)
+        if (request.thinkingBlocks[expert]) request.thinkingBlocks[expert].text = chars.slice(0, request.thinkingShown[expert]).join('')
+      }
+      if (request.thinkingShown[expert] < chars.length) pending += 1
+    }
+    scrollBottom()
+    request.thinkingTimer = pending ? setTimeout(tick, 20) : null
   }
   tick()
 }
@@ -312,7 +333,7 @@ button, textarea { font: inherit; } button { cursor: pointer; } button:disabled 
 .suggestion-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; text-align: left; }.suggestion-grid button { display: grid; grid-template-columns: 20px 1fr 16px; align-items: center; gap: 8px; padding: 16px; text-align: left; color: var(--text); background: color-mix(in srgb, var(--accent) 2%, var(--surface)); border: 1px solid var(--line); border-radius: var(--radius-md); transition: border-color .2s, background .2s; }.suggestion-grid button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }.suggestion-grid .ui-icon { color: var(--accent-text); }.suggestion-grid strong { font-size: 13px; font-weight: 600; }.suggestion-grid span { grid-column: 2 / 4; grid-row: 2; font-size: 11px; line-height: 1.7; color: var(--muted); }.suggestion-grid b { grid-column: 3; grid-row: 1; color: var(--muted); font-weight: 400; }
 .chat-message { display: flex; align-items: flex-start; gap: 12px; max-width: 860px; margin: 0 auto 30px; }.message-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 12px; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: 13px; font-weight: 650; }.message-body { min-width: 0; flex: 1; }.message-label { font-size: 11px; color: var(--muted); margin: 0 0 9px; }.message-user { flex-direction: row-reverse; }.message-user .message-body { flex: 0 1 auto; max-width: 85%; }.message-user .message-label { text-align: right; }.message-user .message-avatar { background: var(--bg); color: var(--muted); }.user-bubble { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--line)); border-radius: var(--radius-md); padding: 12px 18px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.8; }
 .processing-status { color: var(--muted); font-size: 12px; line-height: 1.8; }
-.process-dot { display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }.process-dot.working { animation: pulse 1s ease-in-out infinite; }.thinking-details { margin: 0 0 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--bg) 55%, var(--surface)); font-size: 12px; }.thinking-details summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer; color: var(--muted); }.thinking-details p { margin: 0; padding: 0 14px 12px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }.answer-text { font-size: 14px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; }.source-details { margin-top: 18px; }.source-details summary { cursor: pointer; font-size: 11px; color: var(--muted); }.source-hint { margin-left: 8px; opacity: .7; font-size: 10px; }.source-details .source-list { margin-top: 10px; }.source-link { color: inherit; text-decoration: none; }.source-link:hover { border-color: var(--accent-border); }.typing-cursor { color: var(--accent-text); animation: pulse 1s steps(2) infinite; }.waiting-copy { color: var(--muted); font-size: 13px; }.source-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }.source-heading { width: 100%; font-size: 11px; color: var(--muted); }.source-chip { display: flex; align-items: center; gap: 7px; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 12px; font-size: 11px; overflow-wrap: anywhere; }.source-chip .ui-icon { color: var(--accent-text); }.source-chip small { display: block; font-size: 10px; color: var(--muted); margin-top: 4px; }.message-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 14px; color: var(--muted); font-size: 11px; }.message-actions button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 0; border: 0; color: var(--muted); background: transparent; font-size: 11px; }.message-actions .ui-icon { width: 13px; height: 13px; }.incomplete { color: var(--warning); }
+.process-dot { display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }.process-dot.working { animation: pulse 1s ease-in-out infinite; }.thinking-stack { display: grid; gap: 8px; margin: 0 0 14px; }.thinking-stack .thinking-details { margin: 0; }.thinking-details { margin: 0 0 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--bg) 55%, var(--surface)); font-size: 12px; }.thinking-details summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer; color: var(--muted); }.thinking-details p { margin: 0; padding: 0 14px 12px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }.answer-text { font-size: 14px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; }.source-details { margin-top: 18px; }.source-details summary { cursor: pointer; font-size: 11px; color: var(--muted); }.source-hint { margin-left: 8px; opacity: .7; font-size: 10px; }.source-details .source-list { margin-top: 10px; }.source-link { color: inherit; text-decoration: none; }.source-link:hover { border-color: var(--accent-border); }.typing-cursor { color: var(--accent-text); animation: pulse 1s steps(2) infinite; }.waiting-copy { color: var(--muted); font-size: 13px; }.source-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }.source-heading { width: 100%; font-size: 11px; color: var(--muted); }.source-chip { display: flex; align-items: center; gap: 7px; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 12px; font-size: 11px; overflow-wrap: anywhere; }.source-chip .ui-icon { color: var(--accent-text); }.source-chip small { display: block; font-size: 10px; color: var(--muted); margin-top: 4px; }.message-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 14px; color: var(--muted); font-size: 11px; }.message-actions button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 0; border: 0; color: var(--muted); background: transparent; font-size: 11px; }.message-actions .ui-icon { width: 13px; height: 13px; }.incomplete { color: var(--warning); }
 .composer-area { position: relative; flex-shrink: 0; padding: 12px clamp(20px, 5%, 64px) 18px; background: var(--surface); }.composer { max-width: 860px; margin: auto; padding: 14px 16px 12px; border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--bg) 35%, var(--surface)); box-shadow: var(--shadow); }.composer:focus-within { border-color: var(--accent); }.composer textarea { display: block; box-sizing: border-box; resize: none; width: 100%; padding: 0; min-height: 52px; max-height: 180px; background: transparent; border: 0; outline: none; color: var(--text); font-size: 14px; line-height: 1.7; }.composer textarea::placeholder { color: var(--muted); }.composer-toolbar, .composer-tools { display: flex; align-items: center; justify-content: space-between; gap: 14px; }.composer-tools { justify-content: flex-start; min-width: 0; }.voice-button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--muted); font-size: 12px; padding: 5px 0; }.voice-button svg { width: 17px; height: 17px; }.voice-button.recording { color: var(--danger); }.input-count { font-size: 10px; color: var(--muted); }.send-button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 9px 17px; border: 0; border-radius: var(--radius-btn); background: var(--accent); color: var(--on-accent); font-size: 12px; white-space: nowrap; }.send-button span { font-size: 17px; }.stop-button span { font-size: 10px; }.composer-note { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px; max-width: 860px; margin: 10px auto 0; font-size: 10px; color: var(--muted); }.access-hint, .chat-error { max-width: 860px; margin: 0 auto 10px; color: var(--warning); font-size: 12px; line-height: 1.8; }.chat-error { color: var(--danger); }.chat-error button { border: 0; background: transparent; color: inherit; margin-left: 10px; text-decoration: underline; }.jump-bottom { position: absolute; left: 50%; top: -32px; transform: translateX(-50%); padding: 6px 14px; background: var(--surface); color: var(--accent-text); border: 1px solid var(--line); border-radius: var(--radius-btn); box-shadow: var(--shadow); font-size: 11px; }.icon-button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; color: var(--text); border: 1px solid var(--line); border-radius: 8px; background: transparent; }.sidebar-toggle, .mobile-close { display: none; }.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* A shared reading lane and theme tokens keep all three appearances coherent. */
 .chat-messages.is-empty { display: flex; flex-direction: column; }

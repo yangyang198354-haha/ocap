@@ -5,7 +5,7 @@ import wave
 from unittest.mock import patch
 from django.test import SimpleTestCase, tag
 from apps.cyber.audio import validate_audio
-from apps.cyber.privacy import PrivacyError, discover, protect
+from apps.cyber.privacy import PrivacyError, discover, protect, requires_legal_review
 from apps.cyber.audit import analyse_risk
 
 
@@ -40,6 +40,26 @@ class CyberSafetyTests(SimpleTestCase):
             chat.return_value = value
             with self.subTest(value=value), self.assertRaises(PrivacyError):
                 discover('案件事实')
+
+    @patch('apps.cyber.privacy.chat')
+    def test_plain_query_skips_llm_review_but_keeps_deterministic_gates(self, chat):
+        """普通查询跳过两次 LLM 复审，号码掩码与引用校验仍然生效。"""
+        result = protect('最新一条是《关于暂停领取委员补贴的声明》，联系13812345678。', {}, [], legal_review=False)
+        self.assertIn('《关于暂停领取委员补贴的声明》', result)
+        self.assertNotIn('13812345678', result)
+        chat.assert_not_called()
+        with self.assertRaisesMessage(PrivacyError, 'CITATION_REJECTED'):
+            protect('正文', {}, [{'source_id': 'x', 'title': 't', 'url': '/bad'}], legal_review=False)
+
+    def test_legal_review_only_for_legal_or_unevidenced_answers(self):
+        from types import SimpleNamespace
+        task = lambda domain, completion='COMPLETE': SimpleNamespace(completion=completion, action=SimpleNamespace(domain=domain))
+        self.assertFalse(requires_legal_review('最新一条是2026年12月6日发布的声明。', [task('public_info')]))
+        self.assertFalse(requires_legal_review('已核实。', []))
+        self.assertTrue(requires_legal_review('该行为是否违法尚需核实。', [task('public_info')]))
+        self.assertTrue(requires_legal_review('按第六十九条规定处理。', [task('public_info')]))
+        self.assertTrue(requires_legal_review('已核实。', [task('public_info', 'EVIDENCE_ONLY')]))
+        self.assertTrue(requires_legal_review('已核实。', [task('legal_knowledge')]))
 
     @patch('apps.cyber.privacy.chat')
     def test_tc_unit_004_alias_and_neutral_review(self, chat):

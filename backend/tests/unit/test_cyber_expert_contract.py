@@ -164,6 +164,21 @@ class ExpertContractTests(SimpleTestCase):
             with self.assertRaisesRegex(ValueError,'SOURCE_REVOKED'):
                 evidence.fetch_passages(object(),[source],'交接',budget)
 
+    def test_fetch_passage_accepts_legacy_public_source_version(self):
+        from types import SimpleNamespace as NS
+        row={'id':1,'title':'公告','source_date':'2026-02-02','text':'正文','images':[]}
+        source={'source_id':'biz:public_info:1:legacy24','kind':'public_info','locator':'1','source_date':'2026-02-02'}
+        budget=Budget(time.monotonic()+60)
+        post=NS(pk=1,title='公告',published_at='2026-02-02')
+        with patch('apps.cyber.skills.validate_sources'), \
+             patch('apps.content.models.ContentPost.objects.get',return_value=post), \
+             patch('apps.cyber.public_evidence.media_map',return_value={}), \
+             patch('apps.cyber.public_evidence.snapshot',return_value=row), \
+             patch('apps.cyber.skills.business_version',return_value='legacy24'), \
+             patch('apps.content.posts.PostService.summary',return_value='正文'):
+            result=evidence.fetch_passages(object(),[source],'正文',budget)
+        self.assertEqual(result[0]['text'],'正文')
+
     def test_full_ocr_read_bound_fails_explicitly_instead_of_truncating(self):
         from apps.cyber.public_evidence import version
         row={'id':1,'title':'公告','source_date':'2026-02-02','text':'正文','images':[{'media_id':'image1'}]}

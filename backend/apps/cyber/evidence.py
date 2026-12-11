@@ -104,7 +104,13 @@ def fetch_passages(user, refs, query, budget):
             if key not in cache:
                 post=ContentPost.objects.get(pk=int(source['locator']))
                 media=media_map([post]);row=snapshot(post,media)
-                if not key.endswith(':'+version(row)):raise ValueError('SOURCE_REVOKED')
+                if not key.endswith(':'+version(row)):
+                    # recent/history 列表生成的是旧版 business_version，与新版快照版本算法不同。
+                    from apps.content.posts import PostService
+                    from .skills import business_version
+                    legacy={'id':post.pk,'title':post.title,'text':PostService.summary(post,2000),'source_date':str(post.published_at)}
+                    if not key.endswith(':'+business_version(legacy,'public_info')):
+                        raise ValueError('SOURCE_REVOKED')
                 # Read full OCR only after validating the exact original image/text identities.
                 text=row['text'].split('\n图片文字',1)[0]
                 for image in row.get('images',[]):

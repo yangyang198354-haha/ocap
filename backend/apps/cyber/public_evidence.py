@@ -2,6 +2,7 @@
 import hashlib
 import json
 from uuid import UUID
+from django.core.exceptions import FieldError
 from django.db.models import Q
 from apps.content.models import MediaItem
 from apps.content.posts import PostService
@@ -29,15 +30,21 @@ def _condition(terms, fulltext):
     return condition
 
 
+def _fulltext_supported():
+    """Django 5.2 的 MySQL 后端未注册 search 查询，缺少时必须直接走 LIKE 回退。"""
+    from django.db.models import TextField
+    return 'search' in TextField.class_lookups
+
+
 def _fresh_candidates(rows, terms):
     from django.db import DatabaseError, connection
-    if connection.vendor == 'mysql' and _FULLTEXT_STATE['available'] is not False:
+    if connection.vendor == 'mysql' and _FULLTEXT_STATE['available'] is not False and _fulltext_supported():
         try:
             result = list(rows.filter(_condition(terms, True)).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
             _FULLTEXT_STATE['available'] = True
             return result
-        except DatabaseError:
-            # 迁移尚未执行或 ngram 不可用：回退到原 LIKE 路径，功能不受影响；迁移后需重启进程重试。
+        except (DatabaseError, FieldError):
+            # 迁移尚未执行、ngram 不可用或后端不支持 search 查询：回退到 LIKE 路径，功能不受影响。
             _FULLTEXT_STATE['available'] = False
     return list(rows.filter(_condition(terms, False)).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
 

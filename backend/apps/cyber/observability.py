@@ -35,13 +35,16 @@ def diagnostic_details(value):
     if isinstance(value, dict) and value.get('version') == 2:
         from .performance import validate_snapshot
         return value if validate_snapshot(value) else {}
-    allowed={'version','attempt','kind','stage','task_id','status','expert','skill','depends_on','elapsed_ms','hit_count','code','field_path','output_shape','entity_count','exception_class','location'}
+    allowed={'version','attempt','kind','stage','task_id','status','expert','skill','depends_on','elapsed_ms','hit_count','code','field_path','output_shape','entity_count','exception_class','location','contract_rule','output_length','output_sha256'}
     if not isinstance(value,dict) or set(value)-allowed or type(value.get('version')) is not int or value['version']!=1 or type(value.get('attempt')) is not int or not 1<=value['attempt']<=100:return {}
     try:_validate({k:v for k,v in value.items() if k in {'kind','stage','task_id','status','expert','skill','depends_on','elapsed_ms','hit_count','code'}})
     except (ValueError,TypeError):return {}
     checks={'field_path':{'actions','actions[].confidence','actions[].entities','actions[].time','actions[].action'},'output_shape':{'object','array','string','invalid_json','other'},'exception_class':{'ValueError','TypeError','ProviderError','PrivacyError','Exception'},'location':STAGES}
     if any(k in value and (not isinstance(value[k],str) or value[k] not in values) for k,values in checks.items()):return {}
     if 'entity_count' in value and (type(value['entity_count']) is not int or not 0<=value['entity_count']<=500):return {}
+    if 'contract_rule' in value and (not isinstance(value['contract_rule'],str) or not 0<len(value['contract_rule'])<=120):return {}
+    if 'output_length' in value and (type(value['output_length']) is not int or not 0<=value['output_length']<=100000):return {}
+    if 'output_sha256' in value and (not isinstance(value['output_sha256'],str) or len(value['output_sha256'])!=16 or any(c not in '0123456789abcdef' for c in value['output_sha256'])):return {}
     return dict(value)
 
 def emit_process(question_id, *, attempt, event, supervisor=False, detail=None):

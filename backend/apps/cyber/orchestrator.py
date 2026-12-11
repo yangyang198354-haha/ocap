@@ -686,7 +686,16 @@ def answer(question_id, *, attempt=None):
             except providers.ProviderError as error:
                 code = str(error) if str(error) in PUBLIC_CODES else 'PROVIDER_UNAVAILABLE'
                 failures.append(code)
-                trace('expert', expert=expert.id, error=code, details=getattr(error, 'contract_details', None))
+                diagnostic = getattr(error, 'contract_details', None)
+                details = None
+                if diagnostic:
+                    details = {'version': 1, 'attempt': attempt or 1, 'kind': 'task', 'stage': 'expert',
+                               'status': 'FAILED', 'expert': expert.id, 'task_id': spec.id, 'code': code,
+                               'exception_class': 'ProviderError',
+                               **{k: v for k, v in (('contract_rule', diagnostic.get('rule')),
+                                                    ('output_length', diagnostic.get('output_length')),
+                                                    ('output_sha256', diagnostic.get('output_sha256'))) if v is not None}}
+                trace('expert', expert=expert.id, error=code, details=details)
                 item['error'] = code
                 parts.append(label + '：生成失败，该部分尚未确认。')
                 failed += 1

@@ -91,6 +91,13 @@ class ExpertContractTests(SimpleTestCase):
         self.assertEqual(details['output_length'],len('{"answer":"x"}'))
         self.assertEqual(len(details['output_sha256']),16)
 
+    def test_contract_diagnostic_details_pass_observability_whitelist(self):
+        from apps.cyber.observability import diagnostic_details
+        details={'version':1,'attempt':1,'kind':'task','stage':'expert','status':'FAILED','expert':'public',
+                 'task_id':'t1','code':'EXPERT_CONTRACT_INVALID','exception_class':'ProviderError',
+                 'contract_rule':'answer_claims_mismatch','output_length':123,'output_sha256':'a'*16}
+        self.assertEqual(diagnostic_details(details),details)
+
     def test_review_packet_keeps_later_expert_anchor_and_rejects_tampering(self):
         packet,messages,raw=self.fixture();items=[]
         for i in range(3):

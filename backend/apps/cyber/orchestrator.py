@@ -255,6 +255,26 @@ def answer(question_id, *, attempt=None):
     budget.trace_sink = pending_traces.append
     diagnostic_count = question.traces.exclude(details={}).count()
 
+    first_event_recorded = False
+    def notice(text, expert='coordinator', task_id=None):
+        """在路由/检索阶段立即发布可见思考提示，避免用户等模型首 token 才看到反馈。"""
+        nonlocal first_event_recorded
+        try:
+            with buffer.atomic():
+                current = CyberQuestion.objects.select_for_update().filter(pk=question.pk).first()
+                if current is None or current.state != 'RUNNING' or stale():
+                    return
+                buffer.flush()
+                seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
+                CyberEvent.objects.create(question=current, seq=seq, type='thinking',
+                                          payload={'version': 1, 'task_id': task_id, 'expert': expert, 'text': text})
+            if not first_event_recorded:
+                first_event_recorded = True
+                budget.add_timing('first_event', time.monotonic() - started)
+                audit.mark_first_event()
+        except Exception:
+            return
+
     def diagnostic_sink(base, extras, owner_attempt):
         nonlocal diagnostic_count
         with trace_lock:
@@ -319,6 +339,7 @@ def answer(question_id, *, attempt=None):
         require_eligible(question.user)
         if question.orchestration:
             raise ValueError('EXECUTION_INTERRUPTED')
+        notice('正在理解问题并制定查询计划…')
         progress('route', 'STARTED')
         context = load_context(question.user, question.session_id)
         plan = route(question.question, context, budget)
@@ -327,6 +348,7 @@ def answer(question_id, *, attempt=None):
             if action.time:
                 trace('route', tool='time:' + (action.time['start'] or '') + ':' + (action.time['end'] or ''))
         progress('route', 'COMPLETE')
+        notice('已确定需要检索的方向，开始查找相关材料…')
 
 
     @buffer.atomic()
@@ -477,6 +499,7 @@ def answer(question_id, *, attempt=None):
         else:
             evidence = [retrieve(task) if not task_specs[i].depends_on else {'action':task[0],'expert':task[1],'materials':[],'sources':[],'error':None,'deferred':True} for i,task in enumerate(tasks)]
         progress('retrieve', 'COMPLETE')
+        notice('已取得材料，专家正在阅读并作答…')
 
 
     def node_expert():
@@ -505,7 +528,6 @@ def answer(question_id, *, attempt=None):
         expert_labels = {'community': '小区信息', 'public': '公开查询', 'case': '案件', 'legal': '法律'}
 
 
-    first_event_recorded = False
     def draft_emitter(kind, spec):
         """把生成中的思考/草稿以脱敏后的增量事件持久化，SSE 轮询实时送达前端。
 
@@ -547,7 +569,7 @@ def answer(question_id, *, attempt=None):
             state['last'] = time.monotonic()
         def feed(value):
             state['buffer'] += value
-            if time.monotonic() - state['last'] >= 1.0 or len(state['buffer']) >= 2000:
+            if time.monotonic() - state['last'] >= 0.4 or len(state['buffer']) >= 600:
                 flush()
         def close():
             if state['closed']:

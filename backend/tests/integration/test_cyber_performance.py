@@ -26,6 +26,7 @@ class PerformanceIntegrationTests(helpers.CyberJourneyTests):
         from apps.cyber.models import CyberEvent
         from apps.accounts.models import User
         question=self.ask('公开历史')
+        question.events.all().delete()  # 清掉提交回执，按原定序号验证流式游标与顺序
         for seq in (1,2):
             CyberEvent.objects.create(question=question,seq=seq,type='process',payload={'stage':'plan','status':'COMPLETE'})
         draft=CyberEvent.objects.create(question=question,seq=3,type='draft',payload={'text':'不可发送'})
@@ -59,7 +60,7 @@ class PerformanceIntegrationTests(helpers.CyberJourneyTests):
         self.assertEqual(question.state, 'COMPLETE')
         data = self.summary(question)
         self.assertGreater(data['final_answer_ms'], 0)
-        self.assertIsNone(data['first_event_ms'])  # Fixed self-introduction has no draft.
+        self.assertIsNotNone(data['first_event_ms'])  # 路由阶段即发布思考提示，不再等模型首 token。
         self.assertIn('publish', [r['stage'] for r in data['operations'] if r['kind'] == 'stage'])
         self.assertEqual(data['counters']['external_requests'], 0)  # Providers are mocked, no phantom requests.
         response = self.api('get', f'/admin/cyber/audits/{question.pk}', token=self.admin_token)

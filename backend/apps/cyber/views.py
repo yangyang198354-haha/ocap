@@ -290,6 +290,10 @@ class Questions(APIView):
                                                notice_version=NOTICE_VERSION, client_request_id=request_id,
                                                deadline_at=timezone.now() + timedelta(seconds=config['deadline']), budget=config)
             CyberJob.objects.create(kind="QUESTION", object_id=str(row.pk))
+            # 提交即回执：前端不必等待 worker 领取或模型首 token 才有反馈。
+            CyberEvent.objects.create(question=row, seq=1, type='thinking',
+                payload={'version': 1, 'task_id': None, 'expert': 'coordinator',
+                         'text': '已收到问题，正在分析并检索相关材料…'})
         return Response({"id": str(row.pk), 'diagnostic_id':str(row.pk), 'session_id': str(row.session_id), "state": "QUEUED"}, status=201)
 
 

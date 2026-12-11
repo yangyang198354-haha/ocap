@@ -38,6 +38,8 @@ logger = logging.getLogger(__name__)
 # 正文 content 仍按原有 chat_stream 接口返回，保持既有调用方与测试兼容。
 current_reasoning = ContextVar('cyber_reasoning', default=None)
 current_reserve = ContextVar('cyber_review_reserve', default=0)
+STREAM_WIRE_LIMIT = 4 * 1024 * 1024
+STREAM_REASONING_LIMIT = 32000
 
 def transport_error(error):
     pending = [error]
@@ -353,14 +355,14 @@ def _stream_request(kind, endpoint, payload):
                               timeout=request_timeout(deadline)) as response:
                 if response.status_code != 200:
                     raise ProviderError(response_error(response.status_code))
-                size = count = 0
+                size = count = reasoning_count = 0
                 for line in response.iter_lines(chunk_size=512):
                     if budget:
                         budget.check()
                     if time.monotonic() >= deadline:
                         raise ProviderError('PROVIDER_TIMEOUT')
                     size += len(line)
-                    if size > 1024 * 1024:
+                    if size > STREAM_WIRE_LIMIT:
                         raise ProviderError('PROVIDER_RESPONSE_TOO_LARGE')
                     if not line.startswith(b'data:'):
                         continue
@@ -376,6 +378,9 @@ def _stream_request(kind, endpoint, payload):
                     delta = choices[0].get('delta', {})
                     reasoning = delta.get('reasoning_content')
                     if isinstance(reasoning, str) and reasoning:
+                        reasoning_count += len(reasoning)
+                        if reasoning_count > STREAM_REASONING_LIMIT:
+                            raise ProviderError('PROVIDER_RESPONSE_TOO_LARGE')
                         sink = current_reasoning.get()
                         if sink is not None:
                             try:

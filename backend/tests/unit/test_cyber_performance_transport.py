@@ -16,6 +16,34 @@ from tests.unit import test_cyber_resident as fixtures
 class ResidentTransportAuditTests(SimpleTestCase):
     request = fixtures.ResidentProviderTests.request
 
+    async def test_stream_metadata_over_one_megabyte_does_not_reject_short_answer(self):
+        import json
+        line='data: '+json.dumps({'id':'x'*900,'choices':[{'delta':{'content':'答'}}]})+'\n\n'
+        content=(line*1200+'data: [DONE]\n\n').encode()
+        self.assertGreater(len(content),1024*1024)
+        pool=ProviderPool(httpx.MockTransport(lambda _:httpx.Response(200,content=content)))
+        try:
+            budget=Budget(time.monotonic()+30)
+            result=await self.request(pool,lambda:list(providers.chat_stream([],budget=budget)))
+            self.assertEqual(''.join(result),'答'*1200)
+        finally:
+            await pool.aclose()
+
+    async def test_stream_still_bounds_wire_body_and_reasoning(self):
+        import json
+        bodies=[b':'*(providers.STREAM_WIRE_LIMIT+1)+b'\n',
+            ('data: '+json.dumps({'choices':[{'delta':{'content':'x'*8001}}]})+'\n\n').encode(),
+            ('data: '+json.dumps({'choices':[{'delta':{'reasoning_content':'x'*32001}}]})+'\n\n').encode()]
+        for content in bodies:
+            with self.subTest(size=len(content)):
+                pool=ProviderPool(httpx.MockTransport(lambda _:httpx.Response(200,content=content)))
+                try:
+                    budget=Budget(time.monotonic()+30)
+                    with self.assertRaisesRegex(providers.ProviderError,'PROVIDER_RESPONSE_TOO_LARGE'):
+                        await self.request(pool,lambda:list(providers.chat_stream([],budget=budget)))
+                finally:
+                    await pool.aclose()
+
     async def test_real_stream_completes_and_records_transport_timings_without_content(self):
         import json
         content = b'data: {"choices":[{"delta":{"content":"PRIVATE_ANSWER"}}]}\n\ndata: [DONE]\n\n'

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from .providers import ProviderError, response_error
+from .providers import ProviderError, response_error, STREAM_WIRE_LIMIT, STREAM_REASONING_LIMIT
 
 
 class ProviderPool:
@@ -81,7 +81,7 @@ async def frames(pool, config, allowed, endpoint, payload, *, deadline, streamin
                             pass
                     raise ProviderError(response_error(response.status_code),
                         retryable=response.status_code in (429,500,502,503,504), retry_after=delay)
-                size = count = 0
+                size = count = reasoning_count = 0
                 if not streaming:
                     body = bytearray()
                     async for chunk in response.aiter_bytes():
@@ -92,7 +92,7 @@ async def frames(pool, config, allowed, endpoint, payload, *, deadline, streamin
                     return
                 async for line in response.aiter_lines():
                     size += len(line.encode('utf-8'))
-                    if size > 1024 * 1024:
+                    if size > STREAM_WIRE_LIMIT:
                         raise ProviderError('PROVIDER_RESPONSE_TOO_LARGE')
                     if not line.startswith('data:'):
                         continue
@@ -110,6 +110,9 @@ async def frames(pool, config, allowed, endpoint, payload, *, deadline, streamin
                         first_delta = False
                         yield ('timing', ('provider_first_delta', time.perf_counter() - headers_started))
                     if isinstance(reasoning, str) and reasoning:
+                        reasoning_count += len(reasoning)
+                        if reasoning_count > STREAM_REASONING_LIMIT:
+                            raise ProviderError('PROVIDER_RESPONSE_TOO_LARGE')
                         yield ('thinking', reasoning)
                     content = delta.get('content')
                     if content is None:

@@ -48,7 +48,7 @@ def packet(materials, dependencies=(), *, maximum=6500):
                 raise ProviderError('EVIDENCE_MESSAGE_BUDGET')
             continue
         row=rows.setdefault(key,{'source_id':key[0],'locator':key[1],'article':key[2],
-            'title':material.get('title'),'source_date':material.get('source_date'),'coverage':'excerpt','quotes':[]})
+            'title':material.get('title'),'source_date':str(material.get('source_date') or '') or None,'coverage':'excerpt','quotes':[]})
         known={q['id'] for q in row['quotes']}
         row['quotes'].extend(q for q in anchors if q['id'] not in known)
         if len(anchors)==1 and anchors[0]['text']==material.get('text'):row['coverage']='full_passage'

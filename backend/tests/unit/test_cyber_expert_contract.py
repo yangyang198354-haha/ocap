@@ -1,5 +1,6 @@
 import json
 import time
+from datetime import date
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -123,6 +124,11 @@ class ExpertContractTests(SimpleTestCase):
         self.assertTrue(any('第2份' in q['text'] for q in reviewed['quotes']))
         reviewed['quotes'][-1]['text']='篡改后原文'
         self.assertFalse(evidence.valid_review_packet(reviewed))
+
+    def test_evidence_packet_serializes_date_objects(self):
+        material={'source_id':'1:1','locator':'body','text':'公告正文。','source_date':date(2026,2,2)}
+        packet=evidence.packet([material])
+        self.assertEqual(packet['sources'][0]['source_date'],'2026-02-02')
 
     def test_law_article_is_complete_or_explicitly_fails_not_prefix_clipped(self):
         material={'source_id':'1:1','locator':'body','article':'第六十九条','text':'条文条件。'*500}

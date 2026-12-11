@@ -113,6 +113,18 @@ class ExpertContractTests(SimpleTestCase):
         self.assertIn('gaps.source_ids 必须逐字复制',retry_messages[-1]['content'])
         self.assertIn('1:1',retry_messages[-1]['content'])
 
+    def test_review_packet_carries_source_title_and_beijing_publication_date(self):
+        key='biz:public_info:1:'+'a'*24
+        material=evidence.prepare({'source_id':key,'locator':'1','title':'关于补贴的声明',
+            'source_date':'2026-12-05 16:30:00+00:00','text':'声明正文。'})
+        packet=evidence.packet([material])
+        data=json.loads(response([{}, {'content':json.dumps({'evidence_packet':packet})}],'最新一条为2026年12月6日发布的《关于补贴的声明》。'))
+        reviewed=evidence.review_packet([{'expert':SimpleNamespace(id='public'),'contract':data,'evidence_packet':packet}])
+        self.assertTrue(evidence.valid_review_packet(reviewed))
+        self.assertEqual(reviewed['sources'],[{'source_id':key,'title':'关于补贴的声明','source_date':'2026-12-06'}])
+        reviewed['sources']=[]
+        self.assertFalse(evidence.valid_review_packet(reviewed))
+
     def test_review_packet_keeps_later_expert_anchor_and_rejects_tampering(self):
         packet,messages,raw=self.fixture();items=[]
         for i in range(3):

@@ -28,6 +28,15 @@ def iso(match):
     except (ValueError,KeyError):return None
 
 
+def publication_date(value):
+    """Program-supplied publication timestamp as a Beijing calendar date."""
+    if not value:return None
+    try:published=datetime.fromisoformat(str(value))
+    except (TypeError,ValueError):return None
+    if published.tzinfo is None:published=published.replace(tzinfo=ZoneInfo('Asia/Shanghai'))
+    return published.astimezone(ZoneInfo('Asia/Shanghai')).date().isoformat()
+
+
 def role(candidates):
     values=sorted({item['date'] for item in candidates})
     return {'status':'observed' if len(values)==1 else 'conflict' if values else 'not_observed',

@@ -62,9 +62,18 @@ def packet(materials, dependencies=(), *, maximum=6500):
     return output
 
 
+def review_meta(source):
+    """Source metadata the reviewer needs: quotes exclude title and publication date."""
+    from .evidence_dates import publication_date
+    title=source.get('title')
+    return {'source_id':source['source_id'],'title':str(title)[:120] if title else None,
+            'source_date':publication_date(source.get('source_date')) or
+                (str(source['source_date']) if source.get('source_date') else None)}
+
+
 def review_packet(items, *, trusted_dates=()):
     """Use exactly the quotes actually supplied to each expert; omit no referenced claim evidence."""
-    claims=[];rows={};statuses=[]
+    claims=[];rows={};statuses=[];sources={}
     for item in items:
         if item.get('superseded_by'):continue
         result=item.get('contract')
@@ -80,10 +89,18 @@ def review_packet(items, *, trusted_dates=()):
             for source in item['evidence_packet']['sources']:
                 if source['source_id'] in gap['source_ids']:
                     for quote in source['quotes']:rows[quote['id']]=quote
+        for source in item['evidence_packet']['sources']:
+            sources.setdefault(source['source_id'],review_meta(source))
         statuses.append({'expert':item['expert'].id,'status':item.get('status','COMPLETE'),
                          'gaps':result['gaps'],'coverage':[
                              {'source_id':s['source_id'],'coverage':s['coverage']} for s in item['evidence_packet']['sources']]})
-    return {'version':1,'claims':claims,'quotes':list(rows.values()),'tasks':statuses,'evidence_dates':list(trusted_dates)}
+    # Every cited source must survive the bound so quotes stay attributable.
+    cited={quote['source_id'] for quote in rows.values()}
+    others=[row for row in sources.values() if row['source_id'] not in cited]
+    others.sort(key=lambda row: str(row.get('source_date') or ''), reverse=True)
+    ordered=[row for row in sources.values() if row['source_id'] in cited]+others[:32]
+    return {'version':2,'claims':claims,'quotes':list(rows.values()),'tasks':statuses,
+            'evidence_dates':list(trusted_dates),'sources':ordered}
 
 
 def fetch_passages(user, refs, query, budget):
@@ -128,13 +145,19 @@ def fetch_passages(user, refs, query, budget):
 
 def valid_review_packet(value):
     try:
-        if not isinstance(value,dict) or set(value)!={'version','claims','quotes','tasks','evidence_dates'} or value['version']!=1:return False
-        if any(not isinstance(value[k],list) for k in ('claims','quotes','tasks','evidence_dates')):return False
-        if len(value['claims'])>128 or len(value['quotes'])>128 or len(value['tasks'])>8:return False
+        if not isinstance(value,dict) or set(value)!={'version','claims','quotes','tasks','evidence_dates','sources'} or value['version']!=2:return False
+        if any(not isinstance(value[k],list) for k in ('claims','quotes','tasks','evidence_dates','sources')):return False
+        if len(value['claims'])>128 or len(value['quotes'])>128 or len(value['tasks'])>8 or len(value['sources'])>160:return False
+        source_ids=set()
+        for source in value['sources']:
+            if set(source)!={'source_id','title','source_date'} or not isinstance(source['source_id'],str) or not 0<len(source['source_id'])<=160:return False
+            if source['title'] is not None and (not isinstance(source['title'],str) or len(source['title'])>120):return False
+            if source['source_date'] is not None and (not isinstance(source['source_date'],str) or not 0<len(source['source_date'])<=64):return False
+            source_ids.add(source['source_id'])
         ids=set()
         for quote in value['quotes']:
             if set(quote)!={'id','source_id','locator','article','text','hash'} or not isinstance(quote['text'],str) or len(quote['text'])>2400 or quote['hash']!=digest(quote['text']):return False
-            if not re.fullmatch('q[a-f0-9]{16}',quote['id']):return False
+            if not re.fullmatch('q[a-f0-9]{16}',quote['id']) or quote['source_id'] not in source_ids:return False
             anchor={k:quote[k] for k in ('source_id','locator','article','text')}
             if quote['id']!='q'+digest(anchor)[:16]:return False
             ids.add(quote['id'])

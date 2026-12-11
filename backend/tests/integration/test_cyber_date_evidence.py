@@ -1,3 +1,4 @@
+from tests.cyber_contract_helpers import response as expert_response
 import json
 from datetime import datetime,timezone
 from unittest.mock import patch
@@ -46,7 +47,7 @@ class DateEvidenceIntegrationTests(helpers.CyberJourneyTests):
             self.assertEqual(data['evidence_dates'][0]['publication']['date'],'2026-02-02')
             self.assertEqual(data['evidence_dates'][0]['delivery']['status'],'not_observed')
             self.assertEqual(data['evidence_dates'][0]['signature']['candidates'][0]['media_id'],str(image.pk))
-            yield '决定落款日期2026年1月31日，送达日期尚未确认。若依法送达并逾期未履行，需依法判断。'
+            yield expert_response(messages,'决定落款日期2026年1月31日，送达日期尚未确认。若依法送达并逾期未履行，需依法判断。')
         with patch.object(providers,'chat_stream',side_effect=stream):
             q=self.ask('中房物业拒不退场是否违法');self.process_and_stream(q)
         q.refresh_from_db();self.assertEqual(q.state,'COMPLETE');self.assertEqual(q.outcome,'ANSWERED')
@@ -67,7 +68,7 @@ class DateEvidenceIntegrationTests(helpers.CyberJourneyTests):
         self.fixture();calls=[]
         def stream(messages,*,budget):
             budget.consume('llm');calls.append(messages)
-            yield '材料未提供决定书落款、送达及履行情况。' if len(calls)==1 else '决定落款日期2026年1月31日，送达日期尚未核实。'
+            yield expert_response(messages,'材料未提供决定书落款、送达及履行情况。' if len(calls)==1 else '决定落款日期2026年1月31日，送达日期尚未核实。')
         with patch.object(providers,'chat_stream',side_effect=stream):
             q=self.ask('中房物业拒不退场是否违法');self.process_and_stream(q)
         q.refresh_from_db();self.assertEqual(q.outcome,'ANSWERED');self.assertEqual(len(calls),2)
@@ -88,7 +89,7 @@ class DateEvidenceIntegrationTests(helpers.CyberJourneyTests):
             self.assertLessEqual(len(json.dumps(messages,ensure_ascii=False)),12000)
             self.assertEqual(data['evidence_dates'][0]['signature']['date'],'2026-01-31')
             self.assertEqual(data['evidence_dates'][0]['signature']['candidates'][0]['quote'].split('\n')[-1],'2026年1月31日')
-            yield '决定落款日期2026年1月31日，送达日期尚未确认。'
+            yield expert_response(messages,'决定落款日期2026年1月31日，送达日期尚未确认。')
         with patch.object(providers,'chat_stream',side_effect=stream):
             q=self.ask('中房物业拒不退场是否违法');self.process_and_stream(q)
         q.refresh_from_db();self.assertEqual(q.outcome,'ANSWERED');self.assertTrue(seen)
@@ -97,7 +98,7 @@ class DateEvidenceIntegrationTests(helpers.CyberJourneyTests):
     def test_persistent_contradiction_is_not_published_as_a_successful_answer(self):
         self.fixture();calls=[]
         def stream(messages,*,budget):
-            budget.consume('llm');calls.append(1);yield '决定落款日期为2026年2月2日。'
+            budget.consume('llm');calls.append(1);yield expert_response(messages,'决定落款日期为2026年2月2日。')
         with patch.object(providers,'chat_stream',side_effect=stream):
             q=self.ask('中房物业拒不退场是否违法');self.process_and_stream(q)
         q.refresh_from_db();self.assertNotEqual(q.outcome,'ANSWERED');self.assertEqual(len(calls),2)
@@ -108,7 +109,7 @@ class DateEvidenceIntegrationTests(helpers.CyberJourneyTests):
         def stream(messages,*,budget):
             budget.consume('llm')
             cache.text=cache.text.replace('2026年1月31日','2026年1月30日');cache.save(update_fields=['text'])
-            yield '决定落款日期2026年1月31日，送达日期尚未确认。'
+            yield expert_response(messages,'决定落款日期2026年1月31日，送达日期尚未确认。')
         with patch.object(providers,'chat_stream',side_effect=stream):
             q=self.ask('中房物业拒不退场是否违法');self.process_and_stream(q)
         q.refresh_from_db();self.assertEqual(q.state,'FAILED')

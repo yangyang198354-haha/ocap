@@ -10,7 +10,7 @@ STAGES = {'route','plan','retrieve','expert','fuse','review'}
 STATUSES = {'PENDING','WAITING','RUNNING','COMPLETE','SKIPPED','FAILED','CANCELLED','NO_EVIDENCE'}
 KINDS = {'request','stage','plan','task','tool','terminal'}
 EXPERTS = {'coordinator','public','community','case','legal','risk'}
-SKILLS = {'selfintro','clarify','rewrite','public_info','resolutions','finance_summary','my_claims','community_knowledge','case_knowledge','legal_knowledge','risk_analysis'}
+SKILLS = {'selfintro','clarify','rewrite','public_info','public_passage','resolutions','finance_summary','my_claims','community_knowledge','case_knowledge','legal_knowledge','risk_analysis'}
 CODES = {'DATE_EVIDENCE_CONFLICT','ROUTE_FORMAT_INVALID','ROUTE_CONTRACT_INVALID','ROUTE_LOW_CONFIDENCE','ROUTE_AMBIGUOUS','ROUTE_UNRESOLVED','NO_EVIDENCE','TASK_FAILED','INTERNAL_ERROR','DEPENDENCY_FAILED','OBSERVABILITY_SCHEMA_INVALID','OBSERVABILITY_WRITE_FAILED'}
 def safe_code(code):
     if not isinstance(code,str):return 'INTERNAL_ERROR'

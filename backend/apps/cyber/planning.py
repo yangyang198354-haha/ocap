@@ -1,7 +1,7 @@
-"""MOD-454: immutable fixed task DAG, no runtime replanning."""
+"""Immutable task definitions; bounded runtime revisions append new task identities."""
 import hashlib
 import json
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, replace
 from .experts import EXPERTS
 from .skill_registry import load_skills
 
@@ -15,6 +15,8 @@ class TaskSpec:
     depends_on: tuple = ()
     on_failure: str = 'skip_dependents'
     completion: str = 'ANSWER_OR_EXPLICIT_GAP'
+    source_refs: tuple = ()
+    reanalysis_of: str | None = None
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,9 @@ def build_plan(route_plan, *, question='', profile):
             raise ValueError('DELEGATION_DENIED')
         tasks.append(TaskSpec(a.task_id or f't{i+1}',a,expert,skill,tuple(a.depends_on),a.on_failure,
                               'EVIDENCE_ONLY' if a.evidence_only else 'ANSWER_OR_EXPLICIT_GAP'))
+    prerequisites={d for t in tasks for d in t.depends_on}
+    tasks=[replace(t,action=replace(t.action,evidence_only=True),completion='EVIDENCE_ONLY')
+        if t.id in prerequisites and t.expert in ('public','case') else t for t in tasks]
     ids=[t.id for t in tasks]
     if not 1<=len(tasks)<=4 or len(set(ids))!=len(ids) or any(t.id not in ('t1','t2','t3','t4') or t.id in t.depends_on or any(d not in ids for d in t.depends_on) for t in tasks):
         raise ValueError('PLAN_INVALID')

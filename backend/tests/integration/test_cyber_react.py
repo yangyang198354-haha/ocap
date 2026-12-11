@@ -1,3 +1,4 @@
+from tests.cyber_contract_helpers import response as expert_response
 import json
 from unittest.mock import patch
 from django.utils import timezone
@@ -31,7 +32,7 @@ class ReActTests(helpers.CyberJourneyTests):
             return self.default(messages)
         seen=[]
         def stream(messages,*,budget):
-            seen.append(json.loads(messages[1]['content']));budget.consume('llm');yield '后续材料显示尚未交接，退出状态仍须分别核验。'
+            seen.append(json.loads(messages[1]['content']));budget.consume('llm');yield expert_response(messages,'后续材料显示尚未交接，退出状态仍须分别核验。')
         with patch.object(providers,'chat',side_effect=planner),patch.object(providers,'chat_stream',side_effect=stream):
             q=self.ask('中房物业拒不退场是否违法');self.process_and_stream(q)
         q.refresh_from_db()
@@ -44,7 +45,7 @@ class ReActTests(helpers.CyberJourneyTests):
         self.assertTrue(any('后续核验' in d['text'] for d in seen[0]['dependency_results']))
         audit=q.traces.get(tool='execution_audit').details
         self.assertTrue(audit)
-        self.assertEqual(sum(d['code']=='react_decision' for d in audit['decisions']),2)
+        self.assertEqual(sum(d['code']=='react_decision' for d in audit['decisions']),3)
         self.assertTrue(any(o.get('task_id')=='t4' and o['kind']=='query' for o in audit['operations']))
 
     def default(self,messages):
@@ -96,7 +97,11 @@ class ReActTests(helpers.CyberJourneyTests):
 
     def test_ask_user_keeps_waiting_state_and_clarify_outcome(self):
         self.fixture()
-        with patch.object(providers,'chat',return_value='{"decision":"ask_user","gaps":["delivery"],"actions":[]}'):
+        def planner(messages):
+            if messages[0]['content'].startswith('你是证据协调器'):
+                return '{"decision":"ask_user","gaps":["delivery"],"actions":[],"clarification":{"question":"请提供决定书送达回证，可遮挡私人信息。","needed_items":["送达回证"]}}'
+            return self.default(messages)
+        with patch.object(providers,'chat',side_effect=planner):
             q=self.ask('中房物业拒不退场是否违法');self.process_and_stream(q)
         q.refresh_from_db()
         self.assertEqual(q.orchestration['react']['state'],'WAITING_INPUT')
@@ -132,11 +137,11 @@ class ReActTests(helpers.CyberJourneyTests):
         captured=[]
         def stream(messages,*,budget):
             self.assertLessEqual(len(json.dumps(messages,ensure_ascii=False)),16000)
-            captured.append(messages);budget.consume('llm');yield '后续材料显示仍未交接。'
+            captured.append(messages);budget.consume('llm');yield expert_response(messages,'后续材料显示仍未交接。')
         with patch('apps.cyber.skills.query_skill',side_effect=rows),patch.object(providers,'chat',side_effect=planner),patch.object(providers,'chat_stream',side_effect=stream):
             q=self.ask('中房物业拒不退场是否违法');self.process_and_stream(q)
         q.refresh_from_db();self.assertEqual(q.state,'COMPLETE')
         self.assertIn('最新履行通报',captured[0][1]['content'])
         self.assertIn(str(later.pk),str(q.events.get(type='sources').payload))
-        self.assertEqual(len(rounds),2)
-        self.assertEqual(len(q.orchestration['tasks']),7)
+        self.assertEqual(len(rounds),1)  # Keep the second shared round for analysis feedback.
+        self.assertEqual(len(q.orchestration['tasks']),5)

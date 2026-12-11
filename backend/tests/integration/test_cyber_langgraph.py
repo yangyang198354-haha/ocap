@@ -72,8 +72,10 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
             sink = providers.current_reasoning.get()
             if sink:
                 sink('先核对本次材料。')
-            yield '草案第一段。'
-            yield '草案第二段。'
+            from tests.cyber_contract_helpers import response
+            data=response(messages,'草案第一段。草案第二段。')
+            yield data[:len(data)//2]
+            yield data[len(data)//2:]
         with patch.object(providers, 'chat_stream', side_effect=streaming):
             question = self.ask('公开历史')
             events = self.process_and_stream(question)
@@ -291,15 +293,17 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
         self.assertNotIn('相关主体',legal)
         self.assertEqual(events[-1]['type'],'done')
 
-    def test_clarification_uses_fixed_reply_without_model_review(self):
+    def test_specific_clarification_passes_privacy_and_content_review(self):
         action = {'action':'clarify','domain':'identity','clarify':'杨主任电话13812345678'}
-        with self.classified([action]), patch('apps.cyber.orchestrator.discover', side_effect=AssertionError('unexpected discovery')), patch('apps.cyber.orchestrator.protect', side_effect=AssertionError('unexpected review')):
+        with self.classified([action]),patch('apps.cyber.privacy.chat',side_effect=[
+                '{"complete":true,"entities":["杨主任"]}','{"safe":true}']) as gate:
             question = self.ask('如何才能联系杨主任')
             events = self.process_and_stream(question)
         question.refresh_from_db()
-        self.assertEqual((question.state, question.outcome), ('COMPLETE', 'CLARIFY'))
+        self.assertEqual((question.state, question.outcome), ('COMPLETE', 'CLARIFY'),str(list(question.events.filter(type='error').values('payload'))))
         answer = ''.join(e['data']['text'] for e in events if e['type'] == 'delta')
-        self.assertIn('所属机构或职务', answer)
+        self.assertTrue(answer)
+        self.assertEqual(gate.call_count,2)
         self.assertTrue(all(task['status'] == 'COMPLETE' for task in question.orchestration['tasks']))
         self.assertFalse(any(e['type'] == 'process' and e['data'].get('kind') == 'task' and e['data']['status'] in ('FAILED','SKIPPED') for e in events))
         self.assertNotIn('13812345678', answer)
@@ -319,11 +323,14 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
                  {'action':'knowledge','domain':'GENERAL','query':'事实529','task_id':'t3'}]
         legal=[]
         def handler(messages):
-            if messages[0]['content'].startswith('你是case'):
-                raise providers.ProviderError('PROVIDER_READ_TIMEOUT')
             if messages[0]['content'].startswith('你是legal'):
                 legal.append(messages)
-        with self.classified(actions,handler):
+        from apps.cyber import skill_registry
+        original_execute=skill_registry.execute_skill
+        def failed_case(task,**kwargs):
+            if task.expert=='case':raise providers.ProviderError('PROVIDER_READ_TIMEOUT')
+            return original_execute(task,**kwargs)
+        with self.classified(actions,handler),patch.object(skill_registry,'execute_skill',side_effect=failed_case):
             q=self.ask('案件、法律与小区事实');events=self.process_and_stream(q)
         q.refresh_from_db()
         self.assertEqual((q.state,q.outcome),('COMPLETE','PARTIAL_FAILURE'))

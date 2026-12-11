@@ -56,6 +56,9 @@ class CyberJourneyTests(ApiTestBase):
         def chat_stream(messages, *, budget):
             budget.consume('llm')
             text = providers.chat(messages)
+            if 'evidence_packet' in json.loads(messages[1]['content']):
+                from tests.cyber_contract_helpers import response
+                text=response(messages,text)
             yield text[:len(text)//2]
             yield text[len(text)//2:]
         mocker=patch('apps.cyber.providers.chat_stream',side_effect=chat_stream);mocker.start();self.addCleanup(mocker.stop)
@@ -113,7 +116,10 @@ class CyberJourneyTests(ApiTestBase):
         self.assertEqual(events[-1]['type'],'done')
         self.assertGreater(len([e for e in events if e['type']=='delta']),1)
         answer=''.join(e['data']['text'] for e in events if e['type']=='delta')
-        for expert in ['小区信息','案件','法律']:self.assertIn(expert,answer)
+        # Internal role labels no longer leak into the final coordinated presentation.
+        self.assertIn('公开事实529',answer)
+        question.refresh_from_db()
+        self.assertTrue({'community','case','legal'}<={t['expert'] for t in question.orchestration.get('tasks',[])})
         sources=next(e['data']['sources'] for e in events if e['type']=='sources');self.assertTrue(sources)
         self.assertTrue(all(source['locator'] and source['source_id'] for source in sources))
         self.assertIn('2026-12-01',[source['source_date'] for source in sources])

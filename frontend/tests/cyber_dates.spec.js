@@ -20,3 +20,14 @@ it('distinguishes publication signature and unobserved service in expert audit',
   expect(dates).toContain('a'.repeat(64))
   wrapper.unmount()
 })
+
+it('shows expert contract and prompt identity without raw internal result JSON',()=>{
+  const wrapper=mount(Audit,{props:{audits:[{attempt:1,operations:[{id:'expert-2',kind:'operation',name:'delegate',
+    prompt_version:'cyber-contract-1:legal',prompt_hash:'b'.repeat(64),claim_count:2,gap_count:1,
+    contract_hash:'c'.repeat(64),evidence_input_hash:'d'.repeat(64)}],sql:{groups:[]},decisions:[]}]}})
+  expect(wrapper.text()).toContain('已绑定来源的主张 2 项')
+  expect(wrapper.text()).toContain('证据缺口 1 项')
+  expect(wrapper.text()).toContain('cyber-contract-1:legal')
+  expect(wrapper.text()).toContain('d'.repeat(64))
+  wrapper.unmount()
+})

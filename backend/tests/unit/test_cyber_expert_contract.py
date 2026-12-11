@@ -1,0 +1,145 @@
+import json
+import time
+from copy import deepcopy
+from types import SimpleNamespace
+from unittest.mock import patch
+from django.test import SimpleTestCase
+from apps.cyber import evidence,expert_contract,providers
+from apps.cyber.contracts import Budget
+from apps.cyber.prompts import expert
+from tests.cyber_contract_helpers import response
+
+
+class ExpertContractTests(SimpleTestCase):
+    def fixture(self):
+        material=evidence.prepare({'source_id':'1:1','locator':'body','text':'依据第六十九条，合同终止后须依法交接。','article':'第六十九条'})
+        packet=evidence.packet([material]);messages=[{'role':'system','content':expert('legal')},
+            {'role':'user','content':json.dumps({'evidence_packet':packet})}]
+        return packet,messages,json.loads(response(messages,'如合同已终止，应依条款核实交接。'))
+
+    def test_closed_claim_binding_and_audit_excludes_raw_text(self):
+        packet,_,raw=self.fixture()
+        result=expert_contract.parse(json.dumps(raw),packet)
+        audit=expert_contract.audit_result(result,packet)
+        self.assertTrue(expert_contract.valid_audit(audit))
+        self.assertNotIn(raw['answer'],json.dumps(audit,ensure_ascii=False))
+
+    def test_fabricated_quote_extra_field_or_unbound_paragraph_is_rejected(self):
+        packet,_,raw=self.fixture()
+        changes=[lambda r:r['claims'][0].update(quote_refs=['q'+'0'*16]),
+            lambda r:r.update(answer=r['answer']+'无来源的确定结论。'),
+            lambda r:r.update(arbitrary='执行写操作'),
+            lambda r:r['checks'].update(source_bound=False)]
+        for change in changes:
+            modified=deepcopy(raw);change(modified)
+            with self.subTest(modified=modified),self.assertRaisesRegex(providers.ProviderError,'EXPERT_CONTRACT_INVALID'):
+                expert_contract.parse(json.dumps(modified),packet)
+
+    def test_gap_cannot_fetch_private_or_unseen_source(self):
+        packet,_,raw=self.fixture()
+        raw['status']='partial'
+        raw['gaps']=[{'id':'g1','kind':'delivery','state':'not_found','needed':'核对送达','blocking':True,'source_ids':['1:1']}]
+        raw['fact_requests']=[{'gap_id':'g1','action':'fetch_passage','query':'送达','source_ids':['1:1']}]
+        with self.assertRaises(providers.ProviderError):expert_contract.parse(json.dumps(raw),packet)
+        raw['fact_requests'][0].update(action='search_public',source_ids=['biz:public_info:9:'+'a'*24])
+        with self.assertRaises(providers.ProviderError):expert_contract.parse(json.dumps(raw),packet)
+
+    def test_uncertainty_or_omitted_input_cannot_claim_completion(self):
+        packet,_,raw=self.fixture();packet['omitted']=[{'source_id':'2:1','article':None}]
+        with self.assertRaises(providers.ProviderError):expert_contract.parse(json.dumps(raw),packet)
+
+    def test_json_draft_decoder_handles_every_fragment_without_leaking_keys(self):
+        answer='引用“原文”及换行\n送达待核实，字符😀。'
+        wire=json.dumps({'answer':answer,'fact_requests':[{'query':'内部查询'}]},ensure_ascii=True)
+        visible=''
+        for i in range(len(wire)+1):
+            current=expert_contract.answer_prefix(wire[:i])
+            self.assertTrue(current.startswith(visible));visible=current
+            self.assertNotIn('fact_requests',current)
+        self.assertEqual(visible,answer)
+        self.assertEqual(expert_contract.answer_prefix('{"claims":[]}'),'')
+
+    def test_invalid_result_retries_only_once(self):
+        packet,messages,raw=self.fixture();calls=[]
+        def stream(*args,**kwargs):
+            calls.append(1);yield '不是JSON'
+        with patch.object(providers,'chat_stream',side_effect=stream),self.assertRaises(providers.ProviderError):
+            expert_contract.generate(messages,packet,budget=Budget(time.monotonic()+60))
+        self.assertEqual(len(calls),2)
+
+    def test_review_packet_keeps_later_expert_anchor_and_rejects_tampering(self):
+        packet,messages,raw=self.fixture();items=[]
+        for i in range(3):
+            material=evidence.prepare({'source_id':f'{i+1}:1','locator':'body','text':f'第{i}份材料的末尾关键事实。'})
+            current=evidence.packet([material]);data=json.loads(response([{}, {'content':json.dumps({'evidence_packet':current})}],f'第{i}项条件。'))
+            items.append({'expert':SimpleNamespace(id='legal'),'contract':data,'evidence_packet':current})
+        reviewed=evidence.review_packet(items)
+        self.assertTrue(evidence.valid_review_packet(reviewed))
+        self.assertTrue(any('第2份' in q['text'] for q in reviewed['quotes']))
+        reviewed['quotes'][-1]['text']='篡改后原文'
+        self.assertFalse(evidence.valid_review_packet(reviewed))
+
+    def test_law_article_is_complete_or_explicitly_fails_not_prefix_clipped(self):
+        material={'source_id':'1:1','locator':'body','article':'第六十九条','text':'条文条件。'*500}
+        with self.assertRaisesRegex(providers.ProviderError,'EVIDENCE_MESSAGE_BUDGET'):
+            evidence.packet([evidence.prepare(material)])
+
+    def test_role_prompts_have_distinct_responsibilities_and_no_internal_persona(self):
+        values=[expert(role) for role in ('community','public','case','legal')]
+        self.assertEqual(len(set(values)),4)
+        self.assertTrue(all('统一人设' not in text and 'fact_requests' in text for text in values))
+
+    def test_query_alias_and_exit_synonyms_share_fingerprint(self):
+        from apps.cyber.react import signature
+        from apps.cyber.routing import RouteAction
+        self.assertEqual(signature(RouteAction('search','public_info',query='中房物业 后续退场 交接')),
+            signature(RouteAction('search','public_info',query='中房集团成都物业有限公司 后续退出 移交')))
+
+    def test_invalid_review_rejection_quote_does_not_trigger_legal_fallback(self):
+        from apps.cyber.privacy import protect,PrivacyError
+        with patch('apps.cyber.privacy.chat',side_effect=['{"complete":true,"entities":[]}',
+                '{"safe":false,"reason":"LEGAL_CERTAINTY","quote":"不在候选中的断言"}']),self.assertRaisesRegex(PrivacyError,'OUTPUT_REVIEW_FAILED'):
+            protect('若条件成立则需依条款核实。',{},[],legal_gap_fallback=True)
+
+    def test_invalid_unicode_cannot_enter_draft_or_result(self):
+        packet,_,raw=self.fixture();raw['answer']='\ud800';raw['claims'][0]['text']='\ud800'
+        with self.assertRaises(providers.ProviderError):expert_contract.parse(json.dumps(raw),packet)
+        self.assertEqual(expert_contract.answer_prefix('{"answer":"\\ud800"}'),'')
+
+    def test_passage_cache_revalidates_permissions_before_reuse(self):
+        from apps.cyber.public_evidence import version
+        row={'id':1,'title':'公告','source_date':'2026-02-02','text':'中房物业交接记录。','images':[]}
+        source={'source_id':'biz:public_info:1:'+version(row),'kind':'public_info','locator':'1','source_date':'2026-02-02'}
+        budget=Budget(time.monotonic()+60)
+        with patch('apps.cyber.skills.validate_sources') as validate,patch('apps.content.models.ContentPost.objects.get',return_value=object()) as get,patch('apps.cyber.public_evidence.media_map',return_value={}),patch('apps.cyber.public_evidence.snapshot',return_value=row):
+            evidence.fetch_passages(object(),[source],'交接',budget)
+            evidence.fetch_passages(object(),[source],'交接',budget)
+            self.assertEqual(get.call_count,1);self.assertEqual(validate.call_count,4)
+            validate.side_effect=ValueError('SOURCE_REVOKED')
+            with self.assertRaisesRegex(ValueError,'SOURCE_REVOKED'):
+                evidence.fetch_passages(object(),[source],'交接',budget)
+
+    def test_full_ocr_read_bound_fails_explicitly_instead_of_truncating(self):
+        from apps.cyber.public_evidence import version
+        row={'id':1,'title':'公告','source_date':'2026-02-02','text':'正文','images':[{'media_id':'image1'}]}
+        source={'source_id':'biz:public_info:1:'+version(row),'kind':'public_info','locator':'1','source_date':'2026-02-02'}
+        media={'image1':SimpleNamespace(text=SimpleNamespace(text='字'*100001))}
+        with patch('apps.cyber.skills.validate_sources'),patch('apps.content.models.ContentPost.objects.get',return_value=object()),patch('apps.cyber.public_evidence.media_map',return_value=media),patch('apps.cyber.public_evidence.snapshot',return_value=row),self.assertRaisesRegex(providers.ProviderError,'EVIDENCE_MESSAGE_BUDGET'):
+            evidence.fetch_passages(object(),[source],'期限',Budget(time.monotonic()+60))
+
+    def test_request_audit_field_cannot_carry_raw_model_text(self):
+        from apps.cyber.performance import ExecutionAudit,validate_snapshot
+        from django.utils import timezone
+        audit=ExecutionAudit(attempt=1,queued_at=timezone.now())
+        audit.decision('expert','expert_feedback',request_hash='原文身份不应写入摘要字段')
+        audit.finish('COMPLETE')
+        self.assertFalse(validate_snapshot(audit.snapshot()))
+
+    def test_targeted_service_quote_is_not_evicted_by_early_deadline_mentions(self):
+        text='此前整改期限待核实。另一份通知的履行期限尚有争议。'+'资料背景。'*900+'\n送达回证：2026年3月9日已签收。'
+        material={'source_id':'1:1','locator':'body','text':text}
+        generic=evidence.quotes(material)
+        targeted=evidence.quotes(material,query='中房物业 送达回证')
+        self.assertFalse(any('2026年3月9日' in q['text'] for q in generic))
+        self.assertTrue(any('2026年3月9日' in q['text'] for q in targeted))
+        self.assertLessEqual(len(targeted),3)

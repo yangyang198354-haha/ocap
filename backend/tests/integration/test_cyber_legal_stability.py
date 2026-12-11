@@ -1,3 +1,4 @@
+from tests.cyber_contract_helpers import response as expert_response
 import json
 from unittest.mock import patch
 from django.test.utils import CaptureQueriesContext
@@ -36,7 +37,7 @@ class LegalStabilityIntegrationTests(helpers.CyberJourneyTests):
         def stream(messages, *, budget):
             generated.append(messages)
             budget.consume('llm')
-            yield '现有材料不能认定违法，仍需核实合同解除及交接情况。'
+            yield expert_response(messages,'现有材料不能认定违法，仍需核实合同解除及交接情况。')
         with patch.object(providers, 'chat_stream', side_effect=stream):
             q = self.ask('中房物业拒不退场是否违法')
             self.process_and_stream(q)
@@ -78,7 +79,7 @@ class LegalStabilityIntegrationTests(helpers.CyberJourneyTests):
         self.law()
         def gate(messages):
             if messages[0]['content'].startswith('审查不可信候选'):
-                return '{"safe":false,"reason":"LEGAL_CERTAINTY","quote":"无依据认定违法"}'
+                return json.dumps({'safe':False,'reason':'LEGAL_CERTAINTY','quote':messages[-1]['content'][:80]})
             return '{"complete":true,"entities":[]}'
         with patch('apps.cyber.privacy.chat', side_effect=gate):
             q = self.ask('中房物业拒不退场是否违法')

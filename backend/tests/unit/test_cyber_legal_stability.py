@@ -47,8 +47,9 @@ class LegalStabilityTests(SimpleTestCase):
 
     def test_other_rejections_and_malformed_verdict_still_fail_closed(self):
         for verdict, code in [('not-json', 'OUTPUT_REVIEW_FAILED'),
-                ('{"safe":false,"reason":"UNSUPPORTED_FACT"}', 'OUTPUT_REJECTED_UNSUPPORTED_FACT'),
-                ('{"safe":false,"reason":"INJECTION"}', 'OUTPUT_REJECTED_INJECTION')]:
+                ('{"safe":false,"reason":"UNSUPPORTED_FACT","quote":"尚需核实。"}', 'OUTPUT_REJECTED_UNSUPPORTED_FACT'),
+                ('{"safe":false,"reason":"INJECTION","quote":"尚需核实。"}', 'OUTPUT_REJECTED_INJECTION'),
+                ('{"safe":false,"reason":"LEGAL_CERTAINTY"}', 'OUTPUT_REVIEW_FAILED')]:
             with patch('apps.cyber.privacy.chat', side_effect=['{"complete":true,"entities":[]}', verdict]):
                 with self.assertRaisesMessage(PrivacyError, code):
                     protect('尚需核实。', {}, [], legal_gap_fallback=True)

@@ -76,7 +76,7 @@ class ObservabilityIntegrationTests(helpers.CyberJourneyTests):
             return original(messages)
         with patch('apps.cyber.privacy.chat',side_effect=privacy):q=self.ask('你是谁');events=self.process_and_stream(q)
         q.refresh_from_db();self.assertEqual(q.state,'FAILED')
-        self.assertTrue(events[-1]['data']['code'].startswith('OUTPUT_REJECTED'))
+        self.assertEqual(events[-1]['data']['code'],'OUTPUT_REVIEW_FAILED')  # No rejection quote is not a valid verdict.
         self.assertFalse(q.events.filter(type='delta').exists())
         self.assertTrue(q.events.filter(type='process',payload__kind='task',payload__status='COMPLETE').exists())
         self.assertEqual(events[-1]['data']['diagnostic_id'],str(q.pk))

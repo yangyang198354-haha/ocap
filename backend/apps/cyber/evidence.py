@@ -1,0 +1,138 @@
+"""Attributable excerpts shared by generation and review, with explicit coverage."""
+import json
+import re
+from .expert_contract import digest
+
+
+def quotes(material, *, query=''):
+    text=material.get('text','')
+    if not isinstance(text,str):return []
+    sid=material['source_id'];article=material.get('article')
+    # Never clip a retrieved law article and silently drop its exceptions.
+    if article:
+        parts=[text] if len(text)<=2400 else []
+    else:
+        parts=[text[:320]]
+        pattern='|'.join(re.escape(term) for term in dict.fromkeys(
+            [q for q in re.split(r'\s+',query) if 1<len(q)<30]+['责令于','期限','送达','生效','届满','交接','退出','履行','裁判主文']))
+        # Scan iteratively: a long OCR must not allocate a list of every matching word.
+        targets=[term for term in ('送达','回证','签收','期限','截止','届满','责令于','生效','解除','终止','裁判主文','退场','退出','交接','移交','履行') if term in query]
+        for expression in (*targets,r'责令于|期限|送达|生效|届满|裁判主文',pattern):
+            if len(parts)>=3:break
+            for match in re.finditer(expression,text):
+                excerpt=text[max(0,match.start()-80):match.end()+200]
+                if excerpt and excerpt not in parts:parts.append(excerpt)
+                if len(parts)>=3:break
+        if material.get('date_evidence'):
+            for name in ('signature','delivery'):
+                parts.extend(c['quote'] for c in material['date_evidence'][name]['candidates'])
+    result=[]
+    for part in dict.fromkeys(p for p in parts if p):
+        anchor={'source_id':sid,'locator':material.get('locator'),'article':article,'text':part}
+        result.append({'id':'q'+digest(anchor)[:16],**anchor,'hash':digest(part)})
+    return result
+
+
+def prepare(material, *, query=''):
+    return {**material,'evidence_quotes':quotes(material,query=query)}
+
+
+def packet(materials, dependencies=(), *, maximum=6500):
+    rows={}
+    for material in [m for item in dependencies for m in item.get('materials',[])]+list(materials):
+        key=(material['source_id'],material.get('locator'),material.get('article'))
+        anchors=material.get('evidence_quotes') or quotes(material)
+        if not anchors:
+            if material.get('text','').strip():
+                from .providers import ProviderError
+                raise ProviderError('EVIDENCE_MESSAGE_BUDGET')
+            continue
+        row=rows.setdefault(key,{'source_id':key[0],'locator':key[1],'article':key[2],
+            'title':material.get('title'),'coverage':'excerpt','quotes':[]})
+        known={q['id'] for q in row['quotes']}
+        row['quotes'].extend(q for q in anchors if q['id'] not in known)
+        if len(anchors)==1 and anchors[0]['text']==material.get('text'):row['coverage']='full_passage'
+    output={'version':1,'sources':list(rows.values()),'omitted':[]}
+    while len(json.dumps(output,ensure_ascii=False))>maximum and len(output['sources'])>1:
+        removed=output['sources'].pop()
+        output['omitted'].append({'source_id':removed['source_id'],'article':removed['article']})
+    if len(json.dumps(output,ensure_ascii=False))>maximum:
+        from .providers import ProviderError
+        raise ProviderError('EVIDENCE_MESSAGE_BUDGET')
+    return output
+
+
+def review_packet(items, *, trusted_dates=()):
+    """Use exactly the quotes actually supplied to each expert; omit no referenced claim evidence."""
+    claims=[];rows={};statuses=[]
+    for item in items:
+        if item.get('superseded_by'):continue
+        result=item.get('contract')
+        if not result:
+            statuses.append({'expert':item['expert'].id,'status':item.get('status','NO_EVIDENCE')})
+            continue
+        available={q['id']:q for s in item['evidence_packet']['sources'] for q in s['quotes']}
+        for claim in result['claims']:
+            claims.append({**claim,'expert':item['expert'].id})
+            for ref in claim['quote_refs']:rows[ref]=available[ref]
+        # Gap claims also need their original coverage, not an assertion that the whole source is absent.
+        for gap in result['gaps']:
+            for source in item['evidence_packet']['sources']:
+                if source['source_id'] in gap['source_ids']:
+                    for quote in source['quotes']:rows[quote['id']]=quote
+        statuses.append({'expert':item['expert'].id,'status':item.get('status','COMPLETE'),
+                         'gaps':result['gaps'],'coverage':[
+                             {'source_id':s['source_id'],'coverage':s['coverage']} for s in item['evidence_packet']['sources']]})
+    return {'version':1,'claims':claims,'quotes':list(rows.values()),'tasks':statuses,'evidence_dates':list(trusted_dates)}
+
+
+def fetch_passages(user, refs, query, budget):
+    """Read only source-validated public posts; no model-supplied path, SQL or new ACL grant."""
+    from .skills import validate_sources
+    from .public_evidence import media_map,snapshot,version
+    from apps.content.models import ContentPost
+    from .performance import audited
+    @audited('fetch_passages',kind='query',actor='public')
+    def read():
+        validate_sources(user,list(refs))
+        cache=budget.evidence_passages
+        rows=[]
+        for source in refs:
+            if source['kind']!='public_info' or not source['source_id'].startswith('biz:public_info:'):
+                raise ValueError('DELEGATION_DENIED')
+            key=source['source_id']
+            if key not in cache:
+                post=ContentPost.objects.get(pk=int(source['locator']))
+                media=media_map([post]);row=snapshot(post,media)
+                if not key.endswith(':'+version(row)):raise ValueError('SOURCE_REVOKED')
+                # Read full OCR only after validating the exact original image/text identities.
+                text=row['text'].split('\n图片文字',1)[0]
+                for image in row.get('images',[]):
+                    additional=media[image['media_id']].text.text.strip()
+                    if len(text)+len(additional)>100000:
+                        from .providers import ProviderError
+                        raise ProviderError('EVIDENCE_MESSAGE_BUDGET')
+                    text+='\n'+additional
+                cache[key]={**row,'text':text}
+            rows.append({**cache[key],'passage_quotes':quotes({**source,'text':cache[key]['text']},query=query)})
+        validate_sources(user,list(refs))
+        return rows
+    return read()
+
+
+def valid_review_packet(value):
+    try:
+        if not isinstance(value,dict) or set(value)!={'version','claims','quotes','tasks','evidence_dates'} or value['version']!=1:return False
+        if any(not isinstance(value[k],list) for k in ('claims','quotes','tasks','evidence_dates')):return False
+        if len(value['claims'])>128 or len(value['quotes'])>128 or len(value['tasks'])>8:return False
+        ids=set()
+        for quote in value['quotes']:
+            if set(quote)!={'id','source_id','locator','article','text','hash'} or not isinstance(quote['text'],str) or len(quote['text'])>2400 or quote['hash']!=digest(quote['text']):return False
+            if not re.fullmatch('q[a-f0-9]{16}',quote['id']):return False
+            anchor={k:quote[k] for k in ('source_id','locator','article','text')}
+            if quote['id']!='q'+digest(anchor)[:16]:return False
+            ids.add(quote['id'])
+        for claim in value['claims']:
+            if set(claim)!={'id','kind','text','quote_refs','expert'} or any(q not in ids for q in claim['quote_refs']):return False
+        return True
+    except (ValueError,TypeError,KeyError,AttributeError):return False

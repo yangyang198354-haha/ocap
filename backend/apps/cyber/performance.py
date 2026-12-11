@@ -15,7 +15,7 @@ active_record = ContextVar('cyber_audit_record', default=None)
 active_stage = ContextVar('cyber_audit_stage', default=None)
 
 PURPOSES = {
-    'search': 'knowledge', 'query_skill': 'business', 'business_source': 'business',
+    'search': 'knowledge', 'query_skill': 'business', 'fetch_passages': 'business', 'business_source': 'business',
     'business_version': 'business', 'validate_sources': 'source_validation',
     'eligible': 'permissions', 'require_eligible': 'permissions',
     'charge': 'scheduling', 'stale': 'scheduling', 'check': 'scheduling',
@@ -355,9 +355,11 @@ def validate_snapshot(data):
     op_keys |= {'query_hash','ranking_mode'}
     op_keys |= {'cache_hit'}
     op_keys |= {'date_facts','evidence_input_hash'}
+    op_keys |= {'prompt_hash','contract_hash','claim_count','gap_count'}
     decision_keys = {'stage', 'code', 'occurred_at', 'expert', 'task_id', 'skill', 'depends_on',
                      'status', 'citation_count', 'actions', 'domains', 'history_used', 'rule', 'mode', 'wait_ms', 'action', 'on_failure', 'completion'}
     decision_keys |= {'round','gaps','stop_reason','previous_digest','digest','added_tasks'}
+    decision_keys |= {'request_hash'}
     group_keys = {'stage', 'task_id', 'purpose', 'location', 'fingerprint', 'command', 'database',
                   'tables', 'count', 'elapsed_ms', 'max_ms', 'failures', 'batch_count', 'average_ms'}
     def safe(value):
@@ -395,6 +397,8 @@ def validate_snapshot(data):
                 from .evidence_dates import valid_audit_facts
                 if not valid_audit_facts(operation['date_facts']):return False
             if 'evidence_input_hash' in operation and not re.fullmatch('[a-f0-9]{64}',operation['evidence_input_hash']):return False
+            if any(k in operation and not re.fullmatch('[a-f0-9]{64}',operation[k]) for k in ('prompt_hash','contract_hash')):return False
+            if any(k in operation and (type(operation[k]) is not int or not 0<=operation[k]<=16) for k in ('claim_count','gap_count')):return False
             refs = operation.get('references', [])
             if len(refs) > (20 if operation.get('name') == 'business_query' else 5):
                 return False
@@ -406,6 +410,7 @@ def validate_snapshot(data):
                     return False
         if any(r.get('kind') not in {'stage', 'operation', 'query', 'external_request'} or r.get('status') not in {'RUNNING', 'COMPLETE', 'NO_EVIDENCE', 'SKIPPED', 'FAILED', 'CANCELLED'} for r in data['operations']):
             return False
+        if any('request_hash' in r and not re.fullmatch('[a-f0-9]{64}',r['request_hash']) for r in data['decisions']):return False
         return sum(g['count'] for g in sql['groups']) == sql['count']
     except (TypeError, KeyError, ValueError, AttributeError):
         return False

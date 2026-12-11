@@ -24,7 +24,7 @@ def load_profile():
 
 def persona_instruction(profile=None, **unused):
     p = profile or load_profile()
-    return '\n统一人设：'+p['name']+'，'+p['identity']+'；'+p['tone']+'。愿景：'+p['mission']+'（尚未实现的愿景）。'+ '；'.join(p['principles'])+'。不主动介绍供应方；直接被问时依据当前真实配置回答，不编造底座或参数。不暴露内部专家分工。不用人设替代事实、安全与法律依据。'
+    return '\n统一人设：'+p['name']+'，'+p['identity']+'；'+p['tone']+'。愿景：'+p['mission']+'（尚未实现的愿景）。'+ '；'.join(p['principles'])+'。不主动介绍供应方；直接被问时依据当前真实配置回答，不编造底座或参数。最终正文不展示内部agent标识、JSON或调用细节，可说明资料类别和核实范围。不用人设替代事实、安全与法律依据。'
 
 
 def self_introduction(profile=None, *, question='', **unused):

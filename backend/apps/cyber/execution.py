@@ -7,6 +7,7 @@ from .permissions import require_eligible
 
 KEYS={'schema_version','engine','graph_version','profile_version','plan_digest','owner_attempt','state','published','tasks','react'}
 TASK_KEYS={'id','action','domain','expert','skill','skill_version','depends_on','on_failure','completion','status','attempt','elapsed_ms','hit_count','error_code','time','initiator','recipient'}
+TASK_KEYS|={'result_contract','reanalysis_of','superseded_by'}
 
 
 def diagnostic_projection(metadata):
@@ -21,7 +22,7 @@ def diagnostic_projection(metadata):
             raise ValueError('PLAN_INVALID')
         from .react import GAPS
         if not isinstance(react['gaps'],list) or len(react['gaps'])>6 or any(g not in GAPS for g in react['gaps']): raise ValueError('PLAN_INVALID')
-        if react['stop_reason'] not in (None,'finish','ask_user','no_new_query','no_new_evidence','invalid_decision','input_limit','round_limit','budget_limit','task_limit'): raise ValueError('PLAN_INVALID')
+        if react['stop_reason'] not in (None,'finish','ask_user','no_new_query','no_new_evidence','invalid_decision','input_limit','round_limit','budget_limit','task_limit','analysis_ready','reanalysis_limit','request_exhausted'): raise ValueError('PLAN_INVALID')
         import re
         if not isinstance(react['revisions'],list) or len(react['revisions'])>2: raise ValueError('PLAN_INVALID')
         for revision in react['revisions']:
@@ -38,6 +39,11 @@ def diagnostic_projection(metadata):
     if metadata.get('owner_attempt') is not None and (type(metadata['owner_attempt']) is not int or not 0<=metadata['owner_attempt']<=2): raise ValueError('PLAN_INVALID')
     skills=load_skills(); ids=[]
     for t in metadata['tasks']:
+        if 'result_contract' in t:
+            from .expert_contract import valid_audit
+            if not valid_audit(t['result_contract']):raise ValueError('PLAN_INVALID')
+        for field in ('reanalysis_of','superseded_by'):
+            if field in t and (t[field] not in [r['id'] for r in metadata['tasks']] or t[field]==t['id']):raise ValueError('PLAN_INVALID')
         if t.get('completion', 'ANSWER_OR_EXPLICIT_GAP') not in ('ANSWER_OR_EXPLICIT_GAP', 'EVIDENCE_ONLY'): raise ValueError('PLAN_INVALID')
         if t.get('id') not in tuple(f't{i}' for i in range(1,9)) or t['id'] in ids or t.get('expert') not in EXPERTS or t.get('skill') not in skills: raise ValueError('PLAN_INVALID')
         ids.append(t['id']); spec=skills[t['skill']]
@@ -83,7 +89,13 @@ def save_orchestration(question_id, metadata, *, attempt=None):
                 raise ValueError('PLAN_INVALID')
             for task,updated in zip(old['tasks'],data['tasks']):
                 if task['status'] != 'PLANNED' and task != updated:
-                    raise ValueError('PLAN_INVALID')
+                    # Append a checked backlink only; never rewrite completed inputs/status/results.
+                    target=next((t for t in data['tasks'][len(old['tasks']):]
+                        if t['id']==updated.get('superseded_by') and t.get('reanalysis_of')==task['id']),None)
+                    if ('superseded_by' in task or target is None or
+                            {k:v for k,v in updated.items() if k!='superseded_by'}!=task or
+                            any(target[k]!=task[k] for k in ('expert','skill','domain','time','completion'))):
+                        raise ValueError('PLAN_INVALID')
                 if task['status']=='PLANNED' and {k:v for k,v in task.items() if k!='depends_on'} != {k:v for k,v in updated.items() if k!='depends_on'}:
                     raise ValueError('PLAN_INVALID')
         if buffer: buffer.flush(checkpoint=True)

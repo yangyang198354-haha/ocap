@@ -8,7 +8,7 @@ class ExpertSpec:
     id: str
     domains: tuple
     tools: tuple
-    prompt_version: str = 'cyber-v2-1'
+    prompt_version: str = 'cyber-contract-1'
 
 
 EXPERTS = MappingProxyType({row.id: row for row in (

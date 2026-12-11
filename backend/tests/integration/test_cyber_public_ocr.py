@@ -1,3 +1,4 @@
+from tests.cyber_contract_helpers import response as expert_response
 import json
 from datetime import timedelta
 from unittest.mock import patch
@@ -141,7 +142,7 @@ class PublicOCRTests(helpers.CyberJourneyTests):
         def stream(messages, *, budget):
             seen.append(messages)
             budget.consume('llm')
-            yield '公告中的决定书识别文字显示已责令退出，当前履行及送达情况仍需核实。'
+            yield expert_response(messages,'公告中的决定书识别文字显示已责令退出，当前履行及送达情况仍需核实。')
         with patch.object(providers, 'chat_stream', side_effect=stream):
             q = self.ask('中房物业拒不退场是否违法')
             self.process_and_stream(q)

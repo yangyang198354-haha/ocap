@@ -368,7 +368,10 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
     def test_missed_source_entity_is_anonymized_before_sse_output(self):
         self.seed_case('案件材料：张伟尚未判决')
         question = self.ask('案件')
-        with patch('apps.cyber.providers.chat_stream', return_value=iter(['张伟尚未判决'])), patch(
+        def private_stream(messages,*,budget):
+            from tests.cyber_contract_helpers import response
+            budget.consume('llm');yield response(messages,'张伟尚未判决')
+        with patch('apps.cyber.providers.chat_stream', side_effect=private_stream), patch(
             'apps.cyber.privacy.chat', side_effect=[
                 '{"complete":true,"entities":["张伟"]}',
                 '{"safe":true}',

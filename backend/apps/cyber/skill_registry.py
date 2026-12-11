@@ -40,6 +40,10 @@ def validate_assignment(task, plan):
     if digest!=plan.digest or task not in plan.tasks or not spec or (task.skill,spec['version']) not in plan.skill_versions or task.expert not in spec['allowed_experts'] or task.action.domain not in spec['domains'] or task.expert=='risk':
         raise ValueError('DELEGATION_DENIED')
     if not isinstance(task.action.query,str) or len(task.action.query)>2000: raise ValueError('SKILL_INVALID')
+    if task.source_refs and (task.skill!='public_passage' or task.expert!='public' or len(task.source_refs)>4):raise ValueError('DELEGATION_DENIED')
+    if task.reanalysis_of:
+        original=next((t for t in plan.tasks if t.id==task.reanalysis_of),None)
+        if original is None or original.reanalysis_of or original.expert!=task.expert or original.skill!=task.skill:raise ValueError('DELEGATION_DENIED')
     if task.action.time:
         from datetime import date
         start,end=(date.fromisoformat(task.action.time[k]) if task.action.time[k] else None for k in ('start','end'))
@@ -57,10 +61,14 @@ def execute_skill(task, *, user, budget, dependency_results=(), plan, fallback_q
     a=task.action
     query=a.query or fallback_question
     start,end=(date.fromisoformat(a.time[k]) if a.time and a.time[k] else None for k in ('start','end'))
-    business={'public_info','resolutions','finance_summary','my_claims'}
+    business={'public_info','resolutions','finance_summary','my_claims','public_passage'}
     knowledge={'community_knowledge','case_knowledge','legal_knowledge'}
     if task.skill not in business|knowledge: raise ValueError('SKILL_NOT_ALLOWED')
     budget.consume('tool')
+    if task.skill=='public_passage':
+        if not task.source_refs:raise ValueError('DELEGATION_DENIED')
+        from .evidence import fetch_passages
+        return fetch_passages(user,task.source_refs,query,budget)
     if task.skill in business:
         action = a.action if a.action in ('recent', 'history', 'search') else 'recent' if not a.query else 'search'
         # 列表类保留 20 条；关键词检索只取 8 条，避免无关公告挤占材料与参考资料。

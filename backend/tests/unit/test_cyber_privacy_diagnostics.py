@@ -49,7 +49,8 @@ class PrivacyDiagnosticTests(SimpleTestCase):
                             public_names={'杨扬'}, public_phones={'17761280286'})
         verdict_messages = model.call_args_list[-1].args[0]
         joined = '\n'.join(message['content'] for message in verdict_messages)
-        self.assertIn('原始材料', joined)
+        self.assertIn('低信任证据包', joined)
+        self.assertIn('excerpt', joined)
         self.assertIn('17761280286', joined)
         self.assertIn('公开信息', joined)
 

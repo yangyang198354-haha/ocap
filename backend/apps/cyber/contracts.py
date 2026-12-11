@@ -30,6 +30,7 @@ class Budget:
     query_vectors: dict = field(default_factory=dict, repr=False)
     retrieval_lock: object = field(default_factory=Lock, repr=False)
     publication_catalogs: dict = field(default_factory=dict, repr=False)
+    evidence_passages: dict = field(default_factory=dict, repr=False)
 
     def check(self):
         from .runtime import current_execution

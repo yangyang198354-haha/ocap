@@ -1,5 +1,5 @@
 // MOD-463: safe execution facts, independent from answer content.
-const labels = { route:'识别查询目的',plan:'安排查询任务',retrieve:'查询证据',expert:'生成专家答复',fuse:'汇总证据',review:'审核答复',coordinator:'赛博',public:'公开事务专家',community:'小区知识专家',case:'案件专家',legal:'法律专家',risk:'风险分析',RUNNING:'进行中',WAITING:'等待前序任务',PENDING:'待执行',COMPLETE:'已完成',SKIPPED:'已跳过',FAILED:'失败',CANCELLED:'已停止',NO_EVIDENCE:'证据不足',selfintro:'自我介绍',clarify:'澄清条件',rewrite:'改写答复',public_info:'公开通知',resolutions:'决议',finance_summary:'财务汇总',my_claims:'本人记录',community_knowledge:'小区资料',case_knowledge:'案件资料',legal_knowledge:'法律资料' }
+const labels = { route:'识别查询目的',plan:'安排查询任务',retrieve:'查询证据',expert:'生成专家答复',fuse:'汇总证据',review:'审核答复',coordinator:'赛博',public:'公开事务专家',community:'小区知识专家',case:'案件专家',legal:'法律专家',risk:'风险分析',RUNNING:'进行中',WAITING:'等待前序任务',PENDING:'待执行',COMPLETE:'已完成',SKIPPED:'已跳过',FAILED:'失败',CANCELLED:'已停止',NO_EVIDENCE:'证据不足',selfintro:'自我介绍',clarify:'澄清条件',rewrite:'改写答复',public_info:'公开通知',public_passage:'核对原文段落',resolutions:'决议',finance_summary:'财务汇总',my_claims:'本人记录',community_knowledge:'小区资料',case_knowledge:'案件资料',legal_knowledge:'法律资料' }
 export function createProcessState(requestId) { return {requestId,attempt:0,lastSeq:0,events:[],terminal:false,available:false} }
 export function reduceProcess(state,event) {
   if(event.type==='process' && event.data?.request_id!==state.requestId)return state

@@ -38,6 +38,9 @@
         <p v-if="row.ocr_image_count != null">已引用 OCR 图片 {{ row.ocr_image_count }} 张</p>
         <p v-if="row.query_hash">查询摘要 {{ row.query_hash }} · {{ row.ranking_mode === 'followup' ? '后续事实补查排序' : '初始证据排序' }}</p>
         <p v-if="row.candidate_hash">审核候选摘要 {{ row.candidate_hash }}<span v-if="row.quote_hash"> · 拒绝句摘要 {{ row.quote_hash }}</span></p>
+        <p v-if="row.prompt_hash">提示词版本 {{ row.prompt_version }} · 摘要 {{ row.prompt_hash }}</p>
+        <p v-if="row.claim_count != null">已绑定来源的主张 {{ row.claim_count }} 项 · 证据缺口 {{ row.gap_count }} 项 · 结果契约摘要 {{ row.contract_hash }}</p>
+        <p v-if="row.evidence_input_hash && !row.date_facts?.length">证据输入摘要 {{ row.evidence_input_hash }}</p>
         <div v-if="row.date_facts?.length" class="execution-scroll" aria-label="日期证据传递"><strong>{{ row.name === 'delegate' ? '专家收到的日期证据' : '检索返回的日期证据' }}</strong><table><thead><tr><th>公告</th><th>日期角色</th><th>值与状态</th><th>OCR 图片</th></tr></thead><tbody><tr v-for="(fact,index) in row.date_facts" :key="index"><td>#{{ fact.post_id }}</td><td>{{ ({publication:'公告发布日期（北京时间）',signature:'决定落款日期（OCR）',delivery:'送达日期'})[fact.role] }}</td><td>{{ fact.date || ({not_observed:'该材料未见，不能确认',conflict:'OCR 日期冲突，需核对图片'})[fact.status] }}</td><td>{{ fact.media_ids.join(', ') || '公告元数据或正文' }}</td></tr></tbody></table><p v-if="row.evidence_input_hash">模型证据输入摘要 {{ row.evidence_input_hash }}</p></div>
         <small>操作 {{ row.id }}<span v-if="row.parent_id"> · 父操作 {{ row.parent_id }}</span></small>
       </div>
@@ -102,13 +105,13 @@ function decision(row) {
 }
 </script>
 <style scoped>
-.execution-attempt { border-top: 1px solid #d8dee8; padding-top: 12px; margin-top: 12px; }
+.execution-attempt { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 .execution-metrics { display: grid; grid-template-columns: minmax(150px, 1fr) 1fr; gap: 6px 12px; }
 .execution-metrics dd { margin: 0; font-variant-numeric: tabular-nums; }
 .execution-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
-th, td { padding: 8px; border-bottom: 1px solid #d8dee8; text-align: left; vertical-align: top; overflow-wrap: anywhere; min-width: 100px; }
-small { display: block; color: #64748b; overflow-wrap: anywhere; }
-.execution-operation { border-left: 3px solid #d8dee8; padding: 8px 12px; margin: 8px 0; }
+th, td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; min-width: 100px; }
+small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.execution-operation { border-left: 3px solid var(--line); padding: 8px 12px; margin: 8px 0; }
 .execution-operation p { margin: 4px 0; }
 </style>

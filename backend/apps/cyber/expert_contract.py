@@ -66,6 +66,11 @@ def parse(text, packet):
     except (ValueError,TypeError,KeyError,AttributeError) as error:
         exc=ProviderError('EXPERT_CONTRACT_INVALID')
         exc.contract_rule=str(error) or error.__class__.__name__
+        if exc.contract_rule=='gap_source_ids':
+            known='、'.join(sorted({s['source_id'] for s in packet.get('sources',[])}))
+            exc.contract_hint='gaps.source_ids 必须逐字复制 evidence_packet.sources 中的 source_id，不得编造或简写；本次可用值：'+known[:600]
+        elif exc.contract_rule=='quote_ref_unknown':
+            exc.contract_hint='claims.quote_refs 必须逐字复制 evidence_packet.sources[].quotes[].id，不得编造。'
         raise exc from None
 
 
@@ -146,7 +151,9 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
                 raise
             code=str(error)
             if budget.audit:budget.audit.decision('expert','date_evidence_retry' if code=='DATE_EVIDENCE_CONFLICT' else 'expert_contract_retry',task_id=task_id)
+            hint=getattr(error,'contract_hint','')
             messages=[*messages,{'role':'user','content':
                 '上一轮'+('日期与evidence_dates冲突' if code=='DATE_EVIDENCE_CONFLICT' else '结构或引用校验失败')+
+                ('；'+hint if hint else '')+
                 '。仅依同一证据重新返回完整JSON契约，answer首字段，逐主张绑定输入quote_refs，保留法律前提和未核实事实，不推算送达，不输出内部字段到answer。'}]
             if len(json.dumps(messages,ensure_ascii=False))>16000:raise error

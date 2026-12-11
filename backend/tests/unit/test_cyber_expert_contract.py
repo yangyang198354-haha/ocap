@@ -98,6 +98,20 @@ class ExpertContractTests(SimpleTestCase):
                  'contract_rule':'answer_claims_mismatch','output_length':123,'output_sha256':'a'*16}
         self.assertEqual(diagnostic_details(details),details)
 
+    def test_retry_prompt_includes_specific_source_id_hint(self):
+        packet,messages,raw=self.fixture()
+        bad=deepcopy(raw);bad['status']='partial'
+        bad['gaps']=[{'id':'g1','kind':'document_coverage','state':'not_read','needed':'补充材料','blocking':True,
+                      'source_ids':['biz:public_info:999:'+'0'*24]}]
+        outputs=[json.dumps(bad,ensure_ascii=False),json.dumps(raw,ensure_ascii=False)]
+        def stream(*args,**kwargs):
+            yield outputs.pop(0)
+        with patch.object(providers,'chat_stream',side_effect=stream) as mocked:
+            expert_contract.generate(messages,packet,budget=Budget(time.monotonic()+60))
+        retry_messages=mocked.call_args_list[1].args[0]
+        self.assertIn('gaps.source_ids 必须逐字复制',retry_messages[-1]['content'])
+        self.assertIn('1:1',retry_messages[-1]['content'])
+
     def test_review_packet_keeps_later_expert_anchor_and_rejects_tampering(self):
         packet,messages,raw=self.fixture();items=[]
         for i in range(3):

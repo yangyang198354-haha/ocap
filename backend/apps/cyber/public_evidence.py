@@ -12,6 +12,34 @@ from .performance import update_current
 SCAN_LIMIT = 200
 EVENT_GROUPS = (('退场', '退出', '交接', '移交'), ('责令', '决定书', '行政命令'),
                 ('合同', '解除', '终止'), ('整改', '改正通知书'), ('诉讼', '判决', '裁定'))
+_FULLTEXT_STATE = {'available': None}
+
+
+def _condition(terms, fulltext):
+    condition = Q(pk__in=[])
+    for term in terms:
+        for field in ('title', 'doc', 'media_links__media__text__text'):
+            condition |= Q(**{field + '__icontains': term})
+        condition |= Q(doc__icontains=json.dumps(term, ensure_ascii=True)[1:-1])
+        if not fulltext:
+            condition |= Q(search_index__body_text__icontains=term) | Q(search_index__ocr_text__icontains=term)
+    if fulltext:
+        # MySQL ngram FULLTEXT：正文与 OCR 缓存列不再走 LIKE 全表扫描。
+        condition |= Q(search_index__body_text__search=terms[0]) | Q(search_index__ocr_text__search=terms[0])
+    return condition
+
+
+def _fresh_candidates(rows, terms):
+    from django.db import DatabaseError, connection
+    if connection.vendor == 'mysql' and _FULLTEXT_STATE['available'] is not False:
+        try:
+            result = list(rows.filter(_condition(terms, True)).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
+            _FULLTEXT_STATE['available'] = True
+            return result
+        except DatabaseError:
+            # 迁移尚未执行或 ngram 不可用：回退到原 LIKE 路径，功能不受影响；迁移后需重启进程重试。
+            _FULLTEXT_STATE['available'] = False
+    return list(rows.filter(_condition(terms, False)).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
 
 
 def sha(text):
@@ -85,18 +113,13 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
     followup=subject and query not in subject_terms
     terms = subject_terms if subject else tuple(dict.fromkeys(
         [query] + [query[i:i+2] for i in range(len(query)-1) if query[i:i+2].isalpha()]))[:40]
-    condition = Q(pk__in=[])
-    for term in terms:
-        for field in ('title', 'doc', 'search_index__body_text', 'search_index__ocr_text', 'media_links__media__text__text'):
-            condition |= Q(**{field + '__icontains': term})
-        condition |= Q(doc__icontains=json.dumps(term, ensure_ascii=True)[1:-1])
     from .contracts import current_budget
     budget=current_budget.get()
     cache_key=(tuple(terms),str(start),str(end))
     cacheable=budget and getattr(budget,'execution_user',None) is not None
     cached=budget.publication_catalogs.get(cache_key) if cacheable else None
-    catalog=rows.filter(condition).distinct().order_by('-published_at','-pk')[:SCAN_LIMIT+1]
-    signature=list(catalog.values_list('pk','updated_at')) if cached else None
+    fresh=_fresh_candidates(rows, terms)
+    signature=[(post.pk,post.updated_at) for post in fresh]
     cache_hit=False
     if cached and cached[0]==signature:
         from .skills import validate_sources,business_source
@@ -108,8 +131,7 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
         except ValueError as error:
             if str(error)!='SOURCE_REVOKED': raise
     if not cache_hit:
-        candidates=list(catalog)
-        signature=[(post.pk,post.updated_at) for post in candidates]
+        candidates=fresh
     truncated = len(signature) > SCAN_LIMIT
     candidates = candidates[:SCAN_LIMIT]
     if not cache_hit: media = media_map(candidates)

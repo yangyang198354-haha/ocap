@@ -14,6 +14,11 @@ def merge_questions(primary_id, secondary_id):
     return [f"cyber.CyberQuestion.user:{count}"]
 
 
+def invalidate_rag_cache(sender, **kwargs):
+    from .rag import clear_corpus_cache
+    clear_corpus_cache()
+
+
 class CyberConfig(AppConfig):
     name = "apps.cyber"
     default_auto_field = "django.db.models.BigAutoField"
@@ -21,6 +26,13 @@ class CyberConfig(AppConfig):
     def ready(self):
         from . import conf  # Validate environment capacity bounds at startup.
         from apps.core.user_refs import register_user_reference
-        from .models import CyberQuestion, CyberSession
+        from django.db.models.signals import post_delete, post_save
+        from .models import CyberQuestion, CyberSession, CyberDocument, CyberChunk
+
         register_user_reference(CyberQuestion, "user", on_conflict="custom", handler=merge_questions)
         register_user_reference(CyberSession, 'user', on_conflict='move_all')
+        for model in (CyberDocument, CyberChunk):
+            post_save.connect(invalidate_rag_cache, sender=model,
+                              dispatch_uid=f'cyber-rag-cache-{model.__name__}-save')
+            post_delete.connect(invalidate_rag_cache, sender=model,
+                                dispatch_uid=f'cyber-rag-cache-{model.__name__}-delete')

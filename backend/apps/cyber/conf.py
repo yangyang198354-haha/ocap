@@ -33,6 +33,15 @@ def retrieval_thresholds():
         except ValueError:
             values.append(default)
     return values
+
+
+def rag_cache_enabled():
+    """进程内 chunk 矩阵缓存；测试进程默认关闭，避免跨用例脏读。"""
+    import sys
+    default = '0' if 'test' in sys.argv else '1'
+    return os.environ.get('CYBER_RAG_CACHE', default) == '1'
+
+
 NOTICE = "赛博记录您的问题、实际发送的答复及疑似风险分析，仅管理员可查，保留180天，到期自动删除。分析是推断，不作处罚。提前删除请联系管理员并提供会话编号。"
 
 _PROVIDER_KINDS = ("LLM", "EMBED", "ASR", "OCR")

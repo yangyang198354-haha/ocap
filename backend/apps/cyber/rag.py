@@ -2,15 +2,21 @@
 import json
 import struct
 import re
+import threading
 from dataclasses import dataclass
 from datetime import date
 
 from django.db.models import F
 
 from . import providers
-from .models import CyberChunk
-from .conf import MAX_CHUNKS, retrieval_thresholds
+from .models import CyberChunk, CyberDocument
+from .conf import MAX_CHUNKS, rag_cache_enabled, retrieval_thresholds
 from .performance import audited, update_current
+
+try:
+    import numpy as np
+except ImportError:  # pragma: no cover - 缺少 numpy 时退回逐行点积
+    np = None
 
 
 @dataclass(frozen=True)
@@ -33,8 +39,97 @@ _VECTOR_CACHE = {}
 _VECTOR_CACHE_LIMIT = 64
 
 
+class _CachedDocument:
+    __slots__ = ('title', 'source_date')
+
+    def __init__(self, title, source_date):
+        self.title = title
+        self.source_date = source_date
+
+
+class _CachedRow:
+    __slots__ = ('pk', 'document_id', 'revision', 'chunk_no', 'text', 'locator', 'document')
+
+    def __init__(self, pk, document_id, revision, chunk_no, text, locator, document):
+        self.pk, self.document_id, self.revision = pk, document_id, revision
+        self.chunk_no, self.text, self.locator, self.document = chunk_no, text, locator, document
+
+
+@dataclass(frozen=True)
+class _Corpus:
+    matrix: object
+    rows: tuple
+    truncated: bool
+
+
+_CORPUS_CACHE = {}
+_CORPUS_LOCK = threading.Lock()
+
+
 def clear_vector_cache():
     _VECTOR_CACHE.clear()
+
+
+def clear_corpus_cache(*args, **kwargs):
+    with _CORPUS_LOCK:
+        _CORPUS_CACHE.clear()
+
+
+def _corpus_signature(kind):
+    from django.db.models import Count, Max
+    documents = CyberDocument.objects.filter(active=True, state='READY')
+    if kind:
+        documents = documents.filter(kind=kind)
+    value = documents.aggregate(docs=Count('pk'), revision=Max('revision'), updated=Max('updated_at'))
+    return (value['docs'], value['revision'], value['updated'])
+
+
+def _build_corpus(kind, fingerprint, dimension):
+    rows = CyberChunk.objects.filter(document__active=True, document__state='READY',
+                                     revision=F('document__revision'))
+    if kind:
+        rows = rows.filter(document__kind=kind)
+    rows = rows.select_related('document').order_by('pk')[:MAX_CHUNKS + 1]
+    meta, vectors, documents, truncated = [], [], {}, False
+    for row in rows:
+        if len(meta) >= MAX_CHUNKS:
+            truncated = True
+            break
+        if row.model_fingerprint != fingerprint or row.dimension != dimension:
+            raise providers.ProviderError('INDEX_MODEL_MISMATCH')
+        if len(row.embedding) != row.dimension * 4:
+            raise providers.ProviderError('INDEX_DIMENSION_MISMATCH')
+        stored = providers.normalize(list(struct.unpack('<' + 'f' * row.dimension, bytes(row.embedding))))
+        document = documents.get(row.document_id)
+        if document is None:
+            document = _CachedDocument(row.document.title, row.document.source_date)
+            documents[row.document_id] = document
+        meta.append(_CachedRow(row.pk, row.document_id, row.revision, row.chunk_no,
+                               row.text, row.locator, document))
+        vectors.append(stored)
+    matrix = np.asarray(vectors, dtype=np.float64) if vectors else np.empty((0, dimension), dtype=np.float64)
+    return _Corpus(matrix, tuple(meta), truncated)
+
+
+def _corpus(kind, fingerprint, dimension):
+    """进程内矩阵缓存；签名变化（文档修订、发布状态、删除）时重建。
+
+    原地 UPDATE chunk 文本不会改变签名，生产侧统一走 ingest 重建。
+    """
+    if kind is None or np is None or not rag_cache_enabled():
+        return None
+    key = (dimension, fingerprint)
+    cached = _CORPUS_CACHE.get(kind)
+    if cached and cached[0] == (*_corpus_signature(kind), *key):
+        return cached[1]
+    with _CORPUS_LOCK:
+        signature = (*_corpus_signature(kind), *key)
+        cached = _CORPUS_CACHE.get(kind)
+        if cached and cached[0] == signature:
+            return cached[1]
+        corpus = _build_corpus(kind, fingerprint, dimension)
+        _CORPUS_CACHE[kind] = (signature, corpus)
+        return corpus
 
 
 def _query_vector(parts):
@@ -94,25 +189,48 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     update_current(minimum_cosine=minimum_cosine, minimum_coverage=minimum_coverage)
     fingerprint = providers.fingerprint()
     terms = set(re.findall(r'[A-Za-z0-9]{2,}|[\u4e00-\u9fff]{2}', query)) - {'什么', '如何', '请问', '最近', '一下', '这个', '那个'}
+    from .subjects import matches
+    corpus = _corpus(kind, fingerprint, len(vector))
     scanned = 0
-    for row in rows.select_related("document").order_by('pk')[:MAX_CHUNKS + 1].iterator(chunk_size=100):
-        if scanned == MAX_CHUNKS:
-            update_current(truncated=True)
-            break
-        scanned += 1
-        update_current(candidate_count=scanned)
+
+    def entries():
+        nonlocal scanned
+        if corpus is not None:
+            indices = []
+            for index, row in enumerate(corpus.rows):
+                source_date = row.document.source_date
+                if start and (source_date is None or source_date < start):
+                    continue
+                if end and (source_date is None or source_date > end):
+                    continue
+                if exact_subject and not matches(exact_subject, row.text + '\n' + row.document.title):
+                    continue
+                indices.append(index)
+            scanned = len(indices)
+            update_current(candidate_count=scanned, truncated=corpus.truncated)
+            scores = corpus.matrix[indices] @ np.asarray(vector, dtype=np.float64) if indices else []
+            for index, score in zip(indices, scores):
+                yield corpus.rows[index], float(score)
+            return
+        for row in rows.select_related("document").order_by('pk')[:MAX_CHUNKS + 1].iterator(chunk_size=100):
+            if scanned == MAX_CHUNKS:
+                update_current(truncated=True)
+                break
+            scanned += 1
+            update_current(candidate_count=scanned)
+            if row.model_fingerprint != fingerprint or row.dimension != len(vector):
+                raise providers.ProviderError("INDEX_MODEL_MISMATCH")
+            if len(row.embedding) != row.dimension * 4:
+                raise providers.ProviderError("INDEX_DIMENSION_MISMATCH")
+            stored = providers.normalize(list(struct.unpack("<" + "f" * row.dimension, bytes(row.embedding))))
+            if len(stored) != len(vector):
+                raise providers.ProviderError("INDEX_DIMENSION_MISMATCH")
+            if exact_subject and not matches(exact_subject, row.text + '\n' + row.document.title):
+                continue
+            yield row, sum(a * b for a, b in zip(vector, stored))
+
+    for row, score in entries():
         key = (row.document_id, row.revision, row.locator)
-        if row.model_fingerprint != fingerprint or row.dimension != len(vector):
-            raise providers.ProviderError("INDEX_MODEL_MISMATCH")
-        if len(row.embedding) != row.dimension * 4:
-            raise providers.ProviderError("INDEX_DIMENSION_MISMATCH")
-        stored = providers.normalize(list(struct.unpack("<" + "f" * row.dimension, bytes(row.embedding))))
-        if len(stored) != len(vector):
-            raise providers.ProviderError("INDEX_DIMENSION_MISMATCH")
-        score = sum(a * b for a, b in zip(vector, stored))
-        from .subjects import matches
-        if exact_subject and not matches(exact_subject, row.text + '\n' + row.document.title):
-            continue
         coverage = sum(term.lower() in row.text.lower() for term in terms) / max(1, len(terms))
         if kind == 'LAW' and focus:
             law_rows.setdefault(key, []).append((row, score))

@@ -148,20 +148,21 @@ def render(facts):
 
 def conflicts(text,facts):
     """Narrow role-labelled checks; do not compare unrelated dates in legal citations."""
-    if len(facts)!=1:return False
-    fact=facts[0]
-    signature=fact['signature']
-    if signature['status']=='observed':
+    if not facts:return False
+    signatures={fact['signature']['date'] for fact in facts if fact['signature']['status']=='observed'}
+    all_signed=all(fact['signature']['status']=='observed' for fact in facts)
+    if signatures:
         for sentence in re.split(r'[。；\n]',text):
             if '行政复议决定书' in sentence and '责令' not in sentence:continue
-            if re.search(r'(?:未提供|未见|缺少|未显示)[^，,。；\n但而]{0,80}(?:决定书)?落款',sentence):return True
-            if re.search(r'(?:决定书)?落款(?:日期|时间)?\s*(?:尚|仍|均)?(?:未提供|不明|不详|未核实|未完整核实)',sentence):return True
+            if all_signed and re.search(r'(?:未提供|未见|缺少|未显示)[^，,。；\n但而]{0,80}(?:决定书)?落款',sentence):return True
+            if all_signed and re.search(r'(?:决定书)?落款(?:日期|时间)?\s*(?:尚|仍|均)?(?:未提供|不明|不详|未核实|未完整核实)',sentence):return True
             for match in re.finditer(rf'(?:决定书)?落款(?:日期|时间)?\s*(?:为|是|[:：])?\s*(?:{DATE})',sentence):
-                if iso(match)!=signature['date']:return True
+                if iso(match) not in signatures:return True
     elif re.search(rf'(?:决定书)?落款(?:日期|时间)?\s*(?:为|是|[:：])?\s*(?:{DATE})',text):
         return True
+    publications={fact['publication']['date'] for fact in facts}
     for match in re.finditer(rf'公告发布(?:日期|时间)?\s*(?:为|是|[:：])?\s*(?:{DATE})',text):
-        if iso(match)!=fact['publication']['date']:return True
+        if iso(match) not in publications:return True
     explicit_service=delivery_candidates(text,None,'')
-    known={item['date'] for item in fact['delivery']['candidates']}
+    known={item['date'] for fact in facts for item in fact['delivery']['candidates']}
     return any(item['date'] not in known for item in explicit_service)

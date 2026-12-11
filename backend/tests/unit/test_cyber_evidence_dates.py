@@ -89,6 +89,17 @@ class DateEvidenceTests(SimpleTestCase):
                      '公告发布日期2026-02-02，决定落款日期2026-01-31；未见送达日期。'):
             with self.subTest(text=text):self.assertFalse(conflicts(text,[fact]))
 
+    def test_republished_order_keeps_guard_with_distinct_publication_dates(self):
+        _,fact=self.evidence()
+        repost=copy.deepcopy(fact)
+        repost['post_id']=21
+        repost['publication']['date']='2026-11-20'
+        facts=[fact,repost]
+        self.assertFalse(conflicts(render(facts),facts))
+        for text in ('决定落款日期2026-02-02。','未提供决定书落款。',
+                     '公告发布日期2026-01-31。','送达日期为2026-02-02。'):
+            with self.subTest(text=text):self.assertTrue(conflicts(text,facts))
+
     def test_audit_has_closed_source_bound_facts_without_raw_ocr(self):
         _,fact=self.evidence(other='2026年1月31日')
         rows=audit_facts([fact]);self.assertTrue(valid_audit_facts(rows))

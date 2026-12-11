@@ -485,7 +485,7 @@ def answer(question_id, *, attempt=None):
         progress('expert', 'STARTED')
         raw = json.dumps([{'expert': item['expert'].id, 'materials': item['materials']} for item in evidence], ensure_ascii=False)
         # Bounded material truncation removes whole evidence records, never silently invents coverage.
-        while len(raw) > 10000:
+        while len(raw) > 16000:
             largest = max(evidence, key=lambda item: len(json.dumps(item['materials'], ensure_ascii=False)))
             if not largest['materials']:
                 raise providers.ProviderError('EVIDENCE_MESSAGE_BUDGET')
@@ -575,7 +575,7 @@ def answer(question_id, *, attempt=None):
             item['error']='DEPENDENCY_FAILED'; item['status']='SKIPPED'
         if item.get('deferred') and not item['error']:
             item.update(retrieve(tasks[cursor]))
-            while len(json.dumps(item['materials'],ensure_ascii=False))>10000:
+            while len(json.dumps(item['materials'],ensure_ascii=False))>16000:
                 item['materials'].pop(); item['sources'].pop(); item['partial']=True
             added=question.question+'\n'+json.dumps({'materials':item['materials'],'dependencies':[d.get('text','') for d in dependencies]},ensure_ascii=False)
             with privacy_lock:
@@ -633,12 +633,12 @@ def answer(question_id, *, attempt=None):
                     system_prompt+='coverage.truncated=true 表示程序只提供了部分检索材料；请在answer末尾用一到两句自然口语说明本次依据的材料不完整、可能未覆盖全部，不要使用固定模板句。'
                 messages=[{'role':'system','content':system_prompt},
                           {'role':'user','content':alias(json.dumps(payload,ensure_ascii=False),entity_map)}]
-                maximum=6500
-                while len(json.dumps(messages,ensure_ascii=False))>12000 and maximum>2500:
+                maximum=12000
+                while len(json.dumps(messages,ensure_ascii=False))>16000 and maximum>2500:
                     maximum-=500
                     payload['evidence_packet']=packet(item['materials'],dependencies,maximum=maximum)
                     messages[1]['content']=alias(json.dumps(payload,ensure_ascii=False),entity_map)
-                if len(json.dumps(messages,ensure_ascii=False))>12000:
+                if len(json.dumps(messages,ensure_ascii=False))>16000:
                     raise providers.ProviderError('EVIDENCE_MESSAGE_BUDGET')
                 item['evidence_packet']=payload['evidence_packet']
                 cached=None

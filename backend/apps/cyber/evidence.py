@@ -37,7 +37,7 @@ def prepare(material, *, query=''):
     return {**material,'evidence_quotes':quotes(material,query=query)}
 
 
-def packet(materials, dependencies=(), *, maximum=6500):
+def packet(materials, dependencies=(), *, maximum=12000):
     rows={}
     for material in [m for item in dependencies for m in item.get('materials',[])]+list(materials):
         key=(material['source_id'],material.get('locator'),material.get('article'))

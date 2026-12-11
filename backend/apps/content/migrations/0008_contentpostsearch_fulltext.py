@@ -33,5 +33,7 @@ def backwards(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+    # MySQL 的 DDL 不能在事务里执行，Django 默认 atomic=True 会拒绝并跳过索引。
+    atomic = False
     dependencies = [('content', '0007_contentpostsearch_alter_contentjob_kind_mediatext')]
     operations = [migrations.RunPython(forwards, backwards)]

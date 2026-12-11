@@ -263,7 +263,7 @@ async function send() {
   active.messages.push({ id: ++sequence, role: 'user', text: prompt })
   const message = reactive({ id: ++sequence, role: 'assistant', question: prompt, text: '', thinking: '', thinkingStartedAt: 0, thinkingDone: false, thinkingSeconds: 0, drafting: false, sources: [], steps: ['正在提交问题'], pending: true, status: '', copied: false })
   active.messages.push(message); scrollBottom()
-  const request = { controller: new AbortController(), cancelled: false, id: null, message, characters: [], shown: 0, typingTimer: null, thinkingCharacters: [], thinkingShown: 0, thinkingTimer: null, drain: null }
+  const request = { controller: new AbortController(), cancelled: false, id: null, message, characters: [], shown: 0, typingTimer: null, thinkingBlocks: {}, thinkingChars: {}, thinkingShown: {}, thinkingTimer: null, drain: null }
   current = request
   try {
     const response = await cyberApi.ask({ question: prompt, session_id: active.serverId || undefined, notice_version: capability.value.notice_version, client_request_id: crypto.randomUUID() })

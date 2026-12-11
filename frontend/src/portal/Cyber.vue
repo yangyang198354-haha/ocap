@@ -261,7 +261,7 @@ async function send() {
   question.value = ''; error.value = ''; busy.value = true; followBottom.value = true; voiceGeneration++
   if (!active.messages.length) active.title = prompt.slice(0, 22)
   active.messages.push({ id: ++sequence, role: 'user', text: prompt })
-  const message = reactive({ id: ++sequence, role: 'assistant', question: prompt, text: '', thinking: '', thinkingStartedAt: 0, thinkingDone: false, thinkingSeconds: 0, drafting: false, sources: [], steps: ['正在提交问题'], pending: true, status: '', copied: false })
+  const message = reactive({ id: ++sequence, role: 'assistant', question: prompt, text: '', thinking: '', thinkingBlocks: [], thinkingStartedAt: 0, thinkingDone: false, thinkingSeconds: 0, drafting: false, sources: [], steps: ['正在提交问题'], pending: true, status: '', copied: false })
   active.messages.push(message); scrollBottom()
   const request = { controller: new AbortController(), cancelled: false, id: null, message, characters: [], shown: 0, typingTimer: null, thinkingBlocks: {}, thinkingChars: {}, thinkingShown: {}, thinkingTimer: null, drain: null }
   current = request

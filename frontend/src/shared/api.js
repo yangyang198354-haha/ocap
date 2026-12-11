@@ -17,6 +17,7 @@ export const cyberApi = {
   update: (id, data) => adminHttp.patch(`/admin/cyber/documents/${id}`, data),
   remove: (id) => adminHttp.delete(`/admin/cyber/documents/${id}`),
   audits: (params) => adminHttp.get('/admin/cyber/audits', { params }),
+  audit: (id) => adminHttp.get(`/admin/cyber/audits/${id}`),
   review: (id, data) => adminHttp.patch(`/admin/cyber/audits/${id}/review`, data),
   providerConfig: () => adminHttp.get('/admin/cyber/provider-config'),
   saveProviderConfig: (data) => adminHttp.put('/admin/cyber/provider-config', data),

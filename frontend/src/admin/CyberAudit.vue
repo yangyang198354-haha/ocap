@@ -21,7 +21,7 @@
       <PagerBar :total="count" :page="page" :page-size="pageSize" @change="go" @update:page-size="changePageSize" />
     </section>
     <el-dialog v-model="detailOpen" title="问答详情与人工复核" width="min(1100px, 94vw)" :close-on-click-modal="!reviewing" :close-on-press-escape="!reviewing" :show-close="!reviewing" class="cyber-audit-dialog" @closed="selected = null">
-      <div v-if="selected" class="cyber-admin cyber-audit-detail">
+      <div v-if="selected" class="cyber-admin cyber-audit-detail" v-loading="detailLoading">
         <p class="cyber-muted">用户 #{{ selected.user_id }} · 会话 {{ selected.id }}</p>
         <section><h3>原始问题</h3><p class="cyber-detail-text">{{ selected.question }}</p></section>
         <CyberExecutionAudit :audits="selected.execution_audits" />
@@ -45,7 +45,7 @@ import { stateLabels, riskLabels, reviewLabels, stateType, answerText, timingRow
 const states = ['QUEUED', 'RUNNING', 'COMPLETE', 'FAILED', 'CANCELLED', 'DISCONNECTED']
 const audits = ref([]), count = ref(0), page = ref(1), pageSize = ref(20), loading = ref(false), error = ref(''), message = ref('')
 const filterUser = ref(''), filterState = ref(''), appliedUser = ref(''), appliedState = ref('')
-const selected = ref(null), detailOpen = ref(false), reviewing = ref(false), reviewNote = ref(''), detailError = ref('')
+const selected = ref(null), detailOpen = ref(false), reviewing = ref(false), reviewNote = ref(''), detailError = ref(''), detailLoading = ref(false)
 const canReview = computed(() => ['SUSPECTED', 'NO_SIGNAL'].includes(selected.value?.risk?.state))
 let generation = 0
 onBeforeUnmount(() => generation++)
@@ -60,7 +60,18 @@ function applyFilters() { appliedUser.value = filterUser.value; appliedState.val
 function clearFilters() { filterUser.value = ''; filterState.value = ''; applyFilters() }
 function go(value) { page.value = value; load() }
 function changePageSize(value) { pageSize.value = value; page.value = 1; load() }
-function open(row) { selected.value = row; reviewNote.value = row.risk?.review_note || ''; detailError.value = ''; detailOpen.value = true }
+async function open(row) {
+  selected.value = row
+  reviewNote.value = row.risk?.review_note || ''
+  detailError.value = ''
+  detailOpen.value = true
+  detailLoading.value = true
+  try {
+    const data = await cyberApi.audit(row.id)
+    if (data.results?.length) selected.value = data.results[0]
+  } catch (reason) { detailError.value = reason.message }
+  finally { detailLoading.value = false }
+}
 async function review(result) {
   if (reviewing.value || !canReview.value) return
   const row = selected.value, note = reviewNote.value

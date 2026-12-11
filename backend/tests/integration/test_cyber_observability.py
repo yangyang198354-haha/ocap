@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.test import tag
 from django.utils import timezone
 from apps.cyber import providers
-from apps.cyber.models import CyberQuestion,CyberJob,CyberTrace,CyberEvent
+from apps.cyber.models import CyberQuestion,CyberJob,CyberTrace,CyberEvent,CyberRisk
 from apps.cyber.observability import emit_process,record_diagnostic,public_process
 from tests.e2e import test_cyber_journeys as helpers
 
@@ -16,6 +16,28 @@ class ObservabilityIntegrationTests(helpers.CyberJourneyTests):
     test_tc_e2e_003_voice_cancel_risk_then_text=None
     test_tc_e2e_004_replace_delete_and_new_question=None
     test_tc_e2e_005_privacy_refusal_and_failed_generation_still_analyzed=None
+
+    def test_audit_list_returns_summary_and_detail_returns_full_record(self):
+        """列表只回摘要，详情保留完整事件流，避免整页响应过大导致前端超时。"""
+        question=CyberQuestion.objects.create(user=self.user,question='审计摘要测试',notice_version='2026-12-04',
+            client_request_id=uuid.uuid4(),state='COMPLETE')
+        CyberEvent.objects.create(question=question,seq=1,type='delta',payload={'text':'答案片段'},emitted_at=timezone.now())
+        CyberRisk.objects.create(question=question,state='NO_SIGNAL')
+
+        listing=self.api('get','/admin/cyber/audits',token=self.admin_token)
+        self.assertEqual(listing.status_code,200)
+        row=next(item for item in listing.data['results'] if item['id']==str(question.pk))
+        self.assertEqual(row['question'],'审计摘要测试')
+        self.assertEqual(row['risk']['state'],'NO_SIGNAL')
+        for field in ('sent_events','trace','orchestration','execution_audits','audit_persistence','process'):
+            self.assertNotIn(field,row)
+
+        detail=self.api('get',f'/admin/cyber/audits/{question.pk}',token=self.admin_token)
+        self.assertEqual(detail.status_code,200)
+        record=detail.data['results'][0]
+        self.assertEqual(record['sent_events'][0]['payload']['text'],'答案片段')
+        self.assertIn('trace',record)
+        self.assertIn('orchestration',record)
 
     def test_tc_int_487_identity_complete_publish_and_audit(self):
         """US446/447/449/451/454 AC472-01,473-01,475-01,477-01,480-01."""

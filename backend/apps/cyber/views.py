@@ -423,6 +423,13 @@ class Audits(APIView):
         page, size = page_args(request)
         results = []
         for row in rows[(page - 1) * size:page * size]:
+            if question_id is None:
+                # 列表只返回摘要；完整事件流与追踪按需经详情接口获取，避免整页数 MB 响应超时。
+                risk = CyberRisk.objects.filter(question=row).values("state", "type", "review_result", "review_note").first()
+                results.append({"id": str(row.pk), "user_id": row.user_id, "question": row.question, "state": row.state,
+                                "delivery_state": "INTERRUPTED" if row.state in ("DISCONNECTED", "CANCELLED") else "ATTEMPTED_COMPLETE" if row.events.filter(type="done", emitted_at__isnull=False).exists() else "UNCONFIRMED",
+                                "risk": risk or {"state": "FAILED"}, "expires_at": row.expires_at, "outcome": row.outcome})
+                continue
             risk = CyberRisk.objects.filter(question=row).values("state", "type", "evidence", "reason", "review_result", "review_note").first()
             results.append({"id": str(row.pk), "user_id": row.user_id, "question": row.question, "state": row.state,
                             "delivery_state": "INTERRUPTED" if row.state in ("DISCONNECTED", "CANCELLED") else "ATTEMPTED_COMPLETE" if row.events.filter(type="done", emitted_at__isnull=False).exists() else "UNCONFIRMED",

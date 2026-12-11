@@ -37,8 +37,11 @@ def query_skill(user, name, query='', limit=20, *, action='search', start=None, 
             rows = rows.filter(published_at__date__gte=start)
         if end:
             rows = rows.filter(published_at__date__lte=end)
-        rows = rows.order_by('-published_at', '-pk')[:limit]
-        return [{"id": row.pk, "title": row.title, "text": PostService.summary(row, 2000), "source_date": str(row.published_at)} for row in rows]
+        rows = list(rows.order_by('-published_at', '-pk')[:limit])
+        # 列表类查询同样提供 OCR 快照，避免专家因图片公告不可读而反复补查导致超时。
+        from .public_evidence import media_map, snapshot
+        media = media_map(rows)
+        return [{**snapshot(row, media), 'evidence_version': 2} for row in rows]
     # [CODE: backend/apps/resolutions/views.py:92]
     if name == "resolutions":
         from apps.resolutions.models import Resolution

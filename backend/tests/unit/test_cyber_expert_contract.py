@@ -67,6 +67,30 @@ class ExpertContractTests(SimpleTestCase):
             expert_contract.generate(messages,packet,budget=Budget(time.monotonic()+60))
         self.assertEqual(len(calls),2)
 
+    def test_contract_failure_records_rule_and_output_digest(self):
+        packet,_,raw=self.fixture()
+        raw['answer']=raw['answer']+'额外一句不在主张中的话。'
+        with self.assertRaises(providers.ProviderError) as caught:
+            expert_contract.parse(json.dumps(raw),packet)
+        self.assertEqual(caught.exception.contract_rule,'answer_claims_mismatch')
+
+        packet,_,raw=self.fixture()
+        packet['omitted']=[{'source_id':'2:1','article':None}]
+        with self.assertRaises(providers.ProviderError) as caught:
+            expert_contract.parse(json.dumps(raw),packet)
+        self.assertEqual(caught.exception.contract_rule,'complete_with_gap_or_omitted')
+
+    def test_generate_failure_carries_contract_diagnostics(self):
+        packet,messages,_=self.fixture()
+        def stream(*args,**kwargs):
+            yield '{"answer":"x"}'
+        with patch.object(providers,'chat_stream',side_effect=stream),self.assertRaises(providers.ProviderError) as caught:
+            expert_contract.generate(messages,packet,budget=Budget(time.monotonic()+60))
+        details=caught.exception.contract_details
+        self.assertEqual(details['rule'],'envelope_fields')
+        self.assertEqual(details['output_length'],len('{"answer":"x"}'))
+        self.assertEqual(len(details['output_sha256']),16)
+
     def test_review_packet_keeps_later_expert_anchor_and_rejects_tampering(self):
         packet,messages,raw=self.fixture();items=[]
         for i in range(3):

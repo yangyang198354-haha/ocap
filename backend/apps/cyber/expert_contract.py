@@ -24,47 +24,49 @@ def parse(text, packet):
     try:
         raw=json.loads(text)
         if not isinstance(raw,dict) or set(raw)!={'answer','status','claims','gaps','fact_requests','checks'}:
-            raise ValueError()
-        if raw['status'] not in {'complete','partial','no_evidence'}:raise ValueError()
+            raise ValueError('envelope_fields')
+        if raw['status'] not in {'complete','partial','no_evidence'}:raise ValueError('status_enum')
         if not _text(raw['answer'],6500) or not isinstance(raw['claims'],list) or not 1<=len(raw['claims'])<=16:
-            raise ValueError()
+            raise ValueError('answer_or_claims_shape')
         quotes={q['id']:q for s in packet['sources'] for q in s['quotes']}
         source_ids={s['source_id'] for s in packet['sources']}
         ids=set()
         for claim in raw['claims']:
-            if not isinstance(claim,dict) or set(claim)!={'id','kind','text','quote_refs'}:raise ValueError()
-            if not isinstance(claim['id'],str) or not re.fullmatch('c[1-9][0-9]?',claim['id']) or claim['id'] in ids:raise ValueError()
+            if not isinstance(claim,dict) or set(claim)!={'id','kind','text','quote_refs'}:raise ValueError('claim_fields')
+            if not isinstance(claim['id'],str) or not re.fullmatch('c[1-9][0-9]?',claim['id']) or claim['id'] in ids:raise ValueError('claim_id')
             ids.add(claim['id'])
-            if claim['kind'] not in {'document_record','current_fact','rule','conditional_analysis','uncertainty'} or not _text(claim['text'],6500):raise ValueError()
+            if claim['kind'] not in {'document_record','current_fact','rule','conditional_analysis','uncertainty'} or not _text(claim['text'],6500):raise ValueError('claim_kind_or_text')
             refs=claim['quote_refs']
-            if not isinstance(refs,list) or len(refs)>12 or any(not isinstance(q,str) or q not in quotes for q in refs):raise ValueError()
-            if claim['kind']!='uncertainty' and not refs:raise ValueError()
+            if not isinstance(refs,list) or len(refs)>12 or any(not isinstance(q,str) or q not in quotes for q in refs):raise ValueError('quote_ref_unknown')
+            if claim['kind']!='uncertainty' and not refs:raise ValueError('claim_missing_quote')
         # No unsupported extra paragraph can hide outside the structured claims.
         compact=lambda s:re.sub(r'\s','',s)
-        if compact(raw['answer'])!=compact('\n\n'.join(c['text'] for c in raw['claims'])):raise ValueError()
-        if not isinstance(raw['gaps'],list) or len(raw['gaps'])>6:raise ValueError()
+        if compact(raw['answer'])!=compact('\n\n'.join(c['text'] for c in raw['claims'])):raise ValueError('answer_claims_mismatch')
+        if not isinstance(raw['gaps'],list) or len(raw['gaps'])>6:raise ValueError('gaps_shape')
         gaps={}
         for gap in raw['gaps']:
-            if not isinstance(gap,dict) or set(gap)!={'id','kind','state','needed','blocking','source_ids'}:raise ValueError()
-            if not isinstance(gap['id'],str) or not re.fullmatch('g[1-6]',gap['id']) or gap['id'] in gaps:raise ValueError()
-            if gap['kind'] not in GAP_KINDS or gap['state'] not in {'not_read','not_found','conflicting'} or not _text(gap['needed'],300) or type(gap['blocking']) is not bool:raise ValueError()
-            if not isinstance(gap['source_ids'],list) or len(gap['source_ids'])>8 or any(s not in source_ids for s in gap['source_ids']):raise ValueError()
+            if not isinstance(gap,dict) or set(gap)!={'id','kind','state','needed','blocking','source_ids'}:raise ValueError('gap_fields')
+            if not isinstance(gap['id'],str) or not re.fullmatch('g[1-6]',gap['id']) or gap['id'] in gaps:raise ValueError('gap_id')
+            if gap['kind'] not in GAP_KINDS or gap['state'] not in {'not_read','not_found','conflicting'} or not _text(gap['needed'],300) or type(gap['blocking']) is not bool:raise ValueError('gap_kind_state')
+            if not isinstance(gap['source_ids'],list) or len(gap['source_ids'])>8 or any(s not in source_ids for s in gap['source_ids']):raise ValueError('gap_source_ids')
             gaps[gap['id']]=gap
-        if any(c['kind']=='uncertainty' for c in raw['claims']) and not gaps:raise ValueError()
-        if raw['status']=='complete' and (gaps or packet['omitted']):raise ValueError()
-        if raw['status']=='no_evidence' and any(c['kind']!='uncertainty' for c in raw['claims']):raise ValueError()
+        if any(c['kind']=='uncertainty' for c in raw['claims']) and not gaps:raise ValueError('uncertainty_without_gap')
+        if raw['status']=='complete' and (gaps or packet['omitted']):raise ValueError('complete_with_gap_or_omitted')
+        if raw['status']=='no_evidence' and any(c['kind']!='uncertainty' for c in raw['claims']):raise ValueError('no_evidence_with_fact_claim')
         requests=raw['fact_requests']
-        if not isinstance(requests,list) or len(requests)>2:raise ValueError()
+        if not isinstance(requests,list) or len(requests)>2:raise ValueError('fact_requests_shape')
         for request in requests:
-            if not isinstance(request,dict) or set(request)!={'gap_id','action','query','source_ids'}:raise ValueError()
+            if not isinstance(request,dict) or set(request)!={'gap_id','action','query','source_ids'}:raise ValueError('fact_request_fields')
             gap=gaps.get(request['gap_id'])
-            if not gap or not gap['blocking'] or request['action'] not in {'fetch_passage','search_public','search_case','search_law','search_general'} or not _text(request['query'],500):raise ValueError()
-            if not isinstance(request['source_ids'],list) or len(request['source_ids'])>4 or any(s not in gap['source_ids'] for s in request['source_ids']):raise ValueError()
-            if request['action']=='fetch_passage' and (not request['source_ids'] or any(not s.startswith('biz:public_info:') for s in request['source_ids'])):raise ValueError()
-        if not isinstance(raw['checks'],dict) or set(raw['checks'])!=CHECKS or any(v is not True for v in raw['checks'].values()):raise ValueError()
+            if not gap or not gap['blocking'] or request['action'] not in {'fetch_passage','search_public','search_case','search_law','search_general'} or not _text(request['query'],500):raise ValueError('fact_request_action')
+            if not isinstance(request['source_ids'],list) or len(request['source_ids'])>4 or any(s not in gap['source_ids'] for s in request['source_ids']):raise ValueError('fact_request_source_ids')
+            if request['action']=='fetch_passage' and (not request['source_ids'] or any(not s.startswith('biz:public_info:') for s in request['source_ids'])):raise ValueError('fetch_passage_source')
+        if not isinstance(raw['checks'],dict) or set(raw['checks'])!=CHECKS or any(v is not True for v in raw['checks'].values()):raise ValueError('checks_shape')
         return raw
-    except (ValueError,TypeError,KeyError,AttributeError):
-        raise ProviderError('EXPERT_CONTRACT_INVALID') from None
+    except (ValueError,TypeError,KeyError,AttributeError) as error:
+        exc=ProviderError('EXPERT_CONTRACT_INVALID')
+        exc.contract_rule=str(error) or error.__class__.__name__
+        raise exc from None
 
 
 def audit_result(result, packet):
@@ -132,12 +134,16 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
                         draft(current[len(visible):]);visible=current
         finally:
             providers.current_reasoning.reset(token)
+        text=''.join(chunks)
         try:
-            result=parse(''.join(chunks),packet)
+            result=parse(text,packet)
             if dates and conflicts(result['answer'],dates):raise providers.ProviderError('DATE_EVIDENCE_CONFLICT')
             return result
         except providers.ProviderError as error:
-            if attempt or not budget.can_start(calls=1,reserve=3,seconds=15):raise
+            if attempt or not budget.can_start(calls=1,reserve=3,seconds=15):
+                error.contract_details={'rule':getattr(error,'contract_rule',None),
+                    'output_length':len(text),'output_sha256':hashlib.sha256(text.encode()).hexdigest()[:16]}
+                raise
             code=str(error)
             if budget.audit:budget.audit.decision('expert','date_evidence_retry' if code=='DATE_EVIDENCE_CONFLICT' else 'expert_contract_retry',task_id=task_id)
             messages=[*messages,{'role':'user','content':

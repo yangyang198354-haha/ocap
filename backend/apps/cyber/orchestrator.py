@@ -269,11 +269,11 @@ def answer(question_id, *, attempt=None):
             diagnostic_count += 1
     budget.diagnostic_sink = diagnostic_sink
 
-    def trace(stage, *, expert=None, tool=None, count=0, error=None, elapsed=None, metrics=None):
+    def trace(stage, *, expert=None, tool=None, count=0, error=None, elapsed=None, metrics=None, details=None):
         budget.check()
         pending_traces.append(CyberTrace(question=question, stage=stage, expert=expert, tool=tool, hit_count=count,
                                          elapsed_ms=elapsed if elapsed is not None else 0,
-                                         error_code=error, metrics=metrics or [], prompt_version=PROMPT_VERSION))
+                                         error_code=error, metrics=metrics or [], details=details if details is not None else {}, prompt_version=PROMPT_VERSION))
         if tool and not tool.startswith('time:'):
             audit.decision(stage, tool, **({'expert': expert} if expert else {}))
         # One bounded batch at completion; live process frames are stored separately.
@@ -686,7 +686,7 @@ def answer(question_id, *, attempt=None):
             except providers.ProviderError as error:
                 code = str(error) if str(error) in PUBLIC_CODES else 'PROVIDER_UNAVAILABLE'
                 failures.append(code)
-                trace('expert', expert=expert.id, error=code)
+                trace('expert', expert=expert.id, error=code, details=getattr(error, 'contract_details', None))
                 item['error'] = code
                 parts.append(label + '：生成失败，该部分尚未确认。')
                 failed += 1

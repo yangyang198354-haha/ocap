@@ -160,6 +160,9 @@ class ExecutionBuffer:
         self.inflight={}
         self.ordinal=0
         self.frozen_trace_count=0
+        self.writer=None
+        self.pending=[]
+        self.pending_ids=set()
 
     @contextmanager
     def atomic(self):
@@ -183,11 +186,59 @@ class ExecutionBuffer:
                 details={'version':1,'attempt':self.attempt,**base,**extras}))
             if len(self.events)>=16: self.flush()
 
+    def _background_allowed(self):
+        """SQLite 单写者且内存库不可跨线程，只有真实数据库连接才异步落库。"""
+        try:
+            from django.db import connection
+            return connection.vendor != 'sqlite'
+        except Exception:
+            return False
+
+    def _drain(self):
+        for future in self.pending:
+            try: future.result()
+            except Exception: logger.warning('AUDIT_BATCH_RETRY_PENDING')
+        self.pending=[]
+        self.pending_ids.clear()
+
+    def _write(self, body, *, blocking):
+        if blocking or not self._background_allowed():
+            write_batch(body,lambda key=body['id']:self._ack(key))
+            return
+        if self.writer is None:
+            from concurrent.futures import ThreadPoolExecutor
+            self.writer=ThreadPoolExecutor(max_workers=1,thread_name_prefix='cyber-audit')
+        self.pending_ids.add(body['id'])
+        self.pending.append(self.writer.submit(self._write_background, body))
+
+    def _write_background(self, body):
+        from django.db import close_old_connections
+        close_old_connections()
+        try:
+            write_batch(body,lambda key=body['id']:self._ack(key))
+        except Exception:
+            logger.warning('AUDIT_BATCH_RETRY_PENDING')
+        finally:
+            self.pending_ids.discard(body['id'])
+            close_old_connections()
+
+    def close(self):
+        """执行结束：把队列里剩余的批次写完再释放线程。"""
+        self._drain()
+        with self.lock:
+            if self.writer is not None:
+                self.writer.shutdown(wait=False)
+                self.writer=None
+
     def flush(self, *, checkpoint=False, final=False, materialize=False):
+        blocking = final or materialize or checkpoint
+        # 后台批次的 ack 需要同一把锁，等待必须发生在锁外，否则互锁。
+        if blocking: self._drain()
         with self.lock:
             # Retry frozen batches before making a new one. Never discard on failure.
             for key,body in list(self.inflight.items()):
-                write_batch(body,lambda key=key:self._ack(key))
+                if key in self.pending_ids: continue
+                self._write(body,blocking=True)
             if not (self.events or len(self.traces)>self.frozen_trace_count or checkpoint or final or materialize): return
             self.ordinal+=1
             body={'id':uuid.uuid4().hex,'question':str(self.question_id),'attempt':self.attempt,
@@ -198,7 +249,7 @@ class ExecutionBuffer:
             journal(body)
             self.inflight[body['id']]=body
             self.events.clear(); self.frozen_trace_count=len(self.traces)
-            write_batch(body,lambda:self._ack(body['id']))
+            self._write(body,blocking=blocking)
 
     def _ack(self, key):
         with self.lock:

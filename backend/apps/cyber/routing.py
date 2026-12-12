@@ -37,6 +37,8 @@ class RouteAction:
 @dataclass(frozen=True)
 class RoutePlan:
     actions: list
+    # 仅由确定性关键词规则置位；模型输出经 validate_route 规范化后恒为 False，无法自行开启直出。
+    direct: bool = False
 
 
 class RouteValidationError(ValueError):
@@ -161,6 +163,20 @@ _INTENT_RULES = ((_CASE_RE, 'case', 'CASE'), (_LEGAL_STRONG_RE, 'legal', 'LAW'),
                  (_FINANCE_RE, 'search', 'finance_summary'), (_KNOWLEDGE_RE, 'knowledge', 'GENERAL'),
                  (_LEGAL_WEAK_RE, 'legal', 'LAW'), (_PUBLIC_RE, 'search', 'public_info'))
 
+# 问候/自我介绍/域外闲聊不需要意图模型，也不该进入检索与专家契约，直接走单次生成。
+_GREETING_RE = re.compile(
+    r'^(?:你好|您好|您们好|大家好|嗨|hi|hello|hey|哈喽|哈啰|在吗|在么|在不在|早上好|上午好|中午好|下午好|晚上好|早安|晚安|'
+    r'谢谢|多谢|感谢|辛苦了|再见|拜拜)(?:啊|呀|呢|哈|啦|了|，|,|。|！|!|~|～|\s)*$', re.I)
+_IDENTITY_RE = re.compile(
+    r'你是谁|你叫什么|你是什么(?:模型|系统|助手|东西|ai|软件|程序)|你叫啥|介绍一下你|介绍下你自己|自我介绍|'
+    r'你能做什么|你会做什么|你会什么|有什么功能|能帮我做什么|你是机器人|你是ai|你从哪来|谁开发|谁做的|'
+    r'什么模型|底层模型|参数规模|多少参数|底座|供应方', re.I)
+# 域外话题只在完全没有小区/物业/业委会/法规线索时才判为闲聊，避免误伤真实咨询。
+_SCOPE_OUT_RE = re.compile(
+    r'天气|气温|股票|基金|汇率|彩票|星座|运势|菜谱|做饭|减肥|体检|旅游|机票|酒店|电影|电视剧|小说|游戏|编程|'
+    r'写代码|代码|python|java|翻译|作文|论文|数学题|作业|考题|招聘|求职|简历|彩礼|看病|用什么药', re.I)
+_COMMUNITY_RE = re.compile(r'小区|物业|业委会|业主|委员|公告|通知|法规|条例|民法典|维修|电梯|停车|财务|收益')
+
 
 def _intent_plan(question, period):
     """按类别把信息咨询直接映射到对应检索库；未命中时仍由模型路由。"""
@@ -217,6 +233,16 @@ def _store_raw(key, raw):
         _CLASSIFIER_CACHE[key] = (raw, time.monotonic())
 
 
+def _classify(messages, budget):
+    """分类器读取：登记了推理旁路时改走流式，把模型推理增量一并交给调用方展示。"""
+    if providers.current_reasoning.get() is None:
+        return providers.chat(messages)
+    chunks = []
+    for chunk in providers.chat_stream(messages, budget=budget):
+        chunks.append(chunk)
+    return ''.join(chunks).strip()
+
+
 def _route_once(question, context, budget, *, repair=False):
     def rule(code):
         if budget.audit:
@@ -251,12 +277,19 @@ def _route_once(question, context, budget, *, repair=False):
             return RoutePlan([RouteAction('followup', action['domain'], query=action['query'], time=action.get('time'), entities=entities)])
         labels = list(dict.fromkeys(e['label'] for e in entities))[:4]
         return RoutePlan([RouteAction('clarify', 'identity', clarify='请明确要继续查询哪个案件或资料。' + ('备选：' + '、'.join(labels) if labels else ''))])
-    if question.strip('？?。 ') in ('你是谁', '什么是赛博', '介绍一下赛博', '介绍一下你自己', '你能做什么') or any(word in question for word in ('多少参数','参数规模','底层模型','底座','什么模型','供应方')):
+    if question.strip('？?。 ') in ('你是谁', '什么是赛博', '介绍一下赛博', '介绍一下你自己', '你能做什么') or _IDENTITY_RE.search(question):
         rule('identity')
         return RoutePlan([RouteAction('selfintro', 'identity')])
     if question.strip('？?。 ') in ('最近公开通知', '近期公开通知', '最近的公开通知'):
         rule('recent_public')
         return RoutePlan([RouteAction('recent', 'public_info')])
+    # 问候/域外闲聊直接单次生成，不进意图模型、检索与专家契约。
+    if _GREETING_RE.match(question.strip()):
+        rule('greeting')
+        return RoutePlan([RouteAction('knowledge', 'GENERAL', query=question.strip())], direct=True)
+    if _SCOPE_OUT_RE.search(question) and not _COMMUNITY_RE.search(question):
+        rule('out_of_scope')
+        return RoutePlan([RouteAction('knowledge', 'GENERAL', query=question.strip())], direct=True)
     intent = _intent_plan(question, period)
     if intent is not None:
         rule('intent_domain')
@@ -278,7 +311,7 @@ def _route_once(question, context, budget, *, repair=False):
         if audit:
             audit.decision('route','route_cache_hit',mode='cache')
     else:
-        raw=providers.chat(route_messages)
+        raw=_classify(route_messages,budget)
     try:
         plan = validate_route(raw)
         allowed = {(e['label'], e.get('source_id'), e['origin_question_id']) for e in context.get('entities', [])}

@@ -69,6 +69,10 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
         self.upload_doc()
         def streaming(messages, *, budget):
             budget.consume('llm')
+            if 'evidence_packet' not in messages[1]['content']:
+                # 意图分类同样走流式，交给既有分类器假实现。
+                yield providers.chat(messages)
+                return
             sink = providers.current_reasoning.get()
             if sink:
                 sink('先核对本次材料。')
@@ -344,7 +348,13 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
     def test_no_new_generation_with_insufficient_budget_and_metrics_are_numeric(self):
         from apps.cyber.contracts import Budget
         self.upload_doc()
-        with patch.object(Budget,'can_start',return_value=False), patch.object(providers,'chat_stream',side_effect=AssertionError('generation must not start')):
+        base_stream = providers.chat_stream
+        def guarded(messages, *, budget):
+            # 分类器也走流式；这里只禁止证据生成真正开始。
+            if 'evidence_packet' in messages[1]['content']:
+                raise AssertionError('generation must not start')
+            yield from base_stream(messages, budget=budget)
+        with patch.object(Budget,'can_start',return_value=False), patch.object(providers,'chat_stream',side_effect=guarded):
             q=self.ask('公开历史');events=self.process_and_stream(q)
         q.refresh_from_db()
         self.assertEqual(q.state,'FAILED')

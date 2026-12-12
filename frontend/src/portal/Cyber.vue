@@ -191,6 +191,11 @@ async function consume(request, active, after = 0) {
       if (request.hadDraft) { request.shown = request.characters.length; request.message.text = request.characters.join(''); scrollBottom() }
       else typeText(request)
     }
+    if (event.type === 'revision') {
+      // 隐私复核改写了已下发文本：整段覆盖，而不是继续追加。
+      finishThinking(request); request.characters = Array.from(event.data.text || ''); request.shown = request.characters.length
+      request.message.text = request.characters.join(''); request.message.drafting = false; scrollBottom()
+    }
     if (event.type === 'error') { clearTimeout(request.typingTimer); request.typingTimer = null; clearTimeout(request.thinkingTimer); request.thinkingTimer = null; request.characters = []; request.shown = 0; request.thinkingChars = {}; request.thinkingShown = {}; request.message.text = ''; request.message.thinking = ''; request.message.thinkingBlocks = []; request.message.thinkingDone = false; request.message.thinkingSeconds = 0; request.message.sources = []; request.drain?.() }
     if (event.type === 'done') { finishThinking(request); request.message.status = outcomeLabels[event.data.outcome] || '已完成'; request.id = null; remember(active, null, event.seq) }
   }, request.controller.signal, after)

@@ -30,6 +30,10 @@ def main():
             return original_chat(messages)
         def stream(messages, *, budget):
             nonlocal active,maximum
+            if 'evidence_packet' not in messages[1]['content']:
+                # 意图分类也走流式，转发给既有分类器假实现，且不计入专家并发观测。
+                yield providers.chat(messages)
+                return
             name=messages[0]['content'].split('专家')[0]
             with lock:
                 active+=1;maximum=max(maximum,active);events.append(('start',name,time.monotonic(),json.loads(messages[1]['content'])))

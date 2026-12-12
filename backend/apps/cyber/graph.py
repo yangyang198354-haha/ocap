@@ -17,6 +17,8 @@ class GraphState(TypedDict, total=False):
     candidate: str
     citations: list
     outcome: str
+    direct: bool
+    needs_retrieval: bool
     task_index: int
     batch_results: Annotated[list, operator.add]
 
@@ -90,7 +92,14 @@ def build_graph(nodes, has_task):
         graph.add_node(name,guarded_node(invoke, name=name))
     for left,right in [(START,'route'),('route','plan'),('retrieve','expert'),('expert','dispatch'),('delegate','collect'),('collect','assess'),('assess','dispatch'),('fuse','review'),('review','publish'),('publish',END)]:
         graph.add_edge(left,right)
-    graph.add_conditional_edges('plan', lambda state: 'review' if state.get('outcome') == 'CLARIFY' else 'retrieve', {'review':'review','retrieve':'retrieve'})
+    def after_plan(state):
+        # 直出与澄清不检索；确需证据的计划才进检索阶段。
+        if state.get('direct') or state.get('outcome') == 'CLARIFY':
+            return 'review'
+        if state.get('needs_retrieval') is False:
+            return 'expert'
+        return 'retrieve'
+    graph.add_conditional_edges('plan', after_plan, {'review':'review','retrieve':'retrieve','expert':'expert'})
     graph.add_conditional_edges('dispatch',lambda state:[Send('delegate',{'task_index':index}) for index in state['ready_task_ids']] if state.get('ready_task_ids') else 'fuse',{'delegate':'delegate','fuse':'fuse'})
     return graph.compile()
 

@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase, tag
 from django.core.exceptions import ValidationError
 from apps.cyber.contracts import Budget
+from apps.cyber import providers
 from apps.cyber.routing import route
 from apps.cyber.models import CyberTrace
 @tag('unit')
@@ -125,3 +126,39 @@ class CyberV2UnitTests(SimpleTestCase):
                 plan=route(question,context,Budget(time.monotonic()+10))
             self.assertEqual(model.call_count,1)
             self.assertEqual(plan.actions[0].query,'名单')
+    def test_tc_unit_453_direct_channel_skips_classifier(self):
+        """问候与域外闲聊走关键词直出；小区事务咨询不得被直出规则截走。"""
+        direct=['你好','您好！','hello','在吗','谢谢','辛苦了']
+        for question in direct:
+            with self.subTest(question=question),patch('apps.cyber.providers.chat',side_effect=AssertionError('greeting must not call classifier')):
+                plan=route(question,{},Budget(time.monotonic()+10))
+            self.assertTrue(plan.direct)
+            self.assertEqual((plan.actions[0].action,plan.actions[0].domain),('knowledge','GENERAL'))
+        for question in ['今天天气怎么样','帮我写一段python代码']:
+            with self.subTest(question=question),patch('apps.cyber.providers.chat',side_effect=AssertionError('out of scope must not call classifier')):
+                self.assertTrue(route(question,{},Budget(time.monotonic()+10)).direct)
+        for question in ['小区电梯什么时候维修','业委会决议怎么查']:
+            with self.subTest(question=question),patch('apps.cyber.providers.chat',side_effect=AssertionError('community question must stay on rules')):
+                self.assertFalse(route(question,{},Budget(time.monotonic()+10)).direct)
+    def test_tc_unit_454_selfintroduction_variants_skip_classifier(self):
+        """自我介绍类问法直接落到身份动作，避免每次走意图模型。"""
+        for question in ['你叫什么名字','你能做什么','你是机器人吗','介绍一下你自己','你是什么模型']:
+            with self.subTest(question=question),patch('apps.cyber.providers.chat',side_effect=AssertionError('identity must not call classifier')):
+                plan=route(question,{},Budget(time.monotonic()+10))
+            self.assertEqual((plan.actions[0].action,plan.actions[0].domain),('selfintro','identity'))
+    def test_tc_unit_455_route_streams_reasoning_when_sink_registered(self):
+        """登记推理旁路后分类器改走流式，推理增量实时交给调用方。"""
+        seen=[]
+        def streaming(messages,*,budget):
+            sink=providers.current_reasoning.get()
+            if sink:
+                sink('先判断是否属于小区事务。')
+            yield '{"actions":[{"action":"knowledge","domain":"GENERAL","query":"帮我理一理"}]}'
+        token=providers.current_reasoning.set(seen.append)
+        try:
+            with patch('apps.cyber.providers.chat_stream',side_effect=streaming),patch('apps.cyber.providers.chat',side_effect=AssertionError('must stream')):
+                plan=route('帮我理一理',{},Budget(time.monotonic()+10))
+        finally:
+            providers.current_reasoning.reset(token)
+        self.assertEqual(seen,['先判断是否属于小区事务。'])
+        self.assertEqual((plan.actions[0].action,plan.actions[0].domain),('knowledge','GENERAL'))

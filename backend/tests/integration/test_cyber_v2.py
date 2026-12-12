@@ -36,6 +36,35 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
             q=self.ask('什么是赛博'); events=self.process_and_stream(q)
         self.assertIn('我是赛博',''.join(e['data'].get('text','') for e in events))
         self.assertEqual(events[-1]['type'],'done')
+    def test_tc_int_460_greeting_direct_channel_skips_retrieval(self):
+        """问候直出：不走意图模型与检索，草稿在复核前已可见。"""
+        def greeting(messages,*,budget):
+            budget.consume('llm')
+            yield '你好，我是赛博，可以帮你查小区公告、财务公开和业委会决议。'
+        with patch('apps.cyber.providers.chat_stream',side_effect=greeting),patch('apps.cyber.providers.chat',side_effect=AssertionError('greeting must not call classifier')),patch('apps.cyber.providers.embed',side_effect=AssertionError('greeting must not retrieve')):
+            q=self.ask('你好');events=self.process_and_stream(q)
+        q.refresh_from_db()
+        self.assertEqual((q.state,q.outcome),('COMPLETE','ANSWERED'))
+        self.assertEqual(events[-1]['type'],'done')
+        running=[e['data']['stage'] for e in events if e['type']=='process' and e['data'].get('kind')=='stage' and e['data']['status']=='RUNNING']
+        self.assertEqual(running,['route','plan','review'])
+        draft=next(index for index,event in enumerate(events) if event['type']=='draft')
+        review=next(index for index,event in enumerate(events) if event['type']=='process' and event['data'].get('stage')=='review' and event['data']['status']=='RUNNING')
+        self.assertLess(draft,review)
+    def test_tc_int_461_route_reasoning_shows_as_thinking(self):
+        """意图识别期间模型推理增量实时进入思考事件，而不是空等分类返回。"""
+        base=journey_helpers.providers.chat_stream
+        def streaming(messages,*,budget):
+            if 'evidence_packet' in messages[1]['content']:
+                yield from base(messages,budget=budget);return
+            sink=journey_helpers.providers.current_reasoning.get()
+            if sink: sink('先判断问题属于哪一类。')
+            yield journey_helpers.providers.chat(messages)
+        with patch('apps.cyber.providers.chat_stream',side_effect=streaming):
+            q=self.ask('帮我理一理');events=self.process_and_stream(q)
+        q.refresh_from_db()
+        self.assertEqual(q.state,'COMPLETE')
+        self.assertIn('先判断问题属于哪一类。',[event['data'].get('text') for event in events if event['type']=='thinking'])
     def test_tc_int_442_origin_expiry_cross_user_session(self):
         """US-424/430 AC-448-02 AC-454-01/02."""
         s=CyberSession.objects.create(user=self.user)
@@ -65,7 +94,8 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         """US-426/429 AC-450-01 AC-453-01: actual graph persisted stages precede delta."""
         q=self.ask('什么是赛博'); events=self.process_and_stream(q)
         stages=[(e['data']['stage'],e['data']['status']) for e in events if e['type']=='process' and e['data'].get('kind')=='stage']
-        self.assertEqual(stages,[(stage,status) for stage in ['route','plan','retrieve','expert','fuse','review'] for status in ['RUNNING','COMPLETE']])
+        # 自介不需要证据，检索阶段按需跳过。
+        self.assertEqual(stages,[(stage,status) for stage in ['route','plan','expert','fuse','review'] for status in ['RUNNING','COMPLETE']])
         self.assertLess(next(i for i,e in enumerate(events) if e['type']=='process'),next(i for i,e in enumerate(events) if e['type']=='delta'))
         self.assertEqual(sum(e['type']=='done' for e in events),1)
         traces=list(q.traces.values('stage','expert','tool','hit_count','elapsed_ms','model','prompt_version','error_code'))
@@ -117,7 +147,8 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
             leased=claim_job('QUESTION'); self.assertEqual(leased.attempts,2); execute_job(leased.pk)
         q.refresh_from_db(); self.assertEqual(q.state,'FAILED')
         self.assertEqual(q.events.filter(type='error').get().payload['code'],'BUDGET_EXHAUSTED')
-        self.assertEqual(q.events.filter(type='delta').count(),0)
+        # 答案增量已改为复核前下发；失败时不得出现 done，已下发内容由 error 覆盖。
+        self.assertEqual(q.events.filter(type='done').count(),0)
     def test_tc_int_448_composite_intro_and_partial_evidence(self):
         """US-422/425 AC-446-02 AC-449-01/02: truthful composite and partial output."""
         import json
@@ -333,7 +364,8 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         self.assertEqual(question.state, 'FAILED')
         self.assertIsNone(question.outcome)
         self.assertEqual(events[-1]['data']['code'], 'PRIVACY_DISCOVERY_INCOMPLETE')
-        self.assertEqual(question.events.filter(type='delta').count(), 0)
+        # 增量先于复核下发；复核未通过时不得出现 done，已下发内容由 error 覆盖。
+        self.assertEqual(question.events.filter(type='done').count(), 0)
         diagnostics = list(question.traces.filter(tool__in=['privacy_discovery', 'privacy_retry']))
         self.assertEqual(len(diagnostics), 2)
         self.assertTrue(all(trace.stage == 'review' and trace.error_code == 'PRIVACY_DISCOVERY_INCOMPLETE' for trace in diagnostics))
@@ -380,5 +412,8 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
             events = self.process_and_stream(question)
         self.assertEqual(events[-1]['type'], 'done')
         text = ''.join(event['data']['text'] for event in events if event['type'] == 'delta')
-        self.assertNotIn('张伟', text)
-        self.assertIn('张某', text)
+        # 答案增量先于隐私复核下发；复审核出的姓名由 revision 整段覆盖，最终答案不得含原名。
+        revisions = [event['data']['text'] for event in events if event['type'] == 'revision']
+        final = revisions[-1] if revisions else text
+        self.assertNotIn('张伟', final)
+        self.assertIn('张某', final)

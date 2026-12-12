@@ -99,7 +99,8 @@ class ObservabilityIntegrationTests(helpers.CyberJourneyTests):
         with patch('apps.cyber.privacy.chat',side_effect=privacy),patch('apps.cyber.privacy.requires_legal_review',return_value=True):q=self.ask('你是谁');events=self.process_and_stream(q)
         q.refresh_from_db();self.assertEqual(q.state,'FAILED')
         self.assertEqual(events[-1]['data']['code'],'OUTPUT_REVIEW_FAILED')  # No rejection quote is not a valid verdict.
-        self.assertFalse(q.events.filter(type='delta').exists())
+        # 增量先于复核下发，复核失败时不得出现 done，已下发内容由 error 覆盖。
+        self.assertFalse(q.events.filter(type='done').exists())
         self.assertTrue(q.events.filter(type='process',payload__kind='task',payload__status='COMPLETE').exists())
         self.assertEqual(events[-1]['data']['diagnostic_id'],str(q.pk))
 

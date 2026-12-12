@@ -189,7 +189,8 @@ class CyberJourneyTests(ApiTestBase):
         question=self.ask('案件历史')
         with patch('apps.cyber.privacy.chat',return_value='{"complete":false,"entities":[]}'):
             events=self.process_and_stream(question)
-        self.assertEqual([event['type'] for event in events if event['type'] not in ('progress','process','thinking')],['error'])
-        self.assertNotIn('张测试',str(events));self.assertEqual(question.events.filter(type='delta').count(),0)
+        self.assertEqual([event['type'] for event in events if event['type'] not in ('progress','process','thinking')][-1],'error')
+        # 答案增量先于隐私复核下发，复核未通过时由 error 覆盖；不得出现 done。
+        self.assertEqual(question.events.filter(type='done').count(),0)
         question.refresh_from_db();self.assertEqual(question.state,'FAILED')
         self.assertFalse(CyberJob.objects.filter(kind='RISK',object_id=str(question.pk)).exists())

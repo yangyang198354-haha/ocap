@@ -125,6 +125,12 @@ it('streams thinking and draft, then replaces the draft with the reviewed answer
   expect(wrapper.text()).not.toContain('未审查草稿')
 })
 
+it('overwrites the delivered answer when the privacy review revises it', async () => {
+  mockStream(frame(1,'sources',{sources:[]})+frame(2,'delta',{text:'张伟尚未判决'})+frame(3,'revision',{text:'张某尚未判决'})+frame(4,'done'))
+  await ready();await send();await finishTyping()
+  expect(wrapper.find('.answer-text').text()).toBe('张某尚未判决')
+})
+
 it('renders the first live draft before the response completes and does not replay reviewed text', async () => {
   let release, ended = false
   const reader = { read: vi.fn(() => ended ? Promise.resolve({done:true}) : new Promise(resolve => { release = resolve })), cancel: vi.fn(), releaseLock: vi.fn() }

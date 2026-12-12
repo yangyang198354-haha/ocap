@@ -23,6 +23,14 @@ class ExpertResult:
     citations: list
 
 
+class _EmitterTask:
+    """draft_emitter 只读取任务标识与专家名；协调层事件用固定占位。"""
+    __slots__ = ('id', 'expert')
+
+    def __init__(self, id=None, expert='coordinator'):
+        self.id, self.expert = id, expert
+
+
 def coordinate(user, question, request_id) -> list[ExpertResult]:
     return _coordinate(user, question, request_id)[0]
 
@@ -264,7 +272,6 @@ def answer(question_id, *, attempt=None):
                 current = CyberQuestion.objects.select_for_update().filter(pk=question.pk).first()
                 if current is None or current.state != 'RUNNING' or stale():
                     return
-                buffer.flush()
                 seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
                 CyberEvent.objects.create(question=current, seq=seq, type='thinking',
                                           payload={'version': 1, 'task_id': task_id, 'expert': expert, 'text': text})
@@ -306,7 +313,10 @@ def answer(question_id, *, attempt=None):
         audit.stage(stage, status)
         index = list(GRAPH).index(stage)
         if status == 'STARTED':
-            if index != stage_index + 1 and not (stage=='review' and stage_index==1 and outcome=='CLARIFY'):
+            # 直出跳过检索与专家；自介跳过检索。仅这两处允许跨阶段跳跃。
+            skip = stage_index == 1 and ((stage == 'review' and (outcome == 'CLARIFY' or direct))
+                                         or (stage == 'expert' and not needs_retrieval))
+            if index != stage_index + 1 and not skip:
                 raise ValueError('INVALID_TRANSITION')
             stage_index = index
             stage_started[stage] = time.monotonic()
@@ -329,11 +339,15 @@ def answer(question_id, *, attempt=None):
     clarification={}
     feedback_seen=set()
     review_inputs={}
+    direct=False
+    direct_text=''
+    needs_retrieval=True
+    preview={'emitted': False, 'text': ''}
     from threading import Lock
     privacy_lock=Lock(); state_lock=Lock()
 
     def node_route():
-        nonlocal profile
+        nonlocal profile, direct, direct_text
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         profile=load_profile()
         require_eligible(question.user)
@@ -342,18 +356,31 @@ def answer(question_id, *, attempt=None):
         notice('正在理解问题并制定查询计划…')
         progress('route', 'STARTED')
         context = load_context(question.user, question.session_id)
-        plan = route(question.question, context, budget)
+        # 意图识别过程中把模型推理增量实时推成思考事件，用户不必空等分类模型返回。
+        feed_reasoning, close_reasoning = draft_emitter('thinking', _EmitterTask())
+        reasoning_token = providers.current_reasoning.set(feed_reasoning)
+        try:
+            plan = route(question.question, context, budget)
+        finally:
+            providers.current_reasoning.reset(reasoning_token)
+            close_reasoning()
         for action in plan.actions:
             trace('route', tool='context_' + ('rewrite' if action.action == 'rewrite' else 'followup' if action.entities else 'independent'))
             if action.time:
                 trace('route', tool='time:' + (action.time['start'] or '') + ':' + (action.time['end'] or ''))
         progress('route', 'COMPLETE')
+        if plan.direct:
+            # 问候/域外闲聊：单次生成即答复，不进检索、专家契约与综合阶段。
+            direct = True
+            direct_text = direct_answer()
+            return
         notice('已确定需要检索的方向，开始查找相关材料…')
 
 
     @buffer.atomic()
     def node_plan():
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
+        nonlocal direct, direct_text, needs_retrieval, public_names, public_phones
         progress('plan', 'STARTED')
         tasks = []
         for action in plan.actions:
@@ -385,6 +412,22 @@ def answer(question_id, *, attempt=None):
             metadata['react']={'state':'OBSERVE','round':0,'gaps':[],'stop_reason':None,'revisions':[],'observed_tasks':[]}
         save_orchestration(question.pk, metadata, attempt=attempt)
         progress('plan', 'COMPLETE')
+        if direct:
+            public_names, public_phones = public_official_identity()
+            entity_map = {}
+            candidate = text = direct_text
+            outcome = 'ANSWERED'
+            successful = 1
+            evidence, citations, used_entities = [], [], []
+            for task in metadata['tasks']:
+                task['status'] = 'COMPLETE'
+                emit_process(question.pk, attempt=attempt, event={
+                    'kind':'task', 'stage':'plan', 'task_id':task['id'],
+                    'expert':task['expert'], 'skill':task['skill'], 'status':'COMPLETE'})
+            save_orchestration(question.pk, metadata, attempt=attempt)
+            return
+        # 检索只在计划里确需证据时触发；自介与直出答复跳过检索阶段。
+        needs_retrieval = any(t.action.action not in ('selfintro', 'clarify') for t in task_specs)
         if all(action.action == 'clarify' for action in plan.actions):
             # Specific classifier clarification is untrusted and must pass the normal output gate.
             text = '\n'.join(a.clarify for a in plan.actions if a.clarify) or '请补充要查询的具体对象和所需资料；请勿提供私人电话号码或证件号码。'
@@ -506,6 +549,10 @@ def answer(question_id, *, attempt=None):
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         nonlocal public_names, public_phones
         progress('expert', 'STARTED')
+        if not evidence:
+            # 跳过检索阶段时补出任务骨架：专家仍按同一契约作答或明确说明无材料。
+            evidence = [{'action': t.action, 'expert': EXPERTS[t.expert], 'materials': [], 'sources': [], 'error': None}
+                        for t in task_specs]
         raw = json.dumps([{'expert': item['expert'].id, 'materials': item['materials']} for item in evidence], ensure_ascii=False)
         # Bounded material truncation removes whole evidence records, never silently invents coverage.
         while len(raw) > 16000:
@@ -548,14 +595,13 @@ def answer(question_id, *, attempt=None):
                 # 慢速生成也须按时可见，不能等积攒到固定长度。
                 chunk, state['buffer'] = text, ''
             try:
-                safe = mask_stream(alias(chunk, entity_map), public_phones=public_phones)
+                safe = mask_stream(alias(chunk, entity_map or {}), public_phones=public_phones)
                 if not safe:
                     return
                 with buffer.atomic():
                     current = CyberQuestion.objects.select_for_update().filter(pk=question.pk).first()
                     if current is None or current.state != 'RUNNING' or stale():
                         return
-                    buffer.flush()
                     seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
                     CyberEvent.objects.create(question=current, seq=seq, type=kind,
                                               payload={'version': 1, 'task_id': spec.id, 'expert': spec.expert, 'text': safe})
@@ -577,6 +623,59 @@ def answer(question_id, *, attempt=None):
             state['closed'] = True
             flush(force=True)
         return feed, close
+
+    def direct_prompt():
+        intro = (profile or {}).get('introduction', '')
+        return ('你是“赛博”，小区业委会的智能助理。' + intro + '\n'
+                '当前问题属于问候、自我介绍或与小区事务无关的域外话题。'
+                '用简洁自然的中文口语回答，不超过120字。问候就自然回应，并用一句话说明你可以查询小区公告、'
+                '财务公开、业委会决议、案件材料与相关法规；域外话题礼貌说明你只负责小区事务及相关法规，'
+                '不要展开该域外话题，给出可问的方向即可。不得编造小区事实、不得作出承诺、不得提供任何个人联系方式，'
+                '不要使用Markdown列表或标题。')
+
+    def direct_answer():
+        """直出通道：单次生成即答复，跳过检索与专家契约，随后仍走同一输出复核。"""
+        feed, close = draft_emitter('draft', _EmitterTask('t1', 'community'))
+        try:
+            if not budget.can_start(reserve=2, seconds=20):
+                raise providers.ProviderError('TASK_BUDGET_INSUFFICIENT')
+            chunks = []
+            for chunk in providers.chat_stream([{'role': 'system', 'content': direct_prompt()},
+                                                {'role': 'user', 'content': question.question}], budget=budget):
+                chunks.append(chunk)
+                feed(chunk)
+            answer = ''.join(chunks).strip()
+            if not answer:
+                raise providers.ProviderError('PROVIDER_BAD_RESPONSE')
+            return answer
+        finally:
+            close()
+
+    def publish_preview(value):
+        """答案定稿即先下发，隐私复核随后完成；文本有改动时由 revision 事件覆盖。"""
+        nonlocal first_event_recorded
+        safe = mask_stream(alias(value, entity_map or {}), public_phones=public_phones)
+        if not safe:
+            return
+        try:
+            with buffer.atomic():
+                current = CyberQuestion.objects.select_for_update().filter(pk=question.pk).first()
+                if current is None or current.state != 'RUNNING' or stale():
+                    return
+                validate_sources(question.user, citations)
+                seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
+                chunk = min(500, max(1, len(safe) // 2))
+                events = [CyberEvent(question=current, seq=seq, type='sources', payload={'sources': citations})]
+                events += [CyberEvent(question=current, seq=seq + 1 + offset, type='delta', payload={'text': safe[start:start + chunk]})
+                           for offset, start in enumerate(range(0, len(safe), chunk))]
+                CyberEvent.objects.bulk_create(events)
+            preview['emitted'], preview['text'] = True, safe
+            if not first_event_recorded:
+                first_event_recorded = True
+                budget.add_timing('first_event', time.monotonic() - started)
+                audit.mark_first_event()
+        except Exception:
+            return
 
     def node_delegate(index):
         nonlocal privacy_input
@@ -830,6 +929,8 @@ def answer(question_id, *, attempt=None):
             # reanalysis_limit 等补查上限由综合模型用自然语言说明，这里不再追加固定句式。
             if react['stop_reason'] in notices: candidate+='\n'+notices[react['stop_reason']]
             if react['state']=='WAITING_INPUT': outcome='CLARIFY'
+        # 答案已定稿：不等隐私复核，先作为可修正增量下发，用户不必再空等复核耗时。
+        publish_preview(candidate)
         progress('fuse', 'COMPLETE')
 
 
@@ -883,9 +984,14 @@ def answer(question_id, *, attempt=None):
             emit_process(question.pk,attempt=attempt,event={'kind':'terminal','stage':'review','status':'COMPLETE'})
             buffer.flush(materialize=True)
             offset = current.events.order_by('-seq').values_list('seq', flat=True).first() or 0
-            events = [('sources', {'sources': citations})]
-            chunk_size = min(500, max(1, len(text) // 2))
-            events += [('delta', {'text': text[start:start + chunk_size]}) for start in range(0, len(text), chunk_size)]
+            events = []
+            if not preview['emitted']:
+                events.append(('sources', {'sources': citations}))
+                chunk_size = min(500, max(1, len(text) // 2))
+                events += [('delta', {'text': text[start:start + chunk_size]}) for start in range(0, len(text), chunk_size)]
+            elif text != preview['text']:
+                # 复核改写了已下发文本（例如补做姓名脱敏）：整段覆盖，避免用户看到未复核内容。
+                events.append(('revision', {'text': text}))
             events.append(('done', {'state': 'COMPLETE', 'outcome': outcome}))
             CyberEvent.objects.bulk_create([CyberEvent(question=current, seq=offset + index + 1, type=kind, payload=payload)
                                             for index, (kind, payload) in enumerate(events)])
@@ -1086,7 +1192,8 @@ def answer(question_id, *, attempt=None):
         if react and react['state'] not in ('READY','WAITING_INPUT','COMPLETE'):
             prerequisites={d for t in task_specs if t.id not in results for d in t.depends_on}
             ready=[i for i in ready if task_specs[i].completion=='EVIDENCE_ONLY' or not task_specs[i].depends_on or task_specs[i].id in prerequisites]
-        return {'plan':frozen,'ready_task_ids':ready,'results':dict(results),'candidate':candidate,'citations':citations,'outcome':outcome}
+        return {'plan':frozen,'ready_task_ids':ready,'results':dict(results),'candidate':candidate,'citations':citations,'outcome':outcome,
+                'direct':direct,'needs_retrieval':needs_retrieval}
 
     sql_context = budget.measure_sql()
     sql_context.__enter__()
@@ -1130,5 +1237,9 @@ def answer(question_id, *, attempt=None):
             import logging
             logging.getLogger(__name__).error('AUDIT_BATCH_RETRY_PENDING')
         finally:
+            try:
+                buffer.close()
+            except Exception:
+                pass
             current_budget.reset(token)
             scope.reset(observation_token)

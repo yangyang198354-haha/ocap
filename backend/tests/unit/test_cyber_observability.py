@@ -66,6 +66,24 @@ class ObservabilityUnitTests(SimpleTestCase):
             with self.subTest(code=code):
                 self.assertEqual(diagnostic_details({'version':1,'attempt':1,'kind':'stage','status':'FAILED','code':code}),{})
 
+    def test_tc_unit_489_audit_batches_written_off_request_path_in_order(self):
+        """过程事件/追踪改由后台单线程按序落库，收尾时同步补齐剩余批次。"""
+        import threading
+        from types import SimpleNamespace
+        from apps.cyber import audit_buffer
+        written=[];threads=[]
+        buffer=audit_buffer.ExecutionBuffer('00000000-0000-0000-0000-000000000000',1,SimpleNamespace(snapshot=lambda:{'version':1}))
+        def fake_write(body,ack):
+            written.append(body['ordinal']);threads.append(threading.current_thread().name);ack()
+        with patch.object(audit_buffer,'journal'),patch.object(audit_buffer,'write_batch',side_effect=fake_write),patch.object(buffer,'_background_allowed',return_value=True):
+            for _ in range(3):
+                buffer.events=[{'event':{},'detail':{},'occurred_at':''}];buffer.flush()
+            buffer.events=[{'event':{},'detail':{},'occurred_at':''}];buffer.flush(final=True)
+            buffer.close()
+        self.assertEqual(written,[1,2,3,4])  # 提交顺序即落库顺序
+        self.assertTrue(all(name.startswith('cyber-audit') for name in threads[:3]))  # 过程批次不在请求线程写
+        self.assertEqual(threads[3],threading.current_thread().name)  # 收尾批次同步写完
+
     def test_tc_unit_488_log_file_count_bound(self):
         """US452 AC481-03: real sparse 8MiB files pruned to 8, 64MiB bound."""
         from apps.cyber.observation_logs import prune_observability_logs

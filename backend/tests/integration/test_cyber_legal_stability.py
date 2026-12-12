@@ -87,5 +87,9 @@ class LegalStabilityIntegrationTests(helpers.CyberJourneyTests):
         q.refresh_from_db()
         self.assertEqual((q.state, q.outcome), ('COMPLETE', 'CLARIFY'))
         final = ''.join(q.events.filter(type='delta').values_list('payload__text', flat=True))
+        # 法审拒绝后由 revision 整段覆盖，最终可见文本必须是安全兜底句。
+        revisions = list(q.events.filter(type='revision').values_list('payload__text', flat=True))
+        if revisions:
+            final = revisions[-1]
         self.assertIn('进一步核实', final)
         self.assertNotIn('公开事实529', final)

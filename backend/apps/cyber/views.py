@@ -241,8 +241,10 @@ class Sessions(APIView):
             events = list(row.events.order_by('seq'))
             from .sessions import valid_turn
             available = valid_turn(request.user, row)
+            # 复核改写过的答案以 revision 为准，避免历史里回放未复核文本。
+            revisions = [e.payload.get('text', '') for e in events if e.type == 'revision']
             messages.append({'id': str(row.pk), 'question': row.question, 'state': row.state, 'outcome': row.outcome,
-                             'text': ''.join(e.payload.get('text', '') for e in events if e.type == 'delta') if available else '',
+                             'text': (revisions[-1] if revisions else ''.join(e.payload.get('text', '') for e in events if e.type == 'delta')) if available else '',
                              'sources': next((e.payload.get('sources', []) for e in events if e.type == 'sources'), []) if available else [],
                              'unavailable': not available,
                              'diagnostic_id':str(row.pk), 'process':__import__('apps.cyber.observability',fromlist=['public_process']).public_process(row),
@@ -363,8 +365,9 @@ class Stream(APIView):
                             locked = CyberQuestion.objects.select_for_update().filter(pk=row.pk, user=request.user).first()
                             if locked is None:
                                 raise ApiError('ANSWER_EXPIRED', '回答已到期', 410)
-                            if event.type in ('sources', 'delta', 'done'):
-                                if locked.state != 'COMPLETE':
+                            if event.type in ('sources', 'delta', 'revision'):
+                                # 答案在隐私复核前即已定稿下发；复核结论由 revision/done/error 收敛。
+                                if locked.state not in ('RUNNING', 'COMPLETE'):
                                     continue
                                 source_event = locked.events.filter(type='sources').first()
                                 try:
@@ -374,6 +377,8 @@ class Stream(APIView):
                                         raise ValueError('SOURCE_REVOKED')
                                 except ValueError:
                                     raise ApiError('SOURCE_REVOKED', '资料已变更，请重新提问', 409) from None
+                            if event.type == 'done' and locked.state != 'COMPLETE':
+                                continue
                             emitted_at = timezone.now()
                             if len(batch) > 1:
                                 locked.events.filter(pk__in=[item.pk for item in batch]).update(emitted_at=emitted_at)

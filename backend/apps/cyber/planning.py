@@ -38,12 +38,14 @@ def _collapse(actions):
     kept, seen = [], set()
     for action in actions:
         key = (action.action, action.domain)
-        # 只合并没有显式 task_id 的重复项：显式 id 可能被 depends_on 引用或用于排序。
-        if key in seen and not action.task_id and (action.task_id or '') not in referenced:
+        # 被 depends_on 引用的任务不能合并，否则依赖图会断。
+        if key in seen and (action.task_id or '') not in referenced:
             continue
         seen.add(key)
         kept.append(action)
-    return kept
+    ids = [a.task_id or 't%d' % (i + 1) for i, a in enumerate(kept)]
+    # 合并后若出现重复或越界 id，宁可保留原计划也不要让路由整题失败。
+    return kept if len(set(ids)) == len(ids) else actions
 
 
 def build_plan(route_plan, *, question='', profile):

@@ -102,6 +102,19 @@ class AuditBufferTests(TransactionTestCase):
         self.assertEqual(self.q.events.count(),3)
         self.assertFalse(self.buffer.inflight)
 
+    def test_blocking_flush_does_not_wait_out_a_row_lock(self):
+        from concurrent.futures import Future
+        stuck=Future()
+        self.buffer.pending=[stuck]
+        self.buffer.DRAIN_TIMEOUT=.05
+        self.events();self.buffer.append(self.row())
+        with patch('apps.cyber.audit_buffer._in_transaction',return_value=True):
+            started=time.monotonic()
+            self.buffer.flush(checkpoint=True)
+            self.assertLess(time.monotonic()-started,2)
+        self.assertEqual(self.buffer.pending,[stuck])
+        self.assertEqual(self.q.events.count(),3)
+
     def test_commit_confirmation_loss_is_idempotent(self):
         self.events();self.buffer.append(self.row())
         calls=[]

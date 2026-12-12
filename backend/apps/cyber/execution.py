@@ -70,6 +70,7 @@ def save_orchestration(question_id, metadata, *, attempt=None):
     from .audit_buffer import current_buffer
     from contextlib import nullcontext
     buffer=current_buffer()
+    if buffer: buffer.drain()
     with buffer.lock if buffer else nullcontext(), transaction.atomic():
         row=CyberQuestion.objects.select_for_update().select_related('user').get(pk=question_id,state='RUNNING')
         require_eligible(row.user)

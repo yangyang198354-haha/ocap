@@ -8,6 +8,7 @@ import os
 import time
 import uuid
 import zlib
+from concurrent.futures import TimeoutError as FuturesTimeout
 from pathlib import Path
 from threading import RLock
 from contextlib import contextmanager
@@ -22,6 +23,15 @@ from .models import CyberAuditCheckpoint, CyberQuestion, CyberTrace
 TRACE_FIELDS = ('stage', 'expert', 'tool', 'hit_count', 'elapsed_ms', 'model', 'prompt_version', 'error_code', 'metrics', 'details')
 SALT = 'cyber.audit.batch.v1'
 logger = logging.getLogger(__name__)
+
+
+def _in_transaction():
+    """当前连接是否已在事务里（通常是持 Question 行锁的事务）。"""
+    try:
+        from django.db import connection
+        return connection.in_atomic_block
+    except Exception:
+        return False
 
 
 def spool_root():
@@ -150,6 +160,10 @@ def write_batch(body, acknowledged):
 
 
 class ExecutionBuffer:
+    # 事务内等待后台批次的上限：后台写要 select_for_update 同一 Question 行，
+    # 恰好与本连接持有的行锁互锁（每次建连等满 innodb_lock_wait_timeout 再重试）。
+    DRAIN_TIMEOUT = 5.0
+
     def __init__(self, question_id, attempt, audit):
         self.question_id=question_id
         self.attempt=attempt or 1
@@ -167,6 +181,8 @@ class ExecutionBuffer:
     @contextmanager
     def atomic(self):
         # Always acquire buffer before Question: parallel graph tasks use this order.
+        # 先等后台批次落地再取行锁，否则后台线程的 select_for_update 会等到锁超时（50s×3 次重试）。
+        self.drain(timeout=None if not _in_transaction() else self.DRAIN_TIMEOUT)
         with self.lock, transaction.atomic():
             yield
 
@@ -194,12 +210,21 @@ class ExecutionBuffer:
         except Exception:
             return False
 
-    def _drain(self):
-        for future in self.pending:
-            try: future.result()
-            except Exception: logger.warning('AUDIT_BATCH_RETRY_PENDING')
-        self.pending=[]
-        self.pending_ids.clear()
+    def drain(self, timeout=None):
+        """等待后台批次；超时的批次留在队列里等下一次（不会丢弃，也不会重写）。"""
+        pending, self.pending = self.pending, []
+        stalled = []
+        for future in pending:
+            try:
+                future.result(timeout=timeout)
+            except FuturesTimeout:
+                stalled.append(future)
+            except Exception:
+                logger.warning('AUDIT_BATCH_RETRY_PENDING')
+        if stalled:
+            self.pending = stalled + self.pending
+            logger.warning('AUDIT_BATCH_DRAIN_TIMEOUT')
+        return not stalled
 
     def _write(self, body, *, blocking):
         if blocking or not self._background_allowed():
@@ -224,7 +249,7 @@ class ExecutionBuffer:
 
     def close(self):
         """执行结束：把队列里剩余的批次写完再释放线程。"""
-        self._drain()
+        self.drain()
         with self.lock:
             if self.writer is not None:
                 self.writer.shutdown(wait=False)
@@ -232,8 +257,10 @@ class ExecutionBuffer:
 
     def flush(self, *, checkpoint=False, final=False, materialize=False):
         blocking = final or materialize or checkpoint
-        # 后台批次的 ack 需要同一把锁，等待必须发生在锁外，否则互锁。
-        if blocking: self._drain()
+        # 后台批次的 ack 需要同一把锁，等待必须发生在锁外，否则互锁；
+        # 事务内本连接已持有 Question 行锁，只能有限等待，否则会与后台写互相卡住。
+        if blocking:
+            self.drain(timeout=self.DRAIN_TIMEOUT if _in_transaction() else None)
         with self.lock:
             # Retry frozen batches before making a new one. Never discard on failure.
             for key,body in list(self.inflight.items()):

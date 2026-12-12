@@ -150,6 +150,8 @@ def terminal(question_id, code, *, attempt=None, stage='review', elapsed_ms=0):
     from .audit_buffer import current_buffer
     from contextlib import nullcontext
     buffer=current_buffer()
+    # 行锁内等待后台批次会与其 select_for_update 互锁，必须先在锁外把队列排空。
+    if buffer: buffer.drain()
     with buffer.lock if buffer else nullcontext(), transaction.atomic():
         current = CyberQuestion.objects.select_for_update().filter(pk=question_id).first()
         if not current or current.state == 'COMPLETE' or current.events.filter(type__in=['done', 'error']).exists():

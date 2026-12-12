@@ -19,16 +19,18 @@
             </el-select>
           </div>
           <div class="filter-cell">
-            <el-select v-model="filters.unit_no" filterable clearable placeholder="单元" no-data-text="暂无数据"
+            <el-select v-if="!unitSkipped" v-model="filters.unit_no" filterable clearable placeholder="单元" no-data-text="暂无数据"
                        :disabled="!filters.building" @change="onUnitChange">
               <el-option v-for="item in unitNoOptions" :key="item" :label="item" :value="item" />
             </el-select>
+            <span v-else class="muted skip-tip" title="该楼栋没有分单元，已自动跳过">未划分单元</span>
           </div>
           <div class="filter-cell">
-            <el-select v-model="filters.floor" filterable clearable placeholder="楼层" no-data-text="暂无数据"
-                       :disabled="!filters.unit_no" @change="search">
+            <el-select v-if="!floorSkipped" v-model="filters.floor" filterable clearable placeholder="楼层" no-data-text="暂无数据"
+                       :disabled="floorDisabled" @change="search">
               <el-option v-for="item in floorOptions" :key="item" :label="item" :value="item" />
             </el-select>
+            <span v-else class="muted skip-tip" title="该单元没有分楼层，已自动跳过">未划分楼层</span>
           </div>
           <div class="filter-cell">
             <el-input v-model="filters.room" clearable placeholder="房号" maxlength="32" @change="search" />
@@ -128,7 +130,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { admin } from '@/shared/api'
 import { errorText } from '@/shared/format'
@@ -158,6 +160,11 @@ const filters = reactive({ building: '', unit_no: '', floor: '', room: '', owner
 const buildingOptions = ref([])
 const unitNoOptions = ref([])
 const floorOptions = ref([])
+// IFC-152：后端按层返回 level，某层无值时 skipped 掉直接给下一层（如地下车位没有 unit_no）；
+// 与成员端 UnitCascader 同口径——被跳过的层不渲染下拉，并让下一层可用。
+const unitSkipped = ref(false)
+const floorSkipped = ref(false)
+const floorDisabled = computed(() => !filters.building || (!unitSkipped.value && !filters.unit_no))
 const showCreate = ref(false)
 const showEdit = ref(false)
 const showImport = ref(false)
@@ -200,33 +207,59 @@ function digitsOnly(value) {
   return String(value ?? '').replace(/\D/g, '')
 }
 
-// 楼栋 → 单元 → 楼层逐级联动（/admin/registry/unit-options）
+// 楼栋 → 单元 → 楼层逐级联动（/admin/registry/unit-options，IFC-152/IFC-351）
+const optionValues = (data) => (data?.options || []).map((o) => o.value)
+
 async function loadOptions(params) {
   try {
-    const data = await admin.unitOptions(params)
-    return (data.options || []).map((o) => o.value)
+    return await admin.unitOptions(params)
   } catch (e) {
-    return []
+    return null
   }
 }
 
 async function loadFilterOptions() {
-  buildingOptions.value = await loadOptions({})
+  buildingOptions.value = optionValues(await loadOptions({}))
+}
+
+function resetLevels() {
+  filters.unit_no = ''
+  filters.floor = ''
+  unitNoOptions.value = []
+  floorOptions.value = []
+  unitSkipped.value = false
+  floorSkipped.value = false
 }
 
 async function onBuildingChange() {
-  filters.unit_no = ''
-  filters.floor = ''
-  floorOptions.value = []
-  unitNoOptions.value = filters.building ? await loadOptions({ building: filters.building }) : []
+  resetLevels()
+  if (filters.building) applyUnitLevel(await loadOptions({ building: filters.building }))
   search()
+}
+
+// 楼栋下没有分单元时，接口返回的已经是楼层（level=floor）或房号（level=room）
+function applyUnitLevel(data) {
+  if (!data) return
+  if (data.level === 'unit_no') {
+    unitNoOptions.value = optionValues(data)
+    return
+  }
+  unitSkipped.value = true
+  if (data.level === 'floor') floorOptions.value = optionValues(data)
+  else floorSkipped.value = true
 }
 
 async function onUnitChange() {
   filters.floor = ''
-  floorOptions.value = filters.unit_no
-    ? await loadOptions({ building: filters.building, unit_no: filters.unit_no })
-    : []
+  floorOptions.value = []
+  floorSkipped.value = false
+  if (filters.unit_no) {
+    const data = await loadOptions({ building: filters.building, unit_no: filters.unit_no })
+    if (data) {
+      if (data.level === 'floor') floorOptions.value = optionValues(data)
+      else floorSkipped.value = true
+    }
+  }
   search()
 }
 
@@ -234,8 +267,7 @@ function resetFilters() {
   keyword.value = ''
   typeFilter.value = ''
   Object.assign(filters, { building: '', unit_no: '', floor: '', room: '', owner_name: '', owner_phone: '' })
-  unitNoOptions.value = []
-  floorOptions.value = []
+  resetLevels()
   Object.assign(sort, { prop: null, order: null }) // "重置"恢复默认升序并清除表头指示
   tableRef.value?.clearSort?.()
   search()
@@ -405,6 +437,7 @@ onMounted(() => {
 .filter-cell :deep(.el-select__wrapper) { padding-inline: 7px; }
 .filter-cell :deep(.el-select__wrapper) { gap: 4px; }
 .owner-cell :deep(.el-input) { width: auto; flex: 1; min-width: 0; }
+.skip-tip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .action-cell :deep(.el-button) { width: 100%; }
 .registry-table { min-width: var(--registry-min-width); }
 .row-actions { white-space: nowrap; }

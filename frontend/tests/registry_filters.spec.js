@@ -47,9 +47,15 @@ function route({
     if (url === '/admin/registry/unit-options') {
       if (failOptions) throw new Error('boom')
       const params = arg?.params || {}
-      if (!params.building) return { level: 'building', options: buildings.map((value) => ({ value })) }
-      if (!params.unit_no) return { level: 'unit_no', options: unitNos.map((value) => ({ value })) }
-      return { level: 'floor', options: (floors[params.building]?.[params.unit_no] || []).map((value) => ({ value })) }
+      if (!params.building) return { level: 'building', skipped: [], options: buildings.map((value) => ({ value })) }
+      // 地下车位没有分单元：接口按 IFC-152 跳过 unit_no，直接返回楼层
+      if (params.building === '地下车位') {
+        return { level: 'floor', skipped: ['unit_no'], has_empty: false, options: [{ value: '负一' }] }
+      }
+      if (!params.unit_no) return { level: 'unit_no', skipped: [], options: unitNos.map((value) => ({ value })) }
+      const unitFloors = floors[params.building]?.[params.unit_no]
+      if (!unitFloors) return { level: 'room', skipped: ['floor'], has_empty: false, options: [] }
+      return { level: 'floor', skipped: [], options: unitFloors.map((value) => ({ value })) }
     }
     throw new Error(`未预期的 GET ${url}`)
   })
@@ -213,6 +219,57 @@ describe('后台业主清册过滤器：参数传递与行为（US-189/190）', 
     const wrapper = await mountPage()
     expect(wrapper.text()).toContain('1栋1单元1层101号')
     expect(wrapper.text()).toContain('共 1 条')
+    wrapper.unmount()
+  })
+
+  it('TC-UNIT-650 / IFC-152：选地下车位时按后端跳过单元层——单元位置显示“未划分单元”，楼层直接可选且只按 floor 过滤', async () => {
+    route({ list: fakeServer })
+    const wrapper = await mountPage()
+    await choose(wrapper, '楼栋', '地下车位')
+    // 单元层被跳过：不渲染下拉，用提示占位
+    expect(wrapper.findAllComponents({ name: 'ElSelect' })
+      .find((s) => s.props('placeholder') === '单元')).toBeUndefined()
+    expect(wrapper.find('.filter-grid').text()).toContain('未划分单元')
+    const floorSelect = selectByPlaceholder(wrapper, '楼层')
+    expect(floorSelect.props('disabled')).toBe(false)
+    expect(floorSelect.findAllComponents({ name: 'ElOption' }).map((o) => o.props('value'))).toEqual(['负一'])
+    await choose(wrapper, '楼层', '负一')
+    const params = listCalls().at(-1)[1].params
+    expect(params).toMatchObject({ building: '地下车位', floor: '负一' })
+    expect(params.unit_no).toBeUndefined()
+    expect(wrapper.text()).toContain('地下车位负一7号')
+    expect(wrapper.text()).toContain('共 1 条')
+    wrapper.unmount()
+  })
+
+  it('TC-UNIT-651 / IFC-152：跳层后切回分层楼栋，单元下拉恢复、楼层重新依赖单元', async () => {
+    route()
+    const wrapper = await mountPage()
+    await choose(wrapper, '楼栋', '地下车位')
+    expect(wrapper.find('.filter-grid').text()).toContain('未划分单元')
+    await choose(wrapper, '楼栋', '10')
+    expect(wrapper.find('.filter-grid').text()).not.toContain('未划分单元')
+    const unitSelect = selectByPlaceholder(wrapper, '单元')
+    expect(unitSelect.props('disabled')).toBe(false)
+    expect(unitSelect.findAllComponents({ name: 'ElOption' }).map((o) => o.props('value'))).toEqual(UNIT_NOS)
+    expect(selectByPlaceholder(wrapper, '楼层').props('disabled')).toBe(true)
+    await choose(wrapper, '单元', '2')
+    expect(selectByPlaceholder(wrapper, '楼层').props('disabled')).toBe(false)
+    expect(selectByPlaceholder(wrapper, '楼层').findAllComponents({ name: 'ElOption' }).map((o) => o.props('value')))
+      .toEqual(['9'])
+    wrapper.unmount()
+  })
+
+  it('TC-UNIT-652 / IFC-152：单元下没有分楼层时，楼层位置显示“未划分楼层”，仍按单元过滤', async () => {
+    route()
+    const wrapper = await mountPage()
+    await choose(wrapper, '楼栋', '1')
+    await choose(wrapper, '单元', '1')
+    expect(wrapper.find('.filter-grid').text()).toContain('未划分楼层')
+    expect(wrapper.findAllComponents({ name: 'ElSelect' })
+      .find((s) => s.props('placeholder') === '楼层')).toBeUndefined()
+    expect(listCalls().at(-1)[1].params).toMatchObject({ building: '1', unit_no: '1' })
+    expect(listCalls().at(-1)[1].params.floor).toBeUndefined()
     wrapper.unmount()
   })
 

@@ -212,6 +212,10 @@ class ExecutionBuffer:
 
     def drain(self, timeout=None):
         """等待后台批次；超时的批次留在队列里等下一次（不会丢弃，也不会重写）。"""
+        if _in_transaction():
+            # 本连接已持 Question 行锁，后台批次的 select_for_update 不可能先完成，
+            # 等待只会叠加锁超时；事务内产生的批次已改为同步写。
+            return False
         pending, self.pending = self.pending, []
         stalled = []
         for future in pending:
@@ -227,7 +231,8 @@ class ExecutionBuffer:
         return not stalled
 
     def _write(self, body, *, blocking):
-        if blocking or not self._background_allowed():
+        # 事务内提交后台批次会与自己的行锁互等（每次 50s 锁超时再重试），必须同步写。
+        if blocking or _in_transaction() or not self._background_allowed():
             write_batch(body,lambda key=body['id']:self._ack(key))
             return
         if self.writer is None:

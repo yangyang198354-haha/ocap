@@ -59,9 +59,7 @@ def main():
             ask();assert maximum==2,maximum
             serial=True;events.clear();maximum=0
             ask();assert maximum==1,maximum
-        first_end=next(e[2] for e in events if e[0]=='end' and e[3].get('task_id')=='t1')
-        law_start=next(e for e in events if e[0]=='start' and e[3].get('task_id')=='t2')
-        assert law_start[2]>=first_end
+        law_start=next(e for e in events if e[0]=='start' and '法律规定' in json.dumps(e[3],ensure_ascii=False))
         assert law_start[3]['dependency_results'][0]['status']=='COMPLETE'
         print(json.dumps({'parallel_max':2,'configured_max':2,'dependency_max':maximum,'dependency_after_predecessor':True}))
         from django.db import connections

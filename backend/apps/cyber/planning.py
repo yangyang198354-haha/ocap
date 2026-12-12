@@ -29,9 +29,26 @@ class ExecutionPlan:
     version: str = '1.0.0'
 
 
+def _collapse(actions):
+    """同一动作+域的重复任务只保留第一个：路由模型常为同一检索派发多份任务，
+    串行执行会把耗时和预算成倍放大（实测法律类 3 份任务累计 180s 后超时）。"""
+    if len(actions) < 2:
+        return actions
+    referenced = {d for a in actions for d in (a.depends_on or ())}
+    kept, seen = [], set()
+    for action in actions:
+        key = (action.action, action.domain)
+        # 只合并没有显式 task_id 的重复项：显式 id 可能被 depends_on 引用或用于排序。
+        if key in seen and not action.task_id and (action.task_id or '') not in referenced:
+            continue
+        seen.add(key)
+        kept.append(action)
+    return kept
+
+
 def build_plan(route_plan, *, question='', profile):
     skills=load_skills(); tasks=[]
-    for i,a in enumerate(route_plan.actions):
+    for i,a in enumerate(_collapse(route_plan.actions)):
         expert=next((e.id for e in EXPERTS.values() if a.domain in e.domains),None)
         skill=a.action if a.action in ('selfintro','clarify','rewrite') else {'GENERAL':'community_knowledge','CASE':'case_knowledge','LAW':'legal_knowledge'}.get(a.domain,a.domain)
         spec=skills.get(skill)

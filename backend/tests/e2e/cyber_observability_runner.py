@@ -41,7 +41,7 @@ def main():
                     text=response(messages,text)
                 yield text
             finally:
-                with lock:events.append(('end',name,time.monotonic(),{}));active-=1
+                with lock:events.append(('end',name,time.monotonic(),json.loads(messages[1]['content'])));active-=1
         def ask():
             from apps.cyber.routing import _CLASSIFIER_CACHE
             _CLASSIFIER_CACHE.clear()  # 每次 ask 重新走分类器，避免缓存掩盖串并行差异。
@@ -67,8 +67,8 @@ def main():
             ask();assert maximum==2,maximum
             serial=True;events.clear();maximum=0
             ask();assert maximum==1,maximum
-        first_end=next(e[2] for e in events if e[0]=='end' and 'case' in e[1])
-        law_start=next(e for e in events if e[0]=='start' and 'legal' in e[1])
+        first_end=next(e[2] for e in events if e[0]=='end' and e[3].get('task_id')=='t1')
+        law_start=next(e for e in events if e[0]=='start' and e[3].get('task_id')=='t2')
         assert law_start[2]>=first_end
         assert law_start[3]['dependency_results'][0]['status']=='COMPLETE'
         print(json.dumps({'parallel_max':2,'configured_max':2,'dependency_max':maximum,'dependency_after_predecessor':True}))

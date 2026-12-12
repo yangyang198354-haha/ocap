@@ -77,7 +77,7 @@ class RegistryFilterContractTests(ApiTestBase):
     def test_tc_int_586_page_reads_only_existing_response_keys(self):
         """AC-189 契约：页面读取的 data.options / data.results / data.count 均为后端真实响应键。"""
         text = VUE.read_text(encoding="utf-8")
-        self.assertIn("data.options", text)
+        self.assertRegex(text, r"data\?\.options")
         self.assertIn("admin.unitOptions(", text)
         self.assertNotIn("data.buildings", text)
         self.assertNotIn("data.unit_nos", text)
@@ -100,6 +100,8 @@ class RegistryFilterContractTests(ApiTestBase):
         header = text.split("<el-table", 1)[0]
         self.assertRegex(header, r'placeholder="楼层')
         self.assertRegex(text, r"disabled=\"!filters\.building\"")
-        self.assertRegex(text, r"disabled=\"!filters\.unit_no\"")
+        # IFC-152 跳层：楼层在未跳层时依赖单元；楼栋没有分单元时，接口直接返回楼层、楼层不再等单元
+        self.assertRegex(text, r"disabled=\"floorDisabled\"")
+        self.assertRegex(text, r"!unitSkipped\.value && !filters\.unit_no")
         self.assertIsNone(re.search(r"select", re.sub(r"el-select|v-model|@change|filterable", "", header),
                                     re.I), "过滤区可见属性文字含英文 select")

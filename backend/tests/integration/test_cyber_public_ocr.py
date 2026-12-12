@@ -50,14 +50,24 @@ class PublicOCRTests(helpers.CyberJourneyTests):
         self.assertEqual(merge_sources([source]), [source])
         validate_sources(self.user, [source], lock=False)
 
-    def test_mysql_fulltext_unsupported_lookup_falls_back_to_like(self):
+    def test_mysql_native_match_used_when_available(self):
         post, _, _ = self.order()
         from django.db import connection
         from apps.cyber import public_evidence
         public_evidence._FULLTEXT_STATE['available'] = None
-        with patch.object(connection, 'vendor', 'mysql'), patch.object(public_evidence, '_fulltext_supported', return_value=False):
+        with patch.object(connection, 'vendor', 'mysql'), patch.object(public_evidence, '_match_ids', return_value=[post.pk]) as match:
             self.assertEqual(self.search()[0]['id'], post.pk)
-        self.assertIsNone(public_evidence._FULLTEXT_STATE['available'])
+            self.assertTrue(match.called)
+        self.assertTrue(public_evidence._FULLTEXT_STATE['available'])
+
+    def test_mysql_fulltext_error_falls_back_to_like(self):
+        post, _, _ = self.order()
+        from django.db import connection, DatabaseError
+        from apps.cyber import public_evidence
+        public_evidence._FULLTEXT_STATE['available'] = None
+        with patch.object(connection, 'vendor', 'mysql'), patch.object(public_evidence, '_match_ids', side_effect=DatabaseError('missing index')):
+            self.assertEqual(self.search()[0]['id'], post.pk)
+        self.assertFalse(public_evidence._FULLTEXT_STATE['available'])
 
     def test_missing_aggregate_index_still_finds_current_media_text(self):
         post, _, _ = self.order()

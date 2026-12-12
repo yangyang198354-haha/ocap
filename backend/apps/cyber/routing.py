@@ -1,7 +1,10 @@
 """MOD-440: closed typed action routing and bounded classifier fallback."""
+import hashlib
 import json
 import math
 import re
+import threading
+import time
 from dataclasses import dataclass, field, replace
 from datetime import date
 from zoneinfo import ZoneInfo
@@ -190,6 +193,30 @@ def _intent_plan(question, period):
             return RoutePlan([RouteAction(action, domain, query=text, time=period)])
     return None
 
+# 相同问题+上下文+日期的分类器结果短期复用，省去一次模型往返；命中后仍走完整校验与规范化。
+_CLASSIFIER_CACHE = {}
+_CACHE_LOCK = threading.Lock()
+_CACHE_TTL = 1800
+_CACHE_LIMIT = 64
+
+
+def _cached_raw(key):
+    with _CACHE_LOCK:
+        item = _CLASSIFIER_CACHE.get(key)
+        if item and time.monotonic() - item[1] < _CACHE_TTL:
+            return item[0]
+        _CLASSIFIER_CACHE.pop(key, None)
+    return None
+
+
+def _store_raw(key, raw):
+    with _CACHE_LOCK:
+        if len(_CLASSIFIER_CACHE) >= _CACHE_LIMIT:
+            oldest = min(_CLASSIFIER_CACHE, key=lambda k: _CLASSIFIER_CACHE[k][1])
+            _CLASSIFIER_CACHE.pop(oldest, None)
+        _CLASSIFIER_CACHE[key] = (raw, time.monotonic())
+
+
 def _route_once(question, context, budget, *, repair=False):
     def rule(code):
         if budget.audit:
@@ -243,7 +270,15 @@ def _route_once(question, context, budget, *, repair=False):
     from .prompts import identity
     from .performance import update_current
     update_current(**identity('route',route_messages[0]['content']))
-    raw=providers.chat(route_messages)
+    cache_key=hashlib.sha256(json.dumps({'question':question,'today':today.isoformat(),
+        'context':context,'repair':repair},ensure_ascii=False,sort_keys=True,default=str).encode()).hexdigest()
+    raw=_cached_raw(cache_key)
+    if raw is not None:
+        if budget.audit:
+            budget.audit.decision('route','route_cache_hit',mode='cache')
+    else:
+        raw=providers.chat(route_messages)
+        _store_raw(cache_key,raw)
     try:
         plan = validate_route(raw)
         allowed = {(e['label'], e.get('source_id'), e['origin_question_id']) for e in context.get('entities', [])}

@@ -16,37 +16,43 @@ EVENT_GROUPS = (('退场', '退出', '交接', '移交'), ('责令', '决定书'
 _FULLTEXT_STATE = {'available': None}
 
 
-def _condition(terms, fulltext):
+def _condition(terms, fulltext_ids=None):
     condition = Q(pk__in=[])
     for term in terms:
         for field in ('title', 'doc', 'media_links__media__text__text'):
             condition |= Q(**{field + '__icontains': term})
         condition |= Q(doc__icontains=json.dumps(term, ensure_ascii=True)[1:-1])
-        if not fulltext:
+        if fulltext_ids is None:
             condition |= Q(search_index__body_text__icontains=term) | Q(search_index__ocr_text__icontains=term)
-    if fulltext:
-        # MySQL ngram FULLTEXT：正文与 OCR 缓存列不再走 LIKE 全表扫描。
-        condition |= Q(search_index__body_text__search=terms[0]) | Q(search_index__ocr_text__search=terms[0])
+    if fulltext_ids is not None:
+        # 原生 ngram MATCH 命中集合，替代正文与 OCR 缓存列的 LIKE 全表扫描。
+        condition |= Q(search_index__post_id__in=fulltext_ids)
     return condition
 
 
-def _fulltext_supported():
-    """Django 5.2 的 MySQL 后端未注册 search 查询，缺少时必须直接走 LIKE 回退。"""
-    from django.db.models import TextField
-    return 'search' in TextField.class_lookups
+def _match_ids(term):
+    """原生 MATCH AGAINST：Django 5.2 未注册 search lookup，但 ngram 索引可直接用 SQL 命中。"""
+    from django.db import connection
+    from apps.content.models import ContentPostSearch
+    table = ContentPostSearch._meta.db_table
+    sql = (f'SELECT post_id FROM {table} WHERE MATCH(body_text) AGAINST(%s IN NATURAL LANGUAGE MODE)'
+           f' UNION SELECT post_id FROM {table} WHERE MATCH(ocr_text) AGAINST(%s IN NATURAL LANGUAGE MODE)')
+    with connection.cursor() as cursor:
+        cursor.execute(sql, [term, term])
+        return [row[0] for row in cursor.fetchall()]
 
 
 def _fresh_candidates(rows, terms):
     from django.db import DatabaseError, connection
-    if connection.vendor == 'mysql' and _FULLTEXT_STATE['available'] is not False and _fulltext_supported():
+    if connection.vendor == 'mysql' and _FULLTEXT_STATE['available'] is not False:
         try:
-            result = list(rows.filter(_condition(terms, True)).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
+            result = list(rows.filter(_condition(terms, _match_ids(terms[0]))).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
             _FULLTEXT_STATE['available'] = True
             return result
         except (DatabaseError, FieldError):
-            # 迁移尚未执行、ngram 不可用或后端不支持 search 查询：回退到 LIKE 路径，功能不受影响。
+            # 索引未建或 ngram 不可用：回退 LIKE 路径，功能不受影响。
             _FULLTEXT_STATE['available'] = False
-    return list(rows.filter(_condition(terms, False)).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
+    return list(rows.filter(_condition(terms)).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
 
 
 def sha(text):

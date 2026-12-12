@@ -39,6 +39,19 @@ class AuditFactsTests(SimpleTestCase):
         classifier.assert_called_once()
         self.assertEqual(plan.actions[0].time, period)
 
+    def test_classifier_result_reused_for_identical_question_context_and_day(self):
+        from apps.cyber.routing import route, _CLASSIFIER_CACHE
+        _CLASSIFIER_CACHE.clear()
+        response = json.dumps({'actions': [{'action': 'search', 'domain': 'public_info', 'query': '阿尔法贝塔', 'confidence': 0.95}]})
+        try:
+            with patch('apps.cyber.providers.chat', return_value=response) as classifier:
+                first = route('阿尔法贝塔伽马德尔塔', {}, Budget(time.monotonic() + 10))
+                second = route('阿尔法贝塔伽马德尔塔', {}, Budget(time.monotonic() + 10))
+            self.assertEqual(classifier.call_count, 1)
+            self.assertEqual(first.actions[0].query, second.actions[0].query)
+        finally:
+            _CLASSIFIER_CACHE.clear()
+
     def test_parent_links_cancel_and_parallel_contexts_are_isolated(self):
         audit = self.audit(attempt=2)
         def task(index):

@@ -569,7 +569,7 @@ def answer(question_id, *, attempt=None):
             state['last'] = time.monotonic()
         def feed(value):
             state['buffer'] += value
-            if time.monotonic() - state['last'] >= 0.4 or len(state['buffer']) >= 600:
+            if time.monotonic() - state['last'] >= 0.8 or len(state['buffer']) >= 1200:
                 flush()
         def close():
             if state['closed']:

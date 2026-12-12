@@ -42,6 +42,10 @@ def chat_stream(messages, *, budget):
     budget.consume('llm'); record('stream_started', question_id=getattr(execution, 'question_id', None), graph_id=id(compiled_graph()))
     time.sleep(control().get('delay',0))
     text=reply(messages)
+    if 'evidence_packet' in messages[1]['content']:
+        # 专家必须走真实契约，否则整条链路会以 EXPERT_CONTRACT_INVALID 失败。
+        from tests.cyber_contract_helpers import response
+        text=response(messages,text)
     for i in range(0,len(text),20):
         budget.check(); yield text[i:i+20]
     record('stream_finished')

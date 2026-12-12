@@ -52,6 +52,21 @@ class AuditFactsTests(SimpleTestCase):
         finally:
             _CLASSIFIER_CACHE.clear()
 
+    def test_low_confidence_classifier_output_is_not_cached(self):
+        from apps.cyber.routing import route, _CLASSIFIER_CACHE, RouteResolutionError
+        _CLASSIFIER_CACHE.clear()
+        response = json.dumps({'actions': [{'action': 'search', 'domain': 'public_info', 'query': '低置信度', 'confidence': 0.3}]})
+        try:
+            with patch('apps.cyber.providers.chat', return_value=response) as classifier:
+                with self.assertRaises(RouteResolutionError):
+                    route('欧米伽西格玛德尔塔', {}, Budget(time.monotonic() + 30))
+                calls = classifier.call_count
+                with self.assertRaises(RouteResolutionError):
+                    route('欧米伽西格玛德尔塔', {}, Budget(time.monotonic() + 30))
+                self.assertEqual(classifier.call_count, calls * 2)
+        finally:
+            _CLASSIFIER_CACHE.clear()
+
     def test_parent_links_cancel_and_parallel_contexts_are_isolated(self):
         audit = self.audit(attempt=2)
         def task(index):

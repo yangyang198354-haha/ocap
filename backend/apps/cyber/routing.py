@@ -278,7 +278,6 @@ def _route_once(question, context, budget, *, repair=False):
             budget.audit.decision('route','route_cache_hit',mode='cache')
     else:
         raw=providers.chat(route_messages)
-        _store_raw(cache_key,raw)
     try:
         plan = validate_route(raw)
         allowed = {(e['label'], e.get('source_id'), e['origin_question_id']) for e in context.get('entities', [])}
@@ -309,6 +308,8 @@ def _route_once(question, context, budget, *, repair=False):
         if period and len(plan.actions) == 1 and plan.actions[0].action not in ('rewrite', 'clarify', 'selfintro'):
             plan = RoutePlan([replace(plan.actions[0], time=period)])
         if all(action.confidence >= .8 for action in plan.actions):
+            # 仅缓存通过校验且置信度达标的结果，避免把一次偶发低置信度固化到缓存里。
+            _store_raw(cache_key,raw)
             return plan
         raise RouteValidationError('ROUTE_LOW_CONFIDENCE','actions[].confidence')
     except RouteValidationError:

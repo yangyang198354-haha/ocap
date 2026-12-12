@@ -43,13 +43,15 @@ class CyberSafetyTests(SimpleTestCase):
 
     @patch('apps.cyber.privacy.chat')
     def test_plain_query_skips_llm_review_but_keeps_deterministic_gates(self, chat):
-        """普通查询跳过两次 LLM 复审，号码掩码与引用校验仍然生效。"""
+        """普通查询仍强制执行隐私识别，只跳过事实一致性复审。"""
+        chat.return_value = '{"complete":true,"entities":[]}'
         result = protect('最新一条是《关于暂停领取委员补贴的声明》，联系13812345678。', {}, [], legal_review=False)
         self.assertIn('《关于暂停领取委员补贴的声明》', result)
         self.assertNotIn('13812345678', result)
-        chat.assert_not_called()
+        self.assertEqual(chat.call_count, 1)
         with self.assertRaisesMessage(PrivacyError, 'CITATION_REJECTED'):
             protect('正文', {}, [{'source_id': 'x', 'title': 't', 'url': '/bad'}], legal_review=False)
+        self.assertEqual(chat.call_count, 1)
 
     def test_legal_review_only_for_legal_or_unevidenced_answers(self):
         from types import SimpleNamespace

@@ -27,6 +27,8 @@ from tests.support import ApiTestBase
 class CyberJourneyTests(ApiTestBase):
     def setUp(self):
         super().setUp()
+        from apps.cyber.routing import _CLASSIFIER_CACHE
+        _CLASSIFIER_CACHE.clear()  # 测试间隔离：避免真实分类结果绕过本用例的模型桩。
         self.user,self.token=self.make_user();self.admin,self.admin_token=self.make_admin()
         from apps.registry.models import RegistryUnit
         from apps.residency.models import Membership

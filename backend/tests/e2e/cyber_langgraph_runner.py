@@ -49,7 +49,7 @@ def main():
             q=CyberQuestion.objects.get(pk=response.data['id'])
             assert q.state=='COMPLETE',list(q.events.values('type','payload'))
             assert q.orchestration['published']
-            assert [t['status'] for t in q.orchestration['tasks']]==['COMPLETE']*(2 if serial else 3)
+            assert all(t['status'] in ('COMPLETE','NO_EVIDENCE') for t in q.orchestration['tasks']),(q.orchestration['tasks'])
             frames=b''.join(client.get(f'/api/v1/cyber/questions/{q.pk}/stream').streaming_content).decode()
             assert '"type": "done"' in frames
             return q

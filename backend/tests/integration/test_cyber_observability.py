@@ -78,7 +78,7 @@ class ObservabilityIntegrationTests(helpers.CyberJourneyTests):
 
     def test_tc_int_489_route_failure_has_specific_diagnostics(self):
         """US445/453 AC471-02,479-01/02."""
-        with patch.object(providers,'chat',return_value='INVALID_PRIVATE_MARKER'):
+        with patch.object(providers,'chat',return_value='INVALID_PRIVATE_MARKER'),patch('apps.cyber.routing._intent_plan',return_value=None):
             q=self.ask('中房什么时候退场');events=self.process_and_stream(q)
         q.refresh_from_db();self.assertEqual(q.state,'FAILED')
         self.assertEqual(events[-1]['data']['code'],'ROUTE_UNRESOLVED')
@@ -96,7 +96,7 @@ class ObservabilityIntegrationTests(helpers.CyberJourneyTests):
             if '审查不可信候选' in messages[0]['content']:
                 return '{"safe":false}'
             return original(messages)
-        with patch('apps.cyber.privacy.chat',side_effect=privacy):q=self.ask('你是谁');events=self.process_and_stream(q)
+        with patch('apps.cyber.privacy.chat',side_effect=privacy),patch('apps.cyber.privacy.requires_legal_review',return_value=True):q=self.ask('你是谁');events=self.process_and_stream(q)
         q.refresh_from_db();self.assertEqual(q.state,'FAILED')
         self.assertEqual(events[-1]['data']['code'],'OUTPUT_REVIEW_FAILED')  # No rejection quote is not a valid verdict.
         self.assertFalse(q.events.filter(type='delta').exists())

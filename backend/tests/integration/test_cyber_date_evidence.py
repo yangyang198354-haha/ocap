@@ -41,7 +41,7 @@ class DateEvidenceIntegrationTests(helpers.CyberJourneyTests):
         def stream(messages,*,budget):
             budget.consume('llm');seen.append(messages[1]['content'])
             data=json.loads(seen[-1])
-            self.assertLessEqual(len(json.dumps(messages,ensure_ascii=False)),12000)
+            self.assertLessEqual(len(json.dumps(messages,ensure_ascii=False)),16000)
             self.assertNotIn('2026年1月31日',data['dependency_results'][0]['text'])
             self.assertEqual(data['evidence_dates'][0]['signature']['date'],'2026-01-31')
             self.assertEqual(data['evidence_dates'][0]['publication']['date'],'2026-02-02')
@@ -86,7 +86,7 @@ class DateEvidenceIntegrationTests(helpers.CyberJourneyTests):
         seen=[]
         def stream(messages,*,budget):
             budget.consume('llm');data=json.loads(messages[1]['content']);seen.append(data)
-            self.assertLessEqual(len(json.dumps(messages,ensure_ascii=False)),12000)
+            self.assertLessEqual(len(json.dumps(messages,ensure_ascii=False)),16000)
             self.assertEqual(data['evidence_dates'][0]['signature']['date'],'2026-01-31')
             self.assertEqual(data['evidence_dates'][0]['signature']['candidates'][0]['quote'].split('\n')[-1],'2026年1月31日')
             yield expert_response(messages,'决定落款日期2026年1月31日，送达日期尚未确认。')

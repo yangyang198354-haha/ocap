@@ -350,7 +350,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         ]) as model:
             events = self.process_and_stream(question)
         self.assertEqual(events[-1]['type'], 'done')
-        self.assertEqual(model.call_count, 3)
+        self.assertEqual(model.call_count, 2)  # 隐私识别失败一次+重试成功一次；普通查询跳过事实复审。
         self.assertTrue(question.traces.filter(tool='privacy_retry', error_code__isnull=True).exists())
 
     def test_generation_failure_keeps_specific_code_and_never_emits_partial_text(self):

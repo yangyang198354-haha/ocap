@@ -274,8 +274,9 @@ def _route_once(question, context, budget, *, repair=False):
         'context':context,'repair':repair},ensure_ascii=False,sort_keys=True,default=str).encode()).hexdigest()
     raw=_cached_raw(cache_key)
     if raw is not None:
-        if budget.audit:
-            budget.audit.decision('route','route_cache_hit',mode='cache')
+        audit=getattr(budget,'audit',None)
+        if audit:
+            audit.decision('route','route_cache_hit',mode='cache')
     else:
         raw=providers.chat(route_messages)
     try:

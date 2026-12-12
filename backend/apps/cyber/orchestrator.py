@@ -851,7 +851,7 @@ def answer(question_id, *, attempt=None):
         dates=[fact for fact in merge_dates(*(item.get('date_evidence',[]) for item in evidence
             if not item.get('superseded_by') and item.get('answered'))) if fact['source_id'] in allowed_review_ids]
         # 普通事实查询跳过两次 LLM 复审；涉法或证据不足兜底时仍完整复审。
-        legal_review=requires_legal_review(candidate,task_specs)
+        legal_review=requires_legal_review(candidate,task_specs) or outcome=='CLARIFY'
         audit_packet=review_packet(evidence,trusted_dates=model_facts(dates)) if legal_review else None
         if not legal_review:
             audit.decision('review','output_review_skipped',status='COMPLETE')

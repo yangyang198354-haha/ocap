@@ -35,7 +35,11 @@ def main():
                 active+=1;maximum=max(maximum,active);events.append(('start',name,time.monotonic(),json.loads(messages[1]['content'])))
             try:
                 time.sleep(.3)
-                yield from original_stream(messages,budget=budget)
+                text=''.join(original_stream(messages,budget=budget))
+                if 'evidence_packet' in messages[1]['content']:
+                    from tests.cyber_contract_helpers import response
+                    text=response(messages,text)
+                yield text
             finally:
                 with lock:events.append(('end',name,time.monotonic(),{}));active-=1
         def ask():

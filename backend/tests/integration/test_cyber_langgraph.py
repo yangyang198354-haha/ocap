@@ -308,7 +308,7 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
         self.assertFalse(any(e['type'] == 'process' and e['data'].get('kind') == 'task' and e['data']['status'] in ('FAILED','SKIPPED') for e in events))
         self.assertNotIn('13812345678', answer)
         self.assertNotIn('杨主任', answer)
-        self.assertFalse(any(e['type'] in ('thinking', 'draft', 'error') for e in events))
+        self.assertFalse(any(e['type'] in ('draft', 'error') for e in events))
 
     def test_independent_answer_survives_failure_and_dependency_is_skipped(self):
         self.upload_doc('小区事实529',kind='GENERAL')

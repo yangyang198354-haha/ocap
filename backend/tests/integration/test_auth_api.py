@@ -174,6 +174,32 @@ class AdminAuthTests(ApiTestBase):
         resp = self.api("post", "/admin/auth/login", {"username": "boss2", "password": "bad"})
         self.assertEqual(resp.status_code, 400, resp.content)
 
+    def test_admin_remember_me_issues_fifteen_day_session(self):
+        self.make_admin(username="boss3")
+        resp = self.api("post", "/admin/auth/login",
+                        {"username": "boss3", "password": "Admin12345", "remember_me": True})
+        self.assert_ok(resp)
+        from apps.accounts.models import AuthToken
+        from apps.core.config import SystemConfig
+        row = AuthToken.objects.get(session_kind="REMEMBER", admin__username="boss3")
+        self.assertIsNotNone(row.admin)
+        self.assertEqual(int(SystemConfig.get("session.remember_seconds")), 15 * 24 * 3600)
+        self.assert_ok(self.api("get", "/admin/audit-logs", token=resp.data["token"]))
+
+    def test_admin_remember_token_expires_after_fifteen_days(self):
+        self.make_admin(username="boss4")
+        resp = self.api("post", "/admin/auth/login",
+                        {"username": "boss4", "password": "Admin12345", "remember_me": True})
+        token = resp.data["token"]
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.accounts.models import AuthToken
+        rows = AuthToken.objects.filter(principal="ADMIN", admin__username="boss4")
+        rows.update(created_at=timezone.now() - timedelta(days=14))
+        self.assert_ok(self.api("get", "/admin/audit-logs", token=token))
+        rows.update(created_at=timezone.now() - timedelta(days=16))
+        self.assert_error(self.api("get", "/admin/audit-logs", token=token), 401)
+
     def test_member_token_cannot_call_admin(self):
         _, token, _ = self.register()
         resp = self.api("get", "/admin/audit-logs", token=token)

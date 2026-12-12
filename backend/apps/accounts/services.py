@@ -277,7 +277,7 @@ class AccountService:
     @staticmethod
     def issue_token(principal, *, session_kind: str = "IDLE") -> str:
         is_admin = getattr(principal, "is_admin_principal", False)
-        if is_admin and session_kind != "IDLE":
+        if is_admin and session_kind not in ("IDLE", "REMEMBER"):
             session_kind = "IDLE"
         key = secrets.token_urlsafe(32)
         AuthToken.objects.create(

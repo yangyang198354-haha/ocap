@@ -385,8 +385,7 @@ class EmailVerifyView(APIView):
 class AdminLoginView(APIView):
     def post(self, request):
         data = request.data or {}
-        if "remember_me" in data:
-            raise ApiError("UNKNOWN_FIELD", "管理员登录不支持记住我")
+        remember = data.get("remember_me") is True
         username = str(data.get("username", ""))
         password = str(data.get("password", ""))
         key = f"pwfail:admin:{username}"
@@ -407,7 +406,7 @@ class AdminLoginView(APIView):
                                {"retry_after": decision.retry_after})
             raise ApiError("LOGIN_FAILED", "账号或密码错误")
         RateLimiter.reset(key)
-        token = AccountService.issue_token(admin, session_kind="IDLE")
+        token = AccountService.issue_token(admin, session_kind="REMEMBER" if remember else "IDLE")
         AuditService.record(actor=AuditActor("ADMIN", admin.id, admin.username), action="ADMIN_LOGIN",
                             object_type="admin", object_id=str(admin.id), result="SUCCESS",
                             ip=client_ip(request))

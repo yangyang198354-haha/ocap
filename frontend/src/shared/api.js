@@ -212,7 +212,7 @@ export const attachmentApi = {
 }
 
 const admin = {
-  login: (username, password) => adminHttp.post('/admin/auth/login', { username, password }),
+  login: (username, password, remember = false) => adminHttp.post('/admin/auth/login', { username, password, remember_me: remember }),
   // 管理端风格偏好（IFC-251）：仅管理员令牌可读写
   theme: () => adminHttp.get('/admin/me/theme'),
   setTheme: (theme) => adminHttp.put('/admin/me/theme', { theme }),

@@ -251,16 +251,17 @@ describe('表单字段与流程不变（AC-207-01、AC-207-02、AC-209-06、AC-2
     expect(ElMessage.error).toHaveBeenCalledWith('账号或密码错误')
   })
 
-  it('TC-INT-872 / AC-227-03：管理端登录错误密码——保持服务端错误提示，不保存令牌与账号名，不提供记住我；请求契约不变', async () => {
+  it('TC-INT-872 / AC-227-03：管理端登录错误密码——保持服务端错误提示，不保存令牌与账号名；提供记住我 15 天', async () => {
     adminHttp.post.mockRejectedValue({ code: 'LOGIN_FAILED', message: '账号或密码错误' })
     const error = vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
     const { wrapper } = await mountPage(AdminLogin)
-    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+    expect(wrapper.find('input[name="remember_me"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('记住登录状态 15 天')
     await wrapper.get('#admin-login-username').setValue('admin01')
     await wrapper.get('#admin-login-password').setValue('bad')
     await wrapper.get('#admin-password-login').trigger('submit')
     await flush()
-    expect(adminHttp.post).toHaveBeenCalledWith('/admin/auth/login', { username: 'admin01', password: 'bad' })
+    expect(adminHttp.post).toHaveBeenCalledWith('/admin/auth/login', { username: 'admin01', password: 'bad', remember_me: false })
     expect(error).toHaveBeenCalledWith('账号或密码错误')
     expect(localStorage.getItem('ocap_admin_token')).toBeNull()
     expect(localStorage.getItem(ADMIN_NAME_KEY)).toBeNull()
@@ -276,7 +277,7 @@ describe('表单字段与流程不变（AC-207-01、AC-207-02、AC-209-06、AC-2
     form.get('input[autocomplete="current-password"]').element.value = 'Ocap2026pass'
     await form.get('button[type="submit"]').trigger('click')
     await flush()
-    expect(adminHttp.post).toHaveBeenCalledWith('/admin/auth/login', { username: 'admin01', password: 'Ocap2026pass' })
+    expect(adminHttp.post).toHaveBeenCalledWith('/admin/auth/login', { username: 'admin01', password: 'Ocap2026pass', remember_me: false })
     expect(localStorage.getItem('ocap_admin_token')).toBe('atok')
     expect(localStorage.getItem(ADMIN_NAME_KEY)).toBe('admin01')
     expect(localStorage.getItem('ocap_admin_theme')).toBe('terminal')

@@ -18,6 +18,10 @@
           </button>
         </div>
       </div>
+      <label class="remember-row">
+        <input v-model="remember" type="checkbox" name="remember_me" :disabled="loading" />
+        <span>记住登录状态 15 天</span>
+      </label>
       <button class="sign-in" type="submit" :disabled="loading">
         <span>{{ loading ? '正在登录…' : '登录管理后台' }}</span>
         <svg v-if="!loading" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><use href="#admin-login-arrow" /></svg>
@@ -42,6 +46,7 @@ const username = ref('')
 const password = ref('')
 const loading = ref(false)
 const showPassword = ref(false)
+const remember = ref(false)
 
 async function login(event) {
   if (loading.value) return
@@ -50,7 +55,7 @@ async function login(event) {
   const secret = fields?.get('password') ?? password.value
   loading.value = true
   try {
-    const result = await admin.login(account, secret)
+    const result = await admin.login(account, secret, remember.value)
     setToken(result.token, true)
     saveAdminName(result.admin?.username)
     await useAdminThemeStore().reconcile()
@@ -63,3 +68,8 @@ async function login(event) {
   }
 }
 </script>
+
+<style scoped>
+.remember-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; font-size: 13px; color: var(--muted, #667085); cursor: pointer; user-select: none; }
+.remember-row input { width: 15px; height: 15px; accent-color: var(--brand, #2563eb); cursor: pointer; }
+</style>

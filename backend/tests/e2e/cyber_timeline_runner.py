@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix='ocap-cyber-timeline-') as directory:
         assert not any(x['kind']=='risk_finished' for x in logs),'risk blocked next question'
         risk=next(x for x in logs if x['kind']=='risk_started')
         parallel=max(x['active'] for x in logs if x['kind']=='embed')
-        assert parallel==2,parallel
+        assert parallel==2,(parallel,[x for x in logs if x['kind']=='embed'])
         worker_pid=next(x['pid'] for x in logs if x['kind']=='worker_started')
         question_streams=[x for x in logs if x['kind']=='stream_started']
         assert question_streams and all(x['pid']==worker_pid for x in question_streams),question_streams

@@ -43,6 +43,8 @@ def main():
             finally:
                 with lock:events.append(('end',name,time.monotonic(),{}));active-=1
         def ask():
+            from apps.cyber.routing import _CLASSIFIER_CACHE
+            _CLASSIFIER_CACHE.clear()  # 每次 ask 重新走分类器，避免缓存掩盖串并行差异。
             response=client.post('/api/v1/cyber/questions',{'question':'案件与法律','client_request_id':str(uuid.uuid4())},format='json')
             assert response.status_code==201,response.status_code
             job=claim_job('QUESTION');execute_job(job.pk)

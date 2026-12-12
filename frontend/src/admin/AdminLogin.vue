@@ -70,6 +70,6 @@ async function login(event) {
 </script>
 
 <style scoped>
-.remember-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; font-size: 13px; color: var(--muted, #667085); cursor: pointer; user-select: none; }
-.remember-row input { width: 15px; height: 15px; accent-color: var(--brand, #2563eb); cursor: pointer; }
+.remember-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
+.remember-row input { width: 15px; height: 15px; accent-color: var(--brand); cursor: pointer; }
 </style>

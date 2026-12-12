@@ -151,17 +151,19 @@ def _fallback_plan(question, context):
 
 # 信息咨询先按类别落到固定检索库，避免路由模型在“是否追问身份”上摇摆：
 # 财务 -> 财务公开库；业委会/小区/物业 -> 信息公开库；司法纠纷 -> 案件向量库；法规判定 -> 法律向量库。
-_CASE_RE = re.compile(r'起诉|诉讼|立案|开庭|判决|裁定|仲裁|上诉|被告|原告|律师|法院|检察院|司法|强制执行|纠纷|案件|调解|答辩|证据|传票|败诉|胜诉|执行异议')
-_LEGAL_STRONG_RE = re.compile(r'是否合法|合法性|法律依据|违法|侵权|违约责任|赔偿责任|法律责任|合同效力|法条|第[一二三四五六七八九十百0-9]+条|司法解释|诉讼时效|依法|法定|条例|管理办法|权利|义务|成立条件|怎么成立|如何成立|表决规则|议事规则|筹备组')
-_LEGAL_WEAK_RE = re.compile(r'法律|条例')
-_FINANCE_RE = re.compile(r'财务|收支|账目|账本|账簿|公共收益|经营收益|维修资金|专项维修资金|预算|决算|审计|经费|结余|余额|欠费|缴费|发票|报表|收入明细|支出明细')
-_KNOWLEDGE_RE = re.compile(r'管理规约|业主公约|小区知识|小区常识')
-_PUBLIC_RE = re.compile(r'业委会|业主委员会|换届|选举|公告|通知|公示|决议|会议纪要|值班|联系方式|联系电话|电话|地址|物业公司|物业|小区|维修|改造|电梯|停车|门禁|绿化|保洁|安保|招标|公章|公共区域|公共设施|收费标准|费用|名单|安排|活动')
+# 域路由关键词统一来自 thesaurus（人工种子 + 目标机构建的语料制品），不再在此硬编码。
+def _intent():
+    """取词库编译好的域路由规则与 guard 正则（词库内部按制品 mtime 缓存）。"""
+    from . import thesaurus
+    return (thesaurus.intent_rules(),
+            thesaurus.group_pattern('case', 'strong'),
+            thesaurus.group_pattern('law', 'strong'),
+            thesaurus.group_pattern('law', 'weak'),
+            thesaurus.group_pattern('public', 'strong'))
+
+
 # 指代历史轮次、多意图组合或要求“公开”范围的问句交给分类器，规则只处理独立、单一类别的信息咨询。
 _CONTEXT_REF_RE = re.compile(r'比较|对比|前面|刚才|上述|这两个|两个|后来|进展|变化|原因|为什么|不是|及|以及|并且|、')
-_INTENT_RULES = ((_CASE_RE, 'case', 'CASE'), (_LEGAL_STRONG_RE, 'legal', 'LAW'),
-                 (_FINANCE_RE, 'search', 'finance_summary'), (_KNOWLEDGE_RE, 'knowledge', 'GENERAL'),
-                 (_LEGAL_WEAK_RE, 'legal', 'LAW'), (_PUBLIC_RE, 'search', 'public_info'))
 
 # 问候/自我介绍/域外闲聊不需要意图模型，也不该进入检索与专家契约，直接走单次生成。
 _GREETING_RE = re.compile(
@@ -181,26 +183,28 @@ _COMMUNITY_RE = re.compile(r'小区|物业|业委会|业主|委员|公告|通知
 def _intent_plan(question, period):
     """按类别把信息咨询直接映射到对应检索库；未命中时仍由模型路由。"""
     text = question.strip('？?。 ')
+    rules, case_re, law_strong_re, law_weak_re, public_re = _intent()
     if not text or len(text) > 2000 or _CONTEXT_REF_RE.search(text) or '公开' in text:
         return None
     # Unresolved explicit dates belong to the classifier, not an unfiltered
     # domain rule (for example 2025年2月财务情况).
     if period is None and re.search(r'20\d{2}年.*(?:月|日)|20\d{2}-\d{2}-\d{2}', text):
         return None
-    if _CASE_RE.search(text) and _LEGAL_WEAK_RE.search(text):
+    if case_re and case_re.search(text) and law_weak_re and law_weak_re.search(text):
         return None
-    if _LEGAL_WEAK_RE.search(text) and not _LEGAL_STRONG_RE.search(text) and _PUBLIC_RE.search(text):
+    if law_weak_re and law_weak_re.search(text) and not (law_strong_re and law_strong_re.search(text)) \
+            and public_re and public_re.search(text):
         return None
     # Named-party legality requires current facts as well as general rules.
     named = re.match(r'^(?:请问)?([\u4e00-\u9fffA-Za-z0-9]{2,20}物业(?:公司)?)(?:拒不|拒绝|不肯|未|不)(?:退场|退出|移交|交接)', text)
-    if named and _LEGAL_STRONG_RE.search(text) and named[1] not in ('某某物业', '这家物业', '这个物业', '某家物业'):
+    if named and law_strong_re and law_strong_re.search(text) and named[1] not in ('某某物业', '这家物业', '这个物业', '某家物业'):
         party = named[1]
         return RoutePlan([
             RouteAction('search', 'public_info', query=party, task_id='t1', evidence_only=True),
             RouteAction('case', 'CASE', query=party, task_id='t2', evidence_only=True),
             RouteAction('legal', 'LAW', query=text, task_id='t3', depends_on=['t1', 't2'], on_failure='continue'),
         ])
-    for index, (pattern, action, domain) in enumerate(_INTENT_RULES):
+    for index, (pattern, action, domain, _strength) in enumerate(rules):
         if pattern.search(text):
             from .performance import collector
             audit = collector()

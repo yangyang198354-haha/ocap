@@ -2,8 +2,14 @@
 import hashlib
 import re
 
-ARTICLE = re.compile(r'第[一二三四五六七八九十百千万零〇0-9]+条(?:之[一二三四五六七八九十0-9]+)?')
-FOCUS = ('退场', '退出', '交接', '移交', '解除', '终止')
+from .thesaurus import ARTICLE_RE as ARTICLE, SEED_FOCUS, law_focus_terms
+
+FOCUS = SEED_FOCUS
+
+
+def focus_terms():
+    """种子聚焦词 ∪ 词库从真实语料富集的法律聚焦词（内部按制品 mtime 缓存）。"""
+    return law_focus_terms()
 
 
 def digest(text):

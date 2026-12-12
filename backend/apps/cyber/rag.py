@@ -180,11 +180,11 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     vector = _query_vector(parts)
     best = {}
     law_rows = {}
-    from .passages import FOCUS, passages, digest
-    focus = [term for term in FOCUS if term in query]
+    from .passages import focus_terms, passages, digest
+    focus = [term for term in focus_terms() if term in query]
     withdrawal = any(term in query for term in ('退场', '退出', '交接', '移交'))
     if withdrawal:
-        focus = list(FOCUS)
+        focus = list(focus_terms())
     minimum_cosine, minimum_coverage = retrieval_thresholds()
     update_current(minimum_cosine=minimum_cosine, minimum_coverage=minimum_coverage)
     fingerprint = providers.fingerprint()

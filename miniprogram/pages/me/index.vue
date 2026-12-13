@@ -1,4 +1,4 @@
-<!-- MOD-180 / IFC-399：小程序“我的”页；入口包含个人资料、系统设置与隐私保护指引（ADR-169、REQ-FUNC-313）
+<!-- MOD-180 / IFC-399：小程序“我的”页；入口包含个人资料、系统设置与隐私保护（ADR-169、REQ-FUNC-313）
      绑定手机/邮箱验证/账号注销在个人资料页内以 Tab 呈现，界面风格在系统设置页内以 Tab 呈现 -->
 <template>
   <ThemeRoot>
@@ -6,7 +6,7 @@
     <view class="page-head">
       <view class="page-eyebrow">ACCOUNT</view>
       <view class="page-title">我的</view>
-      <view class="page-desc">个人资料、房屋与系统设置</view>
+      <view class="page-desc">个人资料、房屋信息与系统设置</view>
     </view>
     <view class="card">
       <view class="title">{{ auth.me?.profile?.nickname || '业主' }}</view>
@@ -42,7 +42,7 @@
     </view>
 
     <view class="card">
-      <button @click="go('/pages/units/index')">我的房屋</button>
+      <button @click="go('/pages/units/index')">{{ MP_USER_TITLES.housing }}</button>
       <button v-if="auth.isCommittee" style="margin-top: 16rpx" @click="go('/pages/approvals/index')">待我审批</button>
       <button v-if="auth.isCommittee" style="margin-top: 16rpx" @click="go('/pages/claims/index')">报销与备用金</button>
       <button style="margin-top: 16rpx" @click="logout">退出登录</button>
@@ -57,7 +57,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { api } from '@/utils/api'
 import { usePaging } from '@/utils/paging'
 import { useAuthStore } from '@/store/auth'
-import { MP_USER_ENTRIES } from '@/utils/menu'
+import { MP_USER_ENTRIES, MP_USER_TITLES } from '@/utils/menu'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 
 const auth = useAuthStore()

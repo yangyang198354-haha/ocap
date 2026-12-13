@@ -1,7 +1,7 @@
-<!-- MOD-170 / IFC-392b：我的申诉记录；展示处理结果/备注/驳回原因，支持撤回与重新提交 -->
+<!-- MOD-170 / IFC-392b：我的认证申请记录，支持撤回与重新提交。 -->
 <template>
   <div>
-    <p v-if="!myAppeals.length" class="muted">暂无申诉</p>
+    <p v-if="!myAppeals.length" class="muted">暂无认证申请</p>
     <div v-for="item in myAppeals" :key="item.id" class="list-item-top">
       <div class="row">
         <span>{{ item.unit?.specific_part }}</span>
@@ -40,7 +40,7 @@ const { myAppeals } = storeToRefs(store)
 
 async function withdraw(item) {
   try {
-    await ElMessageBox.confirm('撤回后该申诉不可恢复，可修改信息后重新提交。确认撤回？', '撤回申诉',
+    await ElMessageBox.confirm('撤回后无法恢复这条认证申请，可修改信息后重新提交。确认撤回？', '撤回认证申请',
       { confirmButtonText: '确认撤回', confirmButtonClass: 'button-confirm-danger', cancelButtonText: '取消', type: 'warning' })
   } catch (e) {
     return

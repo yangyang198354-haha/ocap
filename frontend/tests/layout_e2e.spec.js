@@ -182,9 +182,9 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     expect(side(wrapper).text()).not.toContain('我的房屋')
     await go('/units')
     await settle()
-    expect(wrapper.find('.el-tabs__item.is-active').text()).toContain('身份与房屋')
+    expect(wrapper.find('.el-tabs__item.is-active').text()).toContain('房屋信息')
     expect(wrapper.find('main').text()).toContain('小王 → 1栋1单元3层301号')
-    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['身份与房屋', '待我审批的同住人申请'])
+    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['房屋信息', '待我审批的同住人申请'])
     const approve = wrapper.findAll('button').find((b) => b.text() === '通过')
     await approve.trigger('click')
     await settle()
@@ -201,9 +201,9 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     await wrapper.find('header.topbar button.user-menu-trigger').trigger('click')
     await settle()
     expect([...document.body.querySelectorAll('.el-dropdown-menu__item')].map((e) => e.textContent.trim().replace(/\s*\d+$/, ''))).toEqual(
-      ['个人资料', '身份与房屋', '认证与申诉', '同住人申请', '系统设置', '隐私保护指引', '退出登录']
+      ['个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护', '退出登录']
     )
-    expect(dropdownItem('身份与房屋').querySelector('.side-badge').textContent).toBe('1')
+    expect(dropdownItem('房屋信息').querySelector('.side-badge').textContent).toBe('1')
     dropdownItem('个人资料').click()
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/me/profile'))
     await settle()
@@ -237,7 +237,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     expect(router.currentRoute.value.query.tab).toBe('review')
     await go('/me/identity')
     expect(router.currentRoute.value.path).toBe('/me/identity')
-    expect(wrapper.find('.el-tabs__item.is-active').text()).toContain('身份与房屋')
+    expect(wrapper.find('.el-tabs__item.is-active').text()).toContain('房屋信息')
     await go('/me')
     expect(router.currentRoute.value.path).toBe('/me/profile')
     await go('/no/such/page')

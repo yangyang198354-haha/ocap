@@ -165,7 +165,7 @@ describe('我的房屋 Units.vue（分区宿主 + units/*）', () => {
       ],
       '/appeals/mine': [{ id: 3, unit: { unit_id: 2, specific_part: 'B' }, status: 'REJECTED', submitted_at: '2026-11-10T08:00:00+08:00', decided_at: '2026-11-11T09:05:00+08:00', reject_reason: '材料不清，请重传' }]
     }))
-    // 原：整页同屏；现：我的同住人申请、我的申诉各为独立分区，两页文本合并后断言（断言不变）
+    // 原：整页同屏；现：我的同住人申请、我的申请各为独立分区，两页文本合并后断言（断言不变）
     const apps = await mountPage(UnitsApplications)
     const appeals = await mountPage(UnitsMyAppeals)
     const text = `${apps.wrapper.text()}\n${appeals.wrapper.text()}`
@@ -181,7 +181,7 @@ describe('我的房屋 Units.vue（分区宿主 + units/*）', () => {
     http.get.mockImplementation(table())
     const empty = `${(await mountPage(UnitsApplications)).wrapper.text()}\n${(await mountPage(UnitsMyAppeals)).wrapper.text()}`
     expect(empty).toContain('暂无同住人申请')
-    expect(empty).toContain('暂无申诉')
+    expect(empty).toContain('暂无认证申请')
   })
 
   it('TC-UNIT-528 / AC-157-03：游客显示"游客"与"暂无已认证房屋"，不显示同住人名单', async () => {
@@ -219,7 +219,7 @@ describe('个人中心 me/* 各页（原 Me.vue）', () => {
     return mounted
   }
 
-  it('TC-UNIT-530 / AC-232-01、AC-157-01、AC-157-05：身份卡（现为"我的身份与房屋"页）列出汇总身份与每套房屋（名称、类型、面积、关系），全部中文且没有编辑身份的输入控件', async () => {
+  it('TC-UNIT-530 / AC-232-01、AC-157-01、AC-157-05：身份卡（现为"我的房屋信息"页）列出汇总身份与每套房屋（名称、类型、面积、关系），全部中文且没有编辑身份的输入控件', async () => {
     // 改写：旧 MeIdentity 身份卡"零按钮" → 新 UnitsIdentity：仍无 input/select 等编辑身份控件；按钮仅"认证产权"（AC-237-01），不含身份编辑
     const { wrapper } = await mountMe()
     const summary = wrapper.get('.housing-summary')

@@ -65,7 +65,7 @@ def _validate_previous_appeal(user, previous_id: int | None) -> Appeal | None:
         return None
     row = Appeal.objects.filter(id=previous_id, user=user).first()
     if row is None or row.status != "WITHDRAWN":
-        raise ApiError("INVALID_PREVIOUS_RECORD", "原申诉记录不可用于重新提交", 400)
+        raise ApiError("INVALID_PREVIOUS_RECORD", "原认证申请不可用于重新提交", 400)
     return row
 
 
@@ -163,7 +163,7 @@ class CertificationView(APIView):
         # 姓名错 / 手机号错 / 无此业主 / 清册姓名为空 / 账号无手机号：同一出口（REQ-NFUNC-037）
         matched = matched_owner(unit_id, name, request.user.phone)
         if matched is None:
-            raise ApiError("OWNER_NOT_MATCHED", "姓名与手机号未能通过清册核对，可上传产权证明提交申诉",
+            raise ApiError("OWNER_NOT_MATCHED", "姓名与手机号未能通过清册核对，可上传产权证明并提交认证申请",
                            422, {"appeal_available": True})
         role = MembershipService.certify_owner(request.user.id, unit_id, "REGISTRY",
                                                verified_owner_id=matched.id, via="MANUAL")
@@ -204,7 +204,7 @@ class AppealListCreateView(APIView):
         previous = _validate_previous_appeal(
             request.user, _parse_previous_id(data, "previous_appeal_id"))
         if Appeal.objects.filter(user=request.user, unit=unit, status="PENDING").exists():
-            raise ApiError("APPEAL_PENDING", "该专有部分已有待审申诉", 409)
+            raise ApiError("APPEAL_PENDING", "该专有部分已有待审核的认证申请", 409)
         parsed = []
         for raw in proof_ids:
             try:
@@ -250,7 +250,7 @@ class AppealListCreateView(APIView):
         previous = _validate_previous_appeal(
             request.user, _parse_previous_id(data, "previous_appeal_id"))
         if Appeal.objects.filter(user=request.user, unit=unit, status="PENDING").exists():
-            raise ApiError("APPEAL_PENDING", "该专有部分已有待审申诉", 409)
+            raise ApiError("APPEAL_PENDING", "该专有部分已有待审核的认证申请", 409)
         decision = RateLimiter.hit(f"appeal_submit:{request.user.id}", limit=60, window_seconds=3600)
         if not decision.allowed:
             raise RateLimited(decision.retry_after)
@@ -297,10 +297,10 @@ class AppealWithdrawView(APIView):
             if not updated:
                 appeal = Appeal.objects.filter(id=appeal_id).first()
                 if appeal is None:
-                    raise ApiError("NOT_FOUND", "申诉不存在", 404)
+                    raise ApiError("NOT_FOUND", "认证申请不存在", 404)
                 if appeal.user_id != request.user.id:
-                    raise ApiError("FORBIDDEN", "仅本人可撤回申诉", 403)
-                raise ApiError("NOT_PENDING", "该申诉不可撤回", 409)
+                    raise ApiError("FORBIDDEN", "仅本人可撤回认证申请", 403)
+                raise ApiError("NOT_PENDING", "该认证申请不可撤回", 409)
             appeal = Appeal.objects.select_related("unit").get(id=appeal_id)
             AuditService.record(actor=AuditActor("MEMBER", request.user.id, request.user.identity_label),
                                 action="APPEAL_WITHDRAWN", object_type="appeal",

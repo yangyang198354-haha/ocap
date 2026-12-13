@@ -30,7 +30,7 @@ beforeEach(() => {
   for (const c of [http, adminHttp]) for (const m of Object.values(c)) m.mockReset()
 })
 
-describe('US-282 我的身份与房屋', () => {
+describe('US-282 我的房屋信息', () => {
   it('汇总身份整行放大并使用大号标签，身份文案为后端全称', async () => {
     http.get.mockImplementation(routeTable({
       '/me/housing': { summary: { code: 'CHAIR', label: '业委会主任' }, units: [], real_names: ['业主甲'], pending_review_count: 0 }

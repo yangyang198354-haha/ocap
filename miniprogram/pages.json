@@ -16,7 +16,7 @@
     {
       "path": "pages/privacy/index",
       "style": {
-        "navigationBarTitleText": "隐私保护指引"
+        "navigationBarTitleText": "隐私保护"
       }
     },
     {
@@ -28,7 +28,7 @@
     {
       "path": "pages/units/index",
       "style": {
-        "navigationBarTitleText": "我的房屋"
+        "navigationBarTitleText": "房屋信息"
       }
     },
     {

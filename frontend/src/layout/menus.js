@@ -32,15 +32,21 @@ export const PORTAL_MENU = [
   { key: 'cyber', label: '赛博', audience: 'all', match: ['/cyber'], to: '/cyber' }
 ]
 
-// MOD-241 / REQ-FUNC-411、REQ-FUNC-414：身份相关三项移入右上角菜单。
-// MOD-300 / REQ-FUNC-415~418：文案去掉"我的"；隐私保护指引与系统设置并列（右上角菜单与窄屏"我的"页同源）。
+export const PORTAL_USER_TITLES = {
+  housing: '房屋信息',
+  verification: '身份核验',
+  residents: '同住信息',
+  privacy: '隐私保护'
+}
+
+// 右上角菜单与窄屏“我的”页共用。
 export const PORTAL_USER_MENU = [
   { key: 'me.profile', label: '个人资料', to: '/me/profile' },
-  { key: 'me.units', label: '身份与房屋', to: '/units', badge: 'pendingReview' },
-  { key: 'me.appeal', label: '认证与申诉', to: '/units/appeal' },
-  { key: 'me.applications', label: '同住人申请', to: '/units/applications' },
+  { key: 'me.units', label: PORTAL_USER_TITLES.housing, to: '/units', badge: 'pendingReview' },
+  { key: 'me.appeal', label: PORTAL_USER_TITLES.verification, to: '/units/appeal' },
+  { key: 'me.applications', label: PORTAL_USER_TITLES.residents, to: '/units/applications' },
   { key: 'me.settings', label: '系统设置', to: '/me/settings' },
-  { key: 'me.privacy', label: '隐私保护指引', to: '/me/privacy' }
+  { key: 'me.privacy', label: PORTAL_USER_TITLES.privacy, to: '/me/privacy' }
 ]
 
 // MOD-175 / REQ-NFUNC-061：展开/收起 400ms；悬停意图延迟 180ms。

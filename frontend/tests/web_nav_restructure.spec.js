@@ -85,7 +85,7 @@ describe('导航配置（unit）', () => {
     expect(resolveActive(PORTAL_MENU, '/claims').leaf.label).toBe('报销与备用金')
     expect(resolveActive(PORTAL_MENU, '/claims/todo').node.label).toBe('财务公开')
     expect(PORTAL_USER_MENU.map((i) => i.label)).toEqual([
-      '个人资料', '身份与房屋', '认证与申诉', '同住人申请', '系统设置', '隐私保护指引'
+      '个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护'
     ])
     const unitItem = PORTAL_USER_MENU.find((i) => i.to === '/units')
     expect(unitItem.badge).toBe('pendingReview')
@@ -181,26 +181,26 @@ describe('右上角用户菜单角标（integration）', () => {
   }
   const items = () => [...document.body.querySelectorAll('.el-dropdown-menu__item')]
 
-  it('TC-INT-935 / AC-392-01：菜单项顺序为个人资料、身份与房屋、认证与申诉、同住人申请、系统设置', async () => {
+  it('TC-INT-935 / AC-392-01：菜单项顺序为个人资料、房屋信息、身份核验、同住人申请、系统设置', async () => {
     const { wrapper, pinia } = await mountMenu()
     await wrapper.find('button.user-menu-trigger').trigger('click')
     await flush()
     useHousingStore(pinia).housing.pending_review_count = 2
     await flush()
     expect(items().map((e) => e.querySelector('.user-menu-item > span')?.textContent.trim()).filter(Boolean)).toEqual([
-      '个人资料', '身份与房屋', '认证与申诉', '同住人申请', '系统设置', '隐私保护指引'
+      '个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护'
     ])
     wrapper.unmount()
   })
 
-  it('TC-INT-936 / AC-392-05：同住人待审批 2 条时“身份与房屋”显示 2；0 时不显示数字', async () => {
+  it('TC-INT-936 / AC-392-05：同住人待审批 2 条时“房屋信息”显示 2；0 时不显示数字', async () => {
     const { wrapper, pinia } = await mountMenu()
     await wrapper.find('button.user-menu-trigger').trigger('click')
     await flush()
     const housing = useHousingStore(pinia)
     housing.housing.pending_review_count = 2
     await flush()
-    const target = () => items().find((e) => e.textContent.includes('身份与房屋'))
+    const target = () => items().find((e) => e.textContent.includes('房屋信息'))
     expect(target().querySelector('.side-badge')?.textContent).toBe('2')
     housing.housing.pending_review_count = 0
     await flush()

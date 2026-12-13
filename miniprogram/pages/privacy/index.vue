@@ -2,7 +2,7 @@
   <ThemeRoot>
     <view class="page-head">
       <view class="page-eyebrow">PRIVACY</view>
-      <view class="page-title">隐私保护指引</view>
+      <view class="page-title">{{ MP_USER_TITLES.privacy }}</view>
       <view class="page-desc">赛博@红枫岭 · 版本 {{ PRIVACY_VERSION }}</view>
     </view>
     <view v-for="section in PRIVACY_SECTIONS" :key="section.title" class="card">
@@ -15,6 +15,7 @@
 
 <script setup>
 import ThemeRoot from '@/components/ThemeRoot.vue'
+import { MP_USER_TITLES } from '@/utils/menu'
 import { PRIVACY_SECTIONS, PRIVACY_VERSION } from '@/utils/privacy'
 function back() { uni.navigateBack({ delta: 1 }) }
 </script>

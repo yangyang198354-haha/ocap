@@ -1,4 +1,4 @@
-<!-- MOD-179 / IFC-398：小程序“我的房屋”三 Tab 宿主（身份与房屋 / 我的认证与申述 / 我的同住人申请，ADR-169） -->
+<!-- MOD-179 / IFC-398：房屋信息、身份核验和同住信息页签。 -->
 <template>
   <ThemeRoot>
   <view>
@@ -34,7 +34,7 @@ import RegistryMatchCard from '@/components/RegistryMatchCard.vue'
 import IdentityPane from './components/IdentityPane.vue'
 import AppealPane from './components/AppealPane.vue'
 import ResidentPane from './components/ResidentPane.vue'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api } from '@/utils/api'
 import { MP_HOUSING_TABS } from '@/utils/menu'
@@ -45,6 +45,10 @@ const tab = ref('identity')
 const reviewRequested = ref(false)
 const appealPrefillName = ref('')
 const housing = reactive({ summary: { code: 'GUEST', label: '游客' }, units: [], pending_review_count: 0 })
+
+watch(tab, (active) => {
+  uni.setNavigationBarTitle({ title: MP_HOUSING_TABS.find((item) => item.key === active).label })
+})
 
 const isOwner = (unit) => unit.role === 'HEAD' || unit.role === 'OWNER'
 // 仅产权业主显示“待我审批”子 Tab（仅展示控制；权限由后端 403 把关）

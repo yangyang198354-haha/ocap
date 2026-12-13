@@ -28,7 +28,7 @@ const routes = [
       // /me：宽屏进个人资料页，窄屏停在"我的"总览页（Q-BL-13/23；jsdom 无 matchMedia 时按窄屏）
       { path: 'me', component: () => import('@/portal/Me.vue'), beforeEnter: () => (isWideNow() ? { path: '/me/profile', replace: true } : true) },
       { path: 'me/settings', component: () => import('@/portal/me/MeStyle.vue'), props: { initialTab: 'style' } },
-      // MOD-302 / REQ-FUNC-418、419：隐私保护指引（受全局登录守卫保护）
+      // MOD-302 / REQ-FUNC-418、419：隐私保护页面受全局登录守卫保护。
       { path: 'me/privacy', component: () => import('@/portal/me/MePrivacy.vue') },
       { path: 'me/style', component: () => import('@/portal/me/MeStyle.vue'), props: { initialTab: 'style' } },
       { path: 'me/identity', component: UnitsPage, props: { section: 'identity' } },
@@ -48,7 +48,7 @@ const routes = [
       },
       // 旧地址 /units/review → 身份页并选中“待我审批”Tab（非产权业主由页面回落到默认 Tab，AC-306-02）
       { path: 'units/review', redirect: { path: '/units', query: { tab: 'review' } } },
-      // 旧地址 /units/appeals → 申诉中心并选中“我的申诉”Tab
+      // 旧地址 /units/appeals → 身份核验并选中“我的申请”页签。
       { path: 'units/appeals', redirect: { path: '/units/appeal', query: { tab: 'mine' } } },
       ...['pick', 'appeal', 'applications'].map((section) => ({
         path: `units/${section}`, component: UnitsPage, props: { section }

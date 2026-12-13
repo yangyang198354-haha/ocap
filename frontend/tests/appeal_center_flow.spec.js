@@ -37,7 +37,7 @@ beforeEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('我的申诉记录（US-292/293/294）', () => {
+describe('我的申请记录（US-292/293/294）', () => {
   it('TC-UNIT-1532 / AC-292-01、AC-293-02/03、AC-294-01/03/04：展示处理结果、备注占位、驳回原因与已撤回标签；仅待审可撤回、仅已撤回可重新提交', async () => {
     http.get.mockImplementation(table({
       '/appeals/mine': [
@@ -101,24 +101,24 @@ describe('同住申请实名（US-297）', () => {
 })
 
 describe('申诉中心 Tab 与重新提交（US-291/294）', () => {
-  it('TC-UNIT-1535 / AC-291-03、AC-294-03：initialTab=mine 时默认选中“我的申诉”；已撤回记录触发重新提交后切回“认证申诉”并带入原房屋/姓名/来源编号', async () => {
+  it('TC-UNIT-1535 / AC-291-03、AC-294-03：initialTab=mine 时默认选中“我的申请”；已撤回记录触发重新提交后切回“认证申请”并带入原房屋/姓名/来源编号', async () => {
     http.get.mockImplementation(table({
       '/appeals/mine': [{ id: 15, unit: { unit_id: 8, specific_part: '8栋808' }, status: 'WITHDRAWN', submitted_at: '2026-11-20T10:00:00+08:00', decided_at: null, reject_reason: null, decision_note: null, withdrawn_at: '2026-11-21T10:00:00+08:00', previous_appeal_id: null }]
     }))
     const { wrapper } = await mountPage(AppealCenter, { props: { initialTab: 'mine' } })
     await flush()
-    expect(wrapper.find('.el-tabs__item.is-active').text()).toBe('我的申诉')
+    expect(wrapper.find('.el-tabs__item.is-active').text()).toBe('我的申请')
     const formEl = wrapper.findComponent(UnitsAppeal).element
-    await wrapper.findAll('.el-tabs__item').find((t) => t.text() === '认证申诉').trigger('click')
+    await wrapper.findAll('.el-tabs__item').find((t) => t.text() === '认证申请').trigger('click')
     await flush()
-    expect(wrapper.find('.el-tabs__item.is-active').text()).toBe('认证申诉')
+    expect(wrapper.find('.el-tabs__item.is-active').text()).toBe('认证申请')
     // AC-291-02：Tab 切换不重建表单节点（DOM 节点保持不变 → 已选房屋/姓名/证明保留）
     expect(wrapper.findComponent(UnitsAppeal).element).toBe(formEl)
     wrapper.findComponent(UnitsMyAppeals).vm.$emit('resubmit', {
       id: 15, unit: { unit_id: 8, specific_part: '8栋808' }, status: 'WITHDRAWN'
     })
     await flush()
-    expect(wrapper.find('.el-tabs__item.is-active').text()).toBe('认证申诉')
+    expect(wrapper.find('.el-tabs__item.is-active').text()).toBe('认证申请')
     const prefill = wrapper.findComponent(UnitsAppeal).props('prefill')
     expect(prefill.unitId).toBe(8)
     expect(prefill.previousAppealId).toBe(15)

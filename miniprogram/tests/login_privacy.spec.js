@@ -20,7 +20,7 @@ describe('小程序登录同意与记住我', () => {
     wrapper.vm.loginWechat()
     expect(uni.login).not.toHaveBeenCalled()
     expect(requests()).toHaveLength(0)
-    expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '请阅读并同意《隐私保护指引》' }))
+    expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '请阅读并同意《隐私保护》' }))
     wrapper.unmount()
   })
 

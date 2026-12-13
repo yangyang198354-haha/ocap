@@ -56,7 +56,7 @@
         <checkbox-group @change="privacyAgreed = $event.detail.value.includes('privacy')">
           <label class="login-check"><checkbox value="privacy" :checked="privacyAgreed" /><text>已阅读并同意</text></label>
         </checkbox-group>
-        <button class="login-privacy-link" @click="openPrivacy">《隐私保护指引》</button>
+        <button class="login-privacy-link" @click="openPrivacy">《{{ MP_USER_TITLES.privacy }}》</button>
       </view>
     </view>
     <button class="btn" @click="mode === 'code' ? loginCode() : loginPassword()">登录</button>
@@ -72,6 +72,7 @@ import ThemeRoot from '@/components/ThemeRoot.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { isRememberedSession } from '@/utils/http'
+import { MP_USER_TITLES } from '@/utils/menu'
 import { PRIVACY_URL } from '@/utils/privacy'
 import { api } from '@/utils/api'
 import { useAuthStore } from '@/store/auth'
@@ -96,7 +97,7 @@ function toast(title) {
 function openPrivacy() { uni.navigateTo({ url: PRIVACY_URL }) }
 function checkPrivacy() {
   if (privacyAgreed.value) return true
-  toast('请阅读并同意《隐私保护指引》')
+  toast(`请阅读并同意《${MP_USER_TITLES.privacy}》`)
   return false
 }
 

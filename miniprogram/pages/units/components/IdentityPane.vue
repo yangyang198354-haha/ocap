@@ -1,4 +1,4 @@
-<!-- MOD-179 / IFC-398：小程序“我的身份与房屋”面板；内含“身份与房屋/待我审批”子 Tab（ADR-169） -->
+<!-- MOD-179 / IFC-398：房屋信息与待我审批的同住人申请。 -->
 <template>
   <view>
     <view v-if="subTabs.length > 1" class="sub-tabs">
@@ -15,7 +15,7 @@
 
     <view v-show="subTab === 'identity'">
       <view class="card">
-        <view class="title">身份与房屋</view>
+        <view class="title">{{ MP_USER_TITLES.housing }}</view>
         <view class="muted">汇总身份：{{ housing.summary.label }}</view>
         <view v-if="!housing.units.length" class="muted">暂无已认证房屋</view>
         <view v-if="!housing.units.length" class="muted">您还没有认证任何专有部分，请先认证产权</view>
@@ -42,7 +42,7 @@
         <UnitPicker v-model="pickedUnitId" />
         <input v-model="certifyName" class="field mt-16" maxlength="64" placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）" />
         <button class="btn" style="margin-top: 20rpx" @click="certify">认证</button>
-        <view class="muted">您本人的姓名与当前手机号和清册登记的同一位业主一致时可立即认证；不一致或没有手机号时，请在下方输入产权人名字并上传产权证明提交申诉。如需申请成为同住人，请使用"同住人申请"。</view>
+        <view class="muted">本人姓名和当前手机号与清册中同一位业主一致时，可立即认证为产权业主。信息不一致或未绑定手机号时，可前往「身份核验」提交认证申请。如需申请成为同住人，请前往「同住信息」。</view>
       </view>
     </view>
 
@@ -65,6 +65,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import UnitPicker from '@/components/UnitPicker.vue'
 import { api } from '@/utils/api'
+import { MP_USER_TITLES } from '@/utils/menu'
 import { confirmDanger } from '@/utils/confirm'
 import { ROLE_LABELS, formatDateTime } from '@/utils/labels'
 import { useAuthStore } from '@/store/auth'
@@ -84,7 +85,7 @@ const subTab = ref('identity')
 
 const isOwner = (unit) => unit.role === 'HEAD' || unit.role === 'OWNER'
 const subTabs = computed(() => {
-  const tabs = [{ key: 'identity', label: '身份与房屋' }]
+  const tabs = [{ key: 'identity', label: MP_USER_TITLES.housing }]
   if (props.ownsAnyUnit) tabs.push({ key: 'review', label: '待我审批', count: toReview.value.length })
   return tabs
 })
@@ -120,8 +121,7 @@ async function certify() {
     emit('refresh')
   } catch (e) {
     if (e?.code === 'OWNER_NOT_MATCHED') {
-      // 保留姓名并进入“我的认证与申述”的申诉 Tab，提示不含任何清册信息
-      toast('姓名与手机号未能通过核对，请上传产权证明提交申诉')
+      toast('姓名与手机号未能通过核对，请上传产权证明并提交认证申请')
       emit('appeal', name)
       return
     }

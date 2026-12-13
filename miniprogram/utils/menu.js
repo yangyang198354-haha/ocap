@@ -1,15 +1,21 @@
-// MOD-181 / IFC-400：小程序菜单文案与分组的唯一来源（与 Web C-363 逐字一致）。
+export const MP_USER_TITLES = {
+  housing: '房屋信息',
+  verification: '身份核验',
+  residents: '同住信息',
+  privacy: '隐私保护'
+}
+
+// MOD-181 / IFC-400：小程序菜单文案与分组。
 export const MP_HOUSING_TABS = [
-  { key: 'identity', label: '身份与房屋' },
-  { key: 'appeal', label: '认证与申诉' },
-  { key: 'applications', label: '同住人申请' }
+  { key: 'identity', label: MP_USER_TITLES.housing },
+  { key: 'appeal', label: MP_USER_TITLES.verification },
+  { key: 'applications', label: MP_USER_TITLES.residents }
 ]
 
-// 账号、系统设置及随时可读的隐私保护指引。
 export const MP_USER_ENTRIES = [
   { key: 'profile', label: '个人资料', url: '/pages/account/index' },
   { key: 'system', label: '系统设置', url: '/pages/settings/index' },
-  { key: 'privacy', label: '隐私保护指引', url: '/pages/privacy/index' }
+  { key: 'privacy', label: MP_USER_TITLES.privacy, url: '/pages/privacy/index' }
 ]
 
 export const MP_ACCOUNT_TABS = [

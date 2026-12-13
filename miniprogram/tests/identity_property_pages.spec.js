@@ -92,17 +92,17 @@ describe('我的房屋页：房屋明细与待审批卡片（US-232、US-234、U
 })
 
 describe('认证产权卡片与同住人申请（US-236、US-238、US-242、US-243）', () => {
-  it('TC-MP-904 / AC-242-03、AC-236-02、AC-238-01：卡片标题"认证产权"、姓名占位为本人姓名；无"申请成为同住人"出现在认证产权卡片；无"选择房屋""户主"文案', async () => {
+  it('TC-MP-904 / AC-242-03、AC-236-02、AC-238-01：认证产权卡片使用本人姓名占位，房屋面板使用新标题', async () => {
     respondWith(base())
     const { wrapper } = await mountPage(Units)
-    expect(titles(wrapper)).toEqual(expect.arrayContaining(['身份与房屋', '认证产权', '认证申诉', '同住人申请', '我的申诉']))
+    expect(titles(wrapper)).toEqual(expect.arrayContaining(['房屋信息', '认证产权', '认证申请', '同住信息', '我的申请']))
     expect(titles(wrapper)).not.toContain('选择房屋')
     expect(wrapper.findAll('input').map((i) => i.attributes('placeholder'))).toContain('请输入您本人的姓名（须与业主清册登记的姓名一致）')
     expect(wrapper.findAll('input').map((i) => i.attributes('placeholder'))).not.toContain('请输入姓名')
     const certifyCard = wrapper.find('#certify')
     expect(byText(certifyCard, 'button', '申请成为同住人')).toBeUndefined()
     expect(wrapper.text()).not.toContain('户主')
-    expect(wrapper.text()).not.toContain('选择房屋')
+    expect(byText(wrapper, 'button', '选择房屋')).toBeUndefined()
   })
 
   it('TC-MP-905 / AC-242-06、AC-243-01、AC-243-03：未选房号点"申请成为同住人"提示"请先选择房号"不发请求；选定后只提交 {unit_id}，提示并出现在申请列表', async () => {

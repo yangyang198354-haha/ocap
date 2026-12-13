@@ -13,8 +13,8 @@
       <div class="row" style="margin-top: 10px">
         <el-button type="primary" :disabled="!pickedUnitId" @click="certify">认证产权</el-button>
       </div>
-      <p class="muted">您本人的姓名与当前手机号和清册登记的同一位业主一致时可立即认证为产权业主。不一致或没有手机号时，请改用"认证申诉"（输入姓名并上传产权证明，无手机号也可申诉）。</p>
-      <p class="muted">如需申请成为同住人，请前往<router-link to="/units/applications">「同住人申请」</router-link></p>
+      <p class="muted">本人姓名和当前手机号与清册中同一位业主一致时，可立即认证为产权业主。信息不一致或未绑定手机号时，可前往<router-link to="/units/appeal">「身份核验」</router-link>，填写产权人姓名并上传证明，提交认证申请。</p>
+      <p class="muted">如需申请成为同住人，请前往<router-link to="/units/applications">「同住信息」</router-link>。</p>
     </div>
   </div>
 </template>
@@ -50,7 +50,7 @@ async function certify() {
     if (e?.code === 'OWNER_NOT_MATCHED') {
       // 只把姓名带入申诉页，不带房屋（UnitCascader 无法回显所选楼栋/单元，OQ-B03）；不显示任何清册信息（AC-201-02）
       store.setPrefillOwnerName(name)
-      ElMessage.warning('姓名与手机号未能通过核对，请上传产权证明提交申诉')
+      ElMessage.warning('姓名与手机号未能通过核对，请上传产权证明并提交认证申请')
       router.push('/units/appeal')
       return
     }

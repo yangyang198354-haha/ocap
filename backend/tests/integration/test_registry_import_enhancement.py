@@ -883,7 +883,7 @@ class OptionLabelAndAppealTests(RegistryImportTestBase):
         user, token = self.make_user(phone="13900000009")
         resp = self.api("post", "/certifications", {"unit_id": unit.id, "name": "王芳"}, token=token)
         self.assert_error(resp, 422, "OWNER_NOT_MATCHED")
-        self.assertEqual(resp.data["message"], "姓名与手机号未能通过清册核对，可上传产权证明提交申诉")
+        self.assertEqual(resp.data["message"], "姓名与手机号未能通过清册核对，可上传产权证明并提交认证申请")
         self.assertTrue(resp.data["details"]["appeal_available"])
 
     def test_tc_int_162_certify_requires_phone(self):

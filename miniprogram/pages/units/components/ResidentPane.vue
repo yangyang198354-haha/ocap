@@ -1,9 +1,9 @@
-<!-- MOD-179 / IFC-398：小程序“我的同住人申请”面板；发起申请 + 申请记录（ADR-169） -->
+<!-- MOD-179 / IFC-398：同住信息面板，含发起申请与申请记录。 -->
 <template>
   <view>
     <view class="card">
-      <view class="title">同住人申请</view>
-      <view class="muted">申请成为同住人无需输入姓名，同住人须先有产权业主，由产权业主审批。</view>
+      <view class="title">{{ MP_USER_TITLES.residents }}</view>
+      <view class="muted">选择已有产权业主的房屋即可申请成为同住人，无需填写姓名。提交后由该房屋的产权业主审批。</view>
       <UnitPicker v-model="applyUnitId" />
       <button style="margin-top: 16rpx" @click="applyResident">申请成为同住人</button>
       <view v-if="!myApplications.length" class="muted">暂无同住人申请</view>
@@ -20,6 +20,7 @@
 import { onMounted, ref } from 'vue'
 import UnitPicker from '@/components/UnitPicker.vue'
 import { api } from '@/utils/api'
+import { MP_USER_TITLES } from '@/utils/menu'
 import { formatDateTime, statusLabel } from '@/utils/labels'
 
 const emit = defineEmits(['refresh'])

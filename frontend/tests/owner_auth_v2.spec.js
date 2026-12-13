@@ -53,7 +53,7 @@ beforeEach(() => {
 // ------------------------------------------------------------------ 我的房屋：姓名输入与转申诉（US-199~202）
 // 改写（ocap_identity_property GR-C-001-a，AC-238-01）：姓名框占位由"请输入姓名"改为"请输入您本人的姓名（须与业主清册登记的姓名一致）"，
 // 旧断言按旧占位取元素 → 新断言按新占位取元素；"请输入姓名"仍是姓名为空时的提示文案（AC-238-03），原断言不变。
-// 分区同步（ocap_brand_layout MOD-123）：原 Units.vue 整页拆为 UnitsPick（认证产权）与 UnitsAppeal（认证申诉，自带房屋选择），
+// 分区同步（ocap_brand_layout MOD-123）：原 Units.vue 整页拆为 UnitsPick（认证产权）与 UnitsAppeal（认证申请，自带房屋选择），
 // 用例原意与断言不变，仅改挂载对象；TC-669 的"已选房屋保留"按 OQ-B03 改为"只带姓名、房屋需重选、未选房屋禁用提交"。
 describe('Units 分区页 姓名核对与申诉（UnitsPick / UnitsAppeal）', () => {
   const mountWithUnit = async (component, unitId = 7, over = {}) => {
@@ -96,7 +96,7 @@ describe('Units 分区页 姓名核对与申诉（UnitsPick / UnitsAppeal）', (
     await wrapper.find('input[placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）"]').setValue('张三')
     await buttonOf(wrapper, '认证产权').trigger('click')
     await flush()
-    expect(warn).toHaveBeenCalledWith('姓名与手机号未能通过核对，请上传产权证明提交申诉')
+    expect(warn).toHaveBeenCalledWith('姓名与手机号未能通过核对，请上传产权证明并提交认证申请')
     expect(error).not.toHaveBeenCalled()
     expect(router.currentRoute.value.path).toBe('/units/appeal')
     expect(useHousingStore(pinia).prefillOwnerName).toBe('张三')
@@ -107,10 +107,10 @@ describe('Units 分区页 姓名核对与申诉（UnitsPick / UnitsAppeal）', (
     expect(next.wrapper.find('input[placeholder="产权人名字"]').element.value).toBe('张三')
     expect(useHousingStore(pinia).prefillOwnerName).toBe('')
     // 新行为：按钮不再禁用；未选房屋点击 → 提示且不发请求
-    expect(buttonOf(next.wrapper, '提交申诉').attributes('disabled')).toBeUndefined()
+    expect(buttonOf(next.wrapper, '提交申请').attributes('disabled')).toBeUndefined()
     http.post.mockClear()
     warn.mockClear()
-    await buttonOf(next.wrapper, '提交申诉').trigger('click')
+    await buttonOf(next.wrapper, '提交申请').trigger('click')
     await flush()
     expect(warn).toHaveBeenLastCalledWith('请选择到具体户')
     expect(http.post.mock.calls.filter((c) => c[0] === '/appeals')).toHaveLength(0)
@@ -119,11 +119,11 @@ describe('Units 分区页 姓名核对与申诉（UnitsPick / UnitsAppeal）', (
   it('TC-UNIT-670 / AC-199-02、AC-201-04、AC-245-02/03：申诉——产权人名字为空提示"请输入产权人名字"；有名字但未选文件，旧提示"请先上传产权证明"→新提示"请至少选择 1 份产权证明"；都不发 POST /appeals', async () => {
     const warn = vi.spyOn(ElMessage, 'warning').mockImplementation(() => {})
     const { wrapper } = await mountWithUnit(UnitsAppeal, 7)
-    await buttonOf(wrapper, '提交申诉').trigger('click')
+    await buttonOf(wrapper, '提交申请').trigger('click')
     await flush()
     expect(warn).toHaveBeenLastCalledWith('请输入产权人名字')
     await wrapper.find('input[placeholder="产权人名字"]').setValue('王五')
-    await buttonOf(wrapper, '提交申诉').trigger('click')
+    await buttonOf(wrapper, '提交申请').trigger('click')
     await flush()
     expect(warn).toHaveBeenLastCalledWith('请至少选择 1 份产权证明')
     expect(http.post.mock.calls.filter((c) => c[0] === '/appeals')).toHaveLength(0)
@@ -153,7 +153,7 @@ describe('Units 分区页 姓名核对与申诉（UnitsPick / UnitsAppeal）', (
     expect(http.post.mock.calls.filter((c) => c[0] === '/attachments')).toHaveLength(0)
     expect(http.post).not.toHaveBeenCalled()
     await wrapper.find('input[placeholder="产权人名字"]').setValue(' 王五 ')
-    await buttonOf(wrapper, '提交申诉').trigger('click')
+    await buttonOf(wrapper, '提交申请').trigger('click')
     await flush()
     const posts = http.post.mock.calls.filter((c) => c[0] === '/appeals')
     expect(posts).toHaveLength(1)
@@ -178,14 +178,15 @@ describe('Units 分区页 姓名核对与申诉（UnitsPick / UnitsAppeal）', (
     expect(wrapper.text()).toContain('已选 5 份')
   })
 
-  it('TC-UNIT-673 / AC-199-03、IFC-313：提示文案不再要求先绑定手机号，改为无手机号也可申诉（文案由"下方产权申诉"改为"认证申诉"二级页）', async () => {
+  it('TC-UNIT-673 / AC-199-03、IFC-313：未绑定手机号时提供身份核验入口和认证申请的材料要求', async () => {
     const pick = await mountWithUnit(UnitsPick, 7)
-    expect(pick.wrapper.text()).toContain('没有手机号时，请改用"认证申诉"')
-    expect(pick.wrapper.text()).toContain('无手机号也可申诉')
+    expect(pick.wrapper.text()).toContain('未绑定手机号时，可前往「身份核验」')
+    expect(pick.wrapper.text()).toContain('提交认证申请')
+    expect(pick.wrapper.get('a[href="/units/appeal"]').text()).toBe('「身份核验」')
     expect(pick.wrapper.text()).not.toMatch(/请先绑定手机号|先绑定手机/)
     const appeal = await mountWithUnit(UnitsAppeal, 7)
     expect(appeal.wrapper.text()).not.toMatch(/请先绑定手机号|先绑定手机/)
-    expect(appeal.wrapper.text()).toContain('jpg/png/pdf')
+    expect(appeal.wrapper.text()).toContain('JPG、PNG 或 PDF')
   })
 })
 

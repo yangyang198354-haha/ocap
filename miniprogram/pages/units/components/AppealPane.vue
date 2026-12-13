@@ -1,24 +1,24 @@
-<!-- MOD-179 / IFC-398：小程序“我的认证与申述”面板；内含“认证申诉/我的申诉”子 Tab（ADR-169） -->
+<!-- MOD-179 / IFC-398：身份核验下的“认证申请”和“我的申请”页签。 -->
 <template>
   <view>
     <view class="sub-tabs">
-      <view class="sub-tab" :class="{ 'is-active': subTab === 'appeal' }" @click="subTab = 'appeal'">认证申诉</view>
-      <view class="sub-tab" :class="{ 'is-active': subTab === 'mine' }" @click="subTab = 'mine'">我的申诉</view>
+      <view class="sub-tab" :class="{ 'is-active': subTab === 'appeal' }" @click="subTab = 'appeal'">认证申请</view>
+      <view class="sub-tab" :class="{ 'is-active': subTab === 'mine' }" @click="subTab = 'mine'">我的申请</view>
     </view>
 
     <view v-show="subTab === 'appeal'" class="card">
-      <view class="title">认证申诉</view>
-      <view class="muted">姓名与手机号未能通过清册核对时，填写产权人名字并上传 1~5 张产权证明图片提交申诉，由管理员审核。</view>
+      <view class="title">认证申请</view>
+      <view class="muted">姓名与手机号未能通过清册核对时，可选择房屋、填写产权人姓名并上传 1–5 张产权证明图片。提交申请后，由管理员审核。</view>
       <UnitPicker v-model="pickedUnitId" />
       <input v-model="ownerName" class="field mt-16" maxlength="64" placeholder="产权人名字" />
       <button style="margin-top: 16rpx" @click="chooseProof">{{ proofIds.length ? `已上传 ${proofIds.length} 张，继续添加` : '上传产权证明' }}</button>
       <button v-if="proofIds.length" size="mini" style="margin-top: 16rpx" @click="proofIds = []">清空</button>
-      <button style="margin-top: 16rpx" @click="submitAppeal">提交申诉</button>
+      <button style="margin-top: 16rpx" @click="submitAppeal">提交申请</button>
     </view>
 
     <view v-show="subTab === 'mine'" class="card">
-      <view class="title">我的申诉</view>
-      <view v-if="!myAppeals.length" class="muted">暂无申诉</view>
+      <view class="title">我的申请</view>
+      <view v-if="!myAppeals.length" class="muted">暂无认证申请</view>
       <view v-for="item in myAppeals" :key="item.id" class="list-item">
         <text>{{ item.unit?.specific_part }}</text>
         <text class="muted" style="margin-left: 12rpx">{{ statusLabel('appeal', item.status) }}</text>
@@ -86,7 +86,7 @@ async function submitAppeal() {
   if (!proofIds.value.length) return toast('请先上传产权证明')
   try {
     await api.createAppeal({ unit_id: pickedUnitId.value, owner_name: name, proof_ids: [...proofIds.value] })
-    toast('申诉已提交')
+    toast('认证申请已提交')
     proofIds.value = []
     await loadMyAppeals()
     subTab.value = 'mine'
@@ -96,7 +96,7 @@ async function submitAppeal() {
   }
 }
 
-// 认证产权未匹配时带入姓名，切换到“认证申诉”
+// 认证产权未匹配时带入姓名，切换到“认证申请”。
 watch(() => props.prefillName, (name) => {
   if (!name) return
   ownerName.value = name

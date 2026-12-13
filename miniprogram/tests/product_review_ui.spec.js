@@ -82,7 +82,7 @@ describe('小程序 我的房屋（同住人链路）', () => {
     expect(uni.showModal.mock.calls[1][0].content).toContain('对象：1栋1单元3层301号')
   })
 
-  it('TC-UNIT-554 / AC-156-05：我的申诉显示状态、处理时间与驳回原因；空态"暂无申诉"', async () => {
+  it('TC-UNIT-554 / AC-156-05：我的申请显示状态、处理时间与驳回原因；空态"暂无认证申请"', async () => {
     respondWith(base({
       'GET /appeals/mine': [{ id: 3, unit: { specific_part: 'B房' }, status: 'REJECTED', submitted_at: '2026-11-10T08:00:00+08:00', decided_at: '2026-11-11T09:05:00+08:00', reject_reason: '材料不清，请重传' }]
     }))
@@ -93,7 +93,7 @@ describe('小程序 我的房屋（同住人链路）', () => {
     document.body.innerHTML = ''
     respondWith(base())
     ;({ wrapper } = await mountPage(Units))
-    expect(wrapper.text()).toContain('暂无申诉')
+    expect(wrapper.text()).toContain('暂无认证申请')
     expect(wrapper.text()).toContain('暂无同住人申请')
   })
 })

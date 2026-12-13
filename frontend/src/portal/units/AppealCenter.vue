@@ -1,13 +1,13 @@
-<!-- MOD-170 / IFC-392a：申诉中心宿主；双 Tab 承载“认证申诉”与“我的申诉”，切换不销毁子组件 -->
+<!-- MOD-170 / IFC-392a：身份核验下的“认证申请”和“我的申请”页签。 -->
 <template>
   <div>
-    <PageHead title="认证与申诉" />
+    <PageHead :title="PORTAL_USER_TITLES.verification" />
     <div class="card">
     <el-tabs v-model="tab">
-      <el-tab-pane label="认证申诉" name="appeal">
+      <el-tab-pane label="认证申请" name="appeal">
         <UnitsAppeal ref="appealRef" :prefill="prefill" @submitted="onSubmitted" />
       </el-tab-pane>
-      <el-tab-pane label="我的申诉" name="mine">
+      <el-tab-pane label="我的申请" name="mine">
         <UnitsMyAppeals @resubmit="onResubmit" />
       </el-tab-pane>
     </el-tabs>
@@ -17,6 +17,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import { PORTAL_USER_TITLES } from '@/layout/menus'
 import { reactive, ref } from 'vue'
 import UnitsAppeal from './UnitsAppeal.vue'
 import UnitsMyAppeals from './UnitsMyAppeals.vue'

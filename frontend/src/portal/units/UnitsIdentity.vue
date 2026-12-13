@@ -1,10 +1,10 @@
-<!-- MOD-136 / MOD-176：我的身份与房屋；身份与房屋 / 待我审批。 -->
+<!-- MOD-136 / MOD-176：房屋信息与待我审批的同住人申请。 -->
 <template>
   <div class="business-page housing-identity">
-    <PageHead title="身份与房屋" description="查看认证身份、关联房屋与同住人申请" />
+    <PageHead :title="PORTAL_USER_TITLES.housing" description="查看认证身份、关联房屋和同住人申请状态" />
 
     <el-tabs v-model="tab" class="housing-tabs">
-      <el-tab-pane label="身份与房屋" name="identity">
+      <el-tab-pane :label="PORTAL_USER_TITLES.housing" name="identity">
         <div v-if="housingError" class="card business-panel row">
           <span class="muted">加载失败，请重试</span>
           <el-button link size="small" @click="loadHousing">重试</el-button>
@@ -79,6 +79,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import { PORTAL_USER_TITLES } from '@/layout/menus'
 import UiIcon from '../UiIcon.vue'
 import { onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'

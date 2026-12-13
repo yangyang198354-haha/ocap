@@ -47,16 +47,16 @@ describe('用户端菜单配置（US-210/211/217/229）', () => {
     for (const n of PORTAL_MENU) expect(Boolean(n.to) !== Boolean(n.children), n.key).toBe(true) // to 与 children 二选一
   })
 
-  it('TC-UNIT-805 / AC-302-01、REQ-FUNC-411、REQ-FUNC-418：右上角入口为 6 项，身份三项位于个人资料与系统设置之间，隐私保护指引紧随系统设置', () => {
-    expect(labels(PORTAL_USER_MENU)).toEqual(['个人资料', '身份与房屋', '认证与申诉', '同住人申请', '系统设置', '隐私保护指引'])
+  it('TC-UNIT-805 / AC-302-01、REQ-FUNC-411、REQ-FUNC-418：右上角入口为 6 项，身份三项位于个人资料与系统设置之间，隐私保护紧随系统设置', () => {
+    expect(labels(PORTAL_USER_MENU)).toEqual(['个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护'])
     expect(PORTAL_USER_MENU.map((i) => i.to)).toEqual(['/me/profile', '/units', '/units/appeal', '/units/applications', '/me/settings', '/me/privacy'])
     expect(new Set(PORTAL_USER_MENU.map((i) => i.to)).size).toBe(6)
     expect(PORTAL_USER_MENU.some((i) => i.label === '退出登录')).toBe(false)
   })
 
-  it('TC-UNIT-806 / REQ-FUNC-414：仅右上角"身份与房屋"带 pendingReview 角标键', () => {
+  it('TC-UNIT-806 / REQ-FUNC-414：仅右上角"房屋信息"带 pendingReview 角标键', () => {
     const badged = PORTAL_USER_MENU.filter((c) => c.badge)
-    expect(badged.map((c) => [c.label, c.badge])).toEqual([['身份与房屋', 'pendingReview']])
+    expect(badged.map((c) => [c.label, c.badge])).toEqual([['房屋信息', 'pendingReview']])
   })
 
   it('TC-UNIT-807 / AC-235-03：LEGACY_UNITS_HASH 只剩 #appeal → /units/appeal（#review 改由 /units#review 同页定位）', () => {

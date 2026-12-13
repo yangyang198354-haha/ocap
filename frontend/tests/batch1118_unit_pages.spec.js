@@ -103,7 +103,7 @@ describe('UnitsAppeal：选文件只暂存，提交时一次发送（US-244、US
   it('TC-UNIT-1204 / AC-245-01/02/03：三项缺一不发请求，逐项提示——未选房屋"请选择到具体户"；名字空或全空格"请输入产权人名字"；名字超 64 字提示超长；无文件"请至少选择 1 份产权证明"；提交按钮始终可点', async () => {
     const warn = vi.spyOn(ElMessage, 'warning').mockImplementation(() => {})
     const { wrapper } = await mountAppeal(null)
-    const btn = () => buttonOf(wrapper, '提交申诉')
+    const btn = () => buttonOf(wrapper, '提交申请')
     expect(btn().attributes('disabled')).toBeUndefined()
     await pick(wrapper, 'a.png')
     await nameInput(wrapper).setValue('业主甲')
@@ -121,7 +121,7 @@ describe('UnitsAppeal：选文件只暂存，提交时一次发送（US-244、US
     // 缺文件
     const empty = await mountAppeal()
     await nameInput(empty.wrapper).setValue('业主甲')
-    await buttonOf(empty.wrapper, '提交申诉').trigger('click')
+    await buttonOf(empty.wrapper, '提交申请').trigger('click')
     expect(warn).toHaveBeenLastCalledWith('请至少选择 1 份产权证明')
     expect(posts()).toHaveLength(0)
   })
@@ -152,7 +152,7 @@ describe('UnitsAppeal：选文件只暂存，提交时一次发送（US-244、US
     await pick(wrapper, 'b.pdf', { type: 'application/pdf' })
     await nameInput(wrapper).setValue('业主甲')
     http.post.mockRejectedValueOnce({ message: '网络连接失败' })
-    await buttonOf(wrapper, '提交申诉').trigger('click')
+    await buttonOf(wrapper, '提交申请').trigger('click')
     await flush()
     expect(error).toHaveBeenCalledWith('网络连接失败')
     expect(wrapper.text()).toContain('已选 2 份')
@@ -160,12 +160,12 @@ describe('UnitsAppeal：选文件只暂存，提交时一次发送（US-244、US
     expect(wrapper.findComponent({ name: 'UnitCascader' }).props('modelValue')).toBe(7)
     http.post.mockResolvedValueOnce({ id: 9, status: 'PENDING' })
     await nameInput(wrapper).setValue('业主甲改')
-    await buttonOf(wrapper, '提交申诉').trigger('click')
+    await buttonOf(wrapper, '提交申请').trigger('click')
     await flush()
     expect(posts()).toHaveLength(2)
     expect(posts()[1][1].getAll('files').map((f) => f.name)).toEqual(['a.png', 'b.pdf'])
     expect(posts()[1][1].get('owner_name')).toBe('业主甲改')
-    expect(success).toHaveBeenCalledWith('申诉已提交，等待管理员审核')
+    expect(success).toHaveBeenCalledWith('认证申请已提交，等待管理员审核')
     expect(wrapper.text()).toContain('已选 0 份')
     expect(nameInput(wrapper).element.value).toBe('')
   })
@@ -176,7 +176,7 @@ describe('UnitsAppeal：选文件只暂存，提交时一次发送（US-244、US
     await pick(wrapper, 'a.png')
     await nameInput(wrapper).setValue('业主甲')
     http.post.mockRejectedValueOnce({ code: 'APPEAL_PENDING', message: '该专有部分已有待审申诉' })
-    await buttonOf(wrapper, '提交申诉').trigger('click')
+    await buttonOf(wrapper, '提交申请').trigger('click')
     await flush()
     expect(error).toHaveBeenCalledWith('该专有部分已有待审申诉')
     expect(wrapper.text()).toContain('已选 1 份')
@@ -191,7 +191,7 @@ describe('UnitsAppeal：选文件只暂存，提交时一次发送（US-244、US
     expect(http.post).not.toHaveBeenCalled()
     await nameInput(wrapper).setValue('  业主甲  ')
     http.post.mockResolvedValue({ id: 3, status: 'PENDING' })
-    await buttonOf(wrapper, '提交申诉').trigger('click')
+    await buttonOf(wrapper, '提交申请').trigger('click')
     await flush()
     expect(http.post).toHaveBeenCalledTimes(1)
     const [url, form, cfg] = http.post.mock.calls[0]
@@ -295,7 +295,7 @@ describe('rankOptions / UnitCascader：四级下拉输入检索（US-246）', ()
     expect(buildingBefore.length).toBeGreaterThan(0)
   })
 
-  it('TC-UNIT-1214 / AC-246-04：三页（认证产权、认证申诉、我的同住人申请）使用同一 UnitCascader 且不传 fetcher；更换上一级后下一级及户号清空（update:modelValue=null）并重新加载', async () => {
+  it('TC-UNIT-1214 / AC-246-04：三页（认证产权、认证申请、我的同住人申请）使用同一 UnitCascader 且不传 fetcher；更换上一级后下一级及户号清空（update:modelValue=null）并重新加载', async () => {
     for (const rel of ['frontend/src/portal/units/UnitsPick.vue', 'frontend/src/portal/units/UnitsAppeal.vue', 'frontend/src/portal/units/UnitsApplicationForm.vue']) {
       const src = read(rel)
       expect(src, rel).toMatch(/<UnitCascader\b/)
@@ -325,7 +325,7 @@ describe('rankOptions / UnitCascader：四级下拉输入检索（US-246）', ()
 })
 
 // ------------------------------------------------------------------ US-247 / US-248 身份页
-describe('我的身份与房屋：真实姓名与共有产权人（US-247、US-248）', () => {
+describe('我的房屋信息：真实姓名与共有产权人（US-247、US-248）', () => {
   const UNIT = (id, part, co, role = 'HEAD') => ({
     unit_id: id, specific_part: part, role, role_label: role === 'RESIDENT' ? '同住人' : '产权业主', certified_at: '2026-01-01T00:00:00+08:00',
     unit_type_label: '住宅', area_display: '89.50 ㎡', pending_application_count: 0, residents: [], co_owners: co

@@ -1,4 +1,4 @@
-// REQ-FUNC-418、REQ-FUNC-419、REQ-NFUNC-093：Web 隐私保护指引入口、路由与只读内容。
+// REQ-FUNC-418、REQ-FUNC-419、REQ-NFUNC-093：Web 隐私保护入口、路由与只读内容。
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { PORTAL_USER_MENU } from '@/layout/menus'
@@ -15,11 +15,11 @@ const SECTION_TITLES = [
   '六、指引更新与隐私反馈'
 ]
 
-describe('隐私保护指引（REQ-FUNC-418、419）', () => {
+describe('隐私保护（REQ-FUNC-418、419）', () => {
   it('入口紧跟系统设置，指向 /me/privacy', () => {
     const labels = PORTAL_USER_MENU.map((i) => i.label)
-    expect(PORTAL_USER_MENU.find((i) => i.key === 'me.privacy')).toMatchObject({ label: '隐私保护指引', to: '/me/privacy' })
-    expect(labels.indexOf('隐私保护指引')).toBe(labels.indexOf('系统设置') + 1)
+    expect(PORTAL_USER_MENU.find((i) => i.key === 'me.privacy')).toMatchObject({ label: '隐私保护', to: '/me/privacy' })
+    expect(labels.indexOf('隐私保护')).toBe(labels.indexOf('系统设置') + 1)
   })
 
   it('/me/privacy 为受保护路由（未标记 public）', () => {
@@ -36,7 +36,7 @@ describe('隐私保护指引（REQ-FUNC-418、419）', () => {
 
   it('页面只读展示标题、版本与 6 个小节', () => {
     const wrapper = mount(MePrivacy)
-    expect(wrapper.find('h1').text()).toBe('隐私保护指引')
+    expect(wrapper.find('h1').text()).toBe('隐私保护')
     expect(wrapper.text()).toContain('2026-12-02')
     expect(wrapper.findAll('.privacy-title').map((n) => n.text())).toEqual(SECTION_TITLES)
     expect(wrapper.find('input').exists()).toBe(false)

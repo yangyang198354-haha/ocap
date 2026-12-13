@@ -17,7 +17,7 @@ export const CONFIRM_TEXTS = {
   leaveUnit: { title: '退出同住人身份', consequences: ['你在本房屋将不再是同住人', '若无其他身份将回到游客'] },
   cancelAccount: {
     title: '注销账号',
-    consequences: ['户主身份将由他人接任', '业委会席位失效', '待处理的申请与申诉被关闭', '账号不可恢复']
+    consequences: ['户主身份将由他人接任', '业委会席位失效', '待处理的同住人申请和认证申请将关闭', '账号不可恢复']
   }
 }
 

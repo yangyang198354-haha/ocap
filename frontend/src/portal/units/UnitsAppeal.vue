@@ -1,8 +1,8 @@
-<!-- MOD-123：认证申诉，自带房屋选择（Q-BL-21=A）；MOD-146：选文件只在页面内暂存，点提交时一次发送 -->
+<!-- MOD-123 / MOD-146：认证申请提交时一并上传产权证明。 -->
 <template>
   <div id="appeal">
-    <h2 class="title">认证申诉</h2>
-    <p class="muted">姓名与手机号未能通过清册核对时，可选择房屋、填写产权人名字并选择 1~5 份产权证明（jpg/png/pdf，单个不超过 10MB），点击“提交申诉”后一并提交，由管理员审核。</p>
+    <h2 class="title">认证申请</h2>
+    <p class="muted">姓名与手机号未能通过清册核对时，可选择房屋、填写产权人姓名并添加 1–5 份产权证明（JPG、PNG 或 PDF，单份不超过 10 MB）。点击“提交申请”后，材料将一并提交给管理员审核。</p>
     <UnitCascader :key="cascaderKey" v-model="appealUnitId" />
     <div class="row" style="margin-top: 10px">
       <el-input v-model="appeal.ownerName" maxlength="64" placeholder="产权人名字" style="width: 220px" />
@@ -28,7 +28,7 @@
       </li>
     </ul>
     <div class="row" style="margin-top: 10px">
-      <el-button type="primary" :loading="submitting" @click="submitAppeal">提交申诉</el-button>
+      <el-button type="primary" :loading="submitting" @click="submitAppeal">提交申请</el-button>
     </div>
   </div>
 </template>
@@ -109,7 +109,7 @@ async function submitAppeal() {
   submitting.value = true
   try {
     await unitApi.submitAppeal(form)
-    ElMessage.success('申诉已提交，等待管理员审核')
+    ElMessage.success('认证申请已提交，等待管理员审核')
     staged.value = []
     appeal.ownerName = ''
     appealUnitId.value = null

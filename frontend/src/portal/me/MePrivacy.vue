@@ -1,7 +1,7 @@
-<!-- MOD-301 / IFC-452：Web 隐私保护指引只读展示，与小程序同版本（REQ-FUNC-419） -->
+<!-- MOD-301 / IFC-452：Web 隐私保护页面，与小程序共用同一版本说明。 -->
 <template>
   <div class="page">
-    <PageHead title="隐私保护指引" :description="`赛博@红枫岭 · 版本 ${PRIVACY_VERSION}`" />
+    <PageHead :title="PORTAL_USER_TITLES.privacy" :description="`赛博@红枫岭 · 版本 ${PRIVACY_VERSION}`" />
     <div v-for="section in PRIVACY_SECTIONS" :key="section.title" class="card">
       <h2 class="privacy-title">{{ section.title }}</h2>
       <p class="privacy-copy">{{ section.text }}</p>
@@ -11,6 +11,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import { PORTAL_USER_TITLES } from '@/layout/menus'
 import { PRIVACY_SECTIONS, PRIVACY_VERSION } from './privacyContent'
 </script>
 

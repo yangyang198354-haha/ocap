@@ -54,8 +54,8 @@
           <span v-if="item.reopened_by_id">已由 #{{ item.reopened_by_id }} 重新发起</span>
         </div>
       </div>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </div>
+    <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
     <el-dialog v-model="showCreate" title="逐条录入收入" width="560px">
       <p v-if="originId" class="muted">重新发起自 #{{ originId }}（原收入表已结束，本表独立审批）</p>

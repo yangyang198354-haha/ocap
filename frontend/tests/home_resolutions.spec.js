@@ -333,7 +333,7 @@ describe('e2e', () => {
     setActivePinia(pinia)
     const wrapper = track(mount(App, { global: { plugins: [pinia, router, ElementPlus] }, attachTo: document.body }))
     await vi.waitFor(() => expect(firstTitle(wrapper)).toBe(scope + '-1'))
-    expect(wrapper.get('.res-pagination').text()).toContain('共 110 条')
+    expect(wrapper.get('.page > .pager-panel').text()).toContain('共 110 条')
     expect(titles(wrapper)).toEqual(resolutions(scope, 20).map(({ title }) => title))
     await wrapper.get('.btn-next').trigger('click')
     await flushPromises()
@@ -358,7 +358,7 @@ describe('e2e', () => {
     )
   })
 
-  it('TC-E2E-4205 / AC-380-02、AC-381-02 跨分区回第一页，空态保留间距及条数选择', async () => {
+  it('TC-E2E-4205 / AC-380-02、AC-381-02 跨分区回第一页，空态保留分页面板和条数选择', async () => {
     installRoutes({
       '/resolutions': (arg) => resolutionPage(arg, { public: 110, mine: 2, todo: 0 }[arg.params.scope])
     })
@@ -376,12 +376,10 @@ describe('e2e', () => {
     await wrapper.setProps({ section: 'todo' })
     await flushPromises()
     expect(titles(wrapper)).toEqual([])
-    const footer = wrapper.get('.res-pagination')
+    const footer = wrapper.get('.page > .pager-panel')
     expect(footer.element.previousElementSibling.textContent).toContain('暂无决议')
     expect(footer.text()).toContain('共 0 条')
     expect(footer.get('.pager-size').exists()).toBe(true)
-    const source = readPortal('Resolutions.vue')
-    expect(Number(source.match(/\.res-pagination\s*\{\s*margin-top:\s*(\d+)px/)?.[1])).toBeGreaterThanOrEqual(12)
     expect(calls('/resolutions').slice(-2).map(([, request]) => request.params)).toEqual([
       { scope: 'mine', page: 1, page_size: 20 }, { scope: 'todo', page: 1, page_size: 20 }
     ])

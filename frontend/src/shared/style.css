@@ -53,7 +53,7 @@ a { color: var(--accent-text); text-decoration: none; }
 .title { font-size: var(--text-card-title); line-height: var(--leading-card-title); font-weight: var(--weight-card-title); margin: 0 0 12px; }
 .title-flat { margin: 0; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 4px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
-.page-head-main { min-width: 0; }
+.page-head-main { min-width: 0; overflow-wrap: anywhere; }
 .page-head h1, .page-title { margin: 4px 0 0; font-size: var(--text-page-title); line-height: var(--leading-page-title); font-weight: var(--weight-title); letter-spacing: -.01em; }
 /* 视觉隐藏但保留读屏语义（首页页面标题） */
 .sr-only {

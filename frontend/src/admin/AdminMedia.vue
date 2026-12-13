@@ -7,17 +7,21 @@
     </PageHead>
     <div class="row" style="margin: 12px 0">
       <el-checkbox v-model="preserveOriginal" :disabled="uploading">保留原图（文字、公告截图建议勾选）</el-checkbox>
-      <el-select v-model="mediaType" placeholder="全部类型" clearable style="width: 140px" @change="load">
+      <el-select v-model="mediaType" placeholder="全部类型" clearable style="width: 140px" @change="load(resetAndLoad)">
         <el-option label="图片" value="IMAGE" />
         <el-option label="视频" value="VIDEO" />
       </el-select>
-      <el-select v-model="source" placeholder="全部来源" clearable style="width: 160px" @change="load">
+      <el-select v-model="source" placeholder="全部来源" clearable style="width: 160px" @change="load(resetAndLoad)">
         <el-option label="上传" value="UPLOAD" />
         <el-option label="AI 生成" value="AI_GENERATED" />
       </el-select>
     </div>
-    <el-empty v-if="!items.length" description="素材库为空" />
-    <div class="media-grid">
+    <div v-if="loadError" class="row" role="alert">
+      {{ loadError }}
+      <el-button link type="primary" @click="load()">重试</el-button>
+    </div>
+    <el-empty v-else-if="!loading && !items.length" description="素材库为空" />
+    <div v-else v-loading="loading" class="media-grid" :aria-busy="loading">
       <div v-for="item in items" :key="item.id" class="media-card">
         <img v-if="item.media_type === 'IMAGE'" :src="item.url" alt="" />
         <div v-else class="video-placeholder">视频</div>
@@ -28,24 +32,41 @@
         </div>
       </div>
     </div>
+    <PagerBar panel :total="total" :page="page" :page-size="pageSize"
+              @change="load(() => goto($event))" @update:page-size="load(() => setPageSize($event))" />
   </div>
 </template>
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
-import { onMounted, ref } from 'vue'
+import PagerBar from '@/shared/PagerBar.vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { admin } from '@/shared/api'
+import { usePaging } from '@/shared/usePaging'
 
-const items = ref([])
 const mediaType = ref('')
 const source = ref('')
 const preserveOriginal = ref(false)
 const uploading = ref(false)
+const loadError = ref('')
+const filters = computed(() => ({
+  media_type: mediaType.value || undefined,
+  source: source.value || undefined
+}))
+const { items, total, page, pageSize, loading, reload, goto, resetAndLoad, setPageSize } = usePaging({
+  fetch: admin.mediaList, filters, pageSize: 100
+})
 
-async function load() {
-  const data = await admin.mediaList({ media_type: mediaType.value || undefined, source: source.value || undefined, page_size: 100 })
-  items.value = data.results || []
+async function load(request = reload) {
+  loadError.value = ''
+  try {
+    await request()
+    const lastPage = Math.max(1, Math.ceil(total.value / pageSize.value))
+    if (!loading.value && page.value > lastPage) await goto(lastPage)
+  } catch (error) {
+    loadError.value = error.message || '素材加载失败'
+  }
 }
 async function upload(file) {
   if (uploading.value) return
@@ -53,7 +74,7 @@ async function upload(file) {
   try {
     await admin.uploadMedia(file.raw, file.name, { preserveOriginal: preserveOriginal.value })
     ElMessage.success('已上传')
-    await load()
+    await load(resetAndLoad)
   } catch (err) {
     ElMessage.error(err.message || '上传失败')
   } finally {

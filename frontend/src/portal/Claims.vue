@@ -46,8 +46,8 @@
           <span v-if="item.reopened_by_id">已由 #{{ item.reopened_by_id }} 重新发起</span>
         </div>
       </div>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </div>
+    <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
     <el-dialog v-model="showCreate" title="新建申请" width="760px">
       <p v-if="originId" class="muted">重新发起自 #{{ originId }}（原申请已结束，本申请独立审批）</p>

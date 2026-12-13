@@ -40,8 +40,8 @@
           </div>
         </div>
       </div>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </section>
+    <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
     <el-dialog v-model="showDecide" :title="pendingAction === 'APPROVE' ? '通过审批并签字' : '拒绝审批并签字'" width="min(640px, 94vw)" :close-on-click-modal="!deciding" :close-on-press-escape="!deciding" :show-close="!deciding">
       <ApprovalSignature v-if="showDecide && currentTask" :key="`${currentTask.instance_id}-${pendingAction}`" :instance-id="currentTask.instance_id" :action="pendingAction" @busy="deciding = $event" @cancel="showDecide = false" @done="decisionDone" />

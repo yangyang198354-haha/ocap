@@ -34,6 +34,7 @@ it('列表与用户选择器的分页在面板内换行，并保留上一页和�
   }
   const pagerStyles = pager.split('<style scoped>')[1].split('</style>')[0]
   expect(decl(pagerStyles, '.pager-bar', 'flex-wrap')).toBe('wrap')
+  expect(decl(pagerStyles, '.pager-bar.pager-panel', 'margin-top')).toBe('16px')
   expect(decl(pagerStyles, '.pager-size', 'max-width')).toBe('100%')
   expect(decl(style, '.page-controls.el-pagination', 'max-width')).toBe('100%')
   expect(decl(style, '.page-controls > .el-pager', 'min-width')).toBe('0')

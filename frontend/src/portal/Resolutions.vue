@@ -58,10 +58,8 @@
         </div>
       </section>
     </template>
-    <div class="card res-pagination">
-      <PagerBar :total="total" :page="page" :page-size="pageSize" sizable
-                @change="gotoPage" @update:page-size="changePageSize" />
-    </div>
+    <PagerBar panel :total="total" :page="page" :page-size="pageSize"
+              @change="gotoPage" @update:page-size="changePageSize" />
 
     <el-dialog v-model="showCreate" title="发起决议" width="560px">
       <p v-if="limits && limits.vote_min_window_minutes" class="muted">半数以上参与者同意决议：表决窗口不少于 {{ limits.vote_min_window_minutes }} 分钟</p>
@@ -234,6 +232,4 @@ onMounted(async () => {
 <style scoped>
 .res-section-title { margin: 4px 2px 10px; font-size: var(--text-section-title); line-height: var(--leading-section-title); font-weight: var(--weight-card-title); color: var(--muted); }
 .res-section + .res-section { margin-top: 8px; }
-.res-pagination { margin-top: 16px; }
-.res-pagination :deep(.pager-bar) { margin-top: 0; }
 </style>

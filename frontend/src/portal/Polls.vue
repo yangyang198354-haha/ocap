@@ -14,8 +14,8 @@
           {{ item.kind === 'REP_VOTE' ? '业主代表投票' : '调查' }} · {{ statusLabel('poll', item.status) }} · 截止 {{ formatDateTime(item.deadline) }}
         </span>
       </div>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </div>
+    <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
     <el-dialog v-model="showCreate" title="发起投票/调查" width="680px">
       <p v-if="limits && limits.poll_max_questions" class="muted poll-limits">

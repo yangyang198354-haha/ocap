@@ -78,8 +78,8 @@
           </template>
         </el-table-column>
       </el-table>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </div>
+    <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
     <el-dialog v-model="showDetail" title="历史支出批次明细" width="860px">
       <template v-if="detail">

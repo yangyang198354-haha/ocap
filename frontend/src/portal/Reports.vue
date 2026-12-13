@@ -82,8 +82,8 @@
           <span>期末结余 {{ closingText(item) }}</span>
         </div>
       </div>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
     </section>
+    <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
     <ReportDetailDialog
       v-model="dialogVisible"

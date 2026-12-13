@@ -88,7 +88,10 @@ it('封面按保存的选区展示在列表，文章详情只保留作者等信�
   const crop = { x: .1, y: .2, width: .8, height: .5 }
   const publication = { author: '业委会', location: '成都', cover_url: '/cover.jpg', cover_crop: crop }
   infoApi.list.mockResolvedValue({ count: 1, results: [{ id: 1, title: '公告', publication }] })
-  infoApi.detail.mockResolvedValue({ title: '公告', publication, pages: [{ html: '<p>正文</p><img src="/body.jpg" alt="正文配图">' }] })
+  infoApi.detail.mockResolvedValue({ title: '公告', publication, pages: [
+    { html: '<p>正文</p><img src="/body.jpg" alt="正文配图">' },
+    { html: '<p>正文第二页</p>' }
+  ] })
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/info/:id', component: { template: '<i />' } },
     { path: '/info', component: { template: '<p>信息公开列表</p>' } }
@@ -112,6 +115,10 @@ it('封面按保存的选区展示在列表，文章详情只保留作者等信�
   expect(detail.find('img[src="/cover.jpg"]').exists()).toBe(false)
   expect(detail.get('img[src="/body.jpg"]').exists()).toBe(true)
   expect(detail.text()).toContain('作者：业委会')
+  expect(detail.get('.page > .page-head h1').text()).toBe('公告')
+  expect(detail.get('article + .pager-panel .pager-total').text()).toBe('共 2 页')
+  await detail.get('.pager-panel .btn-next').trigger('click')
+  expect(detail.get('.info-reading-body').text()).toBe('正文第二页')
   expect(detail.findAll('a.info-reading-back')).toHaveLength(1)
   await detail.get('a.info-reading-back').trigger('click')
   await flushPromises()

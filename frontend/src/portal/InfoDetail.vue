@@ -1,8 +1,9 @@
 <template>
   <div class="page info-detail-page">
-    <article class="info-reading-sheet" aria-labelledby="info-detail-title">
+    <PageHead id="info-detail-title" :title="title || '信息公开'">
       <router-link to="/info" class="info-reading-back">← 返回列表</router-link>
-      <PageHead id="info-detail-title" :title="title || '信息公开'" />
+    </PageHead>
+    <article class="info-reading-sheet" aria-labelledby="info-detail-title">
       <div v-if="failed" class="card info-missing">
         <p>内容不存在或已下线</p>
       </div>
@@ -13,19 +14,18 @@
           <time :datetime="publishedAt">发布时间：{{ formatDateTime(publishedAt) }}</time>
         </div>
         <div class="info-reading-body" v-html="pageHtml" />
-        <nav v-if="pageCount > 1" class="row info-reading-pagination" aria-label="文章分页">
-          <el-button :disabled="pageIndex === 0" @click="pageIndex -= 1">上一页</el-button>
-          <span class="muted">{{ pageIndex + 1 }} / {{ pageCount }}</span>
-          <el-button :disabled="pageIndex >= pageCount - 1" @click="pageIndex += 1">下一页</el-button>
-        </nav>
-        <InfoDiscussion v-if="loaded && route.params.id" :key="route.params.id" :post-id="route.params.id" />
       </template>
     </article>
+    <PagerBar v-if="pageCount > 1" panel unit="页" role="navigation" aria-label="文章分页"
+              :total="pageCount" :page="page" :page-size="1" :sizable="false" @change="page = $event" />
+    <InfoDiscussion v-if="loaded && route.params.id" :key="route.params.id"
+                    class="info-reading-sheet" :post-id="route.params.id" />
   </div>
 </template>
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import PagerBar from '@/shared/PagerBar.vue'
 import InfoDiscussion from './parts/InfoDiscussion.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -37,11 +37,11 @@ const title = ref('')
 const publishedAt = ref('')
 const publication = ref({})
 const pages = ref([])
-const pageIndex = ref(0)
+const page = ref(1)
 const failed = ref(false)
 const loaded = ref(false)
 const pageCount = computed(() => pages.value.length)
-const pageHtml = computed(() => pages.value[pageIndex.value]?.html || '')
+const pageHtml = computed(() => pages.value[page.value - 1]?.html || '')
 
 onMounted(async () => {
   try {

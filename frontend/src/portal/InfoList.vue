@@ -18,9 +18,9 @@
           <p v-if="item.summary" class="info-summary">{{ item.summary }}</p>
         </div>
       </article>
-      <PagerBar :total="count" :page="page" :page-size="pageSize"
-                @change="goto" @update:page-size="setPageSize" />
     </div>
+    <PagerBar panel :total="count" :page="page" :page-size="pageSize"
+              @change="goto" @update:page-size="setPageSize" />
   </div>
 </template>
 

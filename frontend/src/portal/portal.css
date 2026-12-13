@@ -23,11 +23,9 @@ html .portal-shell .info-detail-page {
   --reader-line: var(--line);
   --reader-link: var(--accent-text);
   --reader-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  max-width: 1040px;
-  margin-inline: auto;
-  padding: clamp(12px, 2.4vw, 36px);
 }
 html .portal-shell .info-reading-sheet {
+  margin-bottom: 16px;
   padding: clamp(20px, 4vw, 56px);
   color: var(--reader-text);
   background: var(--reader-bg);
@@ -35,25 +33,6 @@ html .portal-shell .info-reading-sheet {
   border-radius: 12px;
   font-family: var(--reader-font);
   overflow-wrap: anywhere;
-}
-html .portal-shell .portal-main .info-detail-page .info-reading-sheet .page-head:not(.sr-only) {
-  margin: 0 0 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  animation: none;
-}
-html .portal-shell .info-reading-sheet .page-head::before,
-html .portal-shell .info-reading-sheet .page-head::after { display: none; }
-html .portal-shell .info-reading-sheet .page-title {
-  color: var(--reader-heading);
-  font-family: var(--reader-font);
-  font-size: clamp(22px, calc(20px + .4vw), 30px);
-  line-height: 1.5;
-  letter-spacing: normal;
-  text-shadow: none;
 }
 html .portal-shell .info-reading-sheet .info-detail-meta {
   margin: 0 0 28px;
@@ -63,6 +42,7 @@ html .portal-shell .info-reading-sheet .info-detail-meta {
   font-size: 13px;
 }
 .info-reading-body {
+  max-inline-size: 960px;
   font-size: clamp(16px, calc(15px + .15vw), 18px);
   line-height: 1.95;
 }
@@ -87,19 +67,16 @@ html .portal-shell .info-reading-sheet .info-detail-meta {
 .info-reading-body blockquote { margin-inline: 0; border-left-color: var(--reader-line) !important; }
 .info-reading-body hr { border-top-color: var(--reader-line) !important; }
 .info-reading-body pre { white-space: pre-wrap; }
-.info-reading-pagination { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--reader-line); flex-wrap: wrap; }
-html .portal-shell .info-reading-pagination .muted { color: var(--reader-muted); }
 .info-reading-back {
   display: inline-flex;
   align-items: center;
   min-height: var(--hit-min);
-  margin-bottom: 16px;
   color: var(--reader-link);
   font-size: 14px;
   text-decoration: underline;
   text-underline-offset: .2em;
 }
-.info-discussion { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--reader-line); font-size: 15px; line-height: 1.7; }
+.info-discussion { font-size: 15px; line-height: 1.7; }
 .info-discussion h2 { margin: 24px 0 16px; color: var(--reader-heading); font-size: 20px; }
 .info-engagement, .info-comment-toolbar, .info-comment-actions, .info-comment-meta, .info-reply-target { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .info-engagement, .info-discussion-note, .info-comment-meta { color: var(--reader-muted); font-size: 13px; }

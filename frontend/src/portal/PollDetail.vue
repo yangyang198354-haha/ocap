@@ -1,7 +1,7 @@
 <template>
   <div class="page">
+    <PageHead :title="poll ? poll.title : '投票/调查详情'" />
     <div class="card" v-if="poll">
-      <PageHead :title="poll ? poll.title : '投票/调查详情'" />
       <p class="muted">{{ poll.description }}</p>
       <p class="muted">
         {{ poll.kind === 'REP_VOTE' ? '业主代表投票' : '调查' }} · 状态：{{ statusLabel('poll', poll.status) }} · 截止：{{ formatDateTime(poll.deadline) }}

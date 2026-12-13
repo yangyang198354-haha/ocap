@@ -3,7 +3,7 @@
 // 溯源：AC-109-01/03、AC-110-01/02/03/04、AC-115-03、AC-128-03/129-01（推送结果中文状态）、GR-C-002-F02。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import ElementPlus, { ElMessage, ElMessageBox, ElSelect } from 'element-plus'
 
 const mocked = await vi.hoisted(async () => {
   const { createHttpMock } = await import('./http.mock.js')
@@ -17,6 +17,7 @@ import RichEditor from '@/admin/editor/RichEditor.vue'
 import AdminContentEditor from '@/admin/AdminContentEditor.vue'
 import AdminPlatforms from '@/admin/AdminPlatforms.vue'
 import AdminContentPosts from '@/admin/AdminContentPosts.vue'
+import AdminMedia from '@/admin/AdminMedia.vue'
 import MediaPicker from '@/admin/editor/MediaPicker.vue'
 import CoverCropper from '@/admin/editor/CoverCropper.vue'
 import { guardPastedHtml } from '@/admin/editor/pasteGuard.js'
@@ -603,6 +604,61 @@ describe('删除确认与素材选择器（AC-106-03、AC-121-01/03、AC-111-01�
     expect(adminHttp.delete).toHaveBeenCalledWith('/admin/content/posts/21')
     expect(wrapper.text()).toContain('首页公告')
     expect(wrapper.get('.pager-total').text()).toBe('共 20 条')
+    wrapper.unmount()
+  })
+
+  it('素材库可跳到后续页，筛选和每页条数从首页生效，末页删除后回到有效页', async () => {
+    let total = 101
+    adminHttp.get.mockReset().mockImplementation(async (_, { params }) => {
+      const { page, page_size: size, media_type: mediaType } = params
+      const count = mediaType ? 1 : total
+      const id = (page - 1) * size + 1
+      const item = { id, title: `素材 ${id}`, media_type: 'IMAGE', url: '/media.png' }
+      return { count, results: id <= count ? [item] : [] }
+    })
+    adminHttp.delete.mockReset().mockImplementation(async () => { total-- })
+    vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm')
+    const wrapper = mount(AdminMedia, { global: { plugins: [ElementPlus] }, attachTo: document.body })
+    const lastRequest = () => adminHttp.get.mock.lastCall[1].params
+    const visibleItem = () => wrapper.get('.media-title').text()
+    await flushPromises()
+    expect(lastRequest()).toMatchObject({ page: 1, page_size: 100 })
+    expect(wrapper.get('.pager-panel .pager-total').text()).toBe('共 101 条')
+
+    await wrapper.get('.btn-next').trigger('click')
+    await flushPromises()
+    expect(visibleItem()).toBe('素材 101')
+    const typeFilter = wrapper.findAllComponents(ElSelect)[0]
+    typeFilter.vm.$emit('update:modelValue', 'IMAGE')
+    typeFilter.vm.$emit('change', 'IMAGE')
+    await flushPromises()
+    expect(lastRequest()).toMatchObject({ page: 1, page_size: 100, media_type: 'IMAGE' })
+    expect(wrapper.find('.btn-next').exists()).toBe(false)
+
+    typeFilter.vm.$emit('update:modelValue', '')
+    typeFilter.vm.$emit('change', '')
+    await flushPromises()
+    const sourceFilter = wrapper.findAllComponents(ElSelect)[1]
+    sourceFilter.vm.$emit('update:modelValue', 'UPLOAD')
+    sourceFilter.vm.$emit('change', 'UPLOAD')
+    await flushPromises()
+    await wrapper.get('.btn-next').trigger('click')
+    await flushPromises()
+    await buttonByText(wrapper, '删除').trigger('click')
+    await flushPromises()
+    expect(adminHttp.delete).toHaveBeenCalledWith('/admin/content/media/101')
+    expect(lastRequest()).toMatchObject({ page: 1, page_size: 100, source: 'UPLOAD' })
+    expect(visibleItem()).toBe('素材 1')
+    expect(wrapper.get('.pager-total').text()).toBe('共 100 条')
+
+    wrapper.get('.pager-size').findComponent(ElSelect).vm.$emit('change', 20)
+    await flushPromises()
+    expect(lastRequest()).toMatchObject({ page: 1, page_size: 20, source: 'UPLOAD' })
+    await wrapper.findAll('.el-pager .number').find((button) => button.text() === '3').trigger('click')
+    await flushPromises()
+    expect(lastRequest()).toMatchObject({ page: 3, page_size: 20, source: 'UPLOAD' })
+    expect(visibleItem()).toBe('素材 41')
     wrapper.unmount()
   })
 

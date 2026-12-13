@@ -241,12 +241,11 @@ describe('首页管理快捷与手机底栏（integration）', () => {
     wrapper.unmount()
   })
 
-  it('TC-INT-939 / AC-394-02：手机底部 Tab 显示“业委会决议”，不再有单独“决议”', async () => {
+  it('TC-INT-939 / AC-394-02：手机底部 Tab 显示首页、信息公开、赛博、我的', async () => {
     http.get.mockImplementation(async () => empty)
     const { wrapper } = await mountPage(BottomTabBar)
     const labels = wrapper.findAll('.tabbar a').map((a) => a.text().trim())
-    expect(labels).toContain('业委会决议')
-    expect(labels).not.toContain('决议')
+    expect(labels).toEqual(['首页', '信息公开', '赛博', '我的'])
     wrapper.unmount()
   })
 })

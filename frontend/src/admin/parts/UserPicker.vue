@@ -26,6 +26,7 @@
       </div>
       <el-pagination
         v-if="total > PAGE_SIZE"
+        class="page-controls"
         small
         layout="prev, pager, next"
         :total="total"

@@ -123,19 +123,19 @@ describe('TC-E2E-105 管理端页面风格入口与取色（AC-139-01、AC-142-0
 })
 
 describe('TC-E2E-106 底部标签栏点击进入各页（AC-084-01）', () => {
-  it('点击 首页/业委会决议/投票/报销/我的 依次进入 /、/resolutions、/polls、/claims、/me，且当前项高亮唯一', async () => {
+  it('点击 首页、信息公开、赛博、我的依次进入 /、/info、/cyber、/me，且当前项高亮唯一', async () => {
     localStorage.setItem('ocap_token', 'tok')
     const wrapper = mountApp()
     await visit(wrapper, '/units')
     const tabs = () => wrapper.findAll('.tabbar a')
-    expect(tabs().map((a) => a.text())).toEqual(['首页', '业委会决议', '投票', '报销', '我的'])
-    const expected = ['/', '/resolutions', '/polls', '/claims', '/me']
-    for (let i = 0; i < 5; i++) {
+    expect(tabs().map((a) => a.text())).toEqual(['首页', '信息公开', '赛博', '我的'])
+    const expected = ['/', '/info', '/cyber', '/me']
+    for (let i = 0; i < expected.length; i++) {
       await tabs()[i].trigger('click')
-      await flushPromises()
-      await flushPromises()
-      expect(router.currentRoute.value.path).toBe(expected[i])
-      expect(wrapper.findAll('.tabbar a.is-active').map((a) => a.text())).toEqual([tabs()[i].text()])
+      await vi.waitFor(() => {
+        expect(router.currentRoute.value.path).toBe(expected[i])
+        expect(wrapper.findAll('.tabbar a.is-active').map((a) => a.text())).toEqual([tabs()[i].text()])
+      }, { timeout: 5000 })
     }
     wrapper.unmount()
   })

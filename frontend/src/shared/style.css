@@ -47,6 +47,9 @@ a { color: var(--accent-text); text-decoration: none; }
 .row-between { justify-content: space-between; }
 .muted { color: var(--muted); font-size: 13px; }
 .muted-gap { margin-left: 8px; }
+.page-controls.el-pagination { min-width: 0; max-width: 100%; }
+.page-controls > .el-pager { min-width: 0; flex-wrap: wrap; row-gap: 4px; }
+.page-controls > .btn-prev, .page-controls > .btn-next { flex: none; }
 .title { font-size: var(--text-card-title); line-height: var(--leading-card-title); font-weight: var(--weight-card-title); margin: 0 0 12px; }
 .title-flat { margin: 0; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 4px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
@@ -150,7 +153,7 @@ html[data-theme="terminal"] .business-page .business-record:focus-within { box-s
 }
 .tabbar a.is-active { color: var(--accent-text); font-weight: 650; background: var(--glass); }
 
-/* 窄屏：显示底部 5 标签（断点 768px，REQ-FUNC-079） */
+/* 窄屏：显示底部 4 个快捷入口（断点 768px） */
 .tabbar { display: none; }
 .admin-bar { color: var(--text); }
 

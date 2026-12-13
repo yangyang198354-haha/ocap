@@ -127,13 +127,13 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     wrapper.unmount()
   })
 
-  it('TC-INT-882 / REQ-NFUNC-089：产权业主（非业委会成员）——一级菜单 5 项，窄屏底栏 4 项（无"报销"）', async () => {
+  it('TC-INT-882 / REQ-NFUNC-089：产权业主（非业委会成员）——一级菜单 5 项，窄屏底栏 4 项', async () => {
     const { wrapper } = await mountLayout('/', { me: ME(null, [HEAD_UNIT]) })
     await flush()
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
       ['主页', '财务公开', '信息公开', '业委会决议', '投票/调查', '赛博']
     )
-    expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '业委会决议', '投票', '我的'])
+    expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博', '我的'])
     wrapper.unmount()
   })
 
@@ -232,7 +232,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     wrapper.unmount()
   })
 
-  it('TC-INT-888 / REQ-FUNC-413：窄屏结构——布局始终渲染底栏 5 项（成员）、品牌文字 .brand、二级切换条（业委会决议 3 项、财务公开 3 项、其他无子项一级无切换条）；显隐由 CSS 控制', async () => {
+  it('TC-INT-888 / REQ-FUNC-413：窄屏结构——布局始终渲染底栏 4 项、品牌文字 .brand、二级切换条（业委会决议 3 项、财务公开 3 项、其他无子项一级无切换条）；显隐由 CSS 控制', async () => {
     const barItems = async (p) => {
       const { wrapper, router } = await mountLayout(p)
       await flush()
@@ -245,7 +245,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     }
     const claims = await barItems('/claims')
     expect(claims.items).toEqual(['财务报表', '报销/备用金', '收入表'])
-    expect(claims.tabs).toEqual(['首页', '业委会决议', '投票', '报销', '我的'])
+    expect(claims.tabs).toEqual(['首页', '信息公开', '赛博', '我的'])
     expect(claims.brand).toBe('赛博@红枫岭')
     expect((await barItems('/resolutions/todo')).items).toEqual(['公开决议', '我发起的', '待我表决'])
     expect((await barItems('/units/appeal')).items).toEqual([])

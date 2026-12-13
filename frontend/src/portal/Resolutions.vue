@@ -235,6 +235,5 @@ onMounted(async () => {
 .res-section-title { margin: 4px 2px 10px; font-size: var(--text-section-title); line-height: var(--leading-section-title); font-weight: var(--weight-card-title); color: var(--muted); }
 .res-section + .res-section { margin-top: 8px; }
 .res-pagination { margin-top: 16px; }
-.res-pagination :deep(.pager-bar) { flex-wrap: wrap; margin-top: 0; }
-.res-pagination :deep(.el-pagination), .res-pagination :deep(.el-pager) { flex-wrap: wrap; max-width: 100%; }
+.res-pagination :deep(.pager-bar) { margin-top: 0; }
 </style>

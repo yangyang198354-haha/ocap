@@ -228,7 +228,7 @@ describe('TC-INT-104 退出登录保留设备记忆（AC-079-02/03）', () => {
 })
 
 // 布局同步（MOD-121）：顶部导航 .topnav 改为左侧导航 .side-nav（一级项 .side-item），底部标签栏不变
-describe('TC-INT-105 布局：导航高亮与底部 5 标签（AC-084-01、AC-085-01/02）', () => {
+describe('TC-INT-105 布局：导航高亮与底部 4 标签（AC-084-01、AC-085-01/02）', () => {
   async function layoutAt(p, me = ME) {
     localStorage.setItem('ocap_token', 'tok')
     http.get.mockImplementation(async () => me)
@@ -257,13 +257,13 @@ describe('TC-INT-105 布局：导航高亮与底部 5 标签（AC-084-01、AC-08
     await r.push('/polls')
     await flushPromises()
     expect(active()).toEqual(['投票/调查'])
-    expect(wrapper.findAll('.tabbar a.is-active')).toHaveLength(1)
+    expect(wrapper.findAll('.tabbar a.is-active')).toHaveLength(0)
   })
-  it('布局始终渲染底部标签栏 5 项（宽屏由 CSS 隐藏），左侧导航保留且不再有顶部横排导航', async () => {
+  it('布局始终渲染底部标签栏 4 项（宽屏由 CSS 隐藏），左侧导航保留且不再有顶部横排导航', async () => {
     const { wrapper } = await layoutAt('/', {
       ...ME, identities: { ...ME.identities, committee: { position: 'MEMBER', term_end: '2027-01-01' } }
     })
-    expect(wrapper.findAll('.tabbar a').map((a) => a.text())).toEqual(['首页', '业委会决议', '投票', '报销', '我的'])
+    expect(wrapper.findAll('.tabbar a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博', '我的'])
     expect(wrapper.find('.side-nav').exists()).toBe(true)
     expect(wrapper.find('.topnav').exists()).toBe(false)
   })

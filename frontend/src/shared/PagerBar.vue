@@ -14,6 +14,7 @@
     </el-select>
     <el-pagination
       v-if="total > pageSize"
+      class="page-controls"
       background
       layout="prev, pager, next"
       :total="total"
@@ -43,11 +44,13 @@ function changeSize(n) {
 <style scoped>
 .pager-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   margin-top: 12px;
 }
 .pager-size {
   width: 110px;
+  max-width: 100%;
 }
 </style>

@@ -26,6 +26,22 @@ const decl = (css, selector, prop) => {
 }
 const mediaConditions = (css) => [...strip(css).matchAll(/@media\s+([^{]+)\{/g)].map((m) => m[1].trim())
 
+it('列表与用户选择器的分页在面板内换行，并保留上一页和下一页按钮', () => {
+  const pager = read('frontend/src/shared/PagerBar.vue')
+  const picker = read('frontend/src/admin/parts/UserPicker.vue')
+  for (const component of [pager, picker]) {
+    expect(component).toMatch(/<el-pagination\b[\s\S]*?class="page-controls"/)
+  }
+  const pagerStyles = pager.split('<style scoped>')[1].split('</style>')[0]
+  expect(decl(pagerStyles, '.pager-bar', 'flex-wrap')).toBe('wrap')
+  expect(decl(pagerStyles, '.pager-size', 'max-width')).toBe('100%')
+  expect(decl(style, '.page-controls.el-pagination', 'max-width')).toBe('100%')
+  expect(decl(style, '.page-controls > .el-pager', 'min-width')).toBe('0')
+  expect(decl(style, '.page-controls > .el-pager', 'flex-wrap')).toBe('wrap')
+  expect(decl(style, '.page-controls > .btn-prev', 'flex')).toBe('none')
+  expect(decl(style, '.page-controls > .btn-next', 'flex')).toBe('none')
+})
+
 describe('宽度与自适应变量（REQ-FUNC-212/213，AC-218-01/03、AC-219-02）', () => {
   it('TC-UNIT-861 / AC-218-03、AC-231-01：布局内 .page 取消 1180px 最大宽度（max-width:none，宽 100%）；布局外 .page 仍为 1180px（登录/注册不受影响）', () => {
     expect(decl(style, '.layout-main .page', 'max-width')).toBe('none')

@@ -118,7 +118,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     expect(wrapper.find('aside.side .side-brand').text()).toBe('赛博@红枫岭')
     expect(wrapper.find('aside.side .side-brand').attributes('href')).toBe('/')
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
-      ['主页', '财务公开', '信息公开', '业委会决议', '投票/调查', '赛博']
+      ['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博']
     )
     expect(wrapper.find('header.topbar nav').exists()).toBe(false)
     expect(wrapper.find('.topnav').exists()).toBe(false)
@@ -131,9 +131,13 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     const { wrapper } = await mountLayout('/', { me: ME(null, [HEAD_UNIT]) })
     await flush()
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
-      ['主页', '财务公开', '信息公开', '业委会决议', '投票/调查', '赛博']
+      ['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博']
     )
     expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博', '我的'])
+    const sideIcon = wrapper.get('aside.side a[href="/cyber"]').findComponent({ name: 'UiIcon' })
+    const tabIcon = wrapper.get('nav.tabbar a[href="/cyber"]').findComponent({ name: 'UiIcon' })
+    expect(sideIcon.props('name')).toBe('robot')
+    expect(tabIcon.props('name')).toBe('robot')
     wrapper.unmount()
   })
 
@@ -232,7 +236,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     wrapper.unmount()
   })
 
-  it('TC-INT-888 / REQ-FUNC-413：窄屏结构——布局始终渲染底栏 4 项、品牌文字 .brand、二级切换条（业委会决议 3 项、财务公开 3 项、其他无子项一级无切换条）；显隐由 CSS 控制', async () => {
+  it('TC-INT-888 / REQ-FUNC-413：窄屏结构——布局始终渲染底栏 4 项、品牌文字 .brand、二级切换条（决议公开 3 项、财务公开 3 项、其他无子项一级无切换条）；显隐由 CSS 控制', async () => {
     const barItems = async (p) => {
       const { wrapper, router } = await mountLayout(p)
       await flush()
@@ -244,7 +248,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
       return out
     }
     const claims = await barItems('/claims')
-    expect(claims.items).toEqual(['财务报表', '报销/备用金', '收入表'])
+    expect(claims.items).toEqual(['财务报表', '报销与备用金', '收入表维护'])
     expect(claims.tabs).toEqual(['首页', '信息公开', '赛博', '我的'])
     expect(claims.brand).toBe('赛博@红枫岭')
     expect((await barItems('/resolutions/todo')).items).toEqual(['公开决议', '我发起的', '待我表决'])
@@ -397,7 +401,7 @@ describe('决议、报销二级分区（US-215）', () => {
     http.get.mockImplementation(fakeGet({ '/me': ME(null) }))
     const guest = await mountPage(Claims, { props: { section: 'mine' } })
     await flush()
-    expect(guest.wrapper.find('h1').text()).toBe('报销/备用金')
+    expect(guest.wrapper.find('h1').text()).toBe('报销与备用金')
     expect(buttonOf(guest.wrapper, '新建申请')).toBeUndefined()
     expect(buttonOf(guest.wrapper, '备用金核销')).toBeUndefined()
   })

@@ -27,13 +27,14 @@ describe('pages.json 标题（US-208）', () => {
     expect(pagesJson.globalStyle.navigationBarTitleText).toBe('赛博@红枫岭')
   })
 
-  it('TC-UNIT-882 / AC-208-02：tabBar 4 项文案与其余页面功能名不变（只改首页与全局标题）', () => {
-    expect(pagesJson.tabBar.list.map((t) => t.text)).toEqual(['首页', '决议', '投票', '我的'])
+  it('TC-UNIT-882 / AC-208-02：tabBar 文案与功能页标题同步', () => {
+    expect(pagesJson.tabBar.list.map((t) => t.text)).toEqual(['首页', '决议公开', '意见收集', '我的'])
     const titleOf = (p) => pagesJson.pages.find((x) => x.path === p).style.navigationBarTitleText
     expect(titleOf('pages/login/index')).toBe('登录')
-    expect(titleOf('pages/resolutions/index')).toBe('决议')
-    expect(titleOf('pages/polls/index')).toBe('投票/调查')
-    expect(titleOf('pages/claims/index')).toBe('报销/备用金')
+    expect(titleOf('pages/resolutions/index')).toBe('决议公开')
+    expect(titleOf('pages/polls/index')).toBe('意见收集')
+    expect(titleOf('pages/polls/detail')).toBe('意见收集详情')
+    expect(titleOf('pages/claims/index')).toBe('报销与备用金')
     expect(titleOf('pages/me/index')).toBe('我的')
     expect(pagesJson.pages).toHaveLength(22)
     // 其余页面标题没有被误改为品牌名

@@ -153,7 +153,7 @@ describe('旅程：决议卡片进入详情并看到参与人（US-249/250/251/2
 })
 
 describe('旅程：左侧导航二级菜单（US-253）', () => {
-  it('TC-E2E-1613 / US-253、AC-299-02：点击"财务公开"展开 → 点击"报销/备用金"导航并仅该项选中 → 点击"业委会决议"时前一个收起 → 在二级项上按 Esc 收起并还焦点', async () => {
+  it('TC-E2E-1613 / US-253、AC-299-02：点击"财务公开"展开 → 点击"报销与备用金"导航并仅该项选中 → 点击"决议公开"时前一个收起 → 在二级项上按 Esc 收起并还焦点', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', component: { template: '<i />' } }] })
     router.push('/')
     await router.isReady()
@@ -162,17 +162,17 @@ describe('旅程：左侧导航二级菜单（US-253）', () => {
     const toggle = (label) => w.findAll('button.side-group-toggle').find((b) => b.text().includes(label))
     await toggle('财务公开').trigger('click')
     expect(toggle('财务公开').attributes('aria-expanded')).toBe('true')
-    await w.findAll('.side-sub-item').find((a) => a.text().includes('报销/备用金')).trigger('click')
+    await w.findAll('.side-sub-item').find((a) => a.text().includes('报销与备用金')).trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/claims')
-    expect(w.findAll('.side-sub-item.is-active').map((a) => a.text())).toEqual(['报销/备用金'])
-    await toggle('业委会决议').trigger('click')
+    expect(w.findAll('.side-sub-item.is-active').map((a) => a.text())).toEqual(['报销与备用金'])
+    await toggle('决议公开').trigger('click')
     expect(toggle('财务公开').attributes('aria-expanded')).toBe('false')
-    expect(toggle('业委会决议').attributes('aria-expanded')).toBe('true')
+    expect(toggle('决议公开').attributes('aria-expanded')).toBe('true')
     await w.find('.side-sub-item').trigger('keydown', { key: 'Escape' })
     await flushPromises()
     expect(w.find('.side-sub').exists()).toBe(false)
-    expect(document.activeElement).toBe(toggle('业委会决议').element)
+    expect(document.activeElement).toBe(toggle('决议公开').element)
   })
 })
 

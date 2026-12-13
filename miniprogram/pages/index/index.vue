@@ -68,7 +68,7 @@
         <view class="home-manage">
           <button class="home-manage-item" @click="go('/pages/claims/index')">
             <view class="home-manage-text">
-              <text class="home-manage-title">报销 / 备用金</text>
+              <text class="home-manage-title">报销与备用金</text>
               <text class="home-manage-sub">申请与查看</text>
             </view>
             <text class="home-manage-arrow">→</text>

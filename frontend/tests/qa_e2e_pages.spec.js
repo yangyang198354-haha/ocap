@@ -22,6 +22,7 @@ vi.setConfig({ testTimeout: 120000 })
 
 let accountTheme = null
 const PORTAL = ['/login', '/register', '/login/wechat', '/', '/me', '/units', '/resolutions', '/resolutions/1', '/tasks', '/claims', '/income', '/polls', '/polls/1', '/reports']
+const PORTAL_TITLES = { '/claims': '报销与备用金', '/income': '收入表维护', '/resolutions': '决议公开', '/polls': '意见收集' }
 const ADMIN = ['/admin/login', '/admin/registry', '/admin/appeals', '/admin/memberships', '/admin/seats', '/admin/flows', '/admin/finance', '/admin/users', '/admin/audit']
 
 beforeEach(() => {
@@ -82,6 +83,7 @@ describe('TC-E2E-104 用户端 14 页 × 三套风格逐页走查（AC-081-01/02
         // 已登录访问 /login 等公开页同样可达
         texts[p] = texts[p] || {}
         texts[p][key] = await visit(wrapper, p)
+        if (PORTAL_TITLES[p]) expect(wrapper.get('h1.page-title').text()).toBe(PORTAL_TITLES[p])
         if (html().getAttribute('data-theme') !== key) bad.push(`${key} ${p}: data-theme=${html().getAttribute('data-theme')}`)
         const colors = inlineColors()
         if (colors.length) bad.push(`${key} ${p}: 内联颜色 ${colors.join('|')}`)

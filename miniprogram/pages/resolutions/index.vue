@@ -3,7 +3,7 @@
   <view>
     <view class="page-head">
       <view class="page-eyebrow">RESOLUTIONS</view>
-      <view class="page-title">业委会决议</view>
+      <view class="page-title">决议公开</view>
       <view class="page-desc">公开决议与表决结果</view>
     </view>
     <view class="card">

@@ -29,7 +29,7 @@ describe('SideNav 展开/收起（US-216）', () => {
   it('TC-INT-801 / REQ-FUNC-405/406：主页默认全部收起——两个有二级项的一级 aria-expanded=false，页面没有任何二级列表', async () => {
     const { wrapper } = await mountNav('/')
     const toggles = wrapper.findAll('button.side-group-toggle')
-    expect(toggles.map((b) => b.find('.side-label').text())).toEqual(['财务公开', '业委会决议'])
+    expect(toggles.map((b) => b.find('.side-label').text())).toEqual(['财务公开', '决议公开'])
     for (const b of toggles) expect(b.attributes('aria-expanded')).toBe('false')
     expect(wrapper.findAll('ul.side-sub')).toHaveLength(0)
     expect(wrapper.findAll('.side-sub-item')).toHaveLength(0)
@@ -37,31 +37,31 @@ describe('SideNav 展开/收起（US-216）', () => {
     wrapper.unmount()
   })
 
-  it('TC-INT-802 / AC-216-02：点击"业委会决议"展开 3 个二级项，再点收起；全程不导航，二级列表收起时不渲染', async () => {
+  it('TC-INT-802 / AC-216-02：点击"决议公开"展开 3 个二级项，再点收起；全程不导航，二级列表收起时不渲染', async () => {
     const { wrapper, router } = await mountNav('/')
-    await toggleOf(wrapper, '业委会决议').trigger('click')
-    expect(toggleOf(wrapper, '业委会决议').attributes('aria-expanded')).toBe('true')
+    await toggleOf(wrapper, '决议公开').trigger('click')
+    expect(toggleOf(wrapper, '决议公开').attributes('aria-expanded')).toBe('true')
     expect(wrapper.find('ul.side-sub').attributes('id')).toBe('side-sub-resolutions')
-    expect(toggleOf(wrapper, '业委会决议').attributes('aria-controls')).toBe('side-sub-resolutions')
+    expect(toggleOf(wrapper, '决议公开').attributes('aria-controls')).toBe('side-sub-resolutions')
     expect(wrapper.findAll('.side-sub-item').map((a) => a.find('.side-label').text())).toEqual(['公开决议', '我发起的', '待我表决'])
     expect(router.currentRoute.value.path).toBe('/')
-    await toggleOf(wrapper, '业委会决议').trigger('click')
-    expect(toggleOf(wrapper, '业委会决议').attributes('aria-expanded')).toBe('false')
+    await toggleOf(wrapper, '决议公开').trigger('click')
+    expect(toggleOf(wrapper, '决议公开').attributes('aria-expanded')).toBe('false')
     expect(wrapper.find('ul.side-sub').exists()).toBe(false)
     expect(router.currentRoute.value.path).toBe('/')
     wrapper.unmount()
   })
 
-  it('TC-INT-803 / AC-216-03：在"财务公开"展开状态下点"业委会决议"——同时只展开一个', async () => {
+  it('TC-INT-803 / AC-216-03：在"财务公开"展开状态下点"决议公开"——同时只展开一个', async () => {
     const { wrapper } = await mountNav('/')
     await toggleOf(wrapper, '财务公开').trigger('click')
     expect(wrapper.findAll('.side-sub-item')).toHaveLength(3)
     expect(wrapper.findAll('.side-sub-item').map((a) => a.text().replace(/\d+$/, '').trim())).toEqual(
-      ['财务报表', '报销/备用金', '收入表']
+      ['财务报表', '报销与备用金', '收入表维护']
     )
-    await toggleOf(wrapper, '业委会决议').trigger('click')
+    await toggleOf(wrapper, '决议公开').trigger('click')
     expect(toggleOf(wrapper, '财务公开').attributes('aria-expanded')).toBe('false')
-    expect(toggleOf(wrapper, '业委会决议').attributes('aria-expanded')).toBe('true')
+    expect(toggleOf(wrapper, '决议公开').attributes('aria-expanded')).toBe('true')
     expect(wrapper.findAll('ul.side-sub')).toHaveLength(1)
     expect(wrapper.findAll('.side-sub-item')).toHaveLength(3)
     wrapper.unmount()
@@ -76,10 +76,10 @@ describe('SideNav 展开/收起（US-216）', () => {
     wrapper.unmount()
   })
 
-  it('TC-INT-805 / REQ-FUNC-405：位于 /resolutions/12 详情页——"业委会决议"展开且一级高亮，二级项无任何一项高亮', async () => {
+  it('TC-INT-805 / REQ-FUNC-405：位于 /resolutions/12 详情页——"决议公开"展开且一级高亮，二级项无任何一项高亮', async () => {
     const { wrapper } = await mountNav('/resolutions/12')
-    expect(toggleOf(wrapper, '业委会决议').attributes('aria-expanded')).toBe('true')
-    expect(activeLabels(wrapper)).toEqual(['业委会决议'])
+    expect(toggleOf(wrapper, '决议公开').attributes('aria-expanded')).toBe('true')
+    expect(activeLabels(wrapper)).toEqual(['决议公开'])
     expect(wrapper.findAll('.side-sub-item')).toHaveLength(3)
     expect(wrapper.findAll('.side-sub-item.is-active')).toHaveLength(0)
     wrapper.unmount()
@@ -91,7 +91,7 @@ describe('SideNav 展开/收起（US-216）', () => {
     await router.push('/resolutions/mine')
     await flushPromises()
     expect(toggleOf(wrapper, '财务公开').attributes('aria-expanded')).toBe('false')
-    expect(toggleOf(wrapper, '业委会决议').attributes('aria-expanded')).toBe('true')
+    expect(toggleOf(wrapper, '决议公开').attributes('aria-expanded')).toBe('true')
     expect(wrapper.find('.side-sub-item.is-active').text()).toContain('我发起的')
     await router.push('/')
     await flushPromises()
@@ -104,21 +104,21 @@ describe('SideNav 一级项与高亮（US-210、217、229）', () => {
   it('TC-INT-807 / REQ-FUNC-406：3 个无二级项的一级是 a.side-item，没有展开箭头与空二级列表', async () => {
     const { wrapper } = await mountNav('/')
     const links = wrapper.findAll('a.side-item')
-    expect(links.map((a) => a.find('.side-label').text())).toEqual(['主页', '信息公开', '投票/调查', '赛博'])
+    expect(links.map((a) => a.find('.side-label').text())).toEqual(['主页', '信息公开', '意见收集', '赛博'])
     for (const a of links) expect(a.find('.side-caret').exists()).toBe(false)
     expect(wrapper.findAll('.side-caret')).toHaveLength(2)
     expect(wrapper.findAll('ul.side-sub')).toHaveLength(0)
     wrapper.unmount()
   })
 
-  it('TC-INT-808 / AC-210-03、AC-217-02：点击无二级项的一级一次直达（地址变为 /polls）；进入 /polls/3 后"投票/调查"仍是唯一高亮项', async () => {
+  it('TC-INT-808 / AC-210-03、AC-217-02：点击无二级项的一级一次直达（地址变为 /polls）；进入 /polls/3 后"意见收集"仍是唯一高亮项', async () => {
     const { wrapper, router } = await mountNav('/')
-    await wrapper.findAll('a.side-item').find((a) => a.text().includes('投票/调查')).trigger('click')
+    await wrapper.findAll('a.side-item').find((a) => a.text().includes('意见收集')).trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/polls')
     await router.push('/polls/3')
     await flushPromises()
-    expect(activeLabels(wrapper)).toEqual(['投票/调查'])
+    expect(activeLabels(wrapper)).toEqual(['意见收集'])
     expect(wrapper.find('.side-item.is-active').attributes('aria-current')).toBe('page')
     wrapper.unmount()
   })
@@ -143,21 +143,21 @@ describe('SideNav 一级项与高亮（US-210、217、229）', () => {
 
   it('TC-INT-811 / REQ-NFUNC-039：键盘——一级与二级项均为原生 button/a（可 Tab 聚焦）；Esc 收起所属一级并把焦点还给其按钮', async () => {
     const { wrapper } = await mountNav('/')
-    const toggle = toggleOf(wrapper, '业委会决议')
+    const toggle = toggleOf(wrapper, '决议公开')
     await toggle.trigger('click')
     for (const el of wrapper.findAll('.side-item, .side-sub-item')) expect(['BUTTON', 'A']).toContain(el.element.tagName)
     await wrapper.find('.side-sub-item').trigger('keydown', { key: 'Escape', code: 'Escape' })
     await flushPromises()
     expect(wrapper.find('ul.side-sub').exists()).toBe(false)
-    expect(toggleOf(wrapper, '业委会决议').attributes('aria-expanded')).toBe('false')
-    expect(document.activeElement).toBe(toggleOf(wrapper, '业委会决议').element)
+    expect(toggleOf(wrapper, '决议公开').attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(toggleOf(wrapper, '决议公开').element)
     wrapper.unmount()
   })
 
   it('TC-INT-812 / REQ-NFUNC-089：非业委会成员菜单——不渲染业委会专属子项（不是置灰）', async () => {
     const { wrapper } = await mountNav('/', { menu: visibleMenu(PORTAL_MENU, { isCommittee: false }) })
     const text = wrapper.text()
-    for (const t of ['报销/备用金', '收入表', '待办']) expect(text).not.toContain(t)
+    for (const t of ['报销与备用金', '收入表维护', '待办']) expect(text).not.toContain(t)
     expect(wrapper.findAll('.side-item')).toHaveLength(6)
     expect(wrapper.findAll('[disabled]')).toHaveLength(0)
     wrapper.unmount()
@@ -237,8 +237,8 @@ describe('SubNavBar 窄屏二级切换条（US-230）', () => {
     wrapper.unmount()
     const finance = PORTAL_MENU.find((n) => n.key === 'portal.finance').children
     const bar = await mountBar('/claims', finance, {})
-    expect(bar.wrapper.findAll('.sub-nav-item').map((a) => a.text())).toEqual(['财务报表', '报销/备用金', '收入表'])
-    expect(bar.wrapper.find('.sub-nav-item.is-active').text()).toBe('报销/备用金')
+    expect(bar.wrapper.findAll('.sub-nav-item').map((a) => a.text())).toEqual(['财务报表', '报销与备用金', '收入表维护'])
+    expect(bar.wrapper.find('.sub-nav-item.is-active').text()).toBe('报销与备用金')
     bar.wrapper.unmount()
   })
 

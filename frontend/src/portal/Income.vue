@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <PageHead title="收入表" />
+    <PageHead :title="PORTAL_TITLES.income" />
     <div class="card business-panel income-entry">
       <h2 class="title title-flat">录入收入</h2>
       <div class="row income-toolbar">
@@ -106,6 +106,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import { PORTAL_TITLES } from '@/layout/menus'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { approvalApi, attachmentApi, incomeApi, meApi } from '@/shared/api'

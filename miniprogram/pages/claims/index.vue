@@ -2,7 +2,7 @@
   <ThemeRoot>
   <view>
     <view class="card">
-      <view class="title">报销 / 备用金</view>
+      <view class="title">报销与备用金</view>
       <view class="muted">报销凭发票；备用金为预借现金，办完后核销，核销按差额调整支出（多退少补）。</view>
     </view>
     <view v-if="!canCreate" class="card">

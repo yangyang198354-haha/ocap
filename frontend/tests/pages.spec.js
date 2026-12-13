@@ -44,7 +44,7 @@ beforeEach(() => {
 })
 
 describe('首页身份显示（CR-012）', () => {
-  it('TC-WEB-017 委员：显示 identities.labels、昵称，不再显示手机号，并出现“收入表”入口', async () => {
+  it('TC-WEB-017 委员：显示 identities.labels、昵称，不再显示手机号，并出现“收入表维护”入口', async () => {
     http.get.mockImplementation(routeTable({
       '/me': ME(['户主', '业委会委员'], 'MEMBER', { code: 'MEMBER', label: '委员' }),
       '/resolutions': { results: [{ id: 1, title: '加装电梯决议', status: 'APPROVED' }] }
@@ -56,15 +56,15 @@ describe('首页身份显示（CR-012）', () => {
     expect(text).not.toContain('手机号')
     expect(text).toContain('加装电梯决议')
     expect(text).toContain('业委会决议')
-    expect(text).toContain('收入表')
+    expect(text).toContain('收入表维护')
     expect(http.get).toHaveBeenCalledWith('/resolutions', { params: { scope: 'public', page_size: 5 } })
   })
 
-  it('TC-WEB-018 游客：显示“游客”，无“收入表”入口', async () => {
+  it('TC-WEB-018 游客：显示“游客”，无“收入表维护”入口', async () => {
     http.get.mockImplementation(routeTable({ '/me': ME(['游客']), '/resolutions': { results: [] } }))
     const { wrapper } = await mountPage(Home)
     expect(wrapper.text()).toContain('当前身份：游客')
-    expect(wrapper.text()).not.toContain('收入表')
+    expect(wrapper.text()).not.toContain('收入表维护')
     expect(wrapper.text()).toContain('暂无公开决议')
   })
 })
@@ -85,7 +85,7 @@ describe('报销与核销表单（CR-013）', () => {
     const { wrapper } = await mountPage(Claims)
     expect(http.get).toHaveBeenCalledWith('/claims', { params: { scope: 'mine', page: 1, page_size: 20 } })
     expect(http.get).toHaveBeenCalledWith('/approval/flows', { params: { scope: 'EXPENSE' } })
-    expect(wrapper.text()).toContain('报销/备用金')
+    expect(wrapper.text()).toContain('报销与备用金')
     expect(button(wrapper, '备用金核销')).toBeTruthy()
   })
 

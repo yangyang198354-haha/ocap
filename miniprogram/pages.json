@@ -34,7 +34,7 @@
     {
       "path": "pages/resolutions/index",
       "style": {
-        "navigationBarTitleText": "决议"
+        "navigationBarTitleText": "决议公开"
       }
     },
     {
@@ -46,19 +46,19 @@
     {
       "path": "pages/polls/index",
       "style": {
-        "navigationBarTitleText": "投票/调查"
+        "navigationBarTitleText": "意见收集"
       }
     },
     {
       "path": "pages/polls/detail",
       "style": {
-        "navigationBarTitleText": "投票详情"
+        "navigationBarTitleText": "意见收集详情"
       }
     },
     {
       "path": "pages/claims/index",
       "style": {
-        "navigationBarTitleText": "报销/备用金"
+        "navigationBarTitleText": "报销与备用金"
       }
     },
     {
@@ -146,11 +146,11 @@
       },
       {
         "pagePath": "pages/resolutions/index",
-        "text": "决议"
+        "text": "决议公开"
       },
       {
         "pagePath": "pages/polls/index",
-        "text": "投票"
+        "text": "意见收集"
       },
       {
         "pagePath": "pages/me/index",

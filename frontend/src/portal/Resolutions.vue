@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <PageHead title="业委会决议" description="公开决议与表决结果">
+    <PageHead :title="PORTAL_TITLES.resolutions" description="公开决议与表决结果">
       <el-button v-if="auth.isChairOrVice" type="primary" @click="showCreate = true">发起决议</el-button>
     </PageHead>
     <div class="card">
@@ -94,6 +94,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'

@@ -143,12 +143,12 @@
           <div class="home-manage">
             <router-link to="/income" class="home-manage-item home-action">
               <span class="home-manage-icon"><UiIcon name="income" /></span>
-              <span class="home-manage-text"><b>收入表</b><small>查看与登记</small></span>
+              <span class="home-manage-text"><b>{{ PORTAL_TITLES.income }}</b><small>查看与登记</small></span>
               <span class="home-manage-arrow">→</span>
             </router-link>
             <router-link to="/claims" class="home-manage-item home-action">
               <span class="home-manage-icon"><UiIcon name="wallet" /></span>
-              <span class="home-manage-text"><b>报销 / 备用金</b><small>申请与查看</small></span>
+              <span class="home-manage-text"><b>{{ PORTAL_TITLES.claims }}</b><small>申请与查看</small></span>
               <span class="home-manage-arrow">→</span>
             </router-link>
             <router-link to="/historical-expenses" class="home-manage-item home-action">
@@ -246,6 +246,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, ref } from 'vue'
 import { approvalApi, accountApi, infoApi, meApi, pollApi, resolutionApi, unitApi } from '@/shared/api'
 import { remaining } from '@/shared/voteShare'

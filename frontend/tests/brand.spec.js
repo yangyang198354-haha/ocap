@@ -70,13 +70,13 @@ describe('REQ-NFUNC-041：9 处用户可见产品名位置残留旧名为 0', ()
     expect(read('miniprogram/pages/login/index.vue')).not.toContain('业主委员会')
   })
 
-  it('TC-UNIT-845 / AC-208-02：范围边界——小程序 tabBar 4 项文案与功能页标题不变（首页/决议/投票/我的）', () => {
+  it('TC-UNIT-845 / AC-208-02：小程序 tabBar 文案与功能页标题同步', () => {
     const cfg = JSON.parse(read('miniprogram/pages.json'))
-    expect(cfg.tabBar.list.map((t) => t.text)).toEqual(['首页', '决议', '投票', '我的'])
+    expect(cfg.tabBar.list.map((t) => t.text)).toEqual(['首页', '决议公开', '意见收集', '我的'])
     const titleOf = (p) => cfg.pages.find((x) => x.path === p).style.navigationBarTitleText
-    expect(titleOf('pages/resolutions/index')).toBe('决议')
-    expect(titleOf('pages/polls/index')).toBe('投票/调查')
-    expect(titleOf('pages/claims/index')).toBe('报销/备用金')
+    expect(titleOf('pages/resolutions/index')).toBe('决议公开')
+    expect(titleOf('pages/polls/index')).toBe('意见收集')
+    expect(titleOf('pages/claims/index')).toBe('报销与备用金')
     expect(titleOf('pages/login/index')).toBe('登录')
   })
 })

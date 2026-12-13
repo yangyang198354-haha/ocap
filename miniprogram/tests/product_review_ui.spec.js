@@ -130,7 +130,7 @@ describe('小程序 首页 / 我的 / 决议', () => {
     expect(wrapper.find('.home-todo').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('暂无审批待办')
     expect(wrapper.text()).toContain('管理快捷')
-    expect(wrapper.text()).toContain('报销 / 备用金')
+    expect(wrapper.text()).toContain('报销与备用金')
     expect(requests().some((r) => r.path === '/approval/tasks')).toBe(true)
   })
 

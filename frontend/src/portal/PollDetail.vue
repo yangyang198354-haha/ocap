@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <PageHead :title="poll ? poll.title : '投票/调查详情'" />
+    <PageHead :title="poll?.title || PORTAL_TITLES.polls + '详情'" />
     <div class="card" v-if="poll">
       <p class="muted">{{ poll.description }}</p>
       <p class="muted">
@@ -53,6 +53,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'

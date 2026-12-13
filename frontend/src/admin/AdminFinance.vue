@@ -4,7 +4,7 @@
     <div v-if="!isLimit" class="card">
       <p class="muted">
         管理员可查看全部报销、备用金与核销申请。收入表录入/审批与财务报表生成属于业委会成员权限，
-        请在用户端“收入表”“财务报表”页面使用业委会成员账号操作。
+        请在用户端“收入表维护”“财务报表”页面使用业委会成员账号操作。
       </p>
       <div class="row">
         <el-select v-model="type" placeholder="全部类型" clearable style="width: 160px" @change="resetAndLoad">

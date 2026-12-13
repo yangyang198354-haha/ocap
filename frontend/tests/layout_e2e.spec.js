@@ -157,14 +157,14 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     expect(router.currentRoute.value.path).toBe('/')
     expect(S.logins).toEqual([{ identifier: 'alice', password: 'Ocap2026pass', remember_me: false }])
     expect(side(wrapper).find('.side-brand').text()).toBe('赛博@红枫岭')
-    expect(topLabels(wrapper)).toEqual(['主页', '财务公开', '信息公开', '业委会决议', '投票/调查', '赛博'])
+    expect(topLabels(wrapper)).toEqual(['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博'])
     expect(side(wrapper).findAll('ul.side-sub')).toHaveLength(0)
     expect(wrapper.find('header.topbar .user-menu-name').text()).toBe('小明')
     expect(wrapper.find('header.topbar .topnav').exists()).toBe(false)
     expect(document.title).not.toContain('业主委员会')
 
-    // 3 业委会决议：点击展开不导航 → 我发起的（scope=mine）→ 详情页仍高亮"业委会决议"且二级无高亮（REQ-FUNC-405）
-    await toggle(wrapper, '业委会决议').trigger('click')
+    // 3 决议公开：点击展开不导航 → 我发起的（scope=mine）→ 详情页仍高亮"决议公开"且二级无高亮（REQ-FUNC-405）
+    await toggle(wrapper, '决议公开').trigger('click')
     expect(router.currentRoute.value.path).toBe('/')
     expect(side(wrapper).findAll('.side-sub-item')).toHaveLength(3)
     await sub(wrapper, '我发起的').trigger('click')
@@ -175,7 +175,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     expect(wrapper.find('.el-radio-group').exists()).toBe(false)
     expect(side(wrapper).find('.side-sub-item.is-active').text()).toContain('我发起的')
     await go('/resolutions/12')
-    expect(side(wrapper).findAll('.side-item.is-active .side-label').map((e) => e.text())).toEqual(['业委会决议'])
+    expect(side(wrapper).findAll('.side-item.is-active .side-label').map((e) => e.text())).toEqual(['决议公开'])
     expect(side(wrapper).findAll('.side-sub-item.is-active')).toHaveLength(0)
 
     // 4 我的房屋移入右上角：左侧不再有该项；直达 /units 内容与审批行为不变（REQ-FUNC-411）
@@ -267,15 +267,15 @@ describe('TC-E2E-802 用户端旅程：非业委会成员与窄屏', () => {
     const wrapper = await mountApp()
     await loginAs(wrapper, 'bob')
     // 1 非业委会成员（US-211、AC-211-01）
-    expect(topLabels(wrapper)).toEqual(['主页', '财务公开', '信息公开', '业委会决议', '投票/调查', '赛博'])
+    expect(topLabels(wrapper)).toEqual(['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博'])
     expect(wrapper.find('nav.tabbar').exists()).toBe(true)
     expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博', '我的'])
     // 2 直达 /claims 行为与改动前一致：页面能渲染，不出现新增按钮（AC-211-03）
     await go('/claims')
     expect(router.currentRoute.value.path).toBe('/claims')
-    expect(wrapper.find('h1').text()).toBe('报销/备用金')
+    expect(wrapper.find('h1').text()).toBe('报销与备用金')
     expect(wrapper.findAll('button').find((b) => b.text().includes('新建申请'))).toBeUndefined()
-    // 3 窄屏二级切换条：业委会决议 3 项（REQ-FUNC-405），点"我发起的"切换
+    // 3 窄屏二级切换条：决议公开 3 项（REQ-FUNC-405），点"我发起的"切换
     await go('/resolutions')
     expect(wrapper.findAll('nav.sub-nav-bar .sub-nav-item')).toHaveLength(3)
     await wrapper.findAll('nav.sub-nav-bar a').find((a) => a.text() === '我发起的').trigger('click')

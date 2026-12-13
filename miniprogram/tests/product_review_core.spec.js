@@ -138,20 +138,20 @@ describe('页面', () => {
     expect(wrapper.text()).toContain('小区公共收益')
   })
 
-  it('TC-UNIT-575 / AC-154-04、AC-168-01：我的：报表可点击进入明细；非成员无“报销 / 备用金”按钮；成员有', async () => {
+  it('TC-UNIT-575 / AC-154-04、AC-168-01：我的：报表可点击进入明细；非成员无“报销与备用金”按钮；成员有', async () => {
     const routes = {
       'GET /me/housing': { units: [] },
       'GET /ledger/reports': { count: 1, results: [{ id: 5, period_type: 'YEAR', year: 2026, total_income: '1.00', total_expense: '0.00' }] }
     }
     respondWith({ ...routes, 'GET /me': ME() })
     let { wrapper } = await mountPage(Me)
-    expect(byText(wrapper, 'button', '报销 / 备用金')).toBeUndefined()
+    expect(byText(wrapper, 'button', '报销与备用金')).toBeUndefined()
     await byText(wrapper, '.list-item', '2026 年度').trigger('click')
     expect(uni.navigateTo.mock.calls[0][0].url).toBe('/pages/reports/detail?id=5')
     document.body.innerHTML = ''
     respondWith({ ...routes, 'GET /me': ME('CHAIR') })
     ;({ wrapper } = await mountPage(Me))
-    expect(byText(wrapper, 'button', '报销 / 备用金')).toBeTruthy()
+    expect(byText(wrapper, 'button', '报销与备用金')).toBeTruthy()
   })
 
   it('TC-UNIT-576 / AC-154-01、AC-154-04：报销页：非成员显示“需要业委会成员身份”且无新建表单', async () => {

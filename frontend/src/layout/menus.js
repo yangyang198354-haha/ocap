@@ -1,6 +1,13 @@
 // MOD-120 / IFC-316、IFC-317：导航菜单配置与纯函数（宽屏侧栏、窄屏切换条、管理端抽屉共用）。
 // 约定：key 在全菜单内唯一；默认（首个）二级分区沿用旧路径；'/' 仅精确匹配。
 
+export const PORTAL_TITLES = {
+  claims: '报销与备用金',
+  income: '收入表维护',
+  resolutions: '决议公开',
+  polls: '意见收集'
+}
+
 export const PORTAL_MENU = [
   { key: 'home', label: '主页', audience: 'all', match: ['/'], to: '/' },
   // MOD-238：财务公开一级项全员可见，子项按身份过滤（财务报表全员；报销/备用金、收入表仅业委会）
@@ -8,20 +15,20 @@ export const PORTAL_MENU = [
     key: 'portal.finance', label: '财务公开', audience: 'all', match: ['/reports', '/claims', '/income'],
     children: [
       { key: 'portal.finance.reports', label: '财务报表', audience: 'all', to: '/reports' },
-      { key: 'portal.finance.claims', label: '报销/备用金', audience: 'committee', to: '/claims' },
-      { key: 'portal.finance.income', label: '收入表', audience: 'committee', to: '/income' }
+      { key: 'portal.finance.claims', label: PORTAL_TITLES.claims, audience: 'committee', to: '/claims' },
+      { key: 'portal.finance.income', label: PORTAL_TITLES.income, audience: 'committee', to: '/income' }
     ]
   },
   { key: 'info', label: '信息公开', audience: 'all', match: ['/info'], to: '/info' },
   {
-    key: 'resolutions', label: '业委会决议', audience: 'all', match: ['/resolutions'],
+    key: 'resolutions', label: PORTAL_TITLES.resolutions, audience: 'all', match: ['/resolutions'],
     children: [
       { key: 'resolutions.public', label: '公开决议', to: '/resolutions' },
       { key: 'resolutions.mine', label: '我发起的', to: '/resolutions/mine' },
       { key: 'resolutions.todo', label: '待我表决', to: '/resolutions/todo' }
     ]
   },
-  { key: 'polls', label: '投票/调查', audience: 'all', match: ['/polls'], to: '/polls' },
+  { key: 'polls', label: PORTAL_TITLES.polls, audience: 'all', match: ['/polls'], to: '/polls' },
   { key: 'cyber', label: '赛博', audience: 'all', match: ['/cyber'], to: '/cyber' }
 ]
 

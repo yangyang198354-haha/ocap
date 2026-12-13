@@ -103,7 +103,7 @@ describe('报销与核销表单（CR-013）', () => {
       { scope: 'mine', type: 'ADVANCE', status: 'APPROVED', page_size: 100 },
       { scope: 'mine', type: 'REIMBURSEMENT', status: 'APPROVED', page_size: 100 }
     ])
-    expect(wrapper.text()).toContain('报销 / 备用金')
+    expect(wrapper.text()).toContain('报销与备用金')
   })
 
   it('TC-MP-018 报销提交：选发票(uni.chooseImage+uploadFile) → POST /claims/reimbursements 带全部必填字段', async () => {

@@ -247,16 +247,16 @@ describe('TC-INT-105 布局：导航高亮与底部 4 标签（AC-084-01、AC-08
     await flushPromises()
     return { wrapper, r }
   }
-  it('决议列表与详情页：左侧导航一级项仅“业委会决议”高亮；切到投票后高亮项变为“投票”，任一时刻数量 = 1', async () => {
+  it('决议列表与详情页：左侧导航一级项仅“决议公开”高亮；切到投票后高亮项变为“投票”，任一时刻数量 = 1', async () => {
     const { wrapper, r } = await layoutAt('/resolutions')
     const active = () => wrapper.findAll('.side-nav .side-item.is-active .side-label').map((a) => a.text())
-    expect(active()).toEqual(['业委会决议'])
+    expect(active()).toEqual(['决议公开'])
     await r.push('/resolutions/7')
     await flushPromises()
-    expect(active()).toEqual(['业委会决议'])
+    expect(active()).toEqual(['决议公开'])
     await r.push('/polls')
     await flushPromises()
-    expect(active()).toEqual(['投票/调查'])
+    expect(active()).toEqual(['意见收集'])
     expect(wrapper.findAll('.tabbar a.is-active')).toHaveLength(0)
   })
   it('布局始终渲染底部标签栏 4 项（宽屏由 CSS 隐藏），左侧导航保留且不再有顶部横排导航', async () => {

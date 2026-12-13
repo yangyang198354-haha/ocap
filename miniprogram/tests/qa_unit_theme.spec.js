@@ -37,9 +37,9 @@ describe('TC-UNIT-201 风格注册表与 Web 端一致（AC-074-01/03）', () =>
 })
 
 describe('TC-UNIT-202 底部标签栏（AC-083-02、AC-077-01）', () => {
-  it('pages.json tabBar 保持 4 项：首页 / 决议 / 投票 / 我的，报销入口不在标签栏', () => {
+  it('pages.json tabBar 保持 4 项：首页 / 决议公开 / 意见收集 / 我的，报销入口不在标签栏', () => {
     const list = pagesJson().tabBar.list
-    expect(list.map((i) => i.text)).toEqual(['首页', '决议', '投票', '我的'])
+    expect(list.map((i) => i.text)).toEqual(['首页', '决议公开', '意见收集', '我的'])
     expect(list.map((i) => i.pagePath)).toEqual(['pages/index/index', 'pages/resolutions/index', 'pages/polls/index', 'pages/me/index'])
   })
   it('tabBar 初值取风格 B 的原生色值（首帧即正确）', () => {

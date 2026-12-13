@@ -52,18 +52,18 @@ beforeEach(() => {
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('导航配置（unit）', () => {
-  it('TC-UNIT-830 / AC-389-01：左侧一级导航为 5 项，决议改名为“业委会决议”', () => {
-    expect(PORTAL_MENU.map((i) => i.label)).toEqual(['主页', '财务公开', '信息公开', '业委会决议', '投票/调查', '赛博'])
+  it('TC-UNIT-830 / AC-389-01：左侧一级导航为 5 项，决议改名为“决议公开”', () => {
+    expect(PORTAL_MENU.map((i) => i.label)).toEqual(['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博'])
     expect(PORTAL_MENU.map((i) => i.label)).not.toContain('决议')
   })
 
-  it('TC-UNIT-831 / AC-390-01：财务公开下依次为财务报表、报销/备用金、收入表，路由分别为 /reports、/claims、/income', () => {
+  it('TC-UNIT-831 / AC-390-01：财务公开下依次为财务报表、报销与备用金、收入表维护，路由分别为 /reports、/claims、/income', () => {
     const finance = PORTAL_MENU.find((i) => i.key === 'portal.finance')
     expect(finance.label).toBe('财务公开')
     expect(finance.children.map((c) => [c.label, c.to])).toEqual([
       ['财务报表', '/reports'],
-      ['报销/备用金', '/claims'],
-      ['收入表', '/income']
+      ['报销与备用金', '/claims'],
+      ['收入表维护', '/income']
     ])
   })
 
@@ -72,7 +72,7 @@ describe('导航配置（unit）', () => {
     const guest = visibleMenu([finance], { isCommittee: false })[0]
     const member = visibleMenu([finance], { isCommittee: true })[0]
     expect(guest.children.map((c) => c.label)).toEqual(['财务报表'])
-    expect(member.children.map((c) => c.label)).toEqual(['财务报表', '报销/备用金', '收入表'])
+    expect(member.children.map((c) => c.label)).toEqual(['财务报表', '报销与备用金', '收入表维护'])
     expect(finance.children).toHaveLength(3)
   })
 
@@ -81,8 +81,8 @@ describe('导航配置（unit）', () => {
     expect(new Set(keys).size).toBe(keys.length)
   })
 
-  it('TC-UNIT-834 / AC-395-01、AC-395-02：/claims 与 /claims/todo 均解析到“财务公开 > 报销/备用金”；用户菜单含三项房屋入口且顺序正确', () => {
-    expect(resolveActive(PORTAL_MENU, '/claims').leaf.label).toBe('报销/备用金')
+  it('TC-UNIT-834 / AC-395-01、AC-395-02：/claims 与 /claims/todo 均解析到“财务公开 > 报销与备用金”；用户菜单含三项房屋入口且顺序正确', () => {
+    expect(resolveActive(PORTAL_MENU, '/claims').leaf.label).toBe('报销与备用金')
     expect(resolveActive(PORTAL_MENU, '/claims/todo').node.label).toBe('财务公开')
     expect(PORTAL_USER_MENU.map((i) => i.label)).toEqual([
       '个人资料', '身份与房屋', '认证与申诉', '同住人申请', '系统设置', '隐私保护指引'
@@ -100,7 +100,7 @@ describe('导航配置（unit）', () => {
   })
 })
 
-describe('报销/备用金双 Tab（integration）', () => {
+describe('报销与备用金双 Tab（integration）', () => {
   const claimTable = (todoTotal) => ({
     '/me': ME({ position: 'MEMBER', labels: ['户主', '业委会委员'] }),
     '/me/housing': { pending_review_count: 0, units: [] },

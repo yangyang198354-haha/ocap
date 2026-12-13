@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <PageHead title="报销/备用金">
+    <PageHead :title="PORTAL_TITLES.claims">
       <el-button v-if="auth.isCommittee" type="primary" @click="openCreate">新建申请</el-button>
       <el-button v-if="auth.isCommittee" @click="openSettle">备用金核销</el-button>
     </PageHead>
@@ -184,6 +184,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'

@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <PageHead title="投票/调查" description="截止后统一汇总，结果公开">
+    <PageHead :title="PORTAL_TITLES.polls" description="截止后统一汇总，结果公开">
       <el-button v-if="auth.isChairOrVice" type="primary" @click="showCreate = true">发起</el-button>
     </PageHead>
     <div class="card">
@@ -61,6 +61,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import { PORTAL_TITLES } from '@/layout/menus'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { meApi, pollApi } from '@/shared/api'

@@ -11,20 +11,20 @@ const labels = (menu) => menu.map((n) => n.label)
 describe('用户端菜单配置（US-210/211/217/229）', () => {
   it('TC-UNIT-801 / AC-210-01、REQ-FUNC-405/406：业委会成员 5 个一级项按序，财务公开含 3 个二级项', () => {
     expect(labels(visibleMenu(PORTAL_MENU, { isCommittee: true }))).toEqual(
-      ['主页', '财务公开', '信息公开', '业委会决议', '投票/调查', '赛博']
+      ['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博']
     )
     const finance = PORTAL_MENU.find((n) => n.key === 'portal.finance')
-    expect(finance.children.map((c) => c.label)).toEqual(['财务报表', '报销/备用金', '收入表'])
+    expect(finance.children.map((c) => c.label)).toEqual(['财务报表', '报销与备用金', '收入表维护'])
   })
 
   it('TC-UNIT-802 / AC-211-01、REQ-NFUNC-089：非业委会成员一级项相同，但财务公开只保留财务报表子项', () => {
     expect(labels(visibleMenu(PORTAL_MENU, { isCommittee: false }))).toEqual(
-      ['主页', '财务公开', '信息公开', '业委会决议', '投票/调查', '赛博']
+      ['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博']
     )
     const finance = visibleMenu(PORTAL_MENU, { isCommittee: false }).find((n) => n.key === 'portal.finance')
     expect(finance.children.map((c) => c.label)).toEqual(['财务报表'])
     const memberFinance = visibleMenu(PORTAL_MENU, { isCommittee: true }).find((n) => n.key === 'portal.finance')
-    expect(memberFinance.children.map((c) => c.label)).toEqual(['财务报表', '报销/备用金', '收入表'])
+    expect(memberFinance.children.map((c) => c.label)).toEqual(['财务报表', '报销与备用金', '收入表维护'])
     for (const node of PORTAL_MENU) expect(node).not.toHaveProperty('disabled')
   })
 
@@ -33,17 +33,17 @@ describe('用户端菜单配置（US-210/211/217/229）', () => {
       const shown = visibleMenu(PORTAL_MENU, ctx)
       expect(shown, JSON.stringify(ctx)).toHaveLength(6)
       const childLabels = shown.flatMap((n) => n.children || []).map((c) => c.label)
-      for (const t of ['报销/备用金', '收入表']) expect(childLabels).not.toContain(t)
+      for (const t of ['报销与备用金', '收入表维护']) expect(childLabels).not.toContain(t)
     }
     expect(visibleMenu(null, { isCommittee: true })).toEqual([])
   })
 
-  it('TC-UNIT-804 / REQ-FUNC-406/407/410：财务公开 3 个二级项、业委会决议 3 个二级项；其余一级项无 children', () => {
+  it('TC-UNIT-804 / REQ-FUNC-406/407/410：财务公开 3 个二级项、决议公开 3 个二级项；其余一级项无 children', () => {
     const byKey = Object.fromEntries(PORTAL_MENU.map((n) => [n.key, n]))
-    expect(byKey['portal.finance'].children.map((c) => c.label)).toEqual(['财务报表', '报销/备用金', '收入表'])
+    expect(byKey['portal.finance'].children.map((c) => c.label)).toEqual(['财务报表', '报销与备用金', '收入表维护'])
     expect(byKey.resolutions.children.map((c) => c.label)).toEqual(['公开决议', '我发起的', '待我表决'])
     const leaves = PORTAL_MENU.filter((n) => !n.children).map((n) => n.label)
-    expect(leaves).toEqual(['主页', '信息公开', '投票/调查', '赛博'])
+    expect(leaves).toEqual(['主页', '信息公开', '意见收集', '赛博'])
     for (const n of PORTAL_MENU) expect(Boolean(n.to) !== Boolean(n.children), n.key).toBe(true) // to 与 children 二选一
   })
 
@@ -120,9 +120,9 @@ describe('isPathMatch / resolveActive / nextOpenKey', () => {
     expect(isPathMatch('/x', null)).toBe(false)
   })
 
-  it('TC-UNIT-813 / REQ-FUNC-405、REQ-FUNC-406：/resolutions/12 仅"业委会决议"一级高亮；财务子路径高亮财务公开', () => {
+  it('TC-UNIT-813 / REQ-FUNC-405、REQ-FUNC-406：/resolutions/12 仅"决议公开"一级高亮；财务子路径高亮财务公开', () => {
     const r = resolveActive(PORTAL_MENU, '/resolutions/12')
-    expect(r.node.label).toBe('业委会决议')
+    expect(r.node.label).toBe('决议公开')
     expect(r.leaf).toBeNull()
     const i = resolveActive(PORTAL_MENU, '/info/5')
     expect(i.node.label).toBe('信息公开')
@@ -136,12 +136,12 @@ describe('isPathMatch / resolveActive / nextOpenKey', () => {
   })
 
   it('TC-UNIT-814 / REQ-FUNC-406/407/410：/polls/3 高亮投票；/reports、/claims、/income 解析到财务公开对应二级项；我的房屋已不在左侧', () => {
-    expect(resolveActive(PORTAL_MENU, '/polls/3').node.label).toBe('投票/调查')
+    expect(resolveActive(PORTAL_MENU, '/polls/3').node.label).toBe('意见收集')
     expect(resolveActive(PORTAL_MENU, '/reports').leaf.label).toBe('财务报表')
-    expect(resolveActive(PORTAL_MENU, '/claims').leaf.label).toBe('报销/备用金')
+    expect(resolveActive(PORTAL_MENU, '/claims').leaf.label).toBe('报销与备用金')
     expect(resolveActive(PORTAL_MENU, '/claims/todo').node.label).toBe('财务公开')
     expect(resolveActive(PORTAL_MENU, '/claims/todo').leaf).toBeNull()
-    expect(resolveActive(PORTAL_MENU, '/income').leaf.label).toBe('收入表')
+    expect(resolveActive(PORTAL_MENU, '/income').leaf.label).toBe('收入表维护')
     expect(resolveActive(PORTAL_MENU, '/units')).toEqual({ node: null, leaf: null })
     expect(resolveActive(PORTAL_MENU, '/').node.label).toBe('主页')
   })

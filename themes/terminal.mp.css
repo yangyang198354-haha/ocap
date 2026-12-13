@@ -1,11 +1,21 @@
 /* 与登录页同源的 terminal 材质；页面内容区保持静态，避免装饰干扰阅读。 */
 .theme-terminal.theme-root { background: linear-gradient(180deg, #16200E55, transparent 380rpx), var(--bg); }
-.theme-terminal { --mp-button-primary-fill: var(--accent); --mp-button-primary-shadow: none; --weather-panel: var(--surface); --weather-line: var(--line); --weather-accent: var(--accent-text); --weather-on-accent: var(--on-accent); --weather-icon: var(--accent-text); }
+.theme-terminal { --mp-button-primary-fill: var(--accent); --mp-button-primary-shadow: none; }
 .theme-terminal .card { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-rest); }
 .theme-terminal .page-head { border-bottom: 1px solid var(--line); }
 .theme-terminal .page-title { color: var(--text); }
 .theme-terminal .page-eyebrow { color: var(--accent-text); }
-.theme-terminal .home-hero { background-color: var(--surface); background-image: linear-gradient(100deg, #0B0E0BEF, #0B0E0BAA), url('/static/login/terminal-scene.jpg'); background-size: cover; background-position: center 65%; color: var(--on-hero); border-color: var(--border-strong); }
+.theme-terminal .home-hero {
+  --weather-panel: var(--surface); --weather-line: var(--line); --weather-icon: var(--accent);
+  --weather-text: var(--text); --weather-muted: var(--muted);
+  --weather-radius: var(--radius-md); --weather-mobile-radius: var(--radius-md);
+  --weather-shadow: none; --weather-blur: 0px;
+  background: repeating-linear-gradient(0deg, #a8d35c0b 0 1px, transparent 1px 4px), var(--hero);
+  color: var(--on-hero); border-color: var(--border-strong);
+}
+.theme-terminal .home-hero .home-greeting { color: var(--accent); font-family: var(--mono), var(--font); }
+.theme-terminal .home-hero .home-identity { color: var(--muted); }
+.theme-terminal .home-calendar-date, .theme-terminal .home-weather-temperature { font-family: var(--mono), var(--font); }
 .theme-terminal .home-hero .chip { background: var(--glass); color: var(--on-hero); border-color: var(--border-strong); }
 .theme-terminal .home-grid .card:not(.home-hero) { border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-rest); }
 .theme-terminal .home-q { background: var(--surface); border-color: var(--line); }

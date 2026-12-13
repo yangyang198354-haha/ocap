@@ -111,16 +111,16 @@
   },
   "native": {
     "tabBar": {
-      "color": "#B0BA9E",
+      "color": "#BBBDB5",
       "selectedColor": "#D5FF63",
-      "backgroundColor": "#0B0E0B",
+      "backgroundColor": "#0C0F0D",
       "borderStyle": "white"
     },
     "navBar": {
       "frontColor": "#ffffff",
-      "backgroundColor": "#0B0E0B"
+      "backgroundColor": "#0C0F0D"
     },
-    "windowBackground": "#0B0E0B"
+    "windowBackground": "#0C0F0D"
   },
   "contrast": [
     {
@@ -200,57 +200,6 @@
       "bg": "#111113",
       "min": 16.8,
       "label": "Hero 文字 / Hero 底"
-    }
-  ],
-  "mpTokens": {
-    "bg": "#0B0E0B",
-    "surface": "#121810",
-    "overlay": "#192014",
-    "text": "#EDF4DC",
-    "muted": "#B0BA9E",
-    "line": "#3A482C",
-    "accent": "#D5FF63",
-    "accent2": "#EDFFAC",
-    "accentText": "#D5FF63",
-    "onAccent": "#0B0E0B",
-    "accentBg": "#D5FF63",
-    "hero": "linear-gradient(145deg, #1D2816, #121810)",
-    "onHero": "#EDF4DC",
-    "radiusSm": "3px",
-    "radiusMd": "3px",
-    "radiusLg": "3px",
-    "radiusBtn": "3px",
-    "glass": "#202B18",
-    "glassLowEnd": "#121810",
-    "borderStrong": "#596B3E",
-    "surfaceTint": "#1C2515",
-    "shadowRest": "none",
-    "shadowHover": "0 0 0 1px #D5FF63"
-  },
-  "mpContrast": [
-    {
-      "fg": "text",
-      "bg": "#121810",
-      "min": 4.5,
-      "label": "正文"
-    },
-    {
-      "fg": "muted",
-      "bg": "#121810",
-      "min": 4.5,
-      "label": "辅助文字"
-    },
-    {
-      "fg": "accentText",
-      "bg": "#121810",
-      "min": 4.5,
-      "label": "链接"
-    },
-    {
-      "fg": "onAccent",
-      "bg": "#D5FF63",
-      "min": 4.5,
-      "label": "主按钮"
     }
   ]
 }

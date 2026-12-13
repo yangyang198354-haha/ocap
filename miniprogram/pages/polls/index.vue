@@ -1,55 +1,55 @@
-<template>
+﻿<template>
   <ThemeRoot>
-  <view>
-    <view class="page-head">
-      <view class="page-eyebrow">POLLS</view>
+    <view class="page-head row">
       <view class="page-title">意见收集</view>
-      <view class="page-desc">截止后统一汇总，结果公开</view>
+      <button v-if="auth.isChairOrVice" class="btn btn--compact" @click="creating = true">发起</button>
     </view>
+    <PortalDialog v-if="creating && auth.isChairOrVice" open label="发起投票/调查" @close="creating = false">
+      <PollForm @cancel="creating = false" @saved="created" />
+    </PortalDialog>
+    <view class="card muted">截止后统一汇总；截止前任何人（含发起人）不可查看结果。</view>
     <view class="card">
-      <view class="muted">截止后统一汇总，结果公开。</view>
-    </view>
-    <view class="card">
-      <view v-if="!items.length" class="muted">暂无投票或调查</view>
+      <view v-if="loading && !items.length" class="muted">正在加载…</view>
+      <view v-else-if="error" class="muted">{{ error }} <text class="link" @click="load(page)">重试</text></view>
+      <view v-else-if="!items.length" class="muted">暂无投票或调查</view>
       <view v-for="item in items" :key="item.id" class="list-item" @click="open(item)">
         <text>{{ item.title }}</text>
         <StatusTag class="muted-gap" :status="item.status" />
+        <view v-if="item.deadline" class="muted">截止 {{ formatDateTime(item.deadline) }}</view>
       </view>
-      <button v-if="hasMore" style="margin-top: 16rpx" @click="more">加载更多</button>
-      <view v-else-if="items.length" class="muted">没有更多了，共 {{ total }} 条</view>
     </view>
-  </view>
+    <PagerBar :total="total" :page="page" :page-size="pageSize" @page="load" @size="resize" />
   </ThemeRoot>
 </template>
 
 <script setup>
+import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import StatusTag from '@/components/StatusTag.vue'
-import { onShow } from '@dcloudio/uni-app'
+import PagerBar from '@/components/PagerBar.vue'
+import PortalDialog from '@/components/PortalDialog.vue'
 import { api } from '@/utils/api'
-import { usePaging } from '@/utils/paging'
+import { formatDateTime } from '@/utils/labels'
+import { useNumberedPaging } from '@/utils/paging'
+import { useAuthStore } from '@/store/auth'
+import PollForm from './PollForm.vue'
 
-const { items, total, hasMore, loadMore, reset } = usePaging({ fetch: (params) => api.polls(params) })
-
-async function load() {
-  try {
-    await reset()
-  } catch (e) {
-    items.value = []
-  }
-}
-
-async function more() {
-  try {
-    await loadMore()
-  } catch (e) {
-    uni.showToast({ title: e.message, icon: 'none' })
-  }
-}
+const auth = useAuthStore()
+const creating = ref(false)
+const { items, total, page, pageSize, loading, error, load, resize } = useNumberedPaging(api.polls)
 
 function open(item) {
-  uni.navigateTo({ url: `/pages/polls/detail?id=${item.id}` })
+  uni.navigateTo({ url: '/pages/polls/detail?id=' + item.id })
 }
 
-onShow(load)
+function created() {
+  creating.value = false
+  return load()
+}
+
+onShow(() => {
+  auth.fetchMe().catch(() => null)
+  return load(page.value)
+})
 </script>

@@ -3,27 +3,16 @@
   <ThemeRoot>
   <view>
     <RegistryMatchCard ref="matchCard" @resolved="onMatchResolved" />
-    <view class="housing-tabs">
-      <view
-        v-for="t in MP_HOUSING_TABS"
-        :key="t.key"
-        class="housing-tab"
-        :class="{ 'is-active': tab === t.key }"
-        @click="tab = t.key"
-      >
-        {{ t.label }}
-      </view>
-    </view>
     <IdentityPane
-      v-show="tab === 'identity'"
+      v-if="tab === 'identity'"
       :housing="housing"
       :owns-any-unit="ownsAnyUnit"
       :initial-review="reviewRequested"
       @refresh="loadHousing"
       @appeal="onAppealRequested"
     />
-    <AppealPane v-show="tab === 'appeal'" :prefill-name="appealPrefillName" />
-    <ResidentPane v-show="tab === 'applications'" @refresh="loadHousing" />
+    <AppealPane v-else-if="tab === 'appeal'" :prefill-name="appealPrefillName" />
+    <ResidentPane v-else @refresh="loadHousing" />
   </view>
   </ThemeRoot>
 </template>
@@ -77,6 +66,7 @@ function onAppealRequested(name) {
 }
 
 onLoad((query) => {
+  if (MP_HOUSING_TABS.some((item) => item.key === query?.tab)) tab.value = query.tab
   const flag = String(query?.review ?? '')
   if (flag === '1' || flag === 'true') {
     tab.value = 'identity'
@@ -84,5 +74,7 @@ onLoad((query) => {
   }
 })
 
-onShow(loadHousing)
+onShow(() => {
+  if (tab.value === 'identity') return loadHousing()
+})
 </script>

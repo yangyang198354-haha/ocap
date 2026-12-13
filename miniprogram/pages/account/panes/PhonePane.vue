@@ -3,26 +3,26 @@
   <view>
     <view class="card" v-if="!hasPhone">
       <view class="title">绑定手机</view>
-      <view class="muted">若该手机号已注册，两个账号将合并（以该手机号原账号为主）。</view>
+      <view class="muted">仅微信登录的账号需要先绑定手机号才能做业主认证、注销等操作。若该手机号已注册，两个账号将合并（以该手机号原账号为主）。</view>
       <input v-model="phone" placeholder="手机号" maxlength="11" class="field mt-16" />
       <view class="row" style="margin-top: 16rpx">
         <input v-model="code" placeholder="验证码" maxlength="6" class="field" style="flex: 1" />
-        <button size="mini" @click="sendCode('BIND_PHONE', phone)">获取验证码</button>
+        <button size="mini" @click="sendCode('BIND_PHONE', phone)">发送验证码</button>
       </view>
       <button class="btn" style="margin-top: 24rpx" @click="bind">绑定</button>
     </view>
     <view class="card" v-else>
       <view class="title">绑定手机</view>
-      <view class="muted">需要原手机号与新手机号各自的验证码。新手机号若已属于其他账号，两个账号将合并（以新手机号原账号为主）。</view>
+      <view class="muted">需要原手机号和新手机号各自的验证码。新手机号若已属于其他账号，两个账号将合并（以新手机号原账号为主，身份取高）。</view>
       <input v-model="oldPhone" placeholder="原手机号" maxlength="11" class="field mt-16" />
       <view class="row" style="margin-top: 16rpx">
         <input v-model="oldCode" placeholder="原号验证码" maxlength="6" class="field" style="flex: 1" />
-        <button size="mini" @click="sendCode('CHANGE_PHONE', oldPhone)">获取</button>
+        <button size="mini" @click="sendCode('CHANGE_PHONE', oldPhone)">发送原号验证码</button>
       </view>
       <input v-model="newPhone" placeholder="新手机号" maxlength="11" class="field mt-16" />
       <view class="row" style="margin-top: 16rpx">
         <input v-model="newCode" placeholder="新号验证码" maxlength="6" class="field" style="flex: 1" />
-        <button size="mini" @click="sendCode('CHANGE_PHONE', newPhone)">获取</button>
+        <button size="mini" @click="sendCode('CHANGE_PHONE', newPhone)">发送新号验证码</button>
       </view>
       <button class="btn" style="margin-top: 24rpx" @click="change">更换</button>
     </view>

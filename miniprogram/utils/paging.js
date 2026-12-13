@@ -46,3 +46,42 @@ export function usePaging(opts) {
 
   return { items, total, hasMore, loading, loadMore, reset }
 }
+
+export function useNumberedPaging(fetch, { pageSize: initialSize = 20 } = {}) {
+  const items = ref([])
+  const page = ref(1)
+  const pageSize = ref(initialSize)
+  const total = ref(0)
+  const loading = ref(false)
+  const error = ref('')
+  const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
+  let latestRequest = 0
+
+  async function load(next = 1) {
+    const request = ++latestRequest
+    loading.value = true
+    error.value = ''
+    try {
+      const response = await fetch({ page: next, page_size: pageSize.value })
+      if (request !== latestRequest) return
+      const rows = Array.isArray(response) ? response : response?.results || []
+      total.value = Array.isArray(response) ? rows.length : response?.count ?? rows.length
+      if (next > pages.value) return load(pages.value)
+      const start = (next - 1) * pageSize.value
+      items.value = Array.isArray(response) ? rows.slice(start, start + pageSize.value) : rows
+      page.value = next
+    } catch (reason) {
+      if (request === latestRequest) error.value = reason.message
+    } finally {
+      if (request === latestRequest) loading.value = false
+    }
+  }
+
+  function resize(value) {
+    if (![20, 50, 100].includes(value) || value === pageSize.value) return
+    pageSize.value = value
+    return load()
+  }
+
+  return { items, page, pageSize, total, pages, loading, error, load, resize }
+}

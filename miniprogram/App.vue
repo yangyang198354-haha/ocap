@@ -9,12 +9,12 @@ export default {
 <style>
 @import './theme/generated/themes.scss';
 @import './theme/components.css';
-page { background: var(--bg); color: var(--text); font-size: 28rpx; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 32rpx; margin: 24rpx; box-shadow: var(--inset-highlight, none), var(--shadow-rest, var(--shadow)); }
-.page-head { padding: 8rpx 24rpx 24rpx; border-bottom: 1px solid var(--line); margin-bottom: 24rpx; }
+page { --dialog-backdrop: rgba(15, 17, 26, .56); background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px; margin: 12px; box-shadow: var(--inset-highlight, none), var(--shadow-rest, var(--shadow)); }
+.page-head { padding: 12px 14px; margin: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .page-eyebrow { font-size: 22rpx; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); }
-.page-title { font-size: 44rpx; line-height: 60rpx; font-weight: 700; margin-top: 8rpx; color: var(--text); }
-.page-desc { font-size: 24rpx; color: var(--muted); margin-top: 8rpx; }
+.page-title { font-size: 22px; line-height: 1.4; font-weight: 700; color: var(--text); }
+.page-desc { font-size: 13px; color: var(--muted); margin-top: 6px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; margin-bottom: 20rpx; }
 .home-manage { display: flex; flex-direction: column; gap: 8rpx; }
 .home-manage-item { display: flex; align-items: center; gap: 20rpx; padding: 20rpx 16rpx; min-height: 104rpx; border-radius: var(--radius-md); background: transparent; border: 0; text-align: left; line-height: 1.4; }
@@ -26,8 +26,8 @@ page { background: var(--bg); color: var(--text); font-size: 28rpx; }
 .home-manage-sub { font-size: 22rpx; color: var(--muted); }
 .home-manage-arrow { margin-left: auto; color: var(--muted); }
 .home-empty { display: flex; flex-direction: column; align-items: center; gap: 8rpx; padding: 8rpx 0 16rpx; }
-.title { font-size: 34rpx; font-weight: 650; margin-bottom: 16rpx; }
-.muted { color: var(--muted); font-size: 24rpx; }
+.title { font-size: 17px; line-height: 1.45; font-weight: 650; margin-bottom: 8px; }
+.muted { color: var(--muted); font-size: 13px; }
 .row { display: flex; gap: 16rpx; align-items: center; flex-wrap: wrap; }
 .btn {
   display: flex; align-items: center; justify-content: center;
@@ -53,7 +53,8 @@ page { background: var(--bg); color: var(--text); font-size: 28rpx; }
 .tag.is-warning { color: var(--warning); background: var(--warning-bg); }
 .tag.is-danger { color: var(--danger); background: var(--danger-bg); }
 .chip { display: inline-block; font-size: 22rpx; padding: 4rpx 20rpx; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); }
-.home-hero { position: relative; overflow: hidden; min-height: 300rpx; background: var(--hero); color: var(--on-hero); }
+.home-hero { position: relative; overflow: hidden; min-height: 180px; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; background: var(--hero); color: var(--on-hero); }
+.home-identity { display: inline-flex; align-items: center; flex-wrap: wrap; padding: 7px 18px; border: 1px solid var(--weather-line); border-radius: var(--weather-radius, 999px); background: var(--weather-panel); }
 /* Hero 内指标条：--glass 在浅色风格下接近白色，与 --on-hero 白字叠成“白条”，这里改用低透明白底 + 前景色 */
 .home-hero .chip { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.32); color: var(--on-hero); }
 .home-hero-scan { display: none; }

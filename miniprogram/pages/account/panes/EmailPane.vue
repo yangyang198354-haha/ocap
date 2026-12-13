@@ -7,7 +7,7 @@
       <input v-model="email" class="field mt-16" type="text" placeholder="邮箱" />
       <button style="margin-top: 16rpx" @click="saveEmail">保存邮箱</button>
       <view class="row" style="margin-top: 16rpx">
-        <button size="mini" @click="sendCode">发送验证码</button>
+        <button size="mini" @click="sendCode">发送验证码到当前邮箱</button>
         <input v-model="code" class="field" maxlength="6" placeholder="验证码" style="flex: 1" />
       </view>
       <button class="btn" style="margin-top: 24rpx" @click="verify">验证</button>

@@ -31,4 +31,5 @@ beforeEach(() => {
   for (const fn of Object.values(globalThis.uni)) {
     if (typeof fn?.mockReset === 'function') fn.mockReset()
   }
+  uni.reLaunch.mockImplementation(({ complete }) => complete?.())
 })

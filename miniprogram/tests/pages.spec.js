@@ -182,7 +182,7 @@ describe('投票提交（CR-014）', () => {
     respondWith({ 'GET /polls/5': POLL, 'POST /polls/5/responses': {} })
     const { wrapper } = await mountPage(PollDetail, { query: { id: '5' } })
     expect(wrapper.text()).toContain('加装电梯调查')
-    expect(wrapper.text()).toContain('单选题（必答）')
+    expect(wrapper.text()).toContain('单选题 必答')
     wrapper.vm.choose(1, '甲')
     wrapper.vm.choose(2, 'AGREE')
     wrapper.vm.choose(3, ['a', 'b'])
@@ -225,7 +225,7 @@ describe('绑定 / 换绑手机号（CR-019）', () => {
     // MOD-182：手机号表单抽为 PhonePane，页面壳无内部状态，改由输入框驱动
     await wrapper.find('input[placeholder="手机号"]').setValue('13900000000')
     await wrapper.find('input[placeholder="验证码"]').setValue('123456')
-    await byText(wrapper, 'button', '获取验证码').trigger('click')
+    await byText(wrapper, 'button', '发送验证码').trigger('click')
     await flushPromises()
     await byText(wrapper, 'button', '绑定').trigger('click')
     await flushPromises()
@@ -290,15 +290,16 @@ describe('登录（CR-020）', () => {
 })
 
 describe('首次微信登录后设置头像昵称（US-070）', () => {
-  it('TC-MP-028 设置页：选择头像回填预览；保存 PATCH /me/profile { nickname } 后进入首页（AC-070-01）', async () => {
+  it('TC-MP-028 设置页：选择头像回填预览；保存 PATCH /me/profile 昵称和头像 后进入首页（AC-070-01）', async () => {
     respondWith({ 'PATCH /me/profile': { nickname: '微信小明' } })
     const { wrapper } = await mountPage(ProfileSetup)
+    uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: '{"id":9}' }))
     wrapper.vm.onChooseAvatar({ detail: { avatarUrl: 'wxfile://tmp_avatar.png' } })
     wrapper.vm.nickname = '微信小明'
     await wrapper.vm.save()
     await flushPromises()
     expect(wrapper.vm.avatarUrl).toBe('wxfile://tmp_avatar.png')
-    expect(requests()[0]).toMatchObject({ method: 'PATCH', path: '/me/profile', data: { nickname: '微信小明' } })
+    expect(requests()[0]).toMatchObject({ method: 'PATCH', path: '/me/profile', data: { nickname: '微信小明', avatar_attachment_id: 9 } })
     expect(uni.reLaunch).toHaveBeenCalledWith({ url: '/pages/index/index' })
   })
 

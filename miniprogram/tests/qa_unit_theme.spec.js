@@ -37,10 +37,10 @@ describe('TC-UNIT-201 风格注册表与 Web 端一致（AC-074-01/03）', () =>
 })
 
 describe('TC-UNIT-202 底部标签栏（AC-083-02、AC-077-01）', () => {
-  it('pages.json tabBar 保持 4 项：首页 / 决议公开 / 意见收集 / 我的，报销入口不在标签栏', () => {
+  it('pages.json tabBar 保持 4 项：首页 / 信息公开 / 赛博 / 我的，报销入口不在标签栏', () => {
     const list = pagesJson().tabBar.list
-    expect(list.map((i) => i.text)).toEqual(['首页', '决议公开', '意见收集', '我的'])
-    expect(list.map((i) => i.pagePath)).toEqual(['pages/index/index', 'pages/resolutions/index', 'pages/polls/index', 'pages/me/index'])
+    expect(list.map((i) => i.text)).toEqual(['首页', '信息公开', '赛博', '我的'])
+    expect(list.map((i) => i.pagePath)).toEqual(['pages/index/index', 'pages/info/index', 'pages/cyber/index', 'pages/me/index'])
   })
   it('tabBar 初值取风格 B 的原生色值（首帧即正确）', () => {
     const tb = pagesJson().tabBar
@@ -48,7 +48,7 @@ describe('TC-UNIT-202 底部标签栏（AC-083-02、AC-077-01）', () => {
     expect([tb.color, tb.selectedColor, tb.backgroundColor, tb.borderStyle]).toEqual([n.color, n.selectedColor, n.backgroundColor, n.borderStyle])
   })
   it('页面清单为 18 页（含个人资料、系统设置、报表明细、邮箱验证与账号注销）', () => {
-    expect(pagesJson().pages).toHaveLength(22)
+    expect(pagesJson().pages).toHaveLength(26)
   })
 })
 
@@ -82,7 +82,7 @@ describe('TC-UNIT-203 风格 store 规则（AC-079-04、AC-086-01）', () => {
   it('cssVarsText 含当前风格的变量，随 current 变化', () => {
     setActivePinia(createPinia())
     const store = useThemeStore()
-    expect(store.cssVarsText).toContain('--bg:#F4F4FA')
+    expect(store.cssVarsText).toContain('--bg:#F3F4FA')
     store.current = 'terminal'
     expect(store.cssVarsText).toContain('--accent:#D5FF63')
   })

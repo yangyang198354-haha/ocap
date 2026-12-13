@@ -12,7 +12,18 @@
         "navigationBarTitleText": "登录"
       }
     },
-    { "path": "pages/cyber/index", "style": { "navigationBarTitleText": "赛博" } },
+    {
+      "path": "pages/auth/index",
+      "style": {
+        "navigationBarTitleText": "手机号注册"
+      }
+    },
+    {
+      "path": "pages/cyber/index",
+      "style": {
+        "navigationBarTitleText": "赛博"
+      }
+    },
     {
       "path": "pages/privacy/index",
       "style": {
@@ -64,7 +75,7 @@
     {
       "path": "pages/approvals/index",
       "style": {
-        "navigationBarTitleText": "待我审批"
+        "navigationBarTitleText": "审批待办"
       }
     },
     {
@@ -86,9 +97,27 @@
       }
     },
     {
+      "path": "pages/account/user",
+      "style": {
+        "navigationBarTitleText": "用户主页"
+      }
+    },
+    {
       "path": "pages/settings/index",
       "style": {
         "navigationBarTitleText": "系统设置"
+      }
+    },
+    {
+      "path": "pages/finance/index",
+      "style": {
+        "navigationBarTitleText": "收入表维护"
+      }
+    },
+    {
+      "path": "pages/reports/index",
+      "style": {
+        "navigationBarTitleText": "财务报表"
       }
     },
     {
@@ -131,30 +160,38 @@
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "赛博@红枫岭",
-    "navigationBarBackgroundColor": "#F4F4FA",
-    "backgroundColor": "#F4F4FA"
+    "navigationBarBackgroundColor": "#F3F4FA",
+    "backgroundColor": "#F3F4FA"
   },
   "tabBar": {
-    "color": "#626B81",
-    "selectedColor": "#6547C7",
-    "backgroundColor": "#F4F4FA",
+    "color": "#5E6378",
+    "selectedColor": "#4F46E5",
+    "backgroundColor": "#F3F4FA",
     "borderStyle": "black",
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "首页"
+        "text": "首页",
+        "iconPath": "static/navigation/home-bento-idle.png",
+        "selectedIconPath": "static/navigation/home-bento-active.png"
       },
       {
-        "pagePath": "pages/resolutions/index",
-        "text": "决议公开"
+        "pagePath": "pages/info/index",
+        "text": "信息公开",
+        "iconPath": "static/navigation/doc-bento-idle.png",
+        "selectedIconPath": "static/navigation/doc-bento-active.png"
       },
       {
-        "pagePath": "pages/polls/index",
-        "text": "意见收集"
+        "pagePath": "pages/cyber/index",
+        "text": "赛博",
+        "iconPath": "static/navigation/robot-bento-idle.png",
+        "selectedIconPath": "static/navigation/robot-bento-active.png"
       },
       {
         "pagePath": "pages/me/index",
-        "text": "我的"
+        "text": "我的",
+        "iconPath": "static/navigation/user-bento-idle.png",
+        "selectedIconPath": "static/navigation/user-bento-active.png"
       }
     ]
   }

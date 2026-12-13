@@ -23,10 +23,10 @@ beforeEach(() => {
   })
 })
 
-describe('TC-E2E-202 小程序 14 页 × 三套风格逐页走查（AC-083-01/04 自动化部分）', () => {
-  it('pages.json 的 18 个页面都套 ThemeRoot：theme-<key> 类、CSS 变量、文本与风格无关、无内联颜色', async () => {
+describe('TC-E2E-202 小程序注册页面 × 三套风格逐页走查（AC-083-01/04 自动化部分）', () => {
+  it('pages.json 的注册页面都套 ThemeRoot：theme-<key> 类、CSS 变量、文本与风格无关、无内联颜色', async () => {
     const pages = pagesJson.pages.map((p) => p.path)
-    expect(pages).toHaveLength(22)
+    expect(pages).toHaveLength(26)
     const bad = []
     const texts = {}
     for (const page of pages) {

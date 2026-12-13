@@ -30,10 +30,10 @@ describe('页面不含颜色字面量（ADR-029）', () => {
     }
     expect(bad).toEqual([])
   })
-  it('18 个页面根节点均套 ThemeRoot', () => {
-    // 页面目录下新增了 components/ 与 panes/ 子目录（面板组件），它们不是页面入口，不要求 ThemeRoot
-    const pages = vueFiles(path.join(ROOT, 'pages')).filter((f) => !f.includes(`${path.sep}components${path.sep}`) && !f.includes(`${path.sep}panes${path.sep}`))
-    expect(pages).toHaveLength(22)
+  it('所有注册页面根节点均套 ThemeRoot', () => {
+    const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'pages.json'), 'utf8'))
+    const pages = config.pages.map(page => path.join(ROOT, `${page.path}.vue`))
+    expect(pages).toHaveLength(26)
     for (const file of pages) expect(fs.readFileSync(file, 'utf8'), file).toMatch(/<ThemeRoot(?:\s[^>]*)?>/)
   })
 })
@@ -73,7 +73,7 @@ describe('风格 store', () => {
     setActivePinia(createPinia())
     const store = useThemeStore()
     store.applyNative('neon')
-    expect(uni.setTabBarStyle).toHaveBeenCalledWith(expect.objectContaining({ selectedColor: '#6DE1FF', backgroundColor: '#0A1023' }))
+    expect(uni.setTabBarStyle).toHaveBeenCalledWith(expect.objectContaining({ selectedColor: '#48EEFF', backgroundColor: '#0B101C' }))
     expect(uni.setNavigationBarColor).toHaveBeenCalledWith(expect.objectContaining({ frontColor: '#ffffff' }))
   })
 })
@@ -84,7 +84,7 @@ describe('ThemeRoot 变量注入', () => {
     setActivePinia(pinia)
     const wrapper = mount(ThemeRoot, { global: { plugins: [pinia] }, slots: { default: '<view class="x" />' } })
     expect(wrapper.classes()).toContain('theme-bento')
-    expect(wrapper.attributes('style')).toMatch(/--bg:\s*#F4F4FA/)
+    expect(wrapper.attributes('style')).toMatch(/--bg:\s*#F3F4FA/)
     useThemeStore().current = 'terminal'
     await flushPromises()
     expect(wrapper.classes()).toContain('theme-terminal')

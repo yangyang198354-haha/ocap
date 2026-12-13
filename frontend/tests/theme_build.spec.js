@@ -13,10 +13,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const entries = loadThemeFiles(path.join(ROOT, 'themes'))
 
 describe('风格生成物与源一致', () => {
-  it('小程序独立色板符合正文、辅助文字、链接和主按钮的对比度阈值', () => {
+  it('小程序发布主题的前景色满足共用色板的对比度阈值', () => {
     for (const { def } of entries) {
-      for (const { fg, bg, min } of def.mpContrast ?? []) {
-        expect(contrastRatio(def.mpTokens?.[fg] ?? def.tokens[fg], bg), `${def.key} ${fg}`).toBeGreaterThanOrEqual(min)
+      const palette = { ...def.tokens, ...def.webTokens, ...def.mpTokens }
+      for (const { fg, bg, min } of def.mpContrast ?? def.webContrast ?? def.contrast) {
+        expect(contrastRatio(palette[fg] ?? fg, palette[bg] ?? bg), `${def.key} ${fg}`).toBeGreaterThanOrEqual(min)
       }
     }
   })
@@ -28,10 +29,11 @@ describe('风格生成物与源一致', () => {
     def.mpTokens.text = def.mpTokens.surface
     expect(validateTheme(def, `${def.key}.theme.json`).join('\n')).toContain('mpContrast')
   })
-  it('Web 专用色板同步到样式选择器，小程序使用独立覆盖令牌', () => {
+  it('Web 与小程序的主题选择器和主色使用同一份有效配置', () => {
     for (const { def } of entries.filter(({ def }) => def.webTokens)) {
       expect(WEB_THEMES.find(({ key }) => key === def.key).swatch).toEqual(def.webSwatch)
-      expect(MINI_THEMES.find(({ key }) => key === def.key).tokens['--accent']).toBe(def.mpTokens?.accent ?? def.tokens.accent)
+      expect(MINI_THEMES.find(({ key }) => key === def.key).swatch).toEqual(def.webSwatch)
+      expect(MINI_THEMES.find(({ key }) => key === def.key).tokens['--accent']).toBe(def.webTokens.accent ?? def.tokens.accent)
       for (const { fg, bg, min } of def.webContrast) {
         expect(contrastRatio(def.webTokens[fg] ?? def.tokens[fg] ?? fg, bg)).toBeGreaterThanOrEqual(min)
       }

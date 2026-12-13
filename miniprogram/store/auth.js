@@ -7,6 +7,7 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     // 业委会成员：主任、副主任、委员（业主代表不是成员），与接口权限一致（IFC-262 / REQ-FUNC-146）
     isCommittee: (s) => ['CHAIR', 'VICE_CHAIR', 'MEMBER'].includes(s.me?.identities?.committee?.position),
+    isChairOrVice: (s) => ['CHAIR', 'VICE_CHAIR'].includes(s.me?.identities?.committee?.position),
     // 业主代表（MOD-218 / IFC-442，与 Web 能力 getter 同口径）
     isRepresentative: (s) => s.me?.identities?.committee?.position === 'REPRESENTATIVE',
     // 户主/产权业主房屋；用于“待我处理”与是否请求 /me/housing

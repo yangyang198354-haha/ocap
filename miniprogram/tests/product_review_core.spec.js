@@ -8,7 +8,7 @@ import { usePaging } from '../utils/paging.js'
 import { statusLabel } from '../utils/labels.js'
 import Units from '../pages/units/index.vue'
 import ReportDetail from '../pages/reports/detail.vue'
-import Me from '../pages/me/index.vue'
+import Reports from '../pages/reports/index.vue'
 import Claims from '../pages/claims/index.vue'
 
 const ME = (position = null) => ({
@@ -94,9 +94,6 @@ describe('页面', () => {
     expect(text).toContain('汇总身份：产权业主')
     expect(text).toContain('李四')
     expect(text).toContain('王五')
-    expect(text).toContain('暂无同住人申请')
-    expect(text).toContain('驳回原因：证明不清晰')
-    expect(text).toContain('已驳回')
     uni.showModal.mockImplementationOnce(({ success }) => success({ confirm: false }))
     await byText(wrapper, 'button', '移除').trigger('click')
     await flushPromises()
@@ -113,8 +110,7 @@ describe('页面', () => {
       'GET /resident-applications/to-review': [], 'GET /resident-applications/mine': [], 'GET /appeals/mine': [],
       'GET /units/options': { options: [] }
     })
-    const { wrapper } = await mountPage(Units)
-    expect(wrapper.text()).toContain('暂无已认证房屋')
+    const { wrapper } = await mountPage(Units, { query: { tab: 'applications' } })
     await byText(wrapper, 'button', '申请成为同住人').trigger('click')
     expect(requests().some((r) => r.path === '/resident-applications' && r.method === 'POST')).toBe(false)
   })
@@ -138,20 +134,23 @@ describe('页面', () => {
     expect(wrapper.text()).toContain('小区公共收益')
   })
 
-  it('TC-UNIT-575 / AC-154-04、AC-168-01：我的：报表可点击进入明细；非成员无“报销与备用金”按钮；成员有', async () => {
+  it('TC-UNIT-575 / AC-154-04、AC-168-01：财务报表可点击进入明细，重新生成仅业委会可见', async () => {
     const routes = {
-      'GET /me/housing': { units: [] },
-      'GET /ledger/reports': { count: 1, results: [{ id: 5, period_type: 'YEAR', year: 2026, total_income: '1.00', total_expense: '0.00' }] }
+      'GET /ledger/accounts/summary': { accounts: [{ id: 2, name: '基本户' }] },
+      'GET /ledger/reports': { count: 1, results: [{ id: 5, period_type: 'YEAR', year: 2026, total_income: '1.00', total_expense: '0.00' }] },
+      'GET /ledger/reports/5': { period_type: 'YEAR', year: 2026, total_income: '1.00', total_expense: '0.00', detail: [] }
     }
     respondWith({ ...routes, 'GET /me': ME() })
-    let { wrapper } = await mountPage(Me)
-    expect(byText(wrapper, 'button', '报销与备用金')).toBeUndefined()
+    let { wrapper } = await mountPage(Reports)
+    expect(byText(wrapper, 'button', '重新生成')).toBeUndefined()
     await byText(wrapper, '.list-item', '2026 年度').trigger('click')
-    expect(uni.navigateTo.mock.calls[0][0].url).toBe('/pages/reports/detail?id=5')
+    await flushPromises()
+    expect(wrapper.get('[role="dialog"]').text()).toContain('2026 年度 报表')
+    expect(requests().find(row => row.path === '/ledger/reports/5').data).toEqual({ account_id: 2 })
     document.body.innerHTML = ''
     respondWith({ ...routes, 'GET /me': ME('CHAIR') })
-    ;({ wrapper } = await mountPage(Me))
-    expect(byText(wrapper, 'button', '报销与备用金')).toBeTruthy()
+    ;({ wrapper } = await mountPage(Reports))
+    expect(byText(wrapper, 'button', '重新生成')).toBeTruthy()
   })
 
   it('TC-UNIT-576 / AC-154-01、AC-154-04：报销页：非成员显示“需要业委会成员身份”且无新建表单', async () => {

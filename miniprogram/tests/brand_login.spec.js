@@ -28,7 +28,7 @@ describe('pages.json 标题（US-208）', () => {
   })
 
   it('TC-UNIT-882 / AC-208-02：tabBar 文案与功能页标题同步', () => {
-    expect(pagesJson.tabBar.list.map((t) => t.text)).toEqual(['首页', '决议公开', '意见收集', '我的'])
+    expect(pagesJson.tabBar.list.map((t) => t.text)).toEqual(['首页', '信息公开', '赛博', '我的'])
     const titleOf = (p) => pagesJson.pages.find((x) => x.path === p).style.navigationBarTitleText
     expect(titleOf('pages/login/index')).toBe('登录')
     expect(titleOf('pages/resolutions/index')).toBe('决议公开')
@@ -38,7 +38,7 @@ describe('pages.json 标题（US-208）', () => {
     expect(titleOf('pages/units/index')).toBe('房屋信息')
     expect(titleOf('pages/privacy/index')).toBe('隐私保护')
     expect(titleOf('pages/me/index')).toBe('我的')
-    expect(pagesJson.pages).toHaveLength(22)
+    expect(pagesJson.pages).toHaveLength(26)
     // 其余页面标题没有被误改为品牌名
     const branded = pagesJson.pages.filter((p) => p.style.navigationBarTitleText.includes('赛博@'))
     expect(branded.map((p) => p.path)).toEqual(['pages/index/index'])
@@ -103,8 +103,8 @@ describe('登录页品牌头与配图（US-208、US-228）', () => {
   it('TC-UNIT-888 / AC-208-01、AC-228-03：验证码登录、密码登录、微信一键登录三个入口仍在', async () => {
     const { wrapper } = await mountPage(Login, { token: '' })
     const buttons = wrapper.findAll('button')
-    const code = buttons.find((button) => button.text() === '验证码登录')
-    const password = buttons.find((button) => button.text() === '密码登录')
+    const code = buttons.find((button) => button.text() === '验证码')
+    const password = buttons.find((button) => button.text() === '密码')
     expect(code.attributes('aria-selected')).toBe('true')
     expect(password.classes()).not.toContain('is-active')
     expect(buttons.find((button) => button.text() === '微信一键登录').classes()).toContain('btn--secondary')
@@ -112,13 +112,14 @@ describe('登录页品牌头与配图（US-208、US-228）', () => {
     await password.trigger('click')
     expect(password.attributes('aria-selected')).toBe('true')
     expect(code.classes()).not.toContain('is-active')
-    expect(wrapper.find('input[placeholder="账号 / 手机号"]').exists()).toBe(true)
+    expect(wrapper.find('input[placeholder="账号或手机号"]').exists()).toBe(true)
     expect(wrapper.find('input[placeholder="密码"]').exists()).toBe(true)
   })
 
-  it('TC-UNIT-889 / AC-208-03：未注册手机号提示语原样保留（不因改名而改变）', async () => {
+  it('TC-UNIT-889 / AC-208-03：登录页提供注册与找回密码', async () => {
     const { wrapper } = await mountPage(Login, { token: '' })
-    expect(wrapper.text()).toContain('未注册的手机号不会自动创建账号，请先在 Web 端注册，或使用微信一键登录。')
+    expect(wrapper.text()).toContain('用户注册')
+    expect(wrapper.text()).toContain('忘记密码')
   })
 
   it('TC-UNIT-890 / AC-228-03：登录请求路径与字段不变——验证码 POST /auth/login/code {phone,code,client}、密码 POST /auth/login/password {identifier,password,client}、微信 POST /auth/wechat/miniapp {code}', async () => {
@@ -161,7 +162,8 @@ describe('登录页品牌头与配图（US-208、US-228）', () => {
     await wrapper.vm.loginPassword()
     await flushPromises()
     expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '账号或密码错误' }))
-    // 401 时 http.js 会回登录页（reLaunch 到 /pages/login/index），但绝不会进入首页或资料设置页
+    // 登录接口的 401 保留当前表单并显示错误，不重建登录页。
+    expect(uni.reLaunch).not.toHaveBeenCalledWith(expect.objectContaining({ url: '/pages/login/index' }))
     expect(uni.reLaunch).not.toHaveBeenCalledWith({ url: '/pages/index/index' })
     expect(uni.reLaunch).not.toHaveBeenCalledWith({ url: '/pages/profile-setup/index' })
   })

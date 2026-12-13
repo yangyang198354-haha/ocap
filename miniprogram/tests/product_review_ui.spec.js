@@ -26,22 +26,22 @@ describe('小程序 我的房屋（同住人链路）', () => {
     'GET /resident-applications/mine': [], 'GET /appeals/mine': [], 'GET /units/options': { options: [] }, ...over
   })
 
-  it('TC-UNIT-551 / AC-243-01、AC-242-06（旧 AC-150-04）：逐级选房，"同住人申请"发起区没有文本输入框；选定后申请只提交 {unit_id} 并提示"申请已提交，等待产权业主审批"', async () => {
+  it('TC-UNIT-551 同住申请只显示选房与本人实名，未填写实名时不会提交', async () => {
     respondWith({ ...base(), 'POST /resident-applications': { id: 9, status: 'PENDING' } })
-    const { wrapper } = await mountPage(Units)
-    // ocap_owner_auth_v2：认证须输入姓名、申诉须输入产权人名字，仅此两个文本框；仍无专有部分编号输入
-    // 改写：旧占位 ['请输入姓名','产权人名字'] → 新 ['请输入您本人的姓名（…）','产权人名字']（AC-238-01）；
-    // 页面现有 2 个 UnitPicker：第 1 个属"认证产权"，第 2 个属"同住人申请"发起区，申请用第 2 个
-    expect(wrapper.findAll('input, textarea').map((el) => el.attributes('placeholder')))
-      .toEqual(['请输入您本人的姓名（须与业主清册登记的姓名一致）', '产权人名字'])
+    const { wrapper } = await mountPage(Units, { query: { tab: 'applications' } })
+    expect(wrapper.findAll('input, textarea').map(el => el.attributes('placeholder'))).toEqual(['本人实名'])
     expect(wrapper.text()).not.toMatch(/专有部分 ?ID|内部编号/)
-    expect(wrapper.findAllComponents(UnitPicker)).toHaveLength(3)
-    wrapper.findAllComponents(UnitPicker)[2].vm.$emit('update:modelValue', 42)
+    expect(wrapper.findAllComponents(UnitPicker)).toHaveLength(1)
+    wrapper.findComponent(UnitPicker).vm.$emit('update:modelValue', 42)
     await flushPromises()
     await byText(wrapper, 'button', '申请成为同住人').trigger('click')
+    expect(toasts()).toContain('请输入本人实名')
+    expect(requests().some(r => r.method === 'POST')).toBe(false)
+    await wrapper.find('input[placeholder="本人实名"]').setValue(' 王五 ')
+    await byText(wrapper, 'button', '申请成为同住人').trigger('click')
     await flushPromises()
-    const post = requests().find((r) => r.method === 'POST' && r.path === '/resident-applications')
-    expect(post.data).toEqual({ unit_id: 42 })
+    const post = requests().find(r => r.method === 'POST' && r.path === '/resident-applications')
+    expect(post.data).toEqual({ unit_id: 42, applicant_name: '王五' })
     expect(toasts()).toContain('申请已提交，等待产权业主审批')
   })
 
@@ -55,13 +55,16 @@ describe('小程序 我的房屋（同住人链路）', () => {
     const text = wrapper.text()
     expect(text).toContain('小王 → A房')
     expect(text).toContain('2026-11-13 20:30')
-    expect(text).toContain('已拒绝')
-    expect(text).toContain('处理 2026-11-12 11:15')
     expect(text).not.toMatch(/REJECTED|1\d{10}/)
     await byText(wrapper, 'button', '通过').trigger('click')
     await flushPromises()
     const post = requests().find((r) => r.path === '/resident-applications/4/decision')
     expect(post.data).toEqual({ decision: 'APPROVE' })
+    wrapper.unmount()
+    const { wrapper: records } = await mountPage(Units, { query: { tab: 'applications' } })
+    await byText(records, 'button', '申请记录').trigger('click')
+    expect(records.text()).toContain('已拒绝')
+    expect(records.text()).toContain('处理 2026-11-12 11:15')
   })
 
   it('TC-UNIT-553 / AC-153-05：同住人退出——取消不发请求；确认后 POST /units/{id}/leave', async () => {
@@ -86,15 +89,16 @@ describe('小程序 我的房屋（同住人链路）', () => {
     respondWith(base({
       'GET /appeals/mine': [{ id: 3, unit: { specific_part: 'B房' }, status: 'REJECTED', submitted_at: '2026-11-10T08:00:00+08:00', decided_at: '2026-11-11T09:05:00+08:00', reject_reason: '材料不清，请重传' }]
     }))
-    let { wrapper } = await mountPage(Units)
+    let { wrapper } = await mountPage(Units, { query: { tab: 'appeal' } })
+    await byText(wrapper, '.sub-tab', '我的申请').trigger('click')
     expect(wrapper.text()).toContain('已驳回')
     expect(wrapper.text()).toContain('驳回原因：材料不清，请重传')
     expect(wrapper.text()).toContain('提交 2026-11-10 08:00')
     document.body.innerHTML = ''
     respondWith(base())
-    ;({ wrapper } = await mountPage(Units))
+    ;({ wrapper } = await mountPage(Units, { query: { tab: 'appeal' } }))
+    await byText(wrapper, '.sub-tab', '我的申请').trigger('click')
     expect(wrapper.text()).toContain('暂无认证申请')
-    expect(wrapper.text()).toContain('暂无同住人申请')
   })
 })
 
@@ -134,22 +138,15 @@ describe('小程序 首页 / 我的 / 决议', () => {
     expect(requests().some((r) => r.path === '/approval/tasks')).toBe(true)
   })
 
-  it('TC-UNIT-557 / AC-157-01、AC-168-03：我的页列出每套房屋与身份（中文）；无已生成报表时显示"暂无已生成报表"', async () => {
-    respondWith({
-      'GET /me': ME(), 'GET /me/housing': housing({ units: [
-        { ...UNIT, residents: [], pending_application_count: 0 },
-        { unit_id: 2, specific_part: 'B房', role: 'RESIDENT', role_label: '同住人', residents: [], pending_application_count: 0 }] }),
-      'GET /ledger/reports': { count: 0, results: [] }
-    })
+  it('TC-UNIT-557 我的页与窄屏 Web 一样仅显示个人中心入口和退出', async () => {
+    respondWith(indexTable(ME()))
     const { wrapper } = await mountPage(Me)
-    const text = wrapper.text()
-    expect(text).toContain('1栋1单元3层301号（户主）')
-    expect(text).toContain('B房（同住人）')
-    expect(text).toContain('暂无已生成报表')
-    expect(text).not.toMatch(/HEAD|RESIDENT/)
+    expect(wrapper.findAll('.settings-item').map(item => item.text().replace('›', '')))
+      .toEqual(['个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护', '退出登录'])
+    expect(requests()).toHaveLength(0)
   })
 
-  it('TC-UNIT-558 / AC-161-03：决议列表点"加载更多"追加下一批（请求 page=2），到底后显示"没有更多了，共 N 条"', async () => {
+  it('TC-UNIT-558 / AC-161-03：决议列表按页翻动，第二页替换当前列表并禁用下一页', async () => {
     const page = (n) => Array.from({ length: n === 1 ? 20 : 5 }, (_, i) => ({ id: n * 100 + i, title: `决议${n}-${i}`, status: 'APPROVED', approval_mode: 'DESIGNATED' }))
     respondWith({
       'GET /me': ME(),
@@ -157,21 +154,21 @@ describe('小程序 首页 / 我的 / 决议', () => {
     })
     const { wrapper } = await mountPage(Resolutions)
     expect(wrapper.findAll('.res-card')).toHaveLength(20)
-    expect(byText(wrapper, 'button', '加载更多')).toBeTruthy()
-    await byText(wrapper, 'button', '加载更多').trigger('click')
+    expect(byText(wrapper, 'button', '下一页').element.disabled).toBe(false)
+    await byText(wrapper, 'button', '下一页').trigger('click')
     await flushPromises()
-    expect(wrapper.findAll('.res-card')).toHaveLength(25)
-    expect(wrapper.text()).toContain('没有更多了，共 25 条')
-    expect(byText(wrapper, 'button', '加载更多')).toBeUndefined()
+    expect(wrapper.findAll('.res-card')).toHaveLength(5)
+    expect(wrapper.text()).toContain('共 25 条')
+    expect(byText(wrapper, 'button', '下一页').element.disabled).toBe(true)
     const calls = requests().filter((r) => r.path === '/resolutions')
     expect(calls.map((c) => c.data.page)).toEqual([1, 2])
-    expect(new Set(wrapper.findAll('.res-title').map((e) => e.text())).size).toBe(25)
+    expect(new Set(wrapper.findAll('.res-title').map((e) => e.text())).size).toBe(5)
   })
 
   it('TC-UNIT-559 / AC-161-03（边界）：总数不超过 20 时无"加载更多"，直接显示"没有更多了，共 N 条"', async () => {
     respondWith({ 'GET /me': ME(), 'GET /resolutions': { count: 3, results: [1, 2, 3].map((i) => ({ id: i, title: `决议${i}`, status: 'APPROVED' })) } })
     const { wrapper } = await mountPage(Resolutions)
-    expect(byText(wrapper, 'button', '加载更多')).toBeUndefined()
-    expect(wrapper.text()).toContain('没有更多了，共 3 条')
+    expect(byText(wrapper, 'button', '下一页').element.disabled).toBe(true)
+    expect(wrapper.text()).toContain('共 3 条')
   })
 })

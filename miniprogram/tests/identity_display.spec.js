@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { mountPage, respondWith } from './helpers.js'
 import Index from '../pages/index/index.vue'
-import Me from '../pages/me/index.vue'
+import UserProfile from '../pages/account/user.vue'
 
 const UNIT_A = {
   unit_id: 107, specific_part: '1栋1单元9层902号', role: 'HEAD', role_label: '产权业主',
@@ -54,25 +54,25 @@ describe('小程序认证房屋（US-146 / US-148）', () => {
     expect(text).toContain('去认证')
   })
 
-  it('TC-MP-503 “我的”页显示单一身份，不出现“户主”', async () => {
+  it('TC-MP-503 用户主页显示单一身份，不出现“户主”', async () => {
     respondWith({
-      'GET /me': ME(['产权业主'], [UNIT_A]),
+      'GET /users/1/profile': { nickname: '张三', identity: { label: '产权业主' } },
       'GET /ledger/reports': { results: [] }
     })
-    const { wrapper } = await mountPage(Me)
+    const { wrapper } = await mountPage(UserProfile, { query: { id: '1' } })
     const text = wrapper.text()
-    expect(text).toContain('身份：产权业主')
-    expect(text).not.toContain('户主')
+    expect(text).toContain('产权业主')
+    expect(wrapper.findAll('.tag').map(item => item.text())).toEqual(['产权业主'])
   })
 
-  it('TC-MP-504 “我的”页：实名在身份前并带认证徽章（AC-276-01）', async () => {
+  it('TC-MP-504 用户主页：实名在身份前并带认证徽章（AC-276-01）', async () => {
     respondWith({
       'GET /me': ME(['产权业主'], [UNIT_A]),
       'GET /me/housing': { units: [UNIT_A] },
-      'GET /me/profile': { real_name: '杨扬', real_name_visible: true },
+      'GET /users/1/profile': { nickname: '张三', identity: { label: '产权业主' }, real_name: '杨扬' },
       'GET /ledger/reports': { results: [] }
     })
-    const { wrapper } = await mountPage(Me)
+    const { wrapper } = await mountPage(UserProfile, { query: { id: '1' } })
     const text = wrapper.text()
     expect(text.indexOf('张三')).toBeLessThan(text.indexOf('杨扬'))
     expect(text.indexOf('杨扬')).toBeLessThan(text.indexOf('产权业主'))
@@ -85,12 +85,12 @@ describe('小程序认证房屋（US-146 / US-148）', () => {
     uni.request.mockImplementation(({ url, success }) => {
       const path = url.replace('/api/v1', '')
       if (path === '/me') return success({ statusCode: 200, data: ME(['产权业主'], [UNIT_A]) })
-      if (path === '/me/profile') return success({ statusCode: 500, data: { code: 'SERVER_ERROR' } })
+      if (path === '/users/1/profile') return success({ statusCode: 500, data: { code: 'SERVER_ERROR' } })
       return success({ statusCode: 200, data: { results: [] } })
     })
-    const { wrapper } = await mountPage(Me)
+    const { wrapper } = await mountPage(UserProfile, { query: { id: '1' } })
     expect(wrapper.find('.real-name').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('已实名认证')
-    expect(wrapper.text()).toContain('身份：产权业主')
+    expect(wrapper.text()).toContain('用户不存在或已注销')
   })
 })

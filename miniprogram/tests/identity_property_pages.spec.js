@@ -95,7 +95,7 @@ describe('认证产权卡片与同住人申请（US-236、US-238、US-242、US-2
   it('TC-MP-904 / AC-242-03、AC-236-02、AC-238-01：认证产权卡片使用本人姓名占位，房屋面板使用新标题', async () => {
     respondWith(base())
     const { wrapper } = await mountPage(Units)
-    expect(titles(wrapper)).toEqual(expect.arrayContaining(['房屋信息', '认证产权', '认证申请', '同住信息', '我的申请']))
+    expect(titles(wrapper)).toEqual(expect.arrayContaining(['房屋信息', '认证产权']))
     expect(titles(wrapper)).not.toContain('选择房屋')
     expect(wrapper.findAll('input').map((i) => i.attributes('placeholder'))).toContain('请输入您本人的姓名（须与业主清册登记的姓名一致）')
     expect(wrapper.findAll('input').map((i) => i.attributes('placeholder'))).not.toContain('请输入姓名')
@@ -105,22 +105,23 @@ describe('认证产权卡片与同住人申请（US-236、US-238、US-242、US-2
     expect(byText(wrapper, 'button', '选择房屋')).toBeUndefined()
   })
 
-  it('TC-MP-905 / AC-242-06、AC-243-01、AC-243-03：未选房号点"申请成为同住人"提示"请先选择房号"不发请求；选定后只提交 {unit_id}，提示并出现在申请列表', async () => {
+  it('TC-MP-905 / AC-242-06、AC-243-01、AC-243-03：未选房号点"申请成为同住人"提示"请先选择房号"不发请求；选定后提交房屋和本人实名，提示并出现在申请列表', async () => {
     let mine = []
     respondWith(base({
       'GET /resident-applications/mine': () => mine,
       'POST /resident-applications': () => { mine = [{ id: 9, unit: { specific_part: '2栋2单元3层301号' }, status: 'PENDING', created_at: '2026-11-17T10:00:00+08:00' }]; return { id: 9, status: 'PENDING' } }
     }))
-    const { wrapper } = await mountPage(Units)
+    const { wrapper } = await mountPage(Units, { query: { tab: 'applications' } })
     await byText(wrapper, 'button', '申请成为同住人').trigger('click')
     await flushPromises()
     expect(toasts()).toContain('请先选择房号')
     expect(requests().filter((r) => r.path === '/resident-applications' && r.method === 'POST')).toHaveLength(0)
-    wrapper.findAllComponents(UnitPicker)[2].vm.$emit('update:modelValue', 42)
+    wrapper.findComponent(UnitPicker).vm.$emit('update:modelValue', 42)
+    await wrapper.find('input[placeholder="本人实名"]').setValue(' 王五 ')
     await flushPromises()
     await byText(wrapper, 'button', '申请成为同住人').trigger('click')
     await flushPromises()
-    expect(requests().find((r) => r.method === 'POST' && r.path === '/resident-applications').data).toEqual({ unit_id: 42 })
+    expect(requests().find((r) => r.method === 'POST' && r.path === '/resident-applications').data).toEqual({ unit_id: 42, applicant_name: '王五' })
     expect(toasts()).toContain('申请已提交，等待产权业主审批')
     expect(wrapper.text()).toContain('2栋2单元3层301号')
     expect(wrapper.text()).toContain('待审批')

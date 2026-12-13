@@ -1,14 +1,14 @@
 <template>
   <ThemeRoot>
-  <view class="home-grid">
+  <view v-if="ready" class="home-grid">
     <view class="card hero home-hero">
       <view class="home-hero-scan" />
       <view class="home-hero-main">
         <view class="title home-greeting">你好，{{ auth.me?.profile?.nickname || '业主' }}</view>
-        <view class="muted home-meta">身份：{{ identityText }}<text v-if="meError" class="link" @click="load"> 重试</text></view>
+        <view class="muted home-meta home-identity">当前身份：{{ identityText }}<text v-if="meError" class="link" @click="load"> 重试</text></view>
         <view v-if="auth.isGuest" class="muted home-meta" @click="go('/pages/units/index')"><text class="link">去认证</text></view>
-        <HomeWeather />
       </view>
+      <HomeWeather />
     </view>
 
     <block v-for="m in bodyModules" :key="m.key">
@@ -45,7 +45,10 @@
       </view>
 
       <view v-else-if="m.key === 'finance'" class="card home-accounts">
-        <view class="title">财务公开</view>
+        <view class="card-head">
+          <view class="title">财务公开</view>
+          <text class="link" @click="go('/pages/reports/index')">财务报表</text>
+        </view>
         <view v-if="accountsError" class="muted">
           加载失败<text class="link" @click.stop="loadAccounts"> 重试</text>
         </view>
@@ -53,7 +56,7 @@
           <view class="label">启用账户合计</view>
           <view class="stat-value">¥{{ accountsTotal }}</view>
           <block v-if="!auth.isGuest && accounts.length">
-            <view v-for="account in accounts" :key="account.id" class="list-item">
+            <view v-for="account in accounts" :key="account.id" class="list-item" @click="go('/pages/reports/index?account_id=' + account.id)">
               <text>{{ account.name }}</text>
               <text class="muted">¥{{ account.balance }}</text>
             </view>
@@ -66,6 +69,13 @@
       <view v-else-if="m.key === 'management'" class="card home-management">
         <view class="title">管理快捷</view>
         <view class="home-manage">
+          <button class="home-manage-item" @click="go('/pages/finance/index')">
+            <view class="home-manage-text">
+              <text class="home-manage-title">收入表维护</text>
+              <text class="home-manage-sub">查看与登记</text>
+            </view>
+            <text class="home-manage-arrow">→</text>
+          </button>
           <button class="home-manage-item" @click="go('/pages/claims/index')">
             <view class="home-manage-text">
               <text class="home-manage-title">报销与备用金</text>
@@ -73,10 +83,17 @@
             </view>
             <text class="home-manage-arrow">→</text>
           </button>
+          <button class="home-manage-item" @click="go('/pages/finance/index?kind=history')">
+            <view class="home-manage-text">
+              <text class="home-manage-title">历史支出导入</text>
+              <text class="home-manage-sub">批量导入</text>
+            </view>
+            <text class="home-manage-arrow">→</text>
+          </button>
           <button class="home-manage-item" @click="go('/pages/approvals/index')">
             <view class="home-manage-text">
-              <text class="home-manage-title">待我审批</text>
-              <text class="home-manage-sub">审批流转</text>
+              <text class="home-manage-title">待办</text>
+              <text class="home-manage-sub">审批与表决任务</text>
             </view>
             <text class="home-manage-arrow">→</text>
           </button>
@@ -84,7 +101,10 @@
       </view>
 
       <view v-else-if="m.key === 'polls'" class="card home-poll">
-        <view class="title">投票与调查 · {{ openPolls ? openPolls.length : 0 }}</view>
+        <view class="card-head">
+          <view class="title">投票与调查 · {{ openPolls ? openPolls.length : 0 }}</view>
+          <text class="link" @click="go('/pages/polls/index')">查看全部</text>
+        </view>
         <view v-if="!poll" class="home-empty">
           <view class="muted">暂无进行中的投票</view>
           <text class="link" @click="go('/pages/polls/index')">去投票 →</text>
@@ -99,7 +119,10 @@
       </view>
 
       <view v-else-if="m.key === 'resolutions'" class="card home-latest">
-        <view class="title">公开决议 · {{ publicFeed.length }}</view>
+        <view class="card-head">
+          <view class="title">公开决议 · {{ publicFeed.length }}</view>
+          <text class="link" @click="go('/pages/resolutions/index')">查看全部</text>
+        </view>
         <view v-if="!publicFeed.length" class="home-empty">
           <view class="muted">暂无公开决议</view>
           <text class="link" @click="go('/pages/resolutions/index')">去查看 →</text>
@@ -112,7 +135,10 @@
       </view>
 
       <view v-else-if="m.key === 'info'" class="card home-info">
-        <view class="title">信息公开</view>
+        <view class="card-head">
+          <view class="title">信息公开</view>
+          <text class="link" @click="go('/pages/info/index')">查看全部</text>
+        </view>
         <view v-if="!infoPosts.length" class="home-empty">
           <view class="muted">暂无公告</view>
           <text class="link" @click="go('/pages/info/index')">去查看 →</text>
@@ -129,13 +155,17 @@
 <script setup>
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import HomeWeather from '@/components/HomeWeather.vue'
+import { navigatePortal } from '@/utils/menu'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { api } from '@/utils/api'
 import { useAuthStore } from '@/store/auth'
 import { usePaging } from '@/utils/paging'
+import { getToken, redirectToLogin } from '@/utils/http'
 
 const auth = useAuthStore()
+const ready = ref(false)
+let loading
 // 待办：仅业委会成员（REQ-FUNC-157）；分页“加载更多”（REQ-FUNC-152）
 const taskPaging = usePaging({ fetch: (params) => api.tasks(params) })
 const tasks = ref(null)
@@ -221,7 +251,7 @@ const poll = computed(() => openPolls.value?.[0] || null)
 const participationText = (state) => ({ VOTED: '已投票', NOT_VOTED: '未投票', UNKNOWN: '状态待确认' }[state] || '状态待确认')
 
 function go(url) {
-  uni.navigateTo({ url })
+  return navigatePortal(url)
 }
 
 async function loadAccounts() {
@@ -255,14 +285,28 @@ async function loadRepVotes(list) {
     .filter(Boolean)
 }
 
-async function load() {
-  loadAccounts()
+function load() {
+  const token = getToken()
+  if (!token) {
+    ready.value = false
+    redirectToLogin()
+    return
+  }
+  if (loading) return loading
+  loading = loadHome(token).finally(() => { loading = null })
+  return loading
+}
+
+async function loadHome(token) {
   try {
     await auth.fetchMe()
-    meError.value = false // 未登录由 http 统一跳转；其余失败显示"加载失败，请重试"，不显示"游客"
+    meError.value = false
   } catch (e) {
     meError.value = true
   }
+  if (getToken() !== token) return
+  ready.value = true
+  loadAccounts()
   // 产权业主：待审批同住人申请数量（失败静默）；同住人不请求
   pendingReview.value = 0
   if (auth.hasOwnerUnit) {
@@ -272,6 +316,7 @@ async function load() {
       pendingReview.value = 0
     }
   }
+  if (getToken() !== token) return
   // 审批待办仅业委会成员可见（与接口权限一致）；非委员不发起请求
   tasks.value = null
   if (auth.isCommittee) {
@@ -282,6 +327,7 @@ async function load() {
       tasks.value = null
     }
   }
+  if (getToken() !== token) return
   const [resolutionResult, pollResult, infoResult] = await Promise.allSettled([
     api.resolutions('public', { page_size: 5 }),
     api.polls(),

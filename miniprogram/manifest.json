@@ -6,8 +6,12 @@
   "versionCode": "1",
   "transformPx": false,
   "mp-weixin": {
-    "appid": "",
+    "appid": "wxe6bf89dd2951bcd1",
     "setting": { "urlCheck": false },
+    "permission": {
+      "scope.userFuzzyLocation": { "desc": "根据您主动选择的近似位置展示当地天气" }
+    },
+    "requiredPrivateInfos": ["getFuzzyLocation"],
     "usingComponents": true
   },
   "h5": {

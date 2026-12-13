@@ -15,6 +15,7 @@
     </view>
     <ProfilePane v-if="tab === 'profile'" />
     <PhonePane v-else-if="tab === 'phone'" />
+    <PasswordPane v-else-if="tab === 'password'" />
     <EmailPane v-else-if="tab === 'email'" />
     <CancelPane v-else />
   </view>
@@ -25,6 +26,7 @@
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import ProfilePane from './panes/ProfilePane.vue'
 import PhonePane from './panes/PhonePane.vue'
+import PasswordPane from './panes/PasswordPane.vue'
 import EmailPane from './panes/EmailPane.vue'
 import CancelPane from './panes/CancelPane.vue'
 import { ref } from 'vue'

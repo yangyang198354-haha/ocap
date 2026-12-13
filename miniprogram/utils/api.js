@@ -1,4 +1,4 @@
-import { http, setToken, getToken, upload, apiUrl } from '@/utils/http'
+import { http, setToken, getToken, upload, uploadForm, apiUrl } from '@/utils/http'
 import { PRIVACY_VERSION } from '@/utils/privacy'
 
 const loginOptions = (rememberMe, privacyAgreed) => ({
@@ -29,6 +29,9 @@ export const api = {
     http.post('/auth/login/password', { identifier, password, ...loginOptions(rememberMe, privacyAgreed) }),
   loginByWechat: (code, rememberMe = false, privacyAgreed = false) =>
     http.post('/auth/wechat/miniapp', { code, ...loginOptions(rememberMe, privacyAgreed) }),
+  register: (phone, code, email) => http.post('/auth/register', { phone, code, email }),
+  resetPassword: (email, code, password, passwordConfirm) =>
+    http.post('/auth/password/reset', { email, code, password, confirm_password: passwordConfirm }),
   logout: () => http.post('/auth/logout', {}),
   me: () => http.get('/me'),
   // 我的房屋聚合（IFC-261）与当前规则限制（IFC-272）
@@ -40,6 +43,8 @@ export const api = {
   limits: () => http.get('/system/limits'),
   profile: () => http.get('/me/profile'),
   updateProfile: (data) => http.patch('/me/profile', data),
+  setPassword: (data) => http.put('/me/password', data),
+  userProfile: (id) => http.get(`/users/${id}/profile`),
   // 界面风格偏好（IFC-142/143）
   theme: () => http.get('/me/theme'),
   setTheme: (theme) => http.put('/me/theme', { theme }),
@@ -57,18 +62,26 @@ export const api = {
   // data: { unit_id, owner_name, proof_ids: [附件 id 1~5 个] }，后端要求产权人名字与至少一份产权证明
   createAppeal: (data) => http.post('/appeals', data),
   myAppeals: () => http.get('/appeals/mine'),
+  withdrawAppeal: (id) => http.post(`/appeals/${id}/withdraw`, {}),
   // 同住人链路（REQ-FUNC-142~145）
   createResidentApplication: (data) => http.post('/resident-applications', data),
   myResidentApplications: () => http.get('/resident-applications/mine'),
   residentApplicationsToReview: () => http.get('/resident-applications/to-review'),
-  decideResidentApplication: (id, decision) => http.post(`/resident-applications/${id}/decision`, { decision }),
+  approvedResidentApplications: () => http.get('/resident-applications/approved'),
+  withdrawResidentApplication: (id) => http.post(`/resident-applications/${id}/withdraw`, {}),
+  decideResidentApplication: (id, decision, options = {}) => http.post(`/resident-applications/${id}/decision`, { decision, ...options }),
   removeResident: (unitId, userId) => http.delete(`/units/${unitId}/residents/${userId}`),
   leaveUnit: (unitId) => http.post(`/units/${unitId}/leave`, {}),
   upload,
   resolutions: (scope = 'public', params) => http.get('/resolutions', { scope, ...params }),
   resolution: (id) => http.get(`/resolutions/${id}`),
+  createResolution: (data) => http.post('/resolutions', data),
+  resolutionParticipants: (id) => http.get(`/resolutions/${id}/participants`),
+  withdrawResolution: (id) => http.post(`/resolutions/${id}/withdraw`, {}),
+  resubmitResolution: (id, data) => http.post(`/resolutions/${id}/resubmit`, data),
   vote: (id, choice) => http.post(`/resolutions/${id}/votes`, { choice }),
   polls: (params) => http.get('/polls', params),
+  createPoll: (data) => http.post('/polls', data),
   poll: (id) => http.get(`/polls/${id}`),
   // answers: [{ question_id, value }]；多选题 value 为选项数组
   respond: (id, answers) => http.post(`/polls/${id}/responses`, { answers }),
@@ -90,7 +103,18 @@ export const api = {
   deleteSignatureTemplate: (expectedVersion) => http.delete('/approval/signature-template', { expected_version: expectedVersion }),
   instance: (instanceId) => http.get(`/approval/instances/${instanceId}`),
   reports: (params) => http.get('/ledger/reports', params),
-  report: (id) => http.get(`/ledger/reports/${id}`),
+  report: (id, accountId) => http.get(`/ledger/reports/${id}`, accountId ? { account_id: accountId } : undefined),
+  generateReport: (data) => http.post('/ledger/reports/generate', data),
+  incomeSheets: (params) => http.get('/admin/income/sheets', params),
+  incomeSheet: (id) => http.get(`/admin/income/sheets/${id}`),
+  createIncomeSheet: (data) => http.post('/admin/income/sheets', data),
+  importIncomeSheet: (file, accountId) => uploadForm('/admin/income/sheets/import', file, { account_id: accountId }),
+  changeIncomeSheet: (id, action, data = {}) => http.post(`/admin/income/sheets/${id}/${action}`, data),
+  historicalExpenses: (params) => http.get('/admin/ledger/historical-expenses/batches', params),
+  historicalExpense: (id) => http.get(`/admin/ledger/historical-expenses/batches/${id}`),
+  importHistoricalExpenses: (file, accountId, flowId) =>
+    uploadForm('/admin/ledger/historical-expenses/import', file, { account_id: accountId, approval_flow_id: flowId }),
+  changeHistoricalExpense: (id, action, data = {}) => http.post(`/admin/ledger/historical-expenses/batches/${id}/${action}`, data),
   // publication 附带 cover_url 原图及 cover_thumbnail_url 小图（已应用 cover_crop），正文契约不变。
   infoPosts: (params) => http.get('/info/posts', params),
   infoPost: (id) => http.get(`/info/posts/${id}`, { fmt: 'blocks' }),

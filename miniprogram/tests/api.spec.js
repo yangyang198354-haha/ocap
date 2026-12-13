@@ -107,12 +107,12 @@ describe('utils/http + api', () => {
     setToken('old')
     await expect(api.me()).rejects.toMatchObject({ code: 'UNAUTHORIZED', message: '请先登录' })
     expect(getToken()).toBe('')
-    expect(uni.reLaunch).toHaveBeenCalledWith({ url: '/pages/login/index' })
+    expect(uni.reLaunch).toHaveBeenCalledWith(expect.objectContaining({ url: '/pages/login/index' }))
   })
 
   it('TC-MP-011 api.js 每个请求类函数发出 1 次请求，路径合法', async () => {
     uni.request.mockImplementation(({ success }) => success({ statusCode: 200, data: {} }))
-    const skip = new Set(['upload', 'setToken', 'getToken'])
+    const skip = new Set(['upload', 'importIncomeSheet', 'importHistoricalExpenses'])
     const paths = []
     for (const [name, fn] of Object.entries(api)) {
       if (skip.has(name)) continue
@@ -125,5 +125,15 @@ describe('utils/http + api', () => {
       paths.push(url)
     }
     expect(paths.length).toBeGreaterThanOrEqual(25)
+  })
+
+  it('财务文件上传沿用对应 Web 接口与 multipart 字段', async () => {
+    uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: '{}' }))
+    await api.importIncomeSheet('/tmp/income.xlsx', 2)
+    await api.importHistoricalExpenses('/tmp/history.csv', 3, 5)
+    expect(uni.uploadFile.mock.calls.map(([call]) => [call.url, call.formData])).toEqual([
+      ['/api/v1/admin/income/sheets/import', { account_id: 2 }],
+      ['/api/v1/admin/ledger/historical-expenses/import', { account_id: 3, approval_flow_id: 5 }]
+    ])
   })
 })

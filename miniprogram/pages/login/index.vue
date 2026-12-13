@@ -32,8 +32,8 @@
       <text class="login-description">{{ terminal ? '验证身份，连接你的社区空间。' : '登录你的社区，连接每一份关心。' }}</text>
     </view>
     <view class="login-tabs" role="tablist" aria-label="登录方式">
-      <button id="login-tab-code" class="login-tab" :class="{ 'is-active': mode === 'code' }" role="tab" :aria-selected="mode === 'code'" aria-controls="login-panel" @click="mode = 'code'">验证码登录</button>
-      <button id="login-tab-password" class="login-tab" :class="{ 'is-active': mode === 'password' }" role="tab" :aria-selected="mode === 'password'" aria-controls="login-panel" @click="mode = 'password'">密码登录</button>
+      <button id="login-tab-code" class="login-tab" :class="{ 'is-active': mode === 'code' }" role="tab" :aria-selected="mode === 'code'" aria-controls="login-panel" @click="mode = 'code'">验证码</button>
+      <button id="login-tab-password" class="login-tab" :class="{ 'is-active': mode === 'password' }" role="tab" :aria-selected="mode === 'password'" aria-controls="login-panel" @click="mode = 'password'">密码</button>
     </view>
     <view id="login-panel" role="tabpanel" :aria-labelledby="mode === 'code' ? 'login-tab-code' : 'login-tab-password'">
     <template v-if="mode === 'code'">
@@ -44,13 +44,13 @@
       </view>
     </template>
     <template v-else>
-      <input v-model="identifier" placeholder="账号 / 手机号" class="field" style="margin-bottom: 16rpx" />
+      <input v-model="identifier" placeholder="账号或手机号" class="field" style="margin-bottom: 16rpx" />
       <input v-model="password" password placeholder="密码" class="field" />
     </template>
     </view>
     <view class="login-options">
       <checkbox-group @change="rememberMe = $event.detail.value.includes('remember')">
-        <label class="login-check"><checkbox value="remember" :checked="rememberMe" /><text>记住我（15天内免登录）</text></label>
+        <label class="login-check"><checkbox value="remember" :checked="rememberMe" /><text>记住我（15 天）</text></label>
       </checkbox-group>
       <view class="login-privacy-row">
         <checkbox-group @change="privacyAgreed = $event.detail.value.includes('privacy')">
@@ -61,7 +61,10 @@
     </view>
     <button class="btn" @click="mode === 'code' ? loginCode() : loginPassword()">登录</button>
     <button class="btn btn--secondary login-wechat" style="margin-top: 16rpx" @click="loginWechat"><image class="login-wechat-icon" src="/static/login/wechat.png" mode="aspectFit" aria-hidden="true" /><text>微信一键登录</text></button>
-    <view class="muted" style="margin-top: 16rpx">未注册的手机号不会自动创建账号，请先在 Web 端注册，或使用微信一键登录。</view>
+    <view class="row mt-16">
+      <text class="link" @click="openAuth('register')">用户注册</text>
+      <text class="link" @click="openAuth('reset')">忘记密码</text>
+    </view>
   </view>
   </view>
   </ThemeRoot>
@@ -69,7 +72,7 @@
 
 <script setup>
 import ThemeRoot from '@/components/ThemeRoot.vue'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { isRememberedSession } from '@/utils/http'
 import { MP_USER_TITLES } from '@/utils/menu'
@@ -87,14 +90,18 @@ const password = ref('')
 const left = ref(0)
 const rememberMe = ref(false)
 const privacyAgreed = ref(false)
+const sending = ref(false)
 const themeStore = useThemeStore()
 const terminal = computed(() => themeStore.current === 'terminal')
+let timer
+onBeforeUnmount(() => clearInterval(timer))
 
 function toast(title) {
   uni.showToast({ title, icon: 'none' })
 }
 
 function openPrivacy() { uni.navigateTo({ url: PRIVACY_URL }) }
+function openAuth(mode) { uni.navigateTo({ url: `/pages/auth/index?mode=${mode}` }) }
 function checkPrivacy() {
   if (privacyAgreed.value) return true
   toast(`请阅读并同意《${MP_USER_TITLES.privacy}》`)
@@ -111,16 +118,19 @@ onShow(async () => {
 })
 
 async function send() {
-  if (!checkPrivacy()) return
+  if (sending.value || left.value || !checkPrivacy()) return
+  sending.value = true
   try {
     await api.sendCode(phone.value, 'LOGIN')
     left.value = 60
-    const timer = setInterval(() => {
+    timer = setInterval(() => {
       left.value -= 1
       if (left.value <= 0) clearInterval(timer)
     }, 1000)
   } catch (e) {
     toast(e.message)
+  } finally {
+    sending.value = false
   }
 }
 

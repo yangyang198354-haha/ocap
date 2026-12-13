@@ -1,6 +1,8 @@
 const BASE = import.meta.env.VITE_API_BASE || '/api/v1'
 export const TOKEN_KEY = 'ocap_token'
 export const REMEMBER_UNTIL_KEY = 'ocap_remember_until'
+const LOGIN_ROUTE = 'pages/login/index'
+let openingLogin = false
 
 export function apiUrl(path) { return `${BASE}${path}` }
 
@@ -37,17 +39,31 @@ export function setToken(token) {
   }
 }
 
-function handleFailure(resp, reject) {
-  if (resp.statusCode === 401) {
-    setToken('')
-    uni.reLaunch({ url: '/pages/login/index' })
+export function redirectToLogin() {
+  const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
+  if (openingLogin || pages[pages.length - 1]?.route === LOGIN_ROUTE) return
+  openingLogin = true
+  const finished = () => { openingLogin = false }
+  try {
+    uni.reLaunch({ url: `/${LOGIN_ROUTE}`, complete: finished })
+  } catch {
+    finished()
   }
+}
+
+function handleFailure(resp, reject, requestToken, path) {
   const body = resp.data || {}
   const err = new Error(body.message || '请求失败')
   err.code = body.code || 'HTTP_ERROR'
   err.details = body.details || {}
   err.status = resp.statusCode
   reject(err)
+
+  if (resp.statusCode !== 401 || path.startsWith('/auth/')) return
+  // 旧请求的 401 不能清除新登录的令牌，也不能在退出后重复跳转。
+  if (requestToken !== (uni.getStorageSync(TOKEN_KEY) || '')) return
+  if (requestToken) setToken('')
+  redirectToLogin()
 }
 
 export function request(method, url, data) {
@@ -65,7 +81,7 @@ export function request(method, url, data) {
           resolve(resp.data)
           return
         }
-        handleFailure(resp, reject)
+        handleFailure(resp, reject, token, url)
       },
       fail: (error) => reject(new Error(error.errMsg || '网络异常'))
     })
@@ -74,15 +90,19 @@ export function request(method, url, data) {
 
 // 上传附件：POST /attachments（multipart：file + purpose），返回 { id, name, size, content_type }
 export function upload(filePath, purpose) {
+  return uploadForm('/attachments', filePath, { purpose })
+}
+
+export function uploadForm(path, filePath, formData) {
   return new Promise((resolve, reject) => {
     const header = {}
     const token = getToken()
     if (token) header.Authorization = `Bearer ${token}`
     uni.uploadFile({
-      url: `${BASE}/attachments`,
+      url: apiUrl(path),
       filePath,
       name: 'file',
-      formData: { purpose },
+      formData,
       header,
       success: (resp) => {
         let body = {}
@@ -95,7 +115,7 @@ export function upload(filePath, purpose) {
           resolve(body)
           return
         }
-        handleFailure({ statusCode: resp.statusCode, data: body }, reject)
+        handleFailure({ statusCode: resp.statusCode, data: body }, reject, token, path)
       },
       fail: (error) => reject(new Error(error.errMsg || '上传失败'))
     })

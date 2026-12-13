@@ -17,6 +17,7 @@
       <view class="card">
         <view class="title">{{ MP_USER_TITLES.housing }}</view>
         <view class="muted">汇总身份：{{ housing.summary.label }}</view>
+        <view class="muted">真实姓名：{{ (housing.real_names || []).join('、') || '—' }}</view>
         <view v-if="!housing.units.length" class="muted">暂无已认证房屋</view>
         <view v-if="!housing.units.length" class="muted">您还没有认证任何专有部分，请先认证产权</view>
         <view v-for="unit in housing.units" :key="unit.unit_id" class="list-item">
@@ -27,9 +28,11 @@
             <button v-if="unit.role === 'RESIDENT'" class="btn btn--compact btn--danger" style="margin-left: 12rpx" @click="leave(unit)">退出</button>
           </view>
           <view v-if="isOwner(unit)">
-            <view class="muted">同住人：{{ unit.residents.length ? '' : '暂无' }}</view>
+            <view class="muted">共有产权人：{{ (unit.co_owners || []).join('、') || '无' }}</view>
+            <view class="muted">同住人：{{ unit.residents?.length ? '' : '暂无' }}</view>
             <view v-for="r in unit.residents" :key="r.user_id" class="row" style="margin-top: 8rpx">
               <text>{{ r.nickname || r.account_no }}（{{ r.account_no }}）</text>
+              <text class="muted">实名：{{ r.real_name || '—' }} · 加入于 {{ formatDateTime(r.joined_at) }}</text>
               <button class="btn btn--compact btn--danger" style="margin-left: 12rpx" @click="removeResident(unit, r)">移除</button>
             </view>
           </view>
@@ -42,7 +45,7 @@
         <UnitPicker v-model="pickedUnitId" />
         <input v-model="certifyName" class="field mt-16" maxlength="64" placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）" />
         <button class="btn" style="margin-top: 20rpx" @click="certify">认证</button>
-        <view class="muted">本人姓名和当前手机号与清册中同一位业主一致时，可立即认证为产权业主。信息不一致或未绑定手机号时，可前往「身份核验」提交认证申请。如需申请成为同住人，请前往「同住信息」。</view>
+        <view class="muted">本人姓名和当前手机号与清册中同一位业主一致时，可立即认证为产权业主。信息不一致或未绑定手机号时，可前往<text class="link" @click="navigatePortal('/pages/units/index?tab=appeal')">「身份核验」</text>提交认证申请。如需申请成为同住人，请前往<text class="link" @click="navigatePortal('/pages/units/index?tab=applications')">「同住信息」</text>。</view>
       </view>
     </view>
 
@@ -57,6 +60,14 @@
           <button class="btn btn--compact btn--danger" @click="decideResident(item.id, 'REJECT')">拒绝</button>
         </view>
       </view>
+      <view class="title mt-16">已通过记录</view>
+      <view v-if="!approved.length" class="muted">暂无已通过的同住人申请</view>
+      <view v-for="item in approved" :key="item.id" class="list-item">
+        <text>{{ item.applicant?.nickname || item.applicant?.account_no }} → {{ item.unit?.specific_part }}</text>
+        <view class="muted">申请人实名：{{ item.applicant_name || '—' }}</view>
+        <view class="muted">提交 {{ formatDateTime(item.created_at) }} · 处理 {{ formatDateTime(item.decided_at) || '—' }}</view>
+        <view class="muted">处理备注：{{ item.decision_note || '—' }}</view>
+      </view>
     </view>
   </view>
 </template>
@@ -65,7 +76,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import UnitPicker from '@/components/UnitPicker.vue'
 import { api } from '@/utils/api'
-import { MP_USER_TITLES } from '@/utils/menu'
+import { MP_USER_TITLES, navigatePortal } from '@/utils/menu'
 import { confirmDanger } from '@/utils/confirm'
 import { ROLE_LABELS, formatDateTime } from '@/utils/labels'
 import { useAuthStore } from '@/store/auth'
@@ -81,6 +92,7 @@ const auth = useAuthStore()
 const pickedUnitId = ref(null)
 const certifyName = ref('')
 const toReview = ref([])
+const approved = ref([])
 const subTab = ref('identity')
 
 const isOwner = (unit) => unit.role === 'HEAD' || unit.role === 'OWNER'
@@ -103,11 +115,13 @@ function goCertify() {
 
 async function loadReview() {
   if (!props.ownsAnyUnit) return
+  const history = api.approvedResidentApplications().then(listOf).catch(() => [])
   try {
     toReview.value = listOf(await api.residentApplicationsToReview())
   } catch (e) {
     toast(e.message)
   }
+  approved.value = await history
 }
 
 async function certify() {

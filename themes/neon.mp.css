@@ -1,11 +1,20 @@
 /* 与登录页同源的 neon 材质；页面内容区保持静态，避免装饰干扰阅读。 */
 .theme-neon.theme-root { background: radial-gradient(ellipse at 88% 0, #AD76FF16, transparent 45%), radial-gradient(ellipse at 0 22%, #6DE1FF10, transparent 46%), var(--bg); }
-.theme-neon { --mp-button-primary-fill: var(--accent); --mp-button-primary-shadow: none; --weather-panel: var(--surface); --weather-line: var(--line); --weather-accent: var(--accent-text); --weather-on-accent: var(--on-accent); --weather-icon: var(--accent-text); }
+.theme-neon { --mp-button-primary-fill: var(--accent); --mp-button-primary-shadow: none; }
 .theme-neon .card { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-rest); }
 .theme-neon .page-head { border-bottom: 1px solid var(--line); }
 .theme-neon .page-title { color: var(--text); }
 .theme-neon .page-eyebrow { color: var(--accent-text); }
-.theme-neon .home-hero { background-color: var(--surface); background-image: linear-gradient(100deg, #0A1023E8, #0A102399), url('/static/login/neon-scene.jpg'); background-size: cover; background-position: center 65%; color: var(--on-hero); border-color: var(--border-strong); }
+.theme-neon .home-hero {
+  --weather-panel: linear-gradient(125deg, #241d405c, #3b294957);
+  --weather-line: #ffffff66; --weather-text: #fff; --weather-muted: #ece3f5;
+  --weather-icon: #ffcf4a; --weather-radius: 999px; --weather-mobile-radius: 20px;
+  --weather-shadow: inset 0 1px 2px #ffffff60, 0 10px 30px #1e15352b; --weather-blur: 20px;
+  background: radial-gradient(ellipse at 100% 0%, #b94a97a8, transparent 62%), radial-gradient(ellipse at 60% 120%, #74c0edaf, transparent 56%), linear-gradient(130deg, #34294e, #624080 68%, #b77eab);
+  color: #fff; border-color: var(--border-strong);
+}
+.theme-neon .home-hero .home-greeting, .theme-neon .home-hero .link { color: #fff; }
+.theme-neon .home-hero .home-identity { color: #352448; background: linear-gradient(125deg, #ffffffc9, #ffffff7a); border-color: #ffffffbb; }
 .theme-neon .home-hero .chip { background: var(--glass); color: var(--on-hero); border-color: var(--border-strong); }
 .theme-neon .home-grid .card:not(.home-hero) { border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-rest); }
 .theme-neon .home-q { background: var(--surface); border-color: var(--line); }

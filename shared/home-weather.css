@@ -1,0 +1,29 @@
+.home-weather { position: relative; z-index: 2; align-self: flex-end; max-width: 100%; margin-top: auto; color: var(--weather-text, var(--on-hero)); }
+.home-weather-capsule { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 16px 24px; padding: 16px 24px; border: 1px solid var(--weather-line); border-radius: var(--weather-radius, 999px); background: var(--weather-panel); box-shadow: var(--weather-shadow, none); backdrop-filter: blur(var(--weather-blur, 0px)); }
+.home-calendar { min-width: 0; }
+.home-calendar-main { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; }
+.home-calendar-date { font-size: clamp(16px, 1.3vw, 23px); font-weight: 550; white-space: nowrap; }
+.home-calendar-weekday { padding-left: 18px; border-left: 1px solid var(--weather-line); font-size: clamp(16px, 1.2vw, 21px); white-space: nowrap; }
+.home-calendar-lunar { font-size: 14px; color: var(--weather-muted, var(--weather-text, var(--on-hero))); margin-top: 4px; }
+.home-weather-summary { font-size: 14px; }
+.home-weather-reading { display: flex; align-items: center; gap: 12px; }
+.home-weather-icon { display: inline-block; width: 34px; height: 34px; color: var(--weather-icon); font-size: 30px; line-height: 34px; text-align: center; flex: none; }
+.home-weather-temperature { font-size: clamp(25px, 2vw, 34px); line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-weather-unit { font-size: 17px; margin-left: 2px; }
+.home-weather-description { font-size: 18px; }
+.home-weather-location { display: block; font-size: 13px; color: var(--weather-muted, inherit); }
+.home-weather-panel { margin-top: 6px; text-align: right; font-size: 13px; }
+.home-weather-toggle { cursor: pointer; color: inherit; margin-left: auto; width: fit-content; }
+.home-weather-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+.home-weather-locate, .home-weather-source { padding: 4px 0; color: inherit; font: inherit; text-decoration: underline; border: 0; background: transparent; }
+.home-weather-locate { cursor: pointer; }
+.home-weather-note { display: block; margin-top: 4px; font-size: 12px; }
+@media (max-width: 600px) {
+  .home-weather { width: 100%; }
+  .home-weather-capsule { padding: 14px 18px; border-radius: var(--weather-mobile-radius, 20px); }
+}
+@media (max-width: 380px) {
+  .home-weather-summary { width: 100%; padding-top: 12px; border-top: 1px solid var(--weather-line); }
+  .home-calendar-main { gap: 10px; }
+  .home-calendar-weekday { padding-left: 10px; }
+}

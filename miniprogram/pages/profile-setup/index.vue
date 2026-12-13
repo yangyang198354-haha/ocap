@@ -1,5 +1,5 @@
 <template>
-  <ThemeRoot>
+  <ThemeRoot auth>
   <view class="card">
     <view class="title">完善资料</view>
     <button open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
@@ -27,7 +27,8 @@ function onChooseAvatar(event) {
 
 async function save() {
   try {
-    await api.updateProfile({ nickname: nickname.value })
+    const avatar = avatarUrl.value ? await api.upload(avatarUrl.value, 'AVATAR') : null
+    await api.updateProfile({ nickname: nickname.value, ...(avatar ? { avatar_attachment_id: avatar.id } : {}) })
     uni.reLaunch({ url: '/pages/index/index' })
   } catch (e) {
     uni.showToast({ title: e.message, icon: 'none' })

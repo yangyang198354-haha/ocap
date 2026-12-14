@@ -20,6 +20,8 @@ def post_out(post: ContentPost, *, include_doc: bool = False) -> dict:
         cover = editable["publication"].get("cover_media_id")
         if cover:
             data["media_urls"][cover] = sign_media_url(cover)
+    else:
+        data["publication"] = PostService.publication_out(post)
     return data
 
 

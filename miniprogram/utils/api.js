@@ -109,12 +109,21 @@ export const api = {
   incomeSheet: (id) => http.get(`/admin/income/sheets/${id}`),
   createIncomeSheet: (data) => http.post('/admin/income/sheets', data),
   importIncomeSheet: (file, accountId) => uploadForm('/admin/income/sheets/import', file, { account_id: accountId }),
-  changeIncomeSheet: (id, action, data = {}) => http.post(`/admin/income/sheets/${id}/${action}`, data),
+  changeIncomeSheet: (id, action, data = {}) => ({
+    submit: () => http.post(`/admin/income/sheets/${id}/submit`, data),
+    resubmit: () => http.post(`/admin/income/sheets/${id}/resubmit`, data),
+    withdraw: () => http.post(`/admin/income/sheets/${id}/withdraw`, data),
+    void: () => http.post(`/admin/income/sheets/${id}/void`, data),
+    delete: () => http.post(`/admin/income/sheets/${id}/delete`, data)
+  }[action]()),
   historicalExpenses: (params) => http.get('/admin/ledger/historical-expenses/batches', params),
   historicalExpense: (id) => http.get(`/admin/ledger/historical-expenses/batches/${id}`),
   importHistoricalExpenses: (file, accountId, flowId) =>
     uploadForm('/admin/ledger/historical-expenses/import', file, { account_id: accountId, approval_flow_id: flowId }),
-  changeHistoricalExpense: (id, action, data = {}) => http.post(`/admin/ledger/historical-expenses/batches/${id}/${action}`, data),
+  changeHistoricalExpense: (id, action, data = {}) => ({
+    withdraw: () => http.post(`/admin/ledger/historical-expenses/batches/${id}/withdraw`, data),
+    void: () => http.post(`/admin/ledger/historical-expenses/batches/${id}/void`, data)
+  }[action]()),
   // publication 附带 cover_url 原图及 cover_thumbnail_url 小图（已应用 cover_crop），正文契约不变。
   infoPosts: (params) => http.get('/info/posts', params),
   infoPost: (id) => http.get(`/info/posts/${id}`, { fmt: 'blocks' }),

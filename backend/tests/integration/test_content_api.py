@@ -1,6 +1,7 @@
 """GROUP_D：内容中心集成测试（TC-INT-301~340）。"""
 import io
 import zipfile
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -12,7 +13,7 @@ from apps.content.jobs import JobContext
 from apps.integrations.draft import DraftOutcome, set_draft_adapter
 from apps.integrations.fakes import FakeDraftAdapter, FakeLlmClient
 from apps.integrations.llm import set_llm_client
-from apps.content.models import ContentJob, DraftPush, MediaItem, PlatformAccount
+from apps.content.models import ContentJob, ContentPost, DraftPush, MediaItem, PlatformAccount
 from tests.support import ApiTestBase
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 128
@@ -58,6 +59,36 @@ class ContentTestBase(ApiTestBase):
 
 
 class PostApiTests(ContentTestBase):
+    def test_admin_lists_newest_publication_first_even_after_old_post_is_updated(self):
+        old = self.create_post(title="较早发布").data["id"]
+        newest = self.create_post(title="最新发布").data["id"]
+        draft = self.create_post(title="未发布").data["id"]
+        for post_id in (old, newest):
+            self.assert_ok(self.publish(post_id))
+        now = timezone.now()
+        ContentPost.objects.filter(pk=old).update(published_at=now - timedelta(days=1), updated_at=now)
+        ContentPost.objects.filter(pk=newest).update(published_at=now, updated_at=now - timedelta(hours=1))
+        for query, expected in (("", [newest, old, draft]), ("?status=PUBLISHED", [newest, old])):
+            response = self.api("get", "/admin/content/posts" + query, token=self.admin_token)
+            self.assert_ok(response)
+            self.assertEqual([row["id"] for row in response.data["results"]], expected)
+
+    def test_member_summary_uses_body_text_and_omits_media_placeholders(self):
+        uploaded = self.upload_media(PNG)
+        self.assert_ok(uploaded, 201)
+        image = {"type": "image", "attrs": {"mediaId": uploaded.data["id"]}}
+        for title, blocks in (
+            ("图文公告", [image, para("第一段"), image, para("第二段")]),
+            ("纯图片公告", [image, {"type": "horizontalRule"}, image]),
+        ):
+            post = self.create_post(title=title, content=blocks)
+            self.assert_ok(post, 201)
+            self.assert_ok(self.publish(post.data["id"]))
+        listing = self.api("get", "/info/posts", token=self.member_token)
+        self.assert_ok(listing)
+        self.assertEqual({row["title"]: row["summary"] for row in listing.data["results"]},
+                         {"图文公告": "第一段 第二段", "纯图片公告": ""})
+
     def test_publication_cover_revision_and_member_contract(self):
         from apps.content.models import ContentPostMedia
 

@@ -88,7 +88,7 @@ async function applyResident() {
 }
 
 function resubmit(item) {
-  applyUnitId.value = item.unit?.unit_id || item.unit?.id || null
+  applyUnitId.value = item.unit?.unit_id || null
   applicantName.value = item.applicant_name || ''
   previousId.value = item.id
   active.value = 'new'

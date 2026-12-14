@@ -113,11 +113,12 @@ describe('utils/http + api', () => {
   it('TC-MP-011 api.js 每个请求类函数发出 1 次请求，路径合法', async () => {
     uni.request.mockImplementation(({ success }) => success({ statusCode: 200, data: {} }))
     const skip = new Set(['upload', 'importIncomeSheet', 'importHistoricalExpenses'])
+    const actionArgs = { changeIncomeSheet: [1, 'submit'], changeHistoricalExpense: [1, 'withdraw'] }
     const paths = []
     for (const [name, fn] of Object.entries(api)) {
       if (skip.has(name)) continue
       uni.request.mockClear()
-      await fn(...Array(fn.length).fill(1))
+      await fn(...(actionArgs[name] || Array(fn.length).fill(1)))
       expect(uni.request, name).toHaveBeenCalledTimes(1)
       const { url } = uni.request.mock.calls[0][0]
       expect(url, name).toMatch(/^\/api\/v1\/[a-z]/)
@@ -125,6 +126,8 @@ describe('utils/http + api', () => {
       paths.push(url)
     }
     expect(paths.length).toBeGreaterThanOrEqual(25)
+    expect(paths).toContain('/api/v1/admin/income/sheets/1/submit')
+    expect(paths).toContain('/api/v1/admin/ledger/historical-expenses/batches/1/withdraw')
   })
 
   it('财务文件上传沿用对应 Web 接口与 multipart 字段', async () => {

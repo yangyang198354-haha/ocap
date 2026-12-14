@@ -349,4 +349,5 @@ class PostService:
 
     @staticmethod
     def summary(post: ContentPost, n: int = 80) -> str:
-        return render_text(post.doc).replace("\n", " ")[:n]
+        text = render_text(post.doc, include_placeholders=False)
+        return " ".join(text.split())[:n].rstrip()

@@ -18,6 +18,17 @@ from django.test import SimpleTestCase
 ROOT = Path(__file__).resolve().parents[3]
 DOCS = ROOT / "project_workspace"
 BASE_COMMIT = "afa1fe8"
+SUPERSEDED_DOCS = (
+    "ocap/requirements/requirements_spec.md",
+    "ocap/requirements/user_stories.md",
+    "ocap_ui_theme/requirements/requirements_spec.md",
+    "ocap_ui_theme/requirements/user_stories.md",
+    "ocap_registry_import/requirements/requirements_spec.md",
+    "ocap_registry_import/requirements/user_stories.md",
+    "ocap_content_publish/requirements/requirements_spec.md",
+    "ocap_admin_polish/requirements/requirements_spec.md",
+    "ocap_admin_polish/requirements/user_stories.md",
+)
 
 
 def _batches():
@@ -62,6 +73,18 @@ def _git_show(rel: str) -> list[str] | None:
     except (OSError, subprocess.SubprocessError):
         return None
     return out.stdout.splitlines() if out.returncode == 0 else None
+
+
+def _superseded_baseline():
+    first, *remaining = SUPERSEDED_DOCS
+    first_lines = _git_show(f"project_workspace/{first}")
+    if first_lines is None:
+        return {}
+    return {first: first_lines, **{rel: _git_show(f"project_workspace/{rel}") for rel in remaining}}
+
+
+# Capture the same immutable Git baseline during discovery for both the skip check and the assertions.
+SUPERSEDED_BASELINE = _superseded_baseline()
 
 
 class RequirementNumberingTests(SimpleTestCase):
@@ -212,21 +235,13 @@ class SupersedeNoteTests(SimpleTestCase):
         self.assertIn("REQ-FUNC-161", self._line(base_stories, "- AC-049-06"))
         self.assertIn("REQ-FUNC-163", self._line(base_stories, "- AC-055-04"))
 
-    @unittest.skipUnless(_git_show("project_workspace/ocap/requirements/requirements_spec.md"),
+    @unittest.skipUnless(SUPERSEDED_BASELINE,
                          f"仓库中没有基线提交 {BASE_COMMIT}（浅克隆），无法对比改动前原文")
     def test_tc_int_485_ac_177_05_original_text_preserved_and_revision_log(self):
         """TC-INT-485 / AC-177-05：被注记的文档与基线（afa1fe8）相比，每一行原文只允许"纯插入"（不删除/改写）；
         文件头版本高于基线、状态为 DRAFT 或 APPROVED；文末有含 CORR 编号与日期的修订记录。"""
-        touched = ["ocap/requirements/requirements_spec.md", "ocap/requirements/user_stories.md",
-                   "ocap_ui_theme/requirements/requirements_spec.md", "ocap_ui_theme/requirements/user_stories.md",
-                   "ocap_registry_import/requirements/requirements_spec.md",
-                   "ocap_registry_import/requirements/user_stories.md",
-                   "ocap_content_publish/requirements/requirements_spec.md",
-                   "ocap_admin_polish/requirements/requirements_spec.md",
-                   "ocap_admin_polish/requirements/user_stories.md"]
         header = re.compile(r"\s*<(version|status|timestamp)>")
-        for rel in touched:
-            old = _git_show(f"project_workspace/{rel}")
+        for rel, old in SUPERSEDED_BASELINE.items():
             self.assertIsNotNone(old, rel)
             path = DOCS / rel
             new = _read(path)

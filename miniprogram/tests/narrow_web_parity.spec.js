@@ -347,10 +347,14 @@ describe('列表、财务及决议流程', () => {
 
 describe('信息公开阅读与互动', () => {
   it('列表显示发布信息并支持分页，详情记录阅读，点赞和回复提交正确目标', async () => {
-    respondWith({ 'GET /info/posts': { count: 21, results: [{ id: 7, title: '公告', publication: { author: '作者甲', location: '成都' } }] } })
+    respondWith({ 'GET /info/posts': { count: 21, results: [
+      { id: 7, title: '公告', summary: '公告正文摘要', publication: { author: '作者甲', location: '成都' } },
+      { id: 8, title: '纯图片公告', summary: '' }
+    ] } })
     const list = await mountPage(Info)
     expect(list.wrapper.text()).toContain('作者：作者甲')
     expect(list.wrapper.text()).toContain('发布地点：成都')
+    expect(list.wrapper.findAll('.info-summary').map(item => item.text())).toEqual(['公告正文摘要'])
     const disabledPageButtons = () => list.wrapper.findAll('button.pager-control.is-disabled').map(button => button.text())
     const nativeDisabledPageButtons = () => list.wrapper.findAll('button.pager-control[disabled]').map(button => button.text())
     expect(disabledPageButtons()).toEqual(['上一页'])

@@ -13,6 +13,15 @@
         <el-input v-model="q" placeholder="搜索标题" style="width: 220px" clearable @change="gotoPage(1)" />
       </div>
       <el-table :data="items" border empty-text="暂无内容">
+        <el-table-column label="封面" width="128">
+          <template #default="{ row }">
+            <CoverImage v-if="row.publication?.cover_thumbnail_url || row.publication?.cover_url"
+                        :src="row.publication.cover_thumbnail_url || row.publication.cover_url"
+                        :crop="row.publication.cover_thumbnail_url ? undefined : row.publication.cover_crop"
+                        :alt="row.title + '的封面'" loading="lazy" />
+            <span v-else class="muted">无封面</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="title" label="标题" min-width="220" />
         <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }">
@@ -41,6 +50,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import CoverImage from '@/shared/CoverImage.vue'
 import PagerBar from '@/shared/PagerBar.vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'

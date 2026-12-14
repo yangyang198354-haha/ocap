@@ -599,7 +599,7 @@ class ProductReviewFieldContractTests(ApiTestBase):
         web_units = src_split("frontend/src/portal/Units.vue", "frontend/src/portal/units")
         web_me = src_split("frontend/src/portal/Me.vue", "frontend/src/portal/me")
         web_home = src("frontend/src/portal/Home.vue")
-        mini_units, mini_me = mini_units_src(), src("miniprogram/pages/me/index.vue")
+        mini_units = mini_units_src()
         for label, text in (("Web Units", web_units), ("Mini units", mini_units)):
             self.assertLessEqual(reads(text, ["housing"]), top | {"summary", "units"}, label)
             self.assertLessEqual(reads(text, ["housing.summary"]), {"label", "code"}, label)
@@ -607,12 +607,11 @@ class ProductReviewFieldContractTests(ApiTestBase):
             self.assertLessEqual(reads(text, ["unit"]), set(unit), label)
             self.assertLessEqual(reads(text, ["r"]), set(res), label)
         self.assertLessEqual(reads(web_me, ["housing", "unit"]), top | set(unit), "Web Me")
-        self.assertLessEqual(reads(mini_me, ["u"]) , set(unit), "Mini me")
         self.assertIn("pending_review_count", web_home)
         self.assertIn("pending_review_count", src("miniprogram/pages/index/index.vue"))
         for needed in ("role_label", "specific_part", "residents"):
             self.assertIn(needed, web_units + web_me)
-        self.assertIn("role_label", mini_me)
+        self.assertIn("role_label", src("miniprogram/pages/units/components/IdentityPane.vue"))
         self.assertIn("joined_at", web_units)
         self.assertIn("residents", mini_units)
 
@@ -644,8 +643,10 @@ class ProductReviewFieldContractTests(ApiTestBase):
         self.assertEqual(set(review[0]["applicant"]), {"id", "account_no", "nickname", "phone"})
         self.assertEqual(set(apps[0]["unit"]), {"unit_id", "specific_part"})
         allowed = set(apps[0]) | set(appeals[0]) | set(review[0])
+        mini_panes = "\n".join(src(f"miniprogram/pages/units/components/{pane}.vue")
+                               for pane in ("AppealPane", "ResidentPane", "IdentityPane"))
         for label, text in (("Web Units", src_split("frontend/src/portal/Units.vue", "frontend/src/portal/units")),
-                            ("Mini units", mini_units_src())):
+                            ("Mini units", mini_panes)):
             self.assertLessEqual(reads(text, ["item"]), allowed, label)
             self.assertLessEqual(reads(text, ["item.applicant"]), set(review[0]["applicant"]), label)
             self.assertLessEqual(reads(text, ["item.unit"]), set(apps[0]["unit"]), label)
@@ -695,7 +696,7 @@ class ProductReviewFieldContractTests(ApiTestBase):
         self.assertTrue({"direction", "amount", "entry_type", "occurred_on", "summary"} <= set(row))
         self.assertEqual(row["summary"], "x")
         web = src("frontend/src/portal/ReportDetailDialog.vue")
-        mini = src("miniprogram/pages/reports/detail.vue")
+        mini = src("miniprogram/pages/reports/ReportContent.vue")
         self.assertLessEqual(reads(web, ["report"]), set(data))
         self.assertLessEqual(reads(web, ["row"]), set(row))
         self.assertLessEqual(reads(mini, ["report"]), set(data))

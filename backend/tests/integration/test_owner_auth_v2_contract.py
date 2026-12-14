@@ -136,18 +136,23 @@ class AppealContractTests(ApiTestBase):
             source = text(path)
         found = re.search(pattern, source, re.S)
         self.assertIsNotNone(found, f"{path.relative_to(REPO)}（含拆分文件）中未找到 createAppeal 调用")
-        return object_keys(" ".join(found.group(1).split()))
+        required, separator, optional = found.group(1).partition("...")
+        if separator:
+            spread = re.fullmatch(r"\(previousId\.value \? \{([^{}]+)\} : \{\}\)", optional.strip())
+            self.assertIsNotNone(spread, "重新申诉的来源 ID 应按需提交")
+            return object_keys(required) | object_keys(spread.group(1))
+        return object_keys(required)
 
     def test_tc_int_713_both_clients_send_owner_name_unit_id_proof_ids(self):
-        """AC-199-01 契约：Web Units.vue 与小程序 units/index.vue 调 createAppeal 时发送的键恰为 { unit_id, owner_name, proof_ids }。"""
+        """AC-199-01 契约：验证两端的认证申诉字段及重新提交时的来源字段。"""
         # B3（ocap_batch_1118，AC-244-02/AC-245-05）：Web 改为 submitAppeal(FormData) 一次提交，读 form.append('键') 键集；小程序仍 JSON createAppeal
         web_src = web_units_bundle()
         web = set(re.findall(r"form\.append\('(\w+)'", web_src))
         self.assertIsNotNone(re.search(r"unitApi\.submitAppeal\(", web_src), "Web 未调用 unitApi.submitAppeal")
         self.assertNotIn("createAppeal(", web_src)
-        mini = self.appeal_keys_from(MINI["units"], r"createAppeal\(\{(.*?)\}\)")
+        mini = self.appeal_keys_from(MINI["units"], r"(?m)createAppeal\(\{(.*?)^\s*\}\)")
         self.assertEqual(web, {"unit_id", "owner_name", "files", "previous_appeal_id"})
-        self.assertEqual(mini, {"unit_id", "owner_name", "proof_ids"})
+        self.assertEqual(mini, {"unit_id", "owner_name", "proof_ids", "previous_appeal_id"})
 
     def test_tc_int_714_keys_clients_send_for_appeal_are_accepted_by_backend(self):
         """契约（字段）：用客户端发送的键真实提交申诉 → 201 且保存 owner_name；缺 owner_name（旧版客户端形状）→ 400 NAME_REQUIRED。"""

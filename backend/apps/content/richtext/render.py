@@ -259,7 +259,7 @@ def render_html(doc: dict, tokens: StyleTokens, *, mode: str, resolve: MediaReso
     return f'<article class="rt-article" style="{style}">{body}</article>'
 
 
-def render_text(doc: dict) -> str:
+def render_text(doc: dict, *, include_placeholders: bool = True) -> str:
     lines: list[str] = []
 
     def walk(node: dict) -> None:
@@ -279,9 +279,9 @@ def render_text(doc: dict) -> str:
         elif ntype in {"bulletList", "orderedList", "listItem", "blockquote"}:
             for child in node.get("content") or []:
                 walk(child)
-        elif ntype in {"image", "video"}:
+        elif include_placeholders and ntype in {"image", "video"}:
             lines.append("[图片]" if ntype == "image" else "[视频]")
-        elif ntype == "horizontalRule":
+        elif include_placeholders and ntype == "horizontalRule":
             lines.append("———")
         elif ntype == "pageBreak":
             lines.append("")

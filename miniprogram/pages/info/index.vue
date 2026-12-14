@@ -14,6 +14,7 @@
         <view class="muted">作者：{{ item.publication?.author || '未署名' }}</view>
         <view class="muted">发布地点：{{ item.publication?.location || '未填写' }}</view>
         <view class="muted">发布时间：{{ formatDateTime(item.published_at) }}</view>
+        <view v-if="item.summary" class="info-summary">{{ item.summary }}</view>
       </view>
       <PagerBar :total="total" :page="page" :page-size="pageSize" @page="load" @size="resize" />
     </view>
@@ -39,4 +40,5 @@ onShow(() => load(page.value))
 <style scoped>
 .cover { width: 100%; height: 168px; display: block; border-radius: var(--radius-md); margin-bottom: 12px; }
 .info-record .muted { margin-top: 4px; }
+.info-summary { margin-top: 8px; overflow-wrap: anywhere; }
 </style>

@@ -549,6 +549,18 @@ describe('页面入口与平台账户页（AC-124-07、AC-127-02/03/05、AC-128-
 })
 
 describe('删除确认与素材选择器（AC-106-03、AC-121-01/03、AC-111-01）', () => {
+  it('管理端信息公开列表优先显示封面缩略图，缺省时标明无封面', async () => {
+    adminHttp.get.mockReset().mockResolvedValue({ count: 2, results: [
+      { id: 5, title: '有图公告', status: 'PUBLISHED', publication: { cover_thumbnail_url: '/thumb', cover_url: '/original' } },
+      { id: 6, title: '无图公告', status: 'PUBLISHED', publication: {} }
+    ] })
+    const wrapper = mount(AdminContentPosts, { global: { plugins: [ElementPlus] }, attachTo: document.body })
+    await flushPromises()
+    expect(wrapper.get('img[alt="有图公告的封面"]').attributes('src')).toBe('/thumb')
+    expect(wrapper.text()).toContain('无封面')
+    wrapper.unmount()
+  })
+
   it('TC-UNIT-407：删除二次确认取消时不发起删除（内容仍在）；确认后才删除', async () => {
     adminHttp.get.mockReset(); adminHttp.delete.mockReset()
     adminHttp.get.mockResolvedValue({ results: [{ id: 5, title: '待删公告', status: 'DRAFT' }], count: 1 })

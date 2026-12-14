@@ -74,6 +74,12 @@ class CoverThumbnailTests(ContentTestBase):
         self.assert_ok(self.publish(post_id))
         listing = self.api("get", "/info/posts", token=self.member_token)
         publication = listing.data["results"][0]["publication"]
+        admin_listing = self.api("get", "/admin/content/posts?status=PUBLISHED", token=self.admin_token)
+        self.assert_ok(admin_listing)
+        admin_publication = admin_listing.data["results"][0]["publication"]
+        self.assertEqual(admin_publication["cover_media_id"], media_id)
+        admin_image, _ = self.read_image(admin_publication["cover_thumbnail_url"])
+        self.assertEqual(admin_image.size, (160, 68))
         self.assertNotEqual(publication["cover_url"], publication["cover_thumbnail_url"])
         image, _ = self.read_image(publication["cover_thumbnail_url"])
         self.assertEqual(image.size, (160, 68))

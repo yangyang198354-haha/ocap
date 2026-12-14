@@ -2,6 +2,7 @@
 import os
 import uuid
 
+from django.db.models import F
 from django.http import FileResponse
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
@@ -54,7 +55,7 @@ class PostListView(AdminOnly):
         if status and status not in POST_STATUSES:
             raise ApiError("INVALID_QUERY", "status 不合法", 400)
         q = request.query_params.get("q", "")[:100]
-        qs = PostService.admin_queryset(status, q).order_by("-updated_at", "-id")
+        qs = PostService.admin_queryset(status, q).order_by(F("published_at").desc(nulls_last=True), "-id")
         return _page(qs, request, lambda row: post_out(row))
 
     def post(self, request):

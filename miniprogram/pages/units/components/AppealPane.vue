@@ -128,9 +128,9 @@ async function submitAppeal() {
 
 function resubmit(item) {
   previousId.value = item.id
-  pickedUnitId.value = item.unit?.unit_id || item.unit?.id || null
+  pickedUnitId.value = item.unit?.unit_id || null
   previousUnit.value = item.unit?.specific_part || ''
-  ownerName.value = item.owner_name || ''
+  ownerName.value = ''
   proofs.value = []
   subTab.value = 'appeal'
 }

@@ -1,7 +1,7 @@
 ﻿<template>
   <ThemeRoot>
     <view class="page-head row">
-      <view class="page-title">意见收集</view>
+      <view class="page-title">{{ POLLS_TITLE }}</view>
       <button v-if="auth.isChairOrVice" class="btn btn--compact" @click="creating = true">发起</button>
     </view>
     <PortalDialog v-if="creating && auth.isChairOrVice" open label="发起投票/调查" @close="creating = false">
@@ -23,6 +23,7 @@
 </template>
 
 <script setup>
+import { POLLS_TITLE } from '../../../shared/portal-titles.mjs'
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'

@@ -1,11 +1,13 @@
 // MOD-120 / IFC-316、IFC-317：导航菜单配置与纯函数（宽屏侧栏、窄屏切换条、管理端抽屉共用）。
 // 约定：key 在全菜单内唯一；默认（首个）二级分区沿用旧路径；'/' 仅精确匹配。
 
+import { POLLS_TITLE } from '../../../shared/portal-titles.mjs'
+
 export const PORTAL_TITLES = {
   claims: '报销与备用金',
   income: '收入表维护',
   resolutions: '决议公开',
-  polls: '意见收集'
+  polls: POLLS_TITLE
 }
 
 export const PORTAL_MENU = [

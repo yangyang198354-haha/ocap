@@ -148,7 +148,7 @@ describe('房屋信息页：房屋明细（US-232）', () => {
 })
 
 describe('房屋信息页：待审批 Tab（US-234、US-235）', () => {
-  it('TC-WEB-910 / AC-234-01、AC-234-02、AC-300-02：产权业主——页内第二个 Tab 为“待我审批的同住人申请”，含 1 行与通过/拒绝；通过后提示“已处理”，行消失并显示“暂无待审批的同住人申请”', async () => {
+  it('TC-WEB-910 / AC-234-01、AC-234-02、AC-300-02：产权业主——页内第二个 Tab 为“待我确认的同住人申请”，含 1 行与通过/拒绝；通过后提示“已处理”，行消失并显示“暂无待确认的同住人申请”', async () => {
     const success = vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     let pending = [REVIEW(8, 107, '1栋1单元9层902号', '合成申请人')]
     http.get.mockImplementation(table({
@@ -159,7 +159,7 @@ describe('房屋信息页：待审批 Tab（US-234、US-235）', () => {
     const { wrapper, pinia } = await mountPage(Units, { props: { section: 'identity' } })
     await flush()
     // 改写（ocap_navigation_ia ADR-167）：底部卡片 → 页内 Tab
-    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['房屋信息', '待我审批的同住人申请'])
+    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['房屋信息', '待我确认的同住人申请'])
     const review = wrapper.find('#review')
     expect(review.exists()).toBe(true)
     expect(review.text()).toContain('合成申请人 → 1栋1单元9层902号')
@@ -170,17 +170,17 @@ describe('房屋信息页：待审批 Tab（US-234、US-235）', () => {
     await flush()
     expect(http.post).toHaveBeenCalledWith('/resident-applications/8/decision', { decision: 'APPROVE' })
     expect(success).toHaveBeenCalledWith('已处理')
-    expect(wrapper.text()).toContain('暂无待审批的同住人申请')
+    expect(wrapper.text()).toContain('暂无待确认的同住人申请')
     expect(wrapper.text()).not.toContain('合成申请人 →')
     expect(useHousingStore(pinia).pendingReviewCount).toBe(0)
   })
 
-  it('TC-WEB-911 / AC-234-03：产权业主但无待审批——Tab 仍显示，内容“暂无待审批的同住人申请”', async () => {
+  it('TC-WEB-911 / AC-234-03：产权业主但无待审批——Tab 仍显示，内容“暂无待确认的同住人申请”', async () => {
     http.get.mockImplementation(table({ '/me/housing': housing([{ ...OWNED, residents: [] }]) }))
     const { wrapper } = await mountPage(Units, { props: { section: 'identity' } })
     await flush()
-    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toContain('待我审批的同住人申请')
-    expect(wrapper.text()).toContain('暂无待审批的同住人申请')
+    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toContain('待我确认的同住人申请')
+    expect(wrapper.text()).toContain('暂无待确认的同住人申请')
   })
 
   it('TC-WEB-912 / AC-234-04、AC-300-03、REQ-NFUNC-042：游客与仅同住人——没有第二个 Tab（不是空 Tab），且不请求审批列表', async () => {
@@ -191,8 +191,8 @@ describe('房屋信息页：待审批 Tab（US-234、US-235）', () => {
       const { wrapper } = await mountPage(Units, { props: { section: 'identity' } })
       await flush()
       expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['房屋信息'])
-      expect(wrapper.text()).not.toContain('待我审批的同住人申请')
-      expect(wrapper.text()).not.toContain('暂无待审批的同住人申请')
+      expect(wrapper.text()).not.toContain('待我确认的同住人申请')
+      expect(wrapper.text()).not.toContain('暂无待确认的同住人申请')
       expect(wrapper.find('#review').exists()).toBe(false)
       expect(http.get.mock.calls.filter((c) => c[0] === '/resident-applications/to-review')).toHaveLength(0)
     }
@@ -227,12 +227,12 @@ describe('房屋信息页：待审批 Tab（US-234、US-235）', () => {
     expect(wrapper.find('#review').text()).toContain('合成申请人 →')
   })
 
-  it('TC-WEB-915 / AC-306-02（定位）：访问 /units#review 的产权业主——数据加载后自动选中“待我审批”Tab；非产权业主无该 Tab 也不报错', async () => {
+  it('TC-WEB-915 / AC-306-02（定位）：访问 /units#review 的产权业主——数据加载后自动选中“待我确认”Tab；非产权业主无该 Tab 也不报错', async () => {
     http.get.mockImplementation(table({ '/me/housing': housing([{ ...OWNED, residents: [] }], 1), '/resident-applications/to-review': [REVIEW(8, 107, 'A房', '申请人')] }))
     const owner = await mountPage(Units, { props: { section: 'identity' }, path: '/units#review' })
     await flush()
     // 改写（ocap_navigation_ia ADR-167）：滚动定位 → 自动切换页内 Tab
-    expect(owner.wrapper.find('.el-tabs__item.is-active').text()).toContain('待我审批')
+    expect(owner.wrapper.find('.el-tabs__item.is-active').text()).toContain('待我确认')
     expect(owner.wrapper.find('#review').exists()).toBe(true)
     owner.wrapper.unmount()
     document.body.innerHTML = ''

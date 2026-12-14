@@ -71,7 +71,7 @@ describe('我的房屋页：房屋明细与待审批卡片（US-232、US-234、U
     for (const units of [[], [RESIDENT]]) {
       respondWith(base({ 'GET /me/housing': housing(units) }))
       const { wrapper } = await mountPage(Units)
-      expect(wrapper.text()).not.toContain('待我审批的同住人申请')
+      expect(wrapper.text()).not.toContain('待我确认的同住人申请')
       expect(wrapper.find('#review').exists()).toBe(false)
       wrapper.unmount()
     }
@@ -82,12 +82,12 @@ describe('我的房屋页：房屋明细与待审批卡片（US-232、US-234、U
       'POST /resident-applications/4/decision': () => { pending = []; return {} }
     }))
     const { wrapper } = await mountPage(Units)
-    expect(titles(wrapper)).toContain('待我审批的同住人申请')
+    expect(titles(wrapper)).toContain('待我确认的同住人申请')
     expect(wrapper.find('#review').text()).toContain('申请人甲 → 1栋1单元9层902号')
     await byText(wrapper.find('#review'), 'button', '通过').trigger('click')
     await flushPromises()
     expect(toasts()).toContain('已处理')
-    expect(wrapper.find('#review').text()).toContain('暂无待审批的同住人申请')
+    expect(wrapper.find('#review').text()).toContain('暂无待确认的同住人申请')
   })
 })
 

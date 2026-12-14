@@ -1,4 +1,4 @@
-<!-- MOD-179 / IFC-398：房屋信息与待我审批的同住人申请。 -->
+<!-- MOD-179 / IFC-398：房屋信息与待我确认的同住人申请。 -->
 <template>
   <view>
     <view v-if="subTabs.length > 1" class="sub-tabs">
@@ -50,8 +50,8 @@
     </view>
 
     <view v-if="ownsAnyUnit" v-show="subTab === 'review'" id="review" class="card">
-      <view class="title">待我审批的同住人申请<text v-if="toReview.length" class="muted">（{{ toReview.length }}）</text></view>
-      <view v-if="!toReview.length" class="muted">暂无待审批的同住人申请</view>
+      <view class="title">{{ RESIDENT_REVIEW_TITLE }}<text v-if="toReview.length" class="muted">（{{ toReview.length }}）</text></view>
+      <view v-if="!toReview.length" class="muted">暂无待确认的同住人申请</view>
       <view v-for="item in toReview" :key="item.id" class="list-item">
         <text>{{ item.applicant?.nickname || item.applicant?.account_no }} → {{ item.unit?.specific_part }}</text>
         <text class="muted" style="margin-left: 12rpx">{{ formatDateTime(item.created_at) }}</text>
@@ -73,6 +73,7 @@
 </template>
 
 <script setup>
+import { RESIDENT_REVIEW_TITLE } from '../../../../shared/portal-titles.mjs'
 import { computed, onMounted, ref, watch } from 'vue'
 import UnitPicker from '@/components/UnitPicker.vue'
 import { api } from '@/utils/api'
@@ -98,7 +99,7 @@ const subTab = ref('identity')
 const isOwner = (unit) => unit.role === 'HEAD' || unit.role === 'OWNER'
 const subTabs = computed(() => {
   const tabs = [{ key: 'identity', label: MP_USER_TITLES.housing }]
-  if (props.ownsAnyUnit) tabs.push({ key: 'review', label: '待我审批', count: toReview.value.length })
+  if (props.ownsAnyUnit) tabs.push({ key: 'review', label: RESIDENT_REVIEW_TITLE, count: toReview.value.length })
   return tabs
 })
 

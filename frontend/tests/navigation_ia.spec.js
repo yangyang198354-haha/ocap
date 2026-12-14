@@ -115,14 +115,14 @@ describe('菜单常量与动效参数（US-302/308/309）', () => {
 describe('身份页 Tab 深链白名单（US-300/306）', () => {
   const activeTab = (wrapper) => wrapper.find('.el-tabs__item.is-active').text().replace(/\s*\d+$/, '')
 
-  it('TC-INT-1103 / AC-306-02、AC-300-01、AC-300-02：/units?tab=review 的产权业主落到待我审批 Tab', async () => {
+  it('TC-INT-1103 / AC-306-02、AC-300-01、AC-300-02：/units?tab=review 的产权业主落到待我确认 Tab', async () => {
     http.get.mockImplementation(table({
       '/me/housing': HOUSING([OWNED], 1),
       '/resident-applications/to-review': [{ id: 8, unit: { unit_id: 7, specific_part: 'A房' }, status: 'PENDING', created_at: '2026-11-13T20:30:00+08:00', applicant: { nickname: '王五', account_no: '1000000005' } }]
     }))
     const { wrapper } = await mountPage(Units, { path: '/units?tab=review', props: { section: 'identity' } })
     await flush()
-    expect(activeTab(wrapper)).toBe('待我审批的同住人申请')
+    expect(activeTab(wrapper)).toBe('待我确认的同住人申请')
     expect(wrapper.find('#review').text()).toContain('王五')
   })
 

@@ -1,9 +1,9 @@
-<!-- MOD-123：待我审批的同住人申请（自 Units.vue 原 26-35、207-215 行迁移） -->
+<!-- MOD-123：待我确认的同住人申请。 -->
 <template>
   <div>
     <div id="review" class="card">
-      <h2 class="title">待我审批的同住人申请 <el-badge v-if="toReview.length" :value="toReview.length" /></h2>
-      <p v-if="!toReview.length" class="muted">暂无待审批的同住人申请</p>
+      <h2 class="title">{{ RESIDENT_REVIEW_TITLE }} <el-badge v-if="toReview.length" :value="toReview.length" /></h2>
+      <p v-if="!toReview.length" class="muted">暂无待确认的同住人申请</p>
       <div v-for="item in toReview" :key="item.id" class="row list-item-top">
         <span>
           <router-link v-if="item.applicant?.id" :to="`/users/${item.applicant.id}/profile`">{{ item.applicant?.nickname || item.applicant?.account_no }}</router-link>
@@ -37,6 +37,7 @@
 </template>
 
 <script setup>
+import { RESIDENT_REVIEW_TITLE } from '../../../../shared/portal-titles.mjs'
 import { onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ElMessage } from 'element-plus'

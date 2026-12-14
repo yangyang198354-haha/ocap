@@ -60,7 +60,7 @@ describe('角色化首页（Web）', () => {
     expect(http.get.mock.calls.some((c) => c[0] === '/me/housing')).toBe(false)
     expect(http.get.mock.calls.some((c) => c[0] === '/approval/tasks')).toBe(false)
     // AC-354-01：公开决议在投票之前
-    expect(sectionIndex(wrapper, '公开决议')).toBeLessThan(sectionIndex(wrapper, '投票与调查'))
+    expect(sectionIndex(wrapper, '公开决议')).toBeLessThan(sectionIndex(wrapper, '意见收集'))
   })
 
   it('TC-WEB-602 业主代表：待我表决只含业主达标投票，展示参与状态、无参与率，详情请求有上界', async () => {
@@ -143,8 +143,8 @@ describe('角色化首页（Web）', () => {
     expect(wrapper.get('.home-housing h3').text()).toMatch(/共\s*1\s*套/)
     expect(text).not.toContain('待我处理')
     // AC-355-01：欢迎卡 → 我的房屋 → 投票 → 公开决议 → 信息公开 → 财务公开
-    expect(sectionIndex(wrapper, '我的房屋')).toBeLessThan(sectionIndex(wrapper, '投票与调查'))
-    expect(sectionIndex(wrapper, '投票与调查')).toBeLessThan(sectionIndex(wrapper, '公开决议'))
+    expect(sectionIndex(wrapper, '我的房屋')).toBeLessThan(sectionIndex(wrapper, '意见收集'))
+    expect(sectionIndex(wrapper, '意见收集')).toBeLessThan(sectionIndex(wrapper, '公开决议'))
     expect(sectionIndex(wrapper, '公开决议')).toBeLessThan(sectionIndex(wrapper, '信息公开'))
     expect(sectionIndex(wrapper, '信息公开')).toBeLessThan(sectionIndex(wrapper, '财务公开'))
     expect(http.get.mock.calls.some((c) => c[0] === '/me/housing')).toBe(false)
@@ -165,7 +165,7 @@ describe('角色化首页（Web）', () => {
     }))
     const { wrapper } = await mountPage(Home)
     const text = wrapper.text()
-    expect(text).toContain('投票与调查 · 0')
+    expect(text).toContain('意见收集 · 0')
     expect(text).toContain('暂无进行中的投票')
     expect(text).toContain('公开决议 · 0')
     expect(text).toContain('暂无公开决议')
@@ -188,8 +188,8 @@ describe('角色化首页（Web）', () => {
     expect(text).toContain('待我表决 · 1')
     expect(text).toContain('待我处理 · 1')
     expect(sectionIndex(wrapper, '待我表决')).toBeLessThan(sectionIndex(wrapper, '待我处理'))
-    expect(sectionIndex(wrapper, '待我处理')).toBeLessThan(sectionIndex(wrapper, '投票与调查'))
-    expect(sectionIndex(wrapper, '投票与调查')).toBeLessThan(sectionIndex(wrapper, '公开决议'))
+    expect(sectionIndex(wrapper, '待我处理')).toBeLessThan(sectionIndex(wrapper, '意见收集'))
+    expect(sectionIndex(wrapper, '意见收集')).toBeLessThan(sectionIndex(wrapper, '公开决议'))
     expect(sectionIndex(wrapper, '公开决议')).toBeLessThan(sectionIndex(wrapper, '财务公开'))
     expect(sectionIndex(wrapper, '财务公开')).toBeLessThan(sectionIndex(wrapper, '信息公开'))
     expect(wrapper.findAll('section').filter((s) => s.text().includes('待我处理'))).toHaveLength(1)

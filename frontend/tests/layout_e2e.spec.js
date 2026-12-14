@@ -184,7 +184,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     await settle()
     expect(wrapper.find('.el-tabs__item.is-active').text()).toContain('房屋信息')
     expect(wrapper.find('main').text()).toContain('小王 → 1栋1单元3层301号')
-    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['房屋信息', '待我审批的同住人申请'])
+    expect(wrapper.findAll('.el-tabs__item').map((t) => t.text().replace(/\s*\d+$/, ''))).toEqual(['房屋信息', '待我确认的同住人申请'])
     const approve = wrapper.findAll('button').find((b) => b.text() === '通过')
     await approve.trigger('click')
     await settle()

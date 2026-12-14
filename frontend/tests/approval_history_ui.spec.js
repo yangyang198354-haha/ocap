@@ -170,7 +170,7 @@ describe('同住人通过与申请人记录', () => {
     await button(wrapper, '通过').trigger('click')
     await flush()
     const cards = wrapper.findAll('.card')
-    expect(cards[0].text()).toContain('暂无待审批的同住人申请')
+    expect(cards[0].text()).toContain('暂无待确认的同住人申请')
     expect(cards[1].text()).toContain('A房')
     expect(cards[1].text()).toContain('申请人实名：张同住')
     expect(cards[1].text()).toContain('处理备注：已核实')

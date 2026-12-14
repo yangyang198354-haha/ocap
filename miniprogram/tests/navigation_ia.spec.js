@@ -58,10 +58,10 @@ describe('小程序“我的房屋”三 Tab（US-304）', () => {
     expect(wrapper.findAll('.sub-tab.is-active').map((t) => t.text())).toContain('我的申请')
   })
 
-  it('TC-E2E-1103 / AC-304-03：产权业主身份面板含“待我审批”子 Tab，点击后显示审批行；非业主无该子 Tab 与卡片', async () => {
+  it('TC-E2E-1103 / AC-304-03：产权业主身份面板含“待我确认”子 Tab，点击后显示审批行；非业主无该子 Tab 与卡片', async () => {
     respondWith(unitsTable(HOUSING([OWNED], 1)))
     const owner = await mountPage(Units)
-    const reviewTab = byText(owner.wrapper, '.sub-tab', '待我审批')
+    const reviewTab = byText(owner.wrapper, '.sub-tab', '待我确认')
     expect(reviewTab).toBeTruthy()
     await reviewTab.trigger('click')
     await flushPromises()
@@ -71,7 +71,7 @@ describe('小程序“我的房屋”三 Tab（US-304）', () => {
 
     respondWith(unitsTable(HOUSING([])))
     const guest = await mountPage(Units)
-    expect(guest.wrapper.findAll('.sub-tab').some((t) => t.text().includes('待我审批'))).toBe(false)
+    expect(guest.wrapper.findAll('.sub-tab').some((t) => t.text().includes('待我确认'))).toBe(false)
     expect(guest.wrapper.find('#review').exists()).toBe(false)
   })
 
@@ -132,7 +132,7 @@ describe('小程序“我的”页入口与个人资料/系统设置页（US-305
     const { wrapper } = await mountPage(Account)
     expect(wrapper.findAll('.account-tab').map((t) => t.text())).toEqual(['个人资料', '绑定手机', '设置密码', '邮箱验证', '账号注销'])
     expect(wrapper.find('.account-tab.is-active').text()).toBe('个人资料')
-    expect(wrapper.find('input[placeholder="昵称"]').exists()).toBe(true)
+    expect(wrapper.find('input[name="nickname"][type="nickname"]').exists()).toBe(true)
     await byText(wrapper, '.account-tab', '绑定手机').trigger('click')
     await flushPromises()
     expect(wrapper.find('.account-tab.is-active').text()).toBe('绑定手机')

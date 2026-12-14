@@ -167,7 +167,7 @@ describe('同住人通过与申请人记录 critical path', () => {
     expect(reviewer.wrapper.text()).not.toContain('B房')
     await button(reviewer.wrapper, '通过').trigger('click')
     await flush()
-    expect(reviewer.wrapper.find('#review').text()).toContain('暂无待审批的同住人申请')
+    expect(reviewer.wrapper.find('#review').text()).toContain('暂无待确认的同住人申请')
     const approvedCard = reviewer.wrapper.findAll('.card')[1]
     for (const expected of ['A房', '小王', '申请人实名：张同住', '处理备注：已核实', '处理 2026', '通过'])
       expect(approvedCard.text()).toContain(expected)

@@ -1,6 +1,6 @@
 // TC-MP-014~：关键页面脚本与模板在 jsdom 中挂载（真实页面 + 真实 api.js/http.js/store；桩 uni 全局对象与 uni-app 生命周期钩子）。
 // 说明：uni 运行时与微信真机行为不在此覆盖，见 e2e_test_report 人工验证清单。
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mountPage, respondWith, requests, byText } from './helpers.js'
 import Index from '../pages/index/index.vue'
@@ -9,6 +9,7 @@ import PollDetail from '../pages/polls/detail.vue'
 import Phone from '../pages/phone/index.vue'
 import Login from '../pages/login/index.vue'
 import ProfileSetup from '../pages/profile-setup/index.vue'
+import ProfilePane from '../pages/account/panes/ProfilePane.vue'
 import { useAuthStore } from '@/store/auth'
 
 // position：业委会职务（成员才能发起报销/备用金、查看待办，REQ-FUNC-146/157）；summary：汇总身份（IFC-262）
@@ -290,17 +291,105 @@ describe('登录（CR-020）', () => {
 })
 
 describe('首次微信登录后设置头像昵称（US-070）', () => {
+  it('微信一键登录的新用户可跳过资料设置，已有账号直接进入首页', async () => {
+    let firstLogin = true
+    respondWith({
+      'POST /auth/wechat/miniapp': () => ({ token: 'WX', is_new: firstLogin }),
+      'GET /me': ME(['游客'])
+    })
+    uni.login.mockImplementation(({ success }) => success({ code: 'wx-code' }))
+    const first = await mountPage(Login, { token: '' })
+    first.wrapper.vm.privacyAgreed = true
+    first.wrapper.vm.loginWechat()
+    await flushPromises()
+    expect(uni.reLaunch).toHaveBeenLastCalledWith({ url: '/pages/profile-setup/index' })
+    first.wrapper.unmount()
+
+    const setup = await mountPage(ProfileSetup)
+    await setup.wrapper.findAll('button').find(button => button.text() === '稍后再说').trigger('click')
+    expect(uni.reLaunch).toHaveBeenLastCalledWith({ url: '/pages/index/index' })
+    expect(requests().filter(row => row.path === '/me/profile')).toHaveLength(0)
+    expect(uni.uploadFile).not.toHaveBeenCalled()
+    setup.wrapper.unmount()
+
+    firstLogin = false
+    const returning = await mountPage(Login, { token: '' })
+    returning.wrapper.vm.privacyAgreed = true
+    returning.wrapper.vm.loginWechat()
+    await flushPromises()
+    expect(uni.reLaunch).toHaveBeenLastCalledWith({ url: '/pages/index/index' })
+  })
+
   it('TC-MP-028 设置页：选择头像回填预览；保存 PATCH /me/profile 昵称和头像 后进入首页（AC-070-01）', async () => {
     respondWith({ 'PATCH /me/profile': { nickname: '微信小明' } })
     const { wrapper } = await mountPage(ProfileSetup)
     uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: '{"id":9}' }))
-    wrapper.vm.onChooseAvatar({ detail: { avatarUrl: 'wxfile://tmp_avatar.png' } })
-    wrapper.vm.nickname = '微信小明'
-    await wrapper.vm.save()
+    await wrapper.get('button[open-type="chooseAvatar"]').trigger('chooseavatar', { detail: { avatarUrl: 'wxfile://tmp_avatar.png' } })
+    expect(wrapper.get('input').attributes('type')).toBe('nickname')
+    await wrapper.get('form').trigger('submit', { detail: { value: { nickname: '微信小明' } } })
     await flushPromises()
     expect(wrapper.vm.avatarUrl).toBe('wxfile://tmp_avatar.png')
     expect(requests()[0]).toMatchObject({ method: 'PATCH', path: '/me/profile', data: { nickname: '微信小明', avatar_attachment_id: 9 } })
     expect(uni.reLaunch).toHaveBeenCalledWith({ url: '/pages/index/index' })
+  })
+
+  it('从相册选择并预览图片，留空昵称时只保存头像', async () => {
+    respondWith({ 'PATCH /me/profile': {} })
+    uni.chooseImage.mockImplementation(({ success }) => success({ tempFilePaths: ['/tmp/album.png'] }))
+    uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: '{"id":10}' }))
+    const { wrapper } = await mountPage(ProfileSetup)
+    await wrapper.findAll('button').find(button => button.text() === '从相册选择').trigger('click')
+    expect(uni.chooseImage).toHaveBeenCalledWith(expect.objectContaining({ sourceType: ['album'], count: 1 }))
+    expect(wrapper.get('image').attributes('src')).toBe('/tmp/album.png')
+    expect(uni.uploadFile).not.toHaveBeenCalled()
+    await wrapper.get('form').trigger('submit', { detail: { value: { nickname: ' ' } } })
+    await flushPromises()
+    expect(requests()[0].data).toEqual({ avatar_attachment_id: 10 })
+  })
+
+  it('微信文件选择可取消，选择成功后可与手输昵称一起保存', async () => {
+    const chooseMessageFile = vi.fn()
+      .mockImplementationOnce(({ fail }) => fail({ errMsg: 'chooseMessageFile:fail cancel' }))
+      .mockImplementationOnce(({ success }) => success({ tempFiles: [{ path: '/tmp/from-file.png' }] }))
+    vi.stubGlobal('wx', { chooseMessageFile })
+    try {
+      respondWith({ 'PATCH /me/profile': {} })
+      uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: '{"id":11}' }))
+      const { wrapper } = await mountPage(ProfileSetup)
+      const fileButton = wrapper.findAll('button').find(button => button.text() === '从微信文件选择')
+      await fileButton.trigger('click')
+      expect(uni.showToast).not.toHaveBeenCalled()
+      expect(wrapper.find('image').exists()).toBe(false)
+      await fileButton.trigger('click')
+      expect(wrapper.get('image').attributes('src')).toBe('/tmp/from-file.png')
+      await wrapper.get('input').setValue('  自定义昵称  ')
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(requests()[0].data).toEqual({ nickname: '自定义昵称', avatar_attachment_id: 11 })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('已登录用户可在个人资料中更换头像，再独立保存手输昵称', async () => {
+    respondWith({
+      'GET /me': ME(['游客']),
+      'GET /me/profile': { nickname: '原昵称', gender: 0 },
+      'PATCH /me/profile': (data) => data
+    })
+    uni.chooseImage.mockImplementation(({ success }) => success({ tempFilePaths: ['/tmp/replacement.png'] }))
+    uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: '{"id":12}' }))
+    const { wrapper } = await mountPage(ProfilePane)
+    await wrapper.findAll('button').find(button => button.text() === '从相册选择').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('image').attributes('src')).toBe('/tmp/replacement.png')
+    await wrapper.get('form').trigger('submit', { detail: { value: { nickname: '新昵称' } } })
+    await flushPromises()
+    const patches = requests().filter(row => row.method === 'PATCH' && row.path === '/me/profile')
+    expect(patches.map(row => row.data)).toEqual([
+      { avatar_attachment_id: 12 },
+      { nickname: '新昵称', gender: 0, birthday: null }
+    ])
   })
 
   it('TC-MP-029 设置页：保存失败提示后端文案且不跳转；“稍后再说”直接进入首页（AC-070-01 异常路径）', async () => {

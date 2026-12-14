@@ -102,7 +102,7 @@
 
       <view v-else-if="m.key === 'polls'" class="card home-poll">
         <view class="card-head">
-          <view class="title">投票与调查 · {{ openPolls ? openPolls.length : 0 }}</view>
+          <view class="title">{{ POLLS_TITLE }} · {{ openPolls ? openPolls.length : 0 }}</view>
           <text class="link" @click="go('/pages/polls/index')">查看全部</text>
         </view>
         <view v-if="!poll" class="home-empty">
@@ -153,6 +153,7 @@
 </template>
 
 <script setup>
+import { POLLS_TITLE } from '../../../shared/portal-titles.mjs'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import HomeWeather from '@/components/HomeWeather.vue'
 import { navigatePortal } from '@/utils/menu'

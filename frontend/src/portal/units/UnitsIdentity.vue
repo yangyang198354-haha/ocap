@@ -1,4 +1,4 @@
-<!-- MOD-136 / MOD-176：房屋信息与待我审批的同住人申请。 -->
+<!-- MOD-136 / MOD-176：房屋信息与待我确认的同住人申请。 -->
 <template>
   <div class="business-page housing-identity">
     <PageHead :title="PORTAL_USER_TITLES.housing" description="查看认证身份、关联房屋和同住人申请状态" />
@@ -67,7 +67,7 @@
       <el-tab-pane v-if="ownsAnyUnit" name="review">
         <template #label>
           <span class="review-tab-label">
-            待我审批的同住人申请
+            {{ RESIDENT_REVIEW_TITLE }}
             <el-badge v-if="pendingReviewCount" :value="pendingReviewCount" />
           </span>
         </template>
@@ -79,6 +79,7 @@
 
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
+import { RESIDENT_REVIEW_TITLE } from '../../../../shared/portal-titles.mjs'
 import { PORTAL_USER_TITLES } from '@/layout/menus'
 import UiIcon from '../UiIcon.vue'
 import { onMounted, ref, watch } from 'vue'

@@ -306,7 +306,7 @@ describe('e2e', () => {
       applications.slice(0, 3).map((item) => item.applicant.nickname + item.unit.specific_part)
     )
     await reviews.get('li').trigger('click')
-    await vi.waitFor(() => expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toContain('待我审批'))
+    await vi.waitFor(() => expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toContain('待我确认的同住人申请'))
     expect(router.currentRoute.value.fullPath).toBe('/units?tab=review')
     expect(wrapper.text()).toContain('申请人4')
   })

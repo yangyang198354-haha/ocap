@@ -164,11 +164,11 @@
           </div>
         </section>
 
-        <section v-else-if="m.key === 'polls'" class="card home-full home-poll" aria-label="投票与调查" :style="{ '--i': 0 }">
+        <section v-else-if="m.key === 'polls'" class="card home-full home-poll" :aria-label="PORTAL_TITLES.polls" :style="{ '--i': 0 }">
           <div class="card-head">
             <div class="card-head-main">
               <span class="card-icon"><UiIcon name="vote" /></span>
-              <h3 class="title title-flat">投票与调查 · <AnimatedNumber :value="openPolls ? openPolls.length : 0" /></h3>
+              <h3 class="title title-flat">{{ PORTAL_TITLES.polls }} · <AnimatedNumber :value="openPolls ? openPolls.length : 0" /></h3>
             </div>
             <router-link to="/polls" class="link card-link">查看全部<span class="card-link-arrow">→</span></router-link>
           </div>

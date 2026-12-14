@@ -33,7 +33,7 @@ describe('小程序角色化首页', () => {
     expect(text).not.toContain('公共账户')
     expect(text).toContain('业委会决议')
     // AC-354-03：模块顺序与 Web 一致（公开决议在投票之前）
-    expect(cardIndex(wrapper, '公开决议')).toBeLessThan(cardIndex(wrapper, '投票与调查'))
+    expect(cardIndex(wrapper, '公开决议')).toBeLessThan(cardIndex(wrapper, '意见收集'))
     expect(requests().some((r) => r.path === '/me/housing')).toBe(false)
     expect(requests().some((r) => r.path === '/approval/tasks')).toBe(false)
   })

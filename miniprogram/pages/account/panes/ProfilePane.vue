@@ -3,22 +3,23 @@
   <view>
     <view class="card">
       <view class="title">个人资料</view>
-      <input v-model="profile.nickname" type="nickname" placeholder="昵称" class="field" />
-      <view class="row mt-16">
-        <picker :range="genders" :value="profile.gender || 0" @change="profile.gender = Number($event.detail.value)">
-          <view class="field">{{ genders[profile.gender || 0] }}</view>
-        </picker>
-        <picker mode="date" :value="profile.birthday || ''" @change="profile.birthday = $event.detail.value">
-          <view class="field">{{ profile.birthday || '生日（选填）' }}</view>
-        </picker>
-        <button v-if="profile.birthday" class="btn btn--compact btn--secondary" @click="profile.birthday = ''">清空</button>
-      </view>
-      <button class="btn mt-16" :disabled="saving" @click="save">保存</button>
+      <form @submit="save">
+        <input v-model="profile.nickname" name="nickname" type="nickname" maxlength="30"
+               placeholder="使用微信昵称或手动输入" class="field" :disabled="saving" />
+        <view class="row mt-16">
+          <picker :range="genders" :value="profile.gender || 0" @change="profile.gender = Number($event.detail.value)">
+            <view class="field">{{ genders[profile.gender || 0] }}</view>
+          </picker>
+          <picker mode="date" :value="profile.birthday || ''" @change="profile.birthday = $event.detail.value">
+            <view class="field">{{ profile.birthday || '生日（选填）' }}</view>
+          </picker>
+          <button v-if="profile.birthday" class="btn btn--compact btn--secondary" @click="clearBirthday">清空</button>
+        </view>
+        <button class="btn mt-16" form-type="submit" :disabled="saving || uploading">保存</button>
+      </form>
       <view class="muted mt-16">手机号：{{ profile.phone || '未绑定' }}；邮箱：{{ profile.email || '未填写' }}</view>
-      <button class="btn btn--secondary mt-16" open-type="chooseAvatar" :disabled="uploading" @chooseavatar="uploadAvatar">
-        {{ uploading ? '处理并上传中' : '更换头像' }}
-      </button>
-      <image v-if="avatar" :src="avatar" class="avatar" mode="aspectFill" />
+      <text v-if="uploading" class="muted" role="status">正在上传头像</text>
+      <AvatarChooser class="mt-16" :src="avatar" :disabled="uploading || saving" @select="uploadAvatar" />
     </view>
     <view class="card">
       <view class="title">签名档</view>
@@ -43,8 +44,10 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { api } from '@/utils/api'
+import { getToken, mediaUrl } from '@/utils/http'
 import { useAuthStore } from '@/store/auth'
 import SignatureManager from '@/components/SignatureManager.vue'
+import AvatarChooser from '@/components/AvatarChooser.vue'
 
 const auth = useAuthStore()
 const profile = reactive({ nickname: '', phone: '', email: '', gender: 0, birthday: '', signature: '' })
@@ -60,14 +63,31 @@ async function load() {
   } catch (e) {
     Object.assign(profile, auth.me?.profile || {})
   }
+  const source = profile.avatar_url
+  if (source && uni.downloadFile && !avatar.value) {
+    uni.downloadFile({
+      url: mediaUrl(source),
+      header: /^https?:\/\//i.test(source) ? {} : { Authorization: 'Bearer ' + getToken() },
+      success: ({ statusCode, tempFilePath }) => {
+        if (statusCode === 200 && !avatar.value) avatar.value = tempFilePath
+      }
+    })
+  }
 }
 
-function save() {
+function save(event) {
+  event?.preventDefault?.()
+  profile.nickname = event?.detail?.value?.nickname ?? profile.nickname
   return saveFields({ nickname: profile.nickname, gender: profile.gender, birthday: profile.birthday || null })
 }
 
+function clearBirthday(event) {
+  event?.preventDefault?.()
+  profile.birthday = ''
+}
+
 async function saveFields(fields) {
-  if (saving.value) return
+  if (saving.value || uploading.value) return
   saving.value = true
   try {
     Object.assign(profile, await api.updateProfile(fields))
@@ -84,9 +104,8 @@ function toggleRealName(value) {
   return saveFields({ real_name_visible: Boolean(value) })
 }
 
-async function uploadAvatar(event) {
-  const url = event.detail.avatarUrl
-  if (!url || uploading.value) return
+async function uploadAvatar(url) {
+  if (!url || uploading.value || saving.value) return
   uploading.value = true
   try {
     const file = await api.upload(url, 'AVATAR')
@@ -108,6 +127,5 @@ onMounted(load)
 </script>
 
 <style scoped>
-.avatar { width: 64px; height: 64px; border-radius: 50%; display: block; margin-top: 8px; }
 .signature { width: 100%; min-height: 72px; height: auto; }
 </style>

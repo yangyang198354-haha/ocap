@@ -59,6 +59,45 @@ class ContentTestBase(ApiTestBase):
 
 
 class PostApiTests(ContentTestBase):
+    def test_member_feed_continues_by_publication_and_id_after_new_posts(self):
+        now = timezone.now()
+        ids = {}
+        for title, timestamp in (("早期公告", now - timedelta(days=1)),
+                                 ("同时发布一", now), ("同时发布二", now), ("历史公告", None)):
+            post = self.create_post(title=title)
+            self.assert_ok(post, 201)
+            post_id = post.data["id"]
+            self.assert_ok(self.publish(post_id))
+            ContentPost.objects.filter(pk=post_id).update(published_at=timestamp)
+            ids[title] = post_id
+
+        def batch(cursor=None):
+            params = {"feed": "1", "page_size": "1"}
+            if cursor:
+                params["cursor"] = cursor
+            return self.assert_ok(self.api("get", "/info/posts?" + urlencode(params),
+                                           token=self.member_token)).data
+
+        first = batch()
+        self.assertEqual(first["results"][0]["id"], ids["同时发布二"])
+        latest = self.create_post(title="刚发布")
+        self.assert_ok(self.publish(latest.data["id"]))
+        second = batch(first["next_cursor"])
+        self.assertEqual(second["results"][0]["id"], ids["同时发布一"])
+        third = batch(second["next_cursor"])
+        self.assertEqual(third["results"][0]["id"], ids["早期公告"])
+        last = batch(third["next_cursor"])
+        self.assertEqual(last["results"][0]["id"], ids["历史公告"])
+        self.assertIsNone(last["next_cursor"])
+        self.assertEqual(batch()["results"][0]["id"], latest.data["id"])
+        legacy = self.assert_ok(self.api("get", "/info/posts?page=2&page_size=1", token=self.member_token)).data
+        self.assertEqual((legacy["page"], legacy["count"], legacy["results"][0]["id"]),
+                         (2, 5, ids["同时发布二"]))
+
+    def test_member_feed_rejects_invalid_cursor(self):
+        response = self.api("get", "/info/posts?feed=1&cursor=invalid", token=self.member_token)
+        self.assert_error(response, 400, "INVALID_CURSOR")
+
     def test_admin_lists_newest_publication_first_even_after_old_post_is_updated(self):
         old = self.create_post(title="较早发布").data["id"]
         newest = self.create_post(title="最新发布").data["id"]

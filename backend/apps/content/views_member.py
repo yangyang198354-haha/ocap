@@ -1,4 +1,7 @@
 """MOD-055：用户端信息公开 API（IFC-232~234）。"""
+from django.core import signing
+from django.db.models import Q
+from django.utils.dateparse import parse_datetime
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -13,6 +16,40 @@ from .posts import PostService
 from . import engagement
 
 
+INFO_CURSOR_SALT = "content.info-list"
+
+
+def _info_row(post):
+    return {"id": post.id, "title": post.title, "published_at": post.published_at,
+            "publication": PostService.publication_out(post), "summary": PostService.summary(post)}
+
+
+def _info_feed(queryset, cursor, page_size):
+    if cursor:
+        try:
+            if len(cursor) > 512:
+                raise ValueError
+            timestamp, post_id = signing.loads(cursor, salt=INFO_CURSOR_SALT)
+            published_at = parse_datetime(timestamp) if timestamp is not None else None
+            if timestamp is not None and published_at is None:
+                raise ValueError
+        except (signing.BadSignature, TypeError, ValueError):
+            raise ApiError("INVALID_CURSOR", "加载位置无效，请刷新列表", 400) from None
+        if published_at is None:
+            queryset = queryset.filter(published_at__isnull=True, id__lt=post_id)
+        else:
+            queryset = queryset.filter(Q(published_at__lt=published_at) |
+                                       Q(published_at=published_at, id__lt=post_id) |
+                                       Q(published_at__isnull=True))
+    rows = list(queryset[:page_size + 1])
+    next_cursor = None
+    if len(rows) > page_size:
+        last = rows[page_size - 1]
+        date = last.published_at.isoformat() if last.published_at else None
+        next_cursor = signing.dumps([date, last.id], salt=INFO_CURSOR_SALT)
+    return Response({"results": [_info_row(row) for row in rows[:page_size]], "next_cursor": next_cursor})
+
+
 class InfoListView(APIView):
     permission_classes = [IsMember]
 
@@ -23,13 +60,12 @@ class InfoListView(APIView):
         except (TypeError, ValueError):
             page, page_size = 1, 20
         qs = PostService.member_queryset()
+        if request.query_params.get("feed") == "1":
+            return _info_feed(qs, request.query_params.get("cursor"), page_size)
         rows = qs[(page - 1) * page_size: page * page_size]
         return Response({
             "count": qs.count(), "page": page, "page_size": page_size,
-            "results": [{"id": row.id, "title": row.title,
-                         "published_at": row.published_at,
-                         "publication": PostService.publication_out(row),
-                         "summary": PostService.summary(row)} for row in rows],
+            "results": [_info_row(row) for row in rows],
         })
 
 

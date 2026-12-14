@@ -8,6 +8,7 @@ import { DEFAULT_THEME, THEMES } from '../theme/generated/registry.js'
 import { MP_BOTTOM_TABS, MP_USER_ENTRIES, navigatePortal } from '../utils/menu.js'
 import { useNumberedPaging } from '../utils/paging.js'
 import { mountPage, respondWith, requests, byText } from './helpers.js'
+import { runLifecycle, triggerPageHook } from './stubs/uni-app.js'
 import Account from '../pages/account/index.vue'
 import Auth from '../pages/auth/index.vue'
 import Approvals from '../pages/approvals/index.vue'
@@ -346,23 +347,22 @@ describe('列表、财务及决议流程', () => {
 })
 
 describe('信息公开阅读与互动', () => {
-  it('列表显示发布信息并支持分页，详情记录阅读，点赞和回复提交正确目标', async () => {
-    respondWith({ 'GET /info/posts': { count: 21, results: [
-      { id: 7, title: '公告', summary: '公告正文摘要', publication: { author: '作者甲', location: '成都' } },
-      { id: 8, title: '纯图片公告', summary: '' }
-    ] } })
+  it('列表触底追加旧公告并保留已有内容，详情记录阅读，点赞和回复提交正确目标', async () => {
+    const first = { id: 7, title: '公告', summary: '公告正文摘要', publication: { author: '作者甲', location: '成都' } }
+    respondWith({ 'GET /info/posts': ({ cursor }) => cursor
+      ? { results: [first, { id: 8, title: '纯图片公告', summary: '' }], next_cursor: null }
+      : { results: [first], next_cursor: 'older' } })
     const list = await mountPage(Info)
     expect(list.wrapper.text()).toContain('作者：作者甲')
     expect(list.wrapper.text()).toContain('发布地点：成都')
     expect(list.wrapper.findAll('.info-summary').map(item => item.text())).toEqual(['公告正文摘要'])
-    const disabledPageButtons = () => list.wrapper.findAll('button.pager-control.is-disabled').map(button => button.text())
-    const nativeDisabledPageButtons = () => list.wrapper.findAll('button.pager-control[disabled]').map(button => button.text())
-    expect(disabledPageButtons()).toEqual(['上一页'])
-    expect(nativeDisabledPageButtons()).toEqual(disabledPageButtons())
-    await click(list.wrapper, '下一页')
-    expect(requests().filter(row => row.path === '/info/posts').map(row => row.data.page)).toEqual([1, 2])
-    expect(disabledPageButtons()).toEqual(['下一页'])
-    expect(nativeDisabledPageButtons()).toEqual(disabledPageButtons())
+    await triggerPageHook('reachBottom')
+    await flushPromises()
+    expect(list.wrapper.findAll('.info-record .title').map(row => row.text())).toEqual(['公告', '纯图片公告'])
+    expect(list.wrapper.text()).toContain('已显示全部')
+    await triggerPageHook('reachBottom')
+    await runLifecycle()
+    expect(requests().filter(row => row.path === '/info/posts').map(row => row.data.cursor)).toEqual([undefined, 'older'])
     list.wrapper.unmount()
 
     const engagement = { read_count: 7, like_count: 0, comment_count: 1, liked: false }
@@ -381,5 +381,33 @@ describe('信息公开阅读与互动', () => {
     await input(detail.wrapper, '友善交流，支持表情，最多 1000 字', ' 回复内容 ')
     await click(detail.wrapper, '发送回复')
     expect(request('POST', '/info/posts/7/comments').data).toEqual({ body: '回复内容', parent_id: 4 })
+  })
+
+  it('触底出错后保留列表，重试同一批，下拉刷新作废旧响应', async () => {
+    const first = { id: 9, title: '首批公告' }
+    let pending
+    let calls = 0
+    uni.request.mockImplementation(({ data, success, fail }) => {
+      if (!data.cursor) {
+        success({ statusCode: 200, data: { results: [first], next_cursor: 'older' } })
+      } else if (++calls === 1) {
+        fail({ errMsg: '网络异常' })
+      } else {
+        pending = success
+      }
+    })
+    const { wrapper } = await mountPage(Info)
+    await triggerPageHook('reachBottom')
+    await flushPromises()
+    expect(wrapper.text()).toContain('首批公告')
+    expect(wrapper.text()).toContain('网络异常')
+    await byText(wrapper, 'button', '重试').trigger('click')
+    await triggerPageHook('reachBottom')
+    expect(calls).toBe(2)
+    await triggerPageHook('pullDownRefresh')
+    pending({ statusCode: 200, data: { results: [{ id: 8, title: '旧响应' }], next_cursor: null } })
+    await flushPromises()
+    expect(uni.stopPullDownRefresh).toHaveBeenCalledOnce()
+    expect(wrapper.text()).not.toContain('旧响应')
   })
 })

@@ -35,7 +35,11 @@
       </header>
       <main class="portal-main layout-main" :class="{ 'business-page': route.path !== '/' }">
         <SubNavBar v-if="active.node && active.node.children" :items="active.node.children" :badges="{ pendingReview: housing.pendingReviewCount }" />
-        <router-view />
+        <router-view v-slot="{ Component }">
+          <KeepAlive include="InfoList">
+            <component :is="Component" />
+          </KeepAlive>
+        </router-view>
       </main>
     </div>
     <BottomTabBar />

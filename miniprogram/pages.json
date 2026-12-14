@@ -129,7 +129,9 @@
     {
       "path": "pages/info/index",
       "style": {
-        "navigationBarTitleText": "信息公开"
+        "navigationBarTitleText": "信息公开",
+        "onReachBottomDistance": 160,
+        "enablePullDownRefresh": true
       }
     },
     {

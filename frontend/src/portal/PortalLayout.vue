@@ -6,7 +6,16 @@
         <BrandMark :size="40" />
         <BrandWordmark class="side-brand-name brand-wordmark" />
       </router-link>
-      <SideNav :menu="menu" :badges="{ pendingReview: housing.pendingReviewCount }" />
+      <div class="side-section">社区服务</div>
+      <SideNav :menu="communityMenu" :badges="{ pendingReview: housing.pendingReviewCount }" />
+      <div class="side-section">个人中心</div>
+      <nav class="personal-links" aria-label="个人中心">
+        <router-link v-for="link in shortcuts" :key="link.key" :to="link.to" class="side-item" active-class="is-active">
+          <UiIcon class="side-icon" :name="link.icon" />{{ link.label }}
+          <span v-if="link.badge && housing.pendingReviewCount" class="side-badge">{{ housing.pendingReviewCount }}</span>
+        </router-link>
+      </nav>
+      <CyberLink />
     </aside>
       <div class="sidebar-resizer" role="separator" aria-label="调整导航栏宽度" aria-orientation="vertical"
            tabindex="0" :aria-valuemin="180" :aria-valuemax="maxSidebarWidth()" :aria-valuenow="sidebarWidth"
@@ -30,6 +39,10 @@
             <BrandMark :size="40" />
             <BrandWordmark />
           </router-link>
+          <strong class="shell-caption">{{ active.leaf?.label || active.node?.label || '个人中心' }}</strong>
+          <ThemeSwitch />
+          <router-link v-if="housing.pendingReviewCount" class="pending-alert" to="/units?tab=review"
+                       :aria-label="'待我确认的同住人申请 ' + housing.pendingReviewCount + ' 条'"><UiIcon name="bell" /></router-link>
           <div class="topbar-user"><PortalUserMenu /></div>
         </div>
       </header>
@@ -60,7 +73,9 @@ import BrandMark from '@/brand/BrandMark.vue'
 import BrandWordmark from '@/brand/BrandWordmark.vue'
 import SideNav from '@/layout/SideNav.vue'
 import SubNavBar from '@/layout/SubNavBar.vue'
-import { PORTAL_MENU, resolveActive, visibleMenu } from '@/layout/menus'
+import ThemeSwitch from '@/layout/ThemeSwitch.vue'
+import CyberLink from '@/layout/CyberLink.vue'
+import { PORTAL_MENU, PORTAL_USER_MENU, resolveActive, visibleMenu } from '@/layout/menus'
 import { useIsWide } from '@/layout/useBreakpoint'
 import { useThemeStore } from '@/theme/store'
 import PortalUserMenu from './PortalUserMenu.vue'
@@ -128,6 +143,9 @@ window.addEventListener('resize', onWindowResize)
 onBeforeUnmount(() => { stopResize(); window.removeEventListener('resize', onWindowResize) })
 // 菜单按身份显示，需要先取 /me；未加载时先显示全员项（AC-211-04）
 const menu = computed(() => visibleMenu(PORTAL_MENU, { isCommittee: auth.isCommittee }))
+const communityMenu = computed(() => menu.value.filter(node => node.key !== 'cyber'))
+const shortcutIcons = { 'me.units': 'home', 'me.applications': 'user', 'me.settings': 'settings' }
+const shortcuts = PORTAL_USER_MENU.filter(link => shortcutIcons[link.key]).map(link => ({ ...link, icon: shortcutIcons[link.key] }))
 const active = computed(() => resolveActive(PORTAL_MENU, route.path))
 
 onMounted(async () => {

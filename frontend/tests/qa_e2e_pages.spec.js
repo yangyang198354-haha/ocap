@@ -23,7 +23,7 @@ vi.setConfig({ testTimeout: 120000 })
 let accountTheme = null
 const PORTAL = ['/login', '/register', '/login/wechat', '/', '/me', '/units', '/resolutions', '/resolutions/1', '/tasks', '/claims', '/income', '/polls', '/polls/1', '/reports']
 const PORTAL_TITLES = { '/claims': '报销与备用金', '/income': '收入表维护', '/resolutions': '决议公开', '/polls': '意见收集' }
-const ADMIN = ['/admin/login', '/admin/registry', '/admin/appeals', '/admin/memberships', '/admin/seats', '/admin/flows', '/admin/finance', '/admin/users', '/admin/audit']
+const ADMIN = ['/admin/login', '/admin/home', '/admin/registry', '/admin/appeals', '/admin/memberships', '/admin/seats', '/admin/flows', '/admin/finance', '/admin/users', '/admin/audit']
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -99,10 +99,10 @@ describe('TC-E2E-104 用户端 14 页 × 三套风格逐页走查（AC-081-01/02
 })
 
 describe('TC-E2E-105 管理端页面风格入口与取色（AC-139-01、AC-142-01）', () => {
-  it('普通用户记忆 terminal 时，9 个管理端页面使用管理端独立偏好，且有顶栏风格入口', async () => {
+  it('普通用户记忆 terminal 时，10 个管理端页面使用管理端独立偏好，且有顶栏风格入口', async () => {
     localStorage.setItem('ocap_theme', 'terminal')
     localStorage.setItem('ocap_admin_token', 'adm')
-    expect(ADMIN).toHaveLength(9)
+    expect(ADMIN).toHaveLength(10)
     const wrapper = mountApp()
     const bad = []
     for (const p of ADMIN) {

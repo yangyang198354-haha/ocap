@@ -5,6 +5,7 @@
 """
 from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 from apps.approval.models import ApprovalInstance
 from apps.claims.models import Claim
@@ -60,6 +61,27 @@ class AccountApiTests(ApiTestBase):
         ids = [row["id"] for row in resp.data["accounts"]]
         self.assertNotIn(disabled.id, ids)
         self.assertEqual(resp.data["accounts"][0]["recent_entries"], [])
+        self.assertNotIn("trend", resp.data)
+
+    @patch("apps.ledger.views.timezone.localdate", return_value=date(2026, 3, 31))
+    def test_home_trend_uses_active_entries_in_enabled_accounts(self, _today):
+        disabled = LedgerAccount.objects.create(name="停用账户")
+        _post("INCOME", "40.00", date(2026, 2, 27), 1, self.account)
+        _post("INCOME", "5.15", date(2026, 3, 1), 2, self.account)
+        _post("EXPENSE", "7.20", date(2026, 3, 31), 3, self.account)
+        _post("INCOME", "99.00", date(2026, 3, 31), 4, disabled)
+        disabled.status = "DISABLED"
+        disabled.save(update_fields=["status"])
+        _post("INCOME", "99.00", date(2026, 4, 1), 5, self.account)
+        _post("EXPENSE", "1.00", date(2026, 3, 3), 6, self.account)
+        LedgerEntry.objects.filter(source_type="int_test", source_id=6).update(status="VOIDED")
+        resp = self.api("get", "/ledger/accounts/summary?status=ENABLED&recent=0&trend=1",
+                        token=self.member_token)
+        trend = self.assert_ok(resp).data["trend"]
+        self.assertEqual(len(trend["daily"]), 30)
+        self.assertEqual(trend["daily"][0], {"date": "2026-03-02", "balance": "45.15"})
+        self.assertEqual(trend["daily"][-1], {"date": "2026-03-31", "balance": "37.95"})
+        self.assertEqual((trend["month_income"], trend["month_expense"]), ("5.15", "7.20"))
 
     def test_admin_account_crud_validation_and_audit(self):
         """TC-INT-1409 / AC-404-01、AC-404-02、AC-404-04、AC-404-05：创建、唯一校验、必填校验、管理员权限。"""

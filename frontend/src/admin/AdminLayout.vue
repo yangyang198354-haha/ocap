@@ -10,6 +10,7 @@
         </span>
       </router-link>
       <SideNav :menu="ADMIN_MENU" aria-label="管理端导航" />
+      <CyberLink admin />
     </aside>
       <div class="sidebar-resizer" role="separator" aria-label="调整导航栏宽度" aria-orientation="vertical"
            tabindex="0" :aria-valuemin="180" :aria-valuemax="maxSidebarWidth()" :aria-valuenow="sidebarWidth"
@@ -30,10 +31,12 @@
               <path :d="collapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'" />
             </svg>
           </button>
+          <strong class="shell-caption">{{ active.leaf?.label || active.node?.label || '管理后台' }}</strong>
+          <ThemeSwitch admin />
           <AdminUserMenu />
         </div>
       </header>
-      <main class="layout-main business-page">
+      <main class="layout-main" :class="{ 'business-page': route.path !== '/admin/home' }">
         <router-view />
       </main>
     </div>
@@ -51,17 +54,20 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue'
+import CyberLink from '@/layout/CyberLink.vue'
+import ThemeSwitch from '@/layout/ThemeSwitch.vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ADMIN_BRAND_TITLE } from '@/brand/brand'
 import BrandMark from '@/brand/BrandMark.vue'
 import BrandWordmark from '@/brand/BrandWordmark.vue'
 import SideNav from '@/layout/SideNav.vue'
-import { ADMIN_MENU } from '@/layout/menus'
+import { ADMIN_MENU, resolveActive } from '@/layout/menus'
 import { useIsWide } from '@/layout/useBreakpoint'
 import AdminUserMenu from './AdminUserMenu.vue'
 
 const route = useRoute()
+const active = computed(() => resolveActive(ADMIN_MENU, route.path))
 const drawerOpen = ref(false)
 const isWide = useIsWide()
 

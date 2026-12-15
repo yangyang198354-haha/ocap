@@ -139,6 +139,36 @@ class AccountService:
                     .order_by("-occurred_on", "-id")[:limit])
 
     @staticmethod
+    def trend(account_ids, today: date) -> dict:
+        """按发生日计算最近 30 天期末余额以及当月收支，不返回单笔流水。"""
+        first = today - timedelta(days=29)
+        month = today.replace(day=1)
+        start = min(first, month)
+        entries = LedgerEntry.objects.filter(account_id__in=account_ids, status="ACTIVE")
+        sums = {
+            "income": Sum("amount", filter=Q(direction="INCOME")),
+            "expense": Sum("amount", filter=Q(direction="EXPENSE")),
+        }
+        opening = entries.filter(occurred_on__lt=start).aggregate(**sums)
+        balance = (opening["income"] or Decimal(0)) - (opening["expense"] or Decimal(0))
+        rows = entries.filter(occurred_on__range=(start, today)).values("occurred_on").annotate(**sums).order_by()
+        daily = {r["occurred_on"]: r for r in rows}
+        income = expense = Decimal(0)
+        series = []
+        day = start
+        while day <= today:
+            row = daily.get(day, {})
+            received, paid = row.get("income") or 0, row.get("expense") or 0
+            balance += received - paid
+            if day >= month:
+                income += received
+                expense += paid
+            if day >= first:
+                series.append((day, balance))
+            day += timedelta(days=1)
+        return {"daily": series, "month_income": income, "month_expense": expense}
+
+    @staticmethod
     def summary(*, status: str | None = None, recent: int = 10) -> dict:
         qs = LedgerAccount.objects.all()
         if status == "ENABLED":

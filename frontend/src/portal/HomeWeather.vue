@@ -4,12 +4,14 @@
     <div class="home-weather-capsule" role="group" aria-label="日期、农历与天气">
       <div class="home-calendar">
         <div class="home-calendar-main">
+          <UiIcon name="calendar" />
           <time class="home-calendar-date" :datetime="calendar.key" aria-current="date">{{ calendar.solar }}</time>
           <span class="home-calendar-weekday">{{ calendar.weekday }}</span>
         </div>
         <div v-if="calendar.lunar" class="home-calendar-lunar">{{ calendar.lunar }}</div>
       </div>
-      <div class="home-weather-summary" role="status">
+      <slot :hour="now.getHours()" />
+      <div v-if="!calendarOnly" class="home-weather-summary" role="status">
         <span class="sr-only">{{ localWeather ? '当前位置' : '成都市成华区' }}</span>
         <div v-if="weather" class="home-weather-reading">
           <svg v-if="weather.icon === '☀'" class="home-weather-icon" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
@@ -23,7 +25,7 @@
         <span v-else>{{ loading ? '正在获取天气' : '天气暂不可用' }}</span>
       </div>
     </div>
-    <div class="home-weather-panel">
+    <div v-if="!calendarOnly" class="home-weather-panel">
       <details class="home-weather-details">
         <summary class="home-weather-toggle">定位与数据来源</summary>
         <div class="home-weather-actions">
@@ -47,6 +49,8 @@ import {
   approximateWeatherLocation, welcomeDate, readCurrentWeather
 } from '../../../shared/home-weather.mjs'
 
+import UiIcon from './UiIcon.vue'
+const props = defineProps({ calendarOnly: Boolean })
 const now = ref(new Date())
 const calendar = computed(() => welcomeDate(now.value))
 let dateTimer
@@ -116,6 +120,7 @@ async function useCurrentLocation() {
 
 onMounted(async () => {
   dateTimer = setInterval(() => { now.value = new Date() }, 30000)
+  if (props.calendarOnly) return
   try {
     const result = await fetchCurrentWeather(DEFAULT_COORDS)
     if (mounted) defaultWeather.value = result

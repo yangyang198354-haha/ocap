@@ -1,0 +1,153 @@
+/* 登录后共用界面。登录页与小程序保持各自的主题样式。 */
+html[data-theme] .shell {
+  --abyss:#211147; --void-core:#030411; --sky-sun:#ffb438; --name-ink:linear-gradient(95deg,#66f6ff,#9ebaff 55%,#dd9dff);
+  --sky:#100f2c; --sky-star:#fff; --sky-glow:#b8c5ff;
+  --panel-bg:linear-gradient(115deg,#1c233df5,#171b32f0); --panel-edge:#98b3ff39;
+  --panel-shadow:0 10px 32px #04071526,inset 0 1px #ffffff08; --panel-radius:19px;
+  --rail:#101426ee; --expense-color:#ff96bf; --tint:color-mix(in srgb,var(--accent) 10%,transparent);
+  --canvas:radial-gradient(ellipse at 32% 18%,#284b874d,transparent 55%),radial-gradient(ellipse at 95% 61%,#632eae4a,transparent 55%);
+  background:var(--canvas),var(--bg); background-attachment:fixed;
+}
+html[data-theme=bento] .shell {
+  --portal-glow:#7545ef; --portal-light:#168dce;
+  --sky:#f4f6ff; --panel-bg:#ffffffdf; --panel-edge:#ffffffd9;
+  --panel-shadow:0 9px 26px #5559a013; --panel-radius:24px;
+  --rail:#ffffffd6; --expense-color:#c02661;
+  --canvas:radial-gradient(ellipse at 12% 25%,#b4eafc88,transparent 55%),radial-gradient(ellipse at 94% 22%,#dfbaff7a,transparent 51%),radial-gradient(ellipse at 56% 94%,#ffd1e464,transparent 53%);
+}
+html[data-theme=terminal] .shell {
+  --abyss:#183115; --sky:#090f0c; --sky-glow:#344029; --sky-star:#92ff55; --sky-scanline:#cdff9c0a;
+  --panel-bg:#141914; --panel-edge:#b8d59447;
+  --panel-shadow:none; --panel-radius:4px; --switch-radius:4px;
+  --rail:#101410; --expense-color:#ffc45e;
+  --canvas:linear-gradient(#c0ff7006 1px,transparent 1px),linear-gradient(90deg,#c0ff7006 1px,transparent 1px);
+  background-size:34px 34px;
+}
+html[data-theme] .shell :is(.admin-bar,.topbar) {
+  background:color-mix(in srgb,var(--bg) 75%,transparent); color:var(--text); backdrop-filter:blur(20px);
+  border:0; box-shadow:none;
+}
+html[data-theme] .shell :is(.admin-bar-inner,.topbar-inner) {
+  max-width:1510px; margin:auto; min-height:72px; padding:10px clamp(18px,2.7vw,52px); gap:16px; box-sizing:border-box;
+}
+html[data-theme] .shell :is(.portal-nav-toggle,.desktop-nav-toggle,.admin-menu-btn,.portal-menu-btn) {
+  border:0; background:transparent; color:var(--muted); margin:0; padding:0;
+}
+html[data-theme][data-surface] .shell .admin-bar :focus-visible { outline-color:var(--accent) }
+html[data-theme] .shell .page:has(> .dashboard) > .page-head { position:absolute; width:1px; height:1px; min-height:0; clip-path:inset(50%); overflow:hidden; padding:0; margin:0; border:0 }
+.shell-caption { margin-right:auto; font-size:18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0 }
+html[data-theme][data-surface] .shell .admin-bar :is(.user-menu-trigger,.admin-menu-btn),
+html[data-theme] .shell .user-menu-trigger { color:var(--text); background:transparent; border-color:transparent }
+.shell .pending-alert { display:flex; position:relative; font-size:22px; color:var(--text) }
+.pending-alert::after { content:""; position:absolute; top:0; right:0; width:7px; height:7px; border-radius:50%; background:var(--expense-color) }
+html[data-theme] .shell .side { background:var(--rail); height:100dvh; border-right:1px solid var(--line); scrollbar-width:thin }
+@media(min-width:881px) { html .portal-shell .side { display:flex; flex-direction:column } }
+@media(min-width:768px) { html .admin-shell .side { display:flex; flex-direction:column } }
+html[data-theme] .shell .side-brand { color:var(--text); min-height:76px; border:0; padding-inline:20px; flex:none }
+html[data-theme] .shell .side-brand-name { font:clamp(18px,11cqi,26px) var(--brand-font) }
+.side-section { margin:20px 26px 4px; color:var(--muted); font-size:12px; letter-spacing:1.5px }
+html[data-theme] .shell :is(.side-nav,.personal-links) { display:flex; flex-direction:column; gap:4px; padding:10px 14px; flex:none }
+html[data-theme] .shell .side-item { justify-content:flex-start; min-height:44px; gap:13px; font-size:15px; color:var(--text); border-left-color:transparent }
+html[data-theme] .shell :is(.side-item,.side-sub-item):hover { background:var(--tint); color:var(--accent-text) }
+html[data-theme] .shell .side-item.is-active { color:var(--accent-text); background:var(--tint); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent) }
+html[data-theme=bento] .shell .side-item.is-active { background:linear-gradient(105deg,#5244df,#8364fa); color:white; box-shadow:0 6px 12px #6958fa2b }
+html[data-theme=terminal] .shell .side-item.is-active { border-left-color:var(--accent) }
+html[data-theme] .shell .side-item .side-icon { display:block; width:20px; height:20px; flex:none; color:inherit }
+.shell .side-caret,.shell .side-badge { margin-left:auto }
+html[data-theme] .shell .side-sub-item { font-size:14px; overflow-wrap:anywhere }
+html[data-theme] .shell .business-page .page > .card,
+html[data-theme] .shell .business-page .page-head:not(.sr-only) {
+  background:var(--panel-bg); border:1px solid var(--panel-edge); border-radius:var(--panel-radius); box-shadow:var(--panel-shadow);
+}
+html[data-theme] .shell .business-page .page-head :is(.page-title,.page-desc) { color:var(--text) }
+html[data-theme] .shell .business-page .page-head .page-desc { color:var(--muted) }
+html[data-theme] .admin-shell .business-page .el-table {
+  --el-table-header-bg-color:color-mix(in srgb,var(--surface) 93%,var(--accent));
+  --el-table-header-text-color:var(--text); --el-table-row-hover-bg-color:var(--tint);
+  --el-table-border-color:var(--line);
+}
+html[data-theme] .shell .layout-main :is(.page.home,.page.admin-home) {
+  padding:10px clamp(18px,2.7vw,52px) 32px; max-width:1510px; margin:auto; container-type:inline-size;
+}
+.dashboard { display:grid; grid-template-columns:minmax(0,1.44fr) minmax(0,1fr); gap:20px; align-items:stretch }
+.dashboard .panel {
+  background:var(--panel-bg); border:1px solid var(--panel-edge); border-radius:var(--panel-radius);
+  box-sizing:border-box; box-shadow:var(--panel-shadow); padding:21px clamp(16px,2.1cqi,26px);
+  min-width:0; grid-column:auto; position:relative; overflow-wrap:anywhere;
+}
+html[data-theme=terminal] .dashboard .panel::before {
+  content:""; position:absolute; top:0; left:0; width:12px; height:12px; border:solid var(--accent); border-width:2px 0 0 2px;
+}
+html[data-theme] .dashboard :is(.card-head,.panel-heading,.card-head-main) {
+  display:flex; align-items:center; gap:9px; font-size:18px; min-height:30px; justify-content:flex-start; margin:0;
+}
+html[data-theme] .dashboard :is(.panel-heading,.card-head) { margin-bottom:13px; font-weight:700 }
+html[data-theme] .dashboard .title { color:var(--text); font-size:18px; line-height:1.4; margin:0 }
+html[data-theme] .dashboard .card-icon,.dashboard .panel-heading>.ui-icon { color:var(--accent-text); width:21px; height:21px; font-size:21px; background:none; padding:0 }
+.dashboard .panel-heading button,.dashboard button.retry { cursor:pointer; padding:0; border:0; background:none; color:var(--muted); font:inherit; font-weight:500 }
+.dashboard .panel-heading button[aria-pressed=true] { color:var(--text); font-weight:700; position:relative }
+.dashboard .panel-heading button[aria-pressed=true]::after { content:""; position:absolute; bottom:-7px; left:calc(50% - 14px); height:3px; width:28px; background:var(--accent); border-radius:3px }
+.dashboard .panel-heading button+button { margin-left:12px }
+html[data-theme] .dashboard .card-link { margin-left:auto; color:var(--muted); white-space:nowrap; font-size:13px; font-weight:400 }
+.dashboard .story { display:flex; gap:15px; padding:15px 0; align-items:center; color:var(--text); text-decoration:none }
+html[data-theme] .dashboard .home-review { min-height:0 }
+html[data-theme] .dashboard .home-accounts .label { font-size:13px }
+html[data-theme] .dashboard .home-info .story { border-radius:0 }
+.dashboard .story+.story { border-top:1px solid var(--line) }
+.dashboard .story .cover-image { flex:none; width:clamp(88px,10cqi,124px); border-radius:9px }
+.dashboard .story>div:not(.cover-image) { min-width:0; flex:1 }
+.dashboard .story strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:16px; line-height:1.55 }
+.dashboard .story small { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:7px; font-size:12px; color:var(--muted) }
+.dashboard .story small span { background:var(--tint); color:var(--accent-text); padding:2px 7px; border-radius:5px }
+.dashboard .story>span { color:var(--muted); font-size:20px }
+html[data-theme] .dashboard :is(.story,.card-link):hover,.dashboard button.retry { color:var(--accent-text) }
+.dashboard .empty-note { text-align:center; color:var(--muted); padding-block:30px }
+html[data-theme] .dashboard .home-accounts-total { color:var(--accent-text); font-size:clamp(26px,3cqi,40px); display:block }
+html[data-theme] .dashboard .home-account-row :is(.home-account-name,.home-account-number,.home-account-balance) { font-size:14px }
+.dashboard .home-poll-title { padding:0; font-size:16px; font-weight:600 }
+.dashboard .poll-progress { color:var(--muted); margin:12px 0; font-size:13px }
+.poll-progress progress::-webkit-progress-bar { background:var(--line); border-radius:8px }
+.poll-progress progress::-webkit-progress-value { background:var(--accent-bg); border-radius:8px }
+.poll-progress progress { appearance:none; border:none; display:block; width:100%; height:9px; margin-top:4px; accent-color:var(--accent) }
+html[data-theme] .dashboard .home-poll-btn { width:auto; float:right; margin:0 }
+html[data-theme] .dashboard .home-countdown { display:inline-flex; margin:0; gap:6px; align-items:center }
+html[data-theme] .dashboard .home-countdown div { display:flex; gap:3px; align-items:center; background:none; padding:0; width:auto; color:var(--muted) }
+html[data-theme] .dashboard .home-countdown b { font-size:16px; color:var(--text) }
+.dashboard .home-housing .home-summary-row { display:grid; grid-template-columns:40px 1fr; gap:4px 12px; align-items:center }
+.dashboard .home-housing .home-summary-row .ui-icon { grid-row:1/3; background:var(--tint); padding:10px; height:20px; width:20px; border-radius:var(--radius-md); color:var(--accent-text) }
+.dashboard .home-housing .home-summary-row .muted { grid-column:2 }
+.dashboard .housing-pending { margin:0; font-weight:500; display:flex; gap:8px; align-items:center; padding-top:14px; margin-top:4px; border-top:1px solid var(--line); font-size:14px }
+.dashboard .housing-pending b { margin-left:auto; background:var(--expense-color); color:var(--on-accent); padding:1px 7px; border-radius:14px }
+.dashboard .home-summary-row { padding-block:14px; align-items:center; gap:8px 14px }
+.dashboard .home-summary-row .muted { font-size:13px }
+.dashboard .home-manage { grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)) }
+@container (max-width:780px) {
+  .dashboard { grid-template-columns:minmax(0,1fr); gap:14px }
+  .dashboard .panel { padding:16px }
+  html[data-theme] .dashboard :is(.card-head,.panel-heading,.card-head-main,.title) { font-size:16px; gap:6px }
+  .dashboard .panel-heading button+button { margin-left:5px }
+  .dashboard .story { gap:10px; padding:12px 0 }
+  .dashboard .story strong { font-size:14px }
+  .dashboard .story .cover-image { width:clamp(70px,22cqi,100px) }
+  .dashboard .story>span { display:none }
+  .dashboard .story small { font-size:11px; margin-top:4px }
+}
+@container (max-width:350px) {
+  .dashboard .panel-heading>.ui-icon { display:none }
+  .dashboard .panel { padding:13px }
+  html[data-theme] .dashboard :is(.panel-heading,.title) { font-size:15px }
+  html[data-theme] .dashboard .card-link { font-size:12px }
+}
+@media(max-width:880px) {
+  html[data-theme] .shell :is(.admin-bar-inner,.topbar-inner) { min-height:62px; padding:8px 14px; gap:8px }
+  .portal-shell .shell-caption { display:none }
+  html[data-theme] .shell .layout-main :is(.page.home,.page.admin-home) { padding:4px 14px 28px }
+}
+@media(max-width:767.98px) {
+  html[data-theme] .portal-shell .layout-main .page.home { padding-bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 22px) }
+  html[data-theme] .shell .topbar-inner .brand { display:flex; font-size:19px; gap:3px; font-family:var(--brand-font) }
+  html[data-theme] .shell .topbar-inner .brand-mark { width:29px; height:29px }
+  html[data-theme] .shell .topbar-user { display:flex; gap:4px }
+  html[data-theme] .portal-shell .topbar-user :is(.user-menu-name,svg) { display:none }
+  html[data-theme] .portal-shell .user-menu-trigger { min-width:auto; padding:3px }
+}

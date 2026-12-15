@@ -1,63 +1,85 @@
 <template>
   <div class="page home">
     <PageHead title="主页" sr-only />
-    <div class="home-grid" :class="{ 'home-grid-with-housing': bodyModules[0]?.key === 'housing', 'home-grid-overview': hasDashboardOverview }">
-      <section class="card hero home-hero" aria-label="欢迎" style="--i:0">
-        <span class="home-hero-scan" aria-hidden="true" />
-        <div class="home-hero-main">
-          <template v-if="layoutReady || meError">
-            <h2 class="title home-greeting">你好，<span class="grad-text home-caret">{{ auth.me?.profile?.nickname || '业主' }}</span></h2>
-            <p class="muted home-meta home-identity">当前身份：{{ identityText }}<el-button v-if="meError" link size="small" @click="retryMe">重试</el-button></p>
-            <p v-if="auth.isGuest" class="muted home-meta"><router-link to="/units/pick" class="link home-action">去认证</router-link></p>
-          </template>
-          <template v-else>
-            <div class="sk-line hero-sk-title" aria-hidden="true" />
-            <div class="sk-line hero-sk-meta" aria-hidden="true" />
-          </template>
-        </div>
-        <HomeWeather />
-      </section>
+    <div class="dashboard">
+      <CityBanner :name="auth.me?.profile?.nickname || (layoutReady ? '业主' : '')">
+        <template v-if="layoutReady || meError">
+          当前身份：{{ identityText }}
+          <el-button v-if="meError" link size="small" @click="retryMe">重试</el-button>
+          <router-link v-else-if="auth.isGuest" to="/units/pick" class="link home-action">去认证</router-link>
+        </template>
+        <span v-else class="sk-line hero-sk-meta" />
+      </CityBanner>
 
       <template v-if="layoutReady || meError">
         <template v-for="m in bodyModules" :key="m.key">
-        <section v-if="m.key === 'housing'" class="card home-half home-housing" aria-label="我的房屋" :style="{ '--i': 0 }" @click="$router.push('/units')">
-          <div class="card-head">
-            <div class="card-head-main">
-              <span class="card-icon"><UiIcon name="home" /></span>
-              <h3 class="title title-flat">我的房屋 · 共 <AnimatedNumber :value="unitRows.length" /> 套</h3>
-            </div>
-            <router-link to="/units" class="link card-link" @click.stop>房屋明细<span class="card-link-arrow">→</span></router-link>
+        <section v-if="m.key === 'feed'" class="panel home-feed" aria-label="社区动态">
+          <div class="panel-heading">
+            <UiIcon name="doc" />
+            <button type="button" :aria-pressed="!showResolutions" @click="showResolutions = false">信息公开</button>
+            <button type="button" :aria-pressed="showResolutions" @click="showResolutions = true">公开决议 · {{ publicFeed.length }}</button>
+            <router-link class="card-link" :to="showResolutions ? '/resolutions' : '/info'">查看全部 ›</router-link>
           </div>
-          <ul class="home-summary">
-            <li v-for="unit in unitRows.slice(0, 3)" :key="unit.unit_id" class="home-summary-row">
-              <b>{{ unit.specific_part || '房屋' }}</b>
-              <span v-if="unit.role_label || unit.unit_type_label || unit.area_display" class="muted">
-                {{ [unit.role_label, unit.unit_type_label, unit.area_display].filter(Boolean).join(' · ') }}
-              </span>
-            </li>
-          </ul>
+          <div v-show="!showResolutions" class="home-info">
+            <p v-if="infoError" role="status">公告加载失败，<button class="retry" @click="reloadInfo">重试</button></p>
+            <p v-else-if="!infoPosts.length" class="empty-note">暂无公告</p>
+            <router-link v-for="item in infoPosts" :key="item.id" class="story home-action" :to="'/info/' + item.id">
+              <CoverImage v-if="item.publication?.cover_thumbnail_url || item.publication?.cover_url"
+                          :src="item.publication.cover_thumbnail_url || item.publication.cover_url"
+                          :crop="item.publication.cover_thumbnail_url ? undefined : item.publication.cover_crop" loading="lazy" />
+              <div><strong>{{ item.title }}</strong>
+                <small><span v-if="item.publication?.author">{{ item.publication.author }}</span>{{ formatDateTime(item.published_at) }}</small>
+              </div>
+              <span aria-hidden="true">›</span>
+            </router-link>
+          </div>
+          <div v-show="showResolutions" class="home-latest">
+            <p v-if="!publicFeed.length" class="empty-note">暂无公开决议</p>
+            <router-link v-for="item in publicFeed" :key="item.source + item.id" :to="item.to" class="story home-action">
+              <div><strong>{{ item.title }}</strong>
+                <small><span>{{ item.source === 'REPRESENTATIVE' ? '业主代表决议' : '业委会决议' }}</span>{{ formatDateTime(item.sortAt) }}</small>
+              </div>
+              <span aria-hidden="true">›</span>
+            </router-link>
+          </div>
         </section>
 
-        <section v-else-if="m.key === 'pendingReview'" class="card home-half home-review" aria-label="待我处理" :style="{ '--i': 0 }" @click.self="$router.push(m.to)">
-          <router-link :to="m.to" class="home-review-link home-action">
+        <div v-else-if="m.key === 'housing'" class="panel home-property">
+          <section class="home-half home-housing" aria-label="我的房屋" :style="{ '--i': 0 }" @click="$router.push('/units')">
             <div class="card-head">
               <div class="card-head-main">
-                <span class="card-icon is-warning"><UiIcon name="task" /></span>
-                <h3 class="title title-flat">待我处理 · <AnimatedNumber :value="m.count" /></h3>
+                <span class="card-icon"><UiIcon name="home" /></span>
+                <h3 class="title title-flat">我的房屋 · 共 <AnimatedNumber :value="unitRows.length" /> 套</h3>
               </div>
-              <span class="link card-link">去处理<span class="card-link-arrow">→</span></span>
+              <router-link to="/units" class="link card-link" @click.stop>房屋明细<span class="card-link-arrow">→</span></router-link>
             </div>
-            <ul v-if="reviewItems.length" class="home-summary">
-              <li v-for="item in reviewItems" :key="item.id" class="home-summary-row">
-                <b>{{ item.applicant?.nickname || item.applicant_name || '同住人申请' }}</b>
-                <span v-if="item.unit?.specific_part" class="muted">{{ item.unit.specific_part }}</span>
+            <ul class="home-summary">
+              <li v-for="unit in unitRows.slice(0, 3)" :key="unit.unit_id" class="home-summary-row">
+                <UiIcon name="home" />
+                <b>{{ unit.specific_part || '房屋' }}</b>
+                <span v-if="unit.role_label || unit.unit_type_label || unit.area_display" class="muted">
+                  {{ [unit.role_label, unit.unit_type_label, unit.area_display].filter(Boolean).join(' · ') }}
+                </span>
               </li>
             </ul>
-            <p v-else class="muted">同住人申请待审批</p>
-          </router-link>
-        </section>
+          </section>
 
-        <section v-else-if="m.key === 'pendingVotes'" class="card home-half home-votes" aria-label="待我表决" :style="{ '--i': 0 }">
+          <section v-if="review" class="home-review" aria-label="待我确认的同住人申请">
+            <router-link :to="review.to" class="home-review-link home-action">
+              <h3 class="housing-pending">
+                <UiIcon name="user" /> 待我确认的同住人申请 <b>{{ review.count }}</b> ›
+              </h3>
+              <ul v-if="reviewItems.length" class="home-summary">
+                <li v-for="item in reviewItems" :key="item.id" class="home-summary-row">
+                  <b>{{ item.applicant?.nickname || item.applicant_name || '同住人申请' }}</b>
+                  <span v-if="item.unit?.specific_part" class="muted">{{ item.unit.specific_part }}</span>
+                </li>
+              </ul>
+            </router-link>
+          </section>
+        </div>
+
+        <section v-else-if="m.key === 'pendingVotes'" class="panel home-half home-votes" aria-label="待我表决" :style="{ '--i': 0 }">
           <div class="card-head">
             <div class="card-head-main">
               <span class="card-icon"><UiIcon name="vote" /></span>
@@ -77,7 +99,7 @@
           </router-link>
         </section>
 
-        <section v-else-if="m.key === 'pendingTasks'" class="card home-half home-todo" aria-label="待办审批" :style="{ '--i': 0 }">
+        <section v-else-if="m.key === 'pendingTasks'" class="panel home-half home-todo" aria-label="待办审批" :style="{ '--i': 0 }">
           <div class="card-head">
             <div class="card-head-main">
               <span class="card-icon is-warning"><UiIcon name="task" /></span>
@@ -95,7 +117,7 @@
           </router-link>
         </section>
 
-        <section v-else-if="m.key === 'finance'" class="card home-half home-accounts" aria-label="财务公开" :style="{ '--i': 0 }" @click="$router.push('/reports')">
+        <section v-else-if="m.key === 'finance'" class="panel home-half home-accounts" aria-label="财务公开" :style="{ '--i': 0 }" @click="$router.push('/reports')">
           <div class="card-head">
             <div class="card-head-main">
               <span class="card-icon"><UiIcon name="wallet" /></span>
@@ -106,10 +128,9 @@
           <template v-if="!accountsError">
             <div class="label">启用账户合计</div>
             <AnimatedNumber class="home-accounts-total mono" :value="accountsTotal" :decimals="2" prefix="¥" />
-            <div v-if="accounts.length" class="home-finance-chips">
-              <span class="count-pill">{{ accounts.length }} 个账户</span>
-            </div>
-            <div v-if="!auth.isGuest && accounts.length" class="home-account-list">
+            <BalanceTrend v-if="trend?.daily?.length >= 2 && accounts.length && showAccountDetails" :trend="trend" />
+            <details v-if="showAccountDetails && accounts.length" class="home-account-list" @click.stop>
+              <summary>查看 {{ accounts.length }} 个账户</summary>
               <router-link
                 v-for="account in accounts"
                 :key="account.id"
@@ -123,8 +144,8 @@
                 </span>
                 <b class="home-account-balance mono">¥{{ account.balance }}</b>
               </router-link>
-            </div>
-            <p v-else-if="auth.isGuest" class="muted">明细请查看财务报表</p>
+            </details>
+            <p v-else-if="!showAccountDetails" class="muted">明细请查看财务报表</p>
             <p v-else class="muted">暂无账户</p>
           </template>
           <p v-else class="muted">
@@ -133,7 +154,7 @@
           </p>
         </section>
 
-        <section v-else-if="m.key === 'management'" class="card home-half home-management" aria-label="管理快捷" :style="{ '--i': 0 }">
+        <section v-else-if="m.key === 'management'" class="panel home-half home-management" aria-label="管理快捷" :style="{ '--i': 0 }">
           <div class="card-head">
             <div class="card-head-main">
               <span class="card-icon"><UiIcon name="chart" /></span>
@@ -164,7 +185,7 @@
           </div>
         </section>
 
-        <section v-else-if="m.key === 'polls'" class="card home-full home-poll" :aria-label="PORTAL_TITLES.polls" :style="{ '--i': 0 }">
+        <section v-else-if="m.key === 'polls'" class="panel home-full home-poll" :aria-label="PORTAL_TITLES.polls" :style="{ '--i': 0 }">
           <div class="card-head">
             <div class="card-head-main">
               <span class="card-icon"><UiIcon name="vote" /></span>
@@ -178,63 +199,29 @@
               <span>{{ poll.kind === 'REP_VOTE' ? '业主代表投票' : '调查' }}</span>
               <span v-if="poll.deadline">截止 {{ formatDateTime(poll.deadline) }}</span>
             </div>
+            <div v-if="elapsed !== null" class="poll-progress">
+              时间进度 {{ elapsed }}%
+              <progress max="100" :value="elapsed" aria-label="时间进度" />
+            </div>
             <div v-if="countdown" class="home-countdown" aria-label="距截止">
               <div><b class="mono">{{ pad(countdown.days) }}</b><span>天</span></div>
               <div><b class="mono">{{ pad(countdown.hours) }}</b><span>时</span></div>
               <div><b class="mono">{{ pad(countdown.minutes) }}</b><span>分</span></div>
             </div>
-            <el-button type="primary" class="home-poll-btn" @click="$router.push(`/polls/${poll.id}`)">立即参与</el-button>
+            <el-button type="primary" class="home-poll-btn" @click="$router.push(`/polls/${poll.id}`)">{{ elapsed === 100 ? '查看详情' : '立即参与' }} ↗</el-button>
           </template>
           <div v-else class="home-empty">
             <UiIcon name="clipboard" class="home-empty-icon is-neon" />
             <UiIcon name="ballot" class="home-empty-icon is-terminal" />
-            <el-empty :image-size="48" description="暂无进行中的投票" />
-            <router-link to="/polls" class="link card-link">去投票<span class="card-link-arrow">→</span></router-link>
+            <p class="empty-note">暂无进行中的投票</p>
+            <router-link to="/polls" class="link card-link">查看历史<span class="card-link-arrow">→</span></router-link>
           </div>
         </section>
 
-        <section v-else-if="m.key === 'resolutions'" class="card home-full home-latest" aria-label="公开决议" :style="{ '--i': 0 }">
-          <div class="card-head">
-            <div class="card-head-main">
-              <span class="card-icon"><UiIcon name="doc" /></span>
-              <h3 class="title title-flat">公开决议 · <AnimatedNumber :value="publicFeed.length" /></h3>
-            </div>
-            <router-link to="/resolutions" class="link card-link">查看全部<span class="card-link-arrow">→</span></router-link>
-          </div>
-          <div v-if="!publicFeed.length" class="home-empty">
-            <el-empty :image-size="48" description="暂无公开决议" />
-            <router-link to="/resolutions" class="link card-link">去查看<span class="card-link-arrow">→</span></router-link>
-          </div>
-          <router-link v-for="item in publicFeed" :key="`${item.source}-${item.id}`" :to="item.to" class="list-item home-feed-item home-action">
-            <span class="home-feed-title">{{ item.title }}</span>
-            <span class="tag" :class="item.source === 'REPRESENTATIVE' ? 'is-representative' : 'is-committee'">
-              {{ item.source === 'REPRESENTATIVE' ? '业主代表决议' : '业委会决议' }}
-            </span>
-            <span class="home-feed-arrow" aria-hidden="true">→</span>
-          </router-link>
-        </section>
-
-        <section v-else-if="m.key === 'info'" class="card home-full home-info" aria-label="信息公开" :style="{ '--i': 0 }">
-          <div class="card-head">
-            <div class="card-head-main">
-              <span class="card-icon"><UiIcon name="doc" /></span>
-              <h3 class="title title-flat">信息公开</h3>
-            </div>
-            <router-link to="/info" class="link card-link">查看全部<span class="card-link-arrow">→</span></router-link>
-          </div>
-          <div v-if="!infoPosts.length" class="home-empty">
-            <el-empty :image-size="48" description="暂无公告" />
-            <router-link to="/info" class="link card-link">去查看<span class="card-link-arrow">→</span></router-link>
-          </div>
-          <router-link v-for="item in infoPosts" :key="item.id" :to="`/info/${item.id}`" class="list-item home-feed-item home-action">
-            <span class="home-feed-title">{{ item.title }}</span>
-            <span class="home-feed-arrow" aria-hidden="true">→</span>
-          </router-link>
-        </section>
         </template>
       </template>
       <template v-else>
-        <section v-for="n in 5" :key="`sk-${n}`" class="card home-skeleton" :class="n === 5 ? 'home-full' : 'home-half'" :style="{ '--i': 0 }" aria-hidden="true">
+        <section v-for="n in 5" :key="`sk-${n}`" class="panel home-skeleton" :class="n === 5 ? 'home-full' : 'home-half'" :style="{ '--i': 0 }" aria-hidden="true">
           <div class="sk-line sk-title" />
           <div class="sk-line" />
           <div class="sk-line sk-short" />
@@ -247,7 +234,7 @@
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { approvalApi, accountApi, infoApi, meApi, pollApi, resolutionApi, unitApi } from '@/shared/api'
 import { remaining } from '@/shared/voteShare'
 import { formatDateTime } from '@/shared/format'
@@ -255,7 +242,9 @@ import { FLOW_SCOPE_TEXT, textOf } from '@/shared/labels'
 import { readIdentityCache, writeIdentityCache } from '@/shared/identityCache'
 import { useAuthStore } from '@/stores/auth'
 import AnimatedNumber from './AnimatedNumber.vue'
-import HomeWeather from './HomeWeather.vue'
+import CityBanner from '@/layout/CityBanner.vue'
+import CoverImage from '@/shared/CoverImage.vue'
+import BalanceTrend from './BalanceTrend.vue'
 import UiIcon from './UiIcon.vue'
 
 const auth = useAuthStore()
@@ -276,22 +265,17 @@ const accounts = ref([])
 const accountsTotal = ref('0.00')
 const accountsError = ref(false)
 
-// MOD-216 / IFC-437：角色档案决定内容尾部顺序；任务类模块按固定优先级插入
-const CONTENT_ORDER = {
-  guest: ['resolutions', 'polls', 'info', 'finance'],
-  resident: ['housing', 'polls', 'resolutions', 'info', 'finance'],
-  owner: ['housing', 'polls', 'resolutions', 'info', 'finance'],
-  representative: ['housing', 'polls', 'resolutions', 'finance', 'info'],
-  committee: ['housing', 'finance', 'management', 'polls', 'resolutions', 'info']
+const showAccountDetails = computed(() => Boolean(auth.me?.identities) && !auth.isGuest)
+const trend = ref(null)
+const infoError = ref(false)
+const showResolutions = ref(false)
+async function reloadInfo() {
+  try {
+    const data = await infoApi.list({ page_size: 3 })
+    infoPosts.value = data.results || data
+    infoError.value = false
+  } catch { infoError.value = true }
 }
-
-const profile = computed(() => {
-  if (auth.isCommittee) return 'committee'
-  if (auth.isRepresentative) return 'representative'
-  if (auth.hasOwnerUnit) return 'owner'
-  if (auth.hasResidentUnit) return 'resident'
-  return 'guest'
-})
 
 const taskModules = computed(() => {
   const list = []
@@ -301,32 +285,21 @@ const taskModules = computed(() => {
   if (auth.isRepresentative && pendingVotesCount.value > 0) {
     list.push({ key: 'pendingVotes', kind: 'task', count: pendingVotesCount.value, to: '/polls' })
   }
-  if (auth.hasOwnerUnit && pendingReview.value > 0) {
-    list.push({ key: 'pendingReview', kind: 'task', count: pendingReview.value, to: { path: '/units', query: { tab: 'review' } } })
-  }
   return list
 })
 
-// IFC-437：content 恒渲染（含空态），task 数量 0 不进入清单
-const bodyModules = computed(() => {
-  const order = CONTENT_ORDER[profile.value]
-  const out = []
-  for (const key of order) {
-    if (key === 'housing' && !unitRows.value.length) continue
-    if (key === 'management' && !auth.isCommittee) continue
-    out.push({ key, kind: 'content', count: null, to: null })
-    if (key === 'housing') out.push(...taskModules.value)
-  }
-  // 无房屋的档案（游客）不会走到 housing 分支；任务模块兜底放在最前
-  const hasHousing = order.includes('housing') && unitRows.value.length > 0
-  if (!hasHousing) out.unshift(...taskModules.value)
-  return out
-})
+const review = computed(() => auth.hasOwnerUnit && pendingReview.value > 0
+  ? { count: pendingReview.value, to: { path: '/units', query: { tab: 'review' } } }
+  : null)
 
-const hasDashboardOverview = computed(() => {
-  const leading = bodyModules.value.slice(0, 4).map(({ key }) => key)
-  return leading[0] === 'housing' && leading[1] === 'pendingReview'
-    && leading[2] === 'finance' && leading[3] === 'management'
+// 房屋和同住人确认共用卡片，另列角色专属的审批与表决任务。
+const bodyModules = computed(() => {
+  const keys = ['feed', 'finance', 'polls']
+  if (unitRows.value.length) keys.push('housing')
+  const modules = keys.map(key => ({ key }))
+  modules.push(...taskModules.value)
+  if (auth.isCommittee) modules.push({ key: 'management' })
+  return modules
 })
 
 const publicFeed = computed(() => {
@@ -353,7 +326,8 @@ const publicFeed = computed(() => {
 
 async function loadAccounts() {
   try {
-    const data = await accountApi.summary({ status: 'ENABLED', recent: 0 })
+    const data = await accountApi.summary({ status: 'ENABLED', recent: 0, trend: 1 })
+    trend.value = data?.trend || null
     accounts.value = data?.accounts || []
     accountsTotal.value = data?.total_balance ?? '0.00'
     accountsError.value = false
@@ -387,8 +361,20 @@ const pad = (n) => String(n).padStart(2, '0')
 
 const openPolls = computed(() => (polls.value ? polls.value.filter((p) => p.status === 'OPEN') : null))
 const poll = computed(() => openPolls.value?.[0] || null)
+const now = ref(Date.now())
+let timer, guard
+onUnmounted(() => {
+  clearInterval(timer)
+  clearTimeout(guard)
+})
+const elapsed = computed(() => {
+  const start = Date.parse(poll.value?.created_at)
+  const end = Date.parse(poll.value?.deadline)
+  if (!(end > start)) return null
+  return Math.max(0, Math.min(100, Math.floor(100 * (now.value - start) / (end - start))))
+})
 const countdown = computed(() => {
-  const r = remaining(poll.value?.deadline)
+  const r = remaining(poll.value?.deadline, now.value)
   return r && !r.expired ? r : null
 })
 
@@ -431,7 +417,8 @@ async function retryMe() {
 onMounted(async () => {
   loadAccounts()
   // 兜底：各请求均有独立 catch，正常不会走到这里；仅在极端挂起时 8s 后强制放行
-  const guard = setTimeout(() => { layoutReady.value = true }, 8000)
+  timer = setInterval(() => { now.value = Date.now() }, 30000)
+  guard = setTimeout(() => { layoutReady.value = true }, 8000)
   // 只有 /me 本次真实成功才续期缓存；后台校准失败时保留原 TTL，避免过期身份被无限延长
   let meFresh = false
   try {
@@ -447,10 +434,10 @@ onMounted(async () => {
         meError.value = true
       }
     }
-    const [resolutionResult, pollResult, infoResult] = await Promise.allSettled([
+    const [resolutionResult, pollResult] = await Promise.allSettled([
       resolutionApi.list('public', { page_size: 5 }),
       pollApi.list(),
-      infoApi.list({ page_size: 3 })
+      reloadInfo()
     ])
     resolutions.value = resolutionResult.status === 'fulfilled'
       ? (resolutionResult.value.results || resolutionResult.value || [])
@@ -458,10 +445,7 @@ onMounted(async () => {
     polls.value = pollResult.status === 'fulfilled'
       ? (pollResult.value.results || pollResult.value || [])
       : null
-    infoPosts.value = infoResult.status === 'fulfilled'
-      ? (infoResult.value.results || infoResult.value || [])
-      : []
-    // 产权业主：待审批同住人申请数量（失败静默，不影响首页其他区块）；同住人不请求
+    // 产权业主：待确认同住人申请数量（失败静默，不影响首页其他区块）；同住人不请求
     if (auth.hasOwnerUnit) {
       try {
         const data = await meApi.housing()
@@ -513,10 +497,10 @@ onMounted(async () => {
 .home-poll-title { padding: 4px 6px; }
 .home-meta .home-action { color: var(--accent-text); padding: 2px 4px; }
 .home-housing, .home-review, .home-accounts { cursor: pointer; }
-.home .card:is(.home-housing, .home-review, .home-accounts):hover:not(:has(a:hover, button:hover)) {
+.home :is(.home-housing, .home-review, .home-accounts):hover:not(:has(a:hover, button:hover)) {
   background: var(--surface-tint, var(--glass));
 }
-.home-review { display: flex; flex-direction: column; }
+.home-review { display: flex; flex-direction: column; margin-top:10px }
 .home .home-review-link { flex: 1; padding: 8px; margin: -8px; }
 .home-summary { display: grid; list-style: none; margin: 0; padding: 0; }
 .home-summary-row {
@@ -524,9 +508,13 @@ onMounted(async () => {
   padding: 9px 4px; border-top: 1px solid var(--line); overflow-wrap: anywhere;
 }
 .home-summary-row .muted { font-size: 13px; }
+@container (min-width:951px) {
+  .home-accounts-total:has(+ .balance-trend) { padding-right:88px }
+}
 .home-accounts-total { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 6px; }
-.home-finance-chips { display: flex; gap: 6px; margin-bottom: 6px; }
-.home-account-list { display: flex; flex-direction: column; }
+
+.home-account-list { margin-top:12px; font-size:13px; color:var(--muted) }
+.home-account-list summary { cursor:pointer }
 .home-account-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px;
   padding: 10px 8px; border-top: 1px solid var(--line);
@@ -556,13 +544,6 @@ onMounted(async () => {
 .home-manage-item:hover .home-manage-arrow { transform: translateX(2px); color: var(--accent-text); }
 .home-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 8px; }
 .home-empty .home-empty-icon { display: none; }
-.home-feed-item { display: flex; align-items: center; gap: 10px; padding-inline: 8px; }
-.home-feed-title { color: var(--accent-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-feed-item .tag { flex: none; }
-.home-feed-item .home-feed-arrow { margin-left: auto; color: var(--muted); transition: transform var(--motion-base, 220ms) var(--motion-ease, ease); }
-.home-feed-item:hover .home-feed-arrow { transform: translateX(2px); color: var(--accent-text); }
-.home-feed-item .is-committee { color: var(--accent-text); background: var(--glass); }
-.home-feed-item .is-representative { color: var(--accent-2); background: var(--glass); }
 .card-icon.is-warning { color: var(--warning); }
 /* 身份/结构加载骨架：Hero 与网格同一时刻用骨架占位，数据齐了再一起显示 */
 .sk-line { height: 12px; border-radius: 8px; background: var(--glass); animation: sk-pulse 1.4s ease-in-out infinite; }
@@ -577,20 +558,20 @@ html[data-perf="low"] .sk-line { animation: none; }
   .sk-line { animation: none; }
 }
 /* 卡内文本/数字入场：整卡不再整体淡入，改由内容块 45~120ms 错峰上浮，避免两层淡入叠加 */
-.home-grid > .card { animation: none; }
+.dashboard > .panel { animation: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .home-grid > .card:not(.home-skeleton) > :not(.home-hero-scan) {
+  .dashboard > .panel:not(.home-skeleton) > * {
     animation: content-rise 260ms var(--motion-ease, cubic-bezier(.2, .7, .2, 1)) both;
   }
-  .home-grid > .card:not(.home-skeleton) > :not(.home-hero-scan):nth-child(2) { animation-delay: 45ms; }
-  .home-grid > .card:not(.home-skeleton) > :not(.home-hero-scan):nth-child(3) { animation-delay: 90ms; }
-  .home-grid > .card:not(.home-skeleton) > :not(.home-hero-scan):nth-child(4) { animation-delay: 120ms; }
+  .dashboard > .panel:not(.home-skeleton) > *:nth-child(2) { animation-delay: 45ms; }
+  .dashboard > .panel:not(.home-skeleton) > *:nth-child(3) { animation-delay: 90ms; }
+  .dashboard > .panel:not(.home-skeleton) > *:nth-child(4) { animation-delay: 120ms; }
 }
 @keyframes content-rise {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
-html[data-perf="low"] .home-grid > .card:not(.home-skeleton) > * { animation: none !important; }
+html[data-perf="low"] .dashboard > .panel:not(.home-skeleton) > * { animation: none !important; }
 @media (min-width: 768px) {
   .home-accounts-total { font-size: 38px; }
 }

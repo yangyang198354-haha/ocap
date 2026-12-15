@@ -51,7 +51,7 @@ describe('首页身份显示（CR-012）', () => {
     }))
     const { wrapper } = await mountPage(Home)
     const text = wrapper.text()
-    expect(text).toContain('你好，张三')
+    expect(text).toMatch(/(早上|中午|下午|晚上)好，张三/)
     expect(text).toContain('当前身份：委员') // REQ-FUNC-149：汇总身份取最高一项
     expect(text).not.toContain('手机号')
     expect(text).toContain('加装电梯决议')

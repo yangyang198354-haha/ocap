@@ -69,12 +69,12 @@ describe('用户端菜单配置（US-210/211/217/229）', () => {
 })
 
 describe('管理端菜单配置（US-224/225）', () => {
-  it('TC-UNIT-808 / AC-224-01：9 个一级项按序', () => {
-    expect(labels(ADMIN_MENU)).toEqual(['业主清册', '申诉', '房屋关系', '业委会席位', '审批流程', '财务', '账号', '内容管理', '审计/配置', '赛博'])
+  it('TC-UNIT-808 / AC-224-01：11 个一级项按序', () => {
+    expect(labels(ADMIN_MENU)).toEqual(['管理主页', '业主清册', '申诉', '房屋关系', '业委会席位', '审批流程', '财务', '账号', '内容管理', '审计/配置', '赛博'])
   })
 
   it('TC-UNIT-809 / AC-224-03：业主清册、申诉、房屋关系、业委会席位、审批流程 5 项直达且指向原路径', () => {
-    const direct = ADMIN_MENU.slice(0, 5)
+    const direct = ADMIN_MENU.slice(1, 6)
     expect(direct.map((n) => n.to)).toEqual(
       ['/admin/registry', '/admin/appeals', '/admin/memberships', '/admin/seats', '/admin/flows']
     )

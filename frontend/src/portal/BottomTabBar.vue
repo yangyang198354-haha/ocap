@@ -16,7 +16,7 @@ const route = useRoute()
 const tabs = [
   { label: '首页', to: '/', icon: 'home' },
   { label: '信息公开', to: '/info', icon: 'doc' },
-  { label: '赛博', to: '/cyber', icon: 'robot' },
+  { label: '赛博', to: '/cyber', icon: 'orbit' },
   { label: '我的', to: '/me', icon: 'user' }
 ]
 

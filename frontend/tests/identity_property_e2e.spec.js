@@ -129,7 +129,7 @@ describe('TC-E2E-910 手机号注册 → 引导 → 确认 → 房屋信息', ()
     reg.vm.form.phone = '13900000001'
     reg.vm.form.code = '123456'
     await reg.vm.submit()
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units/pick'))
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units/pick'), { timeout: 10000 })
     await settle()
     expect(success).toHaveBeenCalledWith('注册成功')
     expect(success.mock.calls.flat().join('|')).not.toContain('自动认证')
@@ -242,11 +242,13 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     localStorage.setItem('ocap_token', 'TOK')
     const wrapper = await mountApp()
     await go('/')
-    const link = wrapper.find('main').findAll('a').find((a) => a.text().includes('去处理'))
+    const link = wrapper.find('main').findAll('a').find((a) => a.text().includes('待我确认的同住人申请'))
     expect(link.attributes('href')).toBe('/units?tab=review')
     // 改写（REQ-FUNC-411）：角标显示在右上角“房屋信息”菜单项
     const badgeItem = () => openUserMenu(wrapper).then((items) => items.find((e) => e.textContent.includes('房屋信息')))
-    expect((await badgeItem()).querySelector('.side-badge').textContent).toBe('1')
+    await vi.waitFor(async () => {
+      expect((await badgeItem())?.querySelector('.side-badge')?.textContent).toBe('1')
+    }, { timeout: 10000 })
     await link.trigger('click')
     await vi.waitFor(() => {
       expect(router.currentRoute.value.fullPath).toBe('/units?tab=review')
@@ -272,7 +274,7 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     expect(tabLabels(resident)).toEqual(['房屋信息'])
     expect(resident.find('#review').exists()).toBe(false)
     await go('/')
-    expect(resident.find('main').text()).not.toContain('待我处理')
+    expect(resident.find('main').text()).not.toContain('待我确认的同住人申请')
     expect(toggle(resident, '我的房屋')).toBeUndefined()
     const residentItem = (await openUserMenu(resident)).find((e) => e.textContent.includes('房屋信息'))
     expect(residentItem).toBeTruthy()

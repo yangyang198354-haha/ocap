@@ -181,11 +181,11 @@ describe('导航守卫与重定向', () => {
     expect(router.currentRoute.value.path).toBe('/admin/login')
   })
 
-  it('TC-INT-833 / AC-224-04：持管理端令牌时 /admin 重定向到 /admin/registry；/admin/login 为公开路由', async () => {
+  it('TC-INT-833 / AC-224-04：持管理端令牌时 /admin 重定向到 /admin/home；/admin/login 为公开路由', async () => {
     localStorage.setItem('ocap_admin_token', 'atok')
     await router.push('/admin')
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/admin/registry')
+    expect(router.currentRoute.value.path).toBe('/admin/home')
     await router.push('/admin/login')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/admin/login')

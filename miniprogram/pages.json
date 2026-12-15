@@ -186,8 +186,8 @@
       {
         "pagePath": "pages/cyber/index",
         "text": "赛博",
-        "iconPath": "static/navigation/robot-bento-idle.png",
-        "selectedIconPath": "static/navigation/robot-bento-active.png"
+        "iconPath": "static/navigation/orbit-bento-idle.png",
+        "selectedIconPath": "static/navigation/orbit-bento-active.png"
       },
       {
         "pagePath": "pages/me/index",

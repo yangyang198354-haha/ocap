@@ -2,6 +2,7 @@
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
@@ -60,7 +61,15 @@ class AccountSummaryView(APIView):
                      "recent_entries": [_recent_entry_view(e, show_expense_reason=show_expense_reason)
                                         for e in row["recent_entries"]]}
                     for row in summary["accounts"]]
-        return Response({"total_balance": money(summary["total_balance"]), "accounts": accounts})
+        data = {"total_balance": money(summary["total_balance"]), "accounts": accounts}
+        if request.query_params.get("trend") == "1":
+            trend = AccountService.trend([a["id"] for a in accounts], timezone.localdate())
+            data["trend"] = {
+                "daily": [{"date": day.isoformat(), "balance": money(value)} for day, value in trend["daily"]],
+                "month_income": money(trend["month_income"]),
+                "month_expense": money(trend["month_expense"]),
+            }
+        return Response(data)
 
 
 def _parse_name(raw) -> str:

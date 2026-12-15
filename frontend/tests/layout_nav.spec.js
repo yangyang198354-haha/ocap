@@ -166,7 +166,7 @@ describe('SideNav 一级项与高亮（US-210、217、229）', () => {
   it('TC-INT-813 / AC-224-01、AC-225-01、AC-225-04：管理端菜单 9 项；账号展开恰 2 项，刷新停留 /admin/users/registered 时"账号"自动展开并高亮"注册用户"', async () => {
     const { wrapper } = await mountNav('/admin/registry', { menu: ADMIN_MENU, props: { ariaLabel: '管理端导航' } })
     expect(wrapper.attributes('aria-label')).toBe('管理端导航')
-    expect(wrapper.findAll('.side-item')).toHaveLength(10)
+    expect(wrapper.findAll('.side-item')).toHaveLength(11)
     expect(wrapper.findAll('ul.side-sub')).toHaveLength(0)
     await toggleOf(wrapper, '账号').trigger('click')
     expect(wrapper.findAll('.side-sub-item').map((a) => a.find('.side-label').text())).toEqual(['管理员账号', '注册用户'])

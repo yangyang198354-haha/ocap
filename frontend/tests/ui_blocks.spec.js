@@ -56,7 +56,7 @@ describe('首页语义区块（AC-074-02）', () => {
       document.documentElement.setAttribute('data-theme', theme.key)
       http.get.mockImplementation(routes)
       const { wrapper } = await mountPage(Home)
-      for (const cls of ['.home-hero', '.home-todo', '.home-accounts', '.home-poll', '.home-latest', '.home-info']) {
+      for (const cls of ['.city-banner', '.home-todo', '.home-accounts', '.home-poll', '.home-latest', '.home-info']) {
         expect(wrapper.find(cls).exists(), cls).toBe(true)
       }
       expect(wrapper.findAll('.home-stat')).toHaveLength(0)
@@ -66,7 +66,7 @@ describe('首页语义区块（AC-074-02）', () => {
       expect(wrapper.find('.home-poll').text()).toContain('快递柜选址')
       expect(wrapper.find('.home-poll').text()).not.toContain('旧调查')
       expect(wrapper.findAll('.home-countdown b')).toHaveLength(3)
-      expect(wrapper.find('.home-hero').text()).toContain('你好，张三')
+      expect(wrapper.find('.city-banner').text()).toMatch(/(早上|中午|下午|晚上)好，张三/)
       expect(wrapper.text()).toContain('管理快捷')
       expect(wrapper.get('.home-housing h3').text()).toMatch(/共\s*2\s*套/)
       document.documentElement.removeAttribute('data-theme')
@@ -79,20 +79,16 @@ describe('首页语义区块（AC-074-02）', () => {
     expect(wrapper.find('.home-todo').exists()).toBe(false)
     expect(wrapper.find('.home-poll').text()).toContain('暂无进行中的投票')
     expect(wrapper.find('.home-countdown').exists()).toBe(false)
-    expect(wrapper.find('.home-hero').text()).not.toContain('项审批待办')
+    expect(wrapper.find('.city-banner').text()).not.toContain('项审批待办')
   })
 
-  it('首页布局差异在各风格文件中：三份 web.css 都按 html[data-theme] 定义 .home-* 布局', () => {
-    for (const t of THEMES) {
-      const css = fs.readFileSync(path.join(ROOT, 'themes', `${t.key}.web.css`), 'utf8')
-      expect(css, t.key).toContain(`html[data-theme="${t.key}"] .home-grid`)
-      expect(css, t.key).toContain(`html[data-theme="${t.key}"] .home-hero`)
-    }
-    const bento = fs.readFileSync(path.join(ROOT, 'themes/bento.web.css'), 'utf8')
-    // Hero 回到 grid 内占 2×2，宽屏下与待办卡共同填满首行
-    expect(bento).toMatch(/\.home-hero \{[^}]*grid-row: span 2/)
-    expect(bento).toMatch(/\.home-todo \{[^}]*grid-column: span 2/)
-    expect(bento).toContain('.home-stat.is-odd')
+  it('首页三套主题共用自适应看板，窄屏按可用宽度切单列', () => {
+    const css = fs.readFileSync(path.join(SRC, 'layout/dashboard.css'), 'utf8')
+    expect(css).toContain('--panel-bg:')
+    expect(css).toContain('grid-template-columns:minmax(0,1.44fr) minmax(0,1fr)')
+    expect(css).toMatch(/@container \(max-width:780px\)[\s\S]*?grid-template-columns:minmax\(0,1fr\);/)
+    expect(css).toContain('html[data-theme=terminal] .dashboard')
+    expect(css).toContain('html[data-theme=bento] .shell')
   })
 })
 

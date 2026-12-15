@@ -76,7 +76,8 @@ const routes = [
     component: () => import('@/admin/AdminLayout.vue'),
     meta: { admin: true },
     children: [
-      { path: '', redirect: '/admin/registry' },
+      { path: '', redirect: '/admin/home' },
+      { path: 'home', component: () => import('@/admin/AdminHome.vue') },
       { path: 'cyber', redirect: '/admin/cyber/knowledge' },
       { path: 'cyber/knowledge', component: () => import('@/admin/Cyber.vue') },
       { path: 'cyber/audits', component: () => import('@/admin/CyberAudit.vue') },

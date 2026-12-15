@@ -55,6 +55,7 @@ export const PORTAL_USER_MENU = [
 export const USER_MENU_TIMING = { transitionMs: 400, hoverIntentMs: 180 }
 
 export const ADMIN_MENU = [
+  { key: 'admin.home', label: '管理主页', audience: 'all', match: ['/admin/home'], to: '/admin/home' },
   { key: 'registry', label: '业主清册', audience: 'all', match: ['/admin/registry'], to: '/admin/registry' },
   { key: 'appeals', label: '申诉', audience: 'all', match: ['/admin/appeals'], to: '/admin/appeals' },
   { key: 'memberships', label: '房屋关系', audience: 'all', match: ['/admin/memberships'], to: '/admin/memberships' },

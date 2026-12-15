@@ -118,8 +118,10 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     expect(wrapper.find('aside.side .side-brand').text()).toBe('赛博@红枫岭')
     expect(wrapper.find('aside.side .side-brand').attributes('href')).toBe('/')
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
-      ['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博']
+      ['主页', '财务公开', '信息公开', '决议公开', '意见收集']
     )
+    expect(wrapper.get('.cyber-link').attributes('href')).toBe('/cyber')
+    expect(wrapper.find('.singularity').exists()).toBe(true)
     expect(wrapper.find('header.topbar nav').exists()).toBe(false)
     expect(wrapper.find('.topnav').exists()).toBe(false)
     expect(wrapper.find('header.topbar').text()).not.toContain('退出')
@@ -131,13 +133,13 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     const { wrapper } = await mountLayout('/', { me: ME(null, [HEAD_UNIT]) })
     await flush()
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
-      ['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博']
+      ['主页', '财务公开', '信息公开', '决议公开', '意见收集']
     )
     expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博', '我的'])
-    const sideIcon = wrapper.get('aside.side a[href="/cyber"]').findComponent({ name: 'UiIcon' })
+    const sideIcon = wrapper.get('aside.side a[href="/cyber"] .singularity')
     const tabIcon = wrapper.get('nav.tabbar a[href="/cyber"]').findComponent({ name: 'UiIcon' })
-    expect(sideIcon.props('name')).toBe('robot')
-    expect(tabIcon.props('name')).toBe('robot')
+    expect(sideIcon.findAll('.dust circle')).toHaveLength(80)
+    expect(tabIcon.props('name')).toBe('orbit')
     wrapper.unmount()
   })
 
@@ -146,10 +148,10 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     const gate = new Promise((r) => { release = r })
     const { wrapper } = await mountLayout('/', { meDelay: gate })
     await flushPromises()
-    expect(wrapper.findAll('aside.side .side-nav .side-item')).toHaveLength(6)
+    expect(wrapper.findAll('aside.side .side-nav .side-item')).toHaveLength(5)
     release()
     await flush()
-    expect(wrapper.findAll('aside.side .side-nav .side-item')).toHaveLength(6)
+    expect(wrapper.findAll('aside.side .side-nav .side-item')).toHaveLength(5)
     wrapper.unmount()
   })
 
@@ -162,16 +164,17 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     await router.isReady()
     const wrapper = mount(PortalLayout, { global: { plugins: [pinia, router, ElementPlus] }, attachTo: document.body })
     await flush()
-    expect(wrapper.findAll('aside.side .side-nav .side-item')).toHaveLength(6)
+    expect(wrapper.findAll('aside.side .side-nav .side-item')).toHaveLength(5)
     expect(wrapper.find('header.topbar .user-menu-name').text()).toBe('业主')
     wrapper.unmount()
   })
 
-  it('TC-INT-885 / REQ-FUNC-414：产权业主有 2 条待审批——右上角"房屋信息"显示角标 2，侧栏不再显示该角标', async () => {
+  it('TC-INT-885 / REQ-FUNC-414：产权业主有 2 条待审批——右上角"房屋信息"显示角标 2，侧栏同步显示该角标', async () => {
     const { wrapper, pinia } = await mountLayout('/units', { me: ME('MEMBER', [HEAD_UNIT]) })
     await flush()
     expect(useHousingStore(pinia).pendingReviewCount).toBe(2)
-    expect(wrapper.findAll('aside.side .side-badge')).toHaveLength(0)
+    expect(wrapper.get('aside.side .side-badge').text()).toBe('2')
+    expect(wrapper.get('.pending-alert').attributes('href')).toBe('/units?tab=review')
     await wrapper.find('header.topbar button.user-menu-trigger').trigger('click')
     await flush()
     const item = [...document.body.querySelectorAll('.el-dropdown-menu__item')]
@@ -259,7 +262,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
   it('TC-INT-889 / AC-229-03、AC-356-01、AC-368、AC-379-01：首页信息公开指向 /info；待我处理直达待审批；游客去认证指向 /units/pick', async () => {
     const home = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/portal/Home.vue'), 'utf8')
     expect(home).toContain('信息公开')
-    expect(home).toContain('to="/info"')
+    expect(home).toContain("showResolutions ? '/resolutions' : '/info'")
     expect(home).toContain("to: { path: '/units', query: { tab: 'review' } }")
     expect(home).toContain('to="/units/pick"')
     expect(home).not.toContain('home-q')
@@ -680,7 +683,7 @@ describe('AdminLayout（US-224、231）', () => {
     expect(wrapper.find('aside.admin-side .admin-brand-label').text()).toBe('管理后台')
     expect(wrapper.find('aside.admin-side .side-brand').attributes('href')).toBe('/admin')
     expect(wrapper.findAll('aside.admin-side .side-nav > .side-item .side-label').map((e) => e.text())).toEqual(
-      ['业主清册', '申诉', '房屋关系', '业委会席位', '审批流程', '财务', '账号', '内容管理', '审计/配置', '赛博']
+      ['管理主页', '业主清册', '申诉', '房屋关系', '业委会席位', '审批流程', '财务', '账号', '内容管理', '审计/配置', '赛博']
     )
     expect(wrapper.find('header.admin-bar nav').exists()).toBe(false)
     expect(wrapper.find('header.admin-bar').text()).not.toContain('退出')
@@ -697,7 +700,7 @@ describe('AdminLayout（US-224、231）', () => {
     expect(drawer().props('modelValue')).toBe(true)
     const nav = document.body.querySelector('.admin-drawer .side-nav')
     expect(nav).toBeTruthy()
-    expect(nav.querySelectorAll(':scope > .side-item')).toHaveLength(10)
+    expect(nav.querySelectorAll(':scope > .side-item')).toHaveLength(11)
     ;[...nav.querySelectorAll('button.side-group-toggle')].find((b) => b.textContent.includes('账号')).click()
     await flush()
     const sub = [...document.body.querySelectorAll('.admin-drawer .side-sub-item')].find((a) => a.textContent.includes('注册用户'))

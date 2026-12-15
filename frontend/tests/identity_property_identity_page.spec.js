@@ -244,14 +244,14 @@ describe('房屋信息页：待审批 Tab（US-234、US-235）', () => {
     expect(resident.wrapper.find('#review').exists()).toBe(false)
   })
 
-  it('TC-WEB-916 / AC-235-02、AC-235-04、AC-368、AC-379-01：主页“待我处理 · 2”直达待审批页签；游客与同住人不显示该卡', async () => {
+  it('TC-WEB-916 / AC-235-02、AC-235-04、AC-368、AC-379-01：主页“待我确认的同住人申请 2”直达待审批页签；游客与同住人不显示该卡', async () => {
     const others = { results: [] }
     const homeTable = (units, pending) => routeTable({ '/me': ME(units), '/me/housing': housing(units, pending), '/resolutions': others, '/approval/tasks': others, '/polls': others })
     http.get.mockImplementation(homeTable([OWNED], 2))
     const owner = await mountPage(Home)
     await flush()
-    expect(owner.wrapper.text()).toContain('待我处理 · 2')
-    const link = owner.wrapper.findAll('a').find((a) => a.text().includes('去处理'))
+    expect(owner.wrapper.text()).toContain('待我确认的同住人申请 2')
+    const link = owner.wrapper.findAll('a').find((a) => a.text().includes('待我确认的同住人申请'))
     expect(link).toBeTruthy()
     expect(link.attributes('href')).toBe('/units?tab=review')
     owner.wrapper.unmount()
@@ -261,7 +261,7 @@ describe('房屋信息页：待审批 Tab（US-234、US-235）', () => {
       http.get.mockImplementation(homeTable(units, 0))
       const other = await mountPage(Home)
       await flush()
-      expect(other.wrapper.text()).not.toContain('待我处理')
+      expect(other.wrapper.text()).not.toContain('待我确认的同住人申请')
     }
   })
 })

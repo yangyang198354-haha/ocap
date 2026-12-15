@@ -15,10 +15,12 @@ afterEach(() => { wrapper?.unmount(); vi.useRealTimers(); vi.restoreAllMocks(); 
 
 it('品牌使用用户图片与字形 alpha 遮罩，可选电路高光延后加载', async () => {
   wrapper = mount(TerminalLoginArt)
-  expect(wrapper.get('.terminal-wordmark').attributes('viewBox')).toBe('1190 350 1740 630')
+  expect(wrapper.get('.terminal-wordmark').attributes('viewBox')).toBe('0 0 436 170')
+  expect(wrapper.get('text').text()).toBe('CYBER MAPLE')
+  expect(wrapper.get('title').text()).toBe('赛博红枫')
   const maskId = wrapper.get('mask').attributes('id')
-  expect(wrapper.get('g').attributes('mask')).toBe(`url(#${maskId})`)
-  expect(wrapper.get('.brand-mark').attributes('src')).toContain('maple.png')
+  expect(wrapper.get('g[mask]').attributes('mask')).toBe(`url(#${maskId})`)
+  expect(wrapper.get('.brand-mark').attributes('src')).toContain('neon-maple.png')
   const columns = wrapper.findAll('.terminal-matrix-column')
   expect(columns.length).toBeGreaterThan(0)
   for (const column of columns) expect(column.element.textContent).toMatch(/^[01](\n[01])+$/)

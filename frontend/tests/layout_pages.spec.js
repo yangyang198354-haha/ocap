@@ -112,10 +112,10 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     restored.unmount()
   })
 
-  it('TC-INT-881 / REQ-FUNC-405/406：业委会成员——左侧品牌位"赛博@红枫岭"链到 /，5 个一级项；顶栏没有横排导航与"退出"按钮，只有右上角用户菜单', async () => {
+  it('TC-INT-881 / REQ-FUNC-405/406：业委会成员——左侧品牌位"赛博红枫"链到 /，5 个一级项；顶栏没有横排导航与"退出"按钮，只有右上角用户菜单', async () => {
     const { wrapper } = await mountLayout('/')
     await flush()
-    expect(wrapper.find('aside.side .side-brand').text()).toBe('赛博@红枫岭')
+    expect(wrapper.find('aside.side .side-brand').text()).toBe('赛博红枫')
     expect(wrapper.find('aside.side .side-brand').attributes('href')).toBe('/')
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
       ['主页', '财务公开', '信息公开', '决议公开', '意见收集']
@@ -253,7 +253,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     const claims = await barItems('/claims')
     expect(claims.items).toEqual(['财务报表', '报销与备用金', '收入表维护'])
     expect(claims.tabs).toEqual(['首页', '信息公开', '赛博', '我的'])
-    expect(claims.brand).toBe('赛博@红枫岭')
+    expect(claims.brand).toBe('赛博红枫')
     expect((await barItems('/resolutions/todo')).items).toEqual(['公开决议', '我发起的', '待我表决'])
     expect((await barItems('/units/appeal')).items).toEqual([])
     for (const p of ['/', '/polls', '/info', '/tasks']) expect((await barItems(p)).items, p).toEqual([])
@@ -676,10 +676,10 @@ describe('AdminLayout（US-224、231）', () => {
     restored.unmount()
   })
 
-  it('TC-INT-910 / AC-224-01、AC-223-01：左侧 9 个一级项；品牌位"赛博@红枫岭 · 管理后台"链到 /admin；顶栏无横排导航与"退出"按钮；右上角菜单键仅供窄屏（按钮存在，显隐靠 CSS）', async () => {
+  it('TC-INT-910 / AC-224-01、AC-223-01：左侧 9 个一级项；品牌位"赛博红枫 · 管理后台"链到 /admin；顶栏无横排导航与"退出"按钮；右上角菜单键仅供窄屏（按钮存在，显隐靠 CSS）', async () => {
     const { wrapper } = await mountAdminLayout()
-    expect(wrapper.find('aside.admin-side .side-brand').attributes('aria-label')).toBe('赛博@红枫岭 · 管理后台')
-    expect(wrapper.find('aside.admin-side .side-brand-name').text()).toBe('赛博@红枫岭')
+    expect(wrapper.find('aside.admin-side .side-brand').attributes('aria-label')).toBe('赛博红枫 · 管理后台')
+    expect(wrapper.find('aside.admin-side .side-brand-name').text()).toBe('赛博红枫')
     expect(wrapper.find('aside.admin-side .admin-brand-label').text()).toBe('管理后台')
     expect(wrapper.find('aside.admin-side .side-brand').attributes('href')).toBe('/admin')
     expect(wrapper.findAll('aside.admin-side .side-nav > .side-item .side-label').map((e) => e.text())).toEqual(

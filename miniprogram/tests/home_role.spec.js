@@ -31,8 +31,8 @@ describe('小程序角色化首页', () => {
     expect(text).not.toContain('管理快捷')
     expect(text).toContain('¥100.00')
     expect(text).not.toContain('公共账户')
-    expect(text).toContain('业委会决议')
-    // AC-354-03：模块顺序与 Web 一致（公开决议在投票之前）
+    await wrapper.findAll('.feed-tab')[1].trigger('click')
+    expect(wrapper.get('.home-latest').text()).toContain('业委会决议')
     expect(cardIndex(wrapper, '公开决议')).toBeLessThan(cardIndex(wrapper, '意见收集'))
     expect(requests().some((r) => r.path === '/me/housing')).toBe(false)
     expect(requests().some((r) => r.path === '/approval/tasks')).toBe(false)
@@ -66,7 +66,7 @@ describe('小程序角色化首页', () => {
     expect(text).not.toContain('普通调查 · 待我表决')
   })
 
-  it('TC-INT-603 委员兼户主：待办审批在待我处理之前，只有一张待我处理卡', async () => {
+  it('TC-INT-603 委员兼户主：同住人确认嵌入房屋，审批和管理区排在其后', async () => {
     respondWith({
       'GET /me': ME({ position: 'MEMBER', units: [OWNER_UNIT], labels: ['户主', '业委会委员'] }),
       'GET /me/housing': { pending_review_count: 2, units: [] },
@@ -79,12 +79,11 @@ describe('小程序角色化首页', () => {
     const { wrapper } = await mountPage(Index)
     const text = wrapper.text()
     expect(text).toContain('待办审批 · 1')
-    expect(text).toContain('待我处理 · 2')
+    expect(wrapper.get('.home-property .home-review .count').text()).toBe('2')
     expect(text).toContain('管理快捷')
-    expect(cardIndex(wrapper, '待办审批')).toBeLessThan(cardIndex(wrapper, '待我处理'))
-    expect(cardIndex(wrapper, '待我处理')).toBeLessThan(cardIndex(wrapper, '财务公开'))
-    expect(cardIndex(wrapper, '财务公开')).toBeLessThan(cardIndex(wrapper, '管理快捷'))
-    const reviewCards = wrapper.findAll('.card').filter((c) => c.text().includes('待我处理'))
+    const order = ['信息公开', '财务公开', '意见收集', '我的房屋', '待办审批', '管理快捷']
+    expect(order.map(label => cardIndex(wrapper, label))).toEqual([1, 2, 3, 4, 5, 6])
+    const reviewCards = wrapper.findAll('.card').filter((c) => c.text().includes('待我确认的同住人申请'))
     expect(reviewCards).toHaveLength(1)
   })
 })

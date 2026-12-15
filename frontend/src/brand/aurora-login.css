@@ -27,18 +27,14 @@ html[data-theme="bento"] .auth-shell--layered-aurora .auth-art {
 .aurora-login-hero { position: relative; z-index: 1; min-width: 0; transform: translateY(-22px); }
 .aurora-login-eyebrow { display: flex; align-items: center; gap: 14px; color: #acd8eb; font-size: 11px; letter-spacing: .27em; margin: 0 0 29px; }
 .aurora-login-eyebrow::before { content: ""; width: 35px; height: 1px; background: linear-gradient(90deg, #6de1ff, transparent); }
-.aurora-login-brand { display: grid; grid-template-columns: minmax(70px, 23%) minmax(0, 1fr); align-items: center; gap: 3%; width: 100%; }
-.aurora-leaf { position: relative; aspect-ratio: 510 / 495; overflow: hidden; transform: translateY(-9%); animation: aurora-leaf-float 7s ease-in-out infinite; filter: drop-shadow(0 0 9px #ff426452); }
-.aurora-leaf img.brand-mark { position: absolute; max-width: none; width: 592.941176%; height: auto; left: -131.372549%; top: -55.757576%; filter: none; animation: aurora-leaf-light 5s ease-in-out infinite; }
+.aurora-leaf { position: relative; aspect-ratio: 1; animation: aurora-leaf-float 7s ease-in-out infinite; filter: drop-shadow(0 0 9px #ff426452); }
+.aurora-leaf img.brand-mark { width: 100%; height: auto; filter: none; animation: aurora-leaf-light 5s ease-in-out infinite; }
 html[data-theme="bento"] .auth-shell--layered-aurora .aurora-wordmark { position: static; display: block; width: 100%; height: auto; overflow: hidden; filter: drop-shadow(0 3px 12px #0205158c); }
 .aurora-wordmark mask { mask-type: alpha; }
 .aurora-sweep-edge { stop-color: #c6f4ff; stop-opacity: 0; }
 .aurora-sweep-soft { stop-color: #e9faff; stop-opacity: .12; }
 .aurora-sweep-core { stop-color: #fff; stop-opacity: .92; }
-.aurora-pulse-core { stop-color: #a0f4ff; }
-.aurora-pulse-edge { stop-color: #bf7cff; stop-opacity: 0; }
 .aurora-letter-sweep { opacity: .7; mix-blend-mode: screen; animation: aurora-letter-sweep 7s cubic-bezier(.4, 0, .2, 1) infinite; }
-.aurora-at-pulse { mix-blend-mode: screen; animation: aurora-at-pulse 4.8s ease-in-out infinite; }
 .aurora-hero-rule { height: 1px; background: linear-gradient(90deg, #86e4ff66, #ae97f82e, transparent); margin: 38px 0 22px; width: 78%; }
 .aurora-hero-note { margin: 0; color: #d0d6ea; font-size: clamp(13px, 1vw, 15px); font-weight: 300; letter-spacing: .12em; }
 .aurora-hero-features { display: flex; align-items: center; gap: 16px; margin: 24px 0 0; color: #afbdd2; font-size: 12px; letter-spacing: .06em; }
@@ -92,8 +88,8 @@ html[data-perf="low"] .auth-shell--layered-aurora .aurora-letter-sweep { display
 @keyframes aurora-landscape-breathe { from { transform: scale(1.025) translate3d(-.3%, 0, 0); } to { transform: scale(1.075) translate3d(.3%, -.5%, 0); } }
 @keyframes aurora-nebula-drift { from { transform: translate3d(-1.5%, 1.3%, 0) scale(1.02); } to { transform: translate3d(2%, -1.5%, 0) scale(1.07); } }
 @keyframes aurora-star-twinkle { 0%, 100% { opacity: .06; transform: translateY(0); } 50% { opacity: .68; transform: translateY(-6px); } }
-@keyframes aurora-leaf-float { 0%, 100% { transform: translateY(-9%); } 50% { transform: translateY(-12%); } }
-@keyframes aurora-letter-sweep { 0%, 18% { transform: translateX(-700px); } 47%, 100% { transform: translateX(1850px); } }
+@keyframes aurora-leaf-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3%); } }
+@keyframes aurora-letter-sweep { 0%, 18% { transform: translateX(-104px); } 47%, 100% { transform: translateX(450px); } }
 @media (min-width: 2200px) {
   html[data-theme="bento"] .auth-shell.auth-shell--layered-aurora { grid-template-columns: minmax(0, 1.9fr) minmax(440px, 510px); gap: 150px; padding-inline: max(70px, calc((100vw - 1910px) / 2)); }
   html[data-theme="bento"] .auth-shell--layered-aurora .auth-card { padding: 48px 43px 38px; }
@@ -184,7 +180,6 @@ html[data-theme="bento"] .auth-shell.auth-shell--layered-aurora .auth-card .el-b
 html[data-theme="bento"] .auth-shell--layered-aurora .auth-form-card a { color: #6c45ae; }
 html[data-perf="low"] .auth-shell--layered-aurora .auth-card { background: #fafaff; backdrop-filter: none; -webkit-backdrop-filter: none; }
 @keyframes aurora-leaf-light { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.045); } }
-@keyframes aurora-at-pulse { 0%, 100% { opacity: .03; } 50% { opacity: .17; } }
 @media (max-width: 800px) {
   .aurora-landscape { object-position: 43% bottom; }
   .aurora-nebula { opacity: .18; object-position: 43% bottom; }

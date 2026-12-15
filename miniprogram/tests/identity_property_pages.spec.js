@@ -129,19 +129,19 @@ describe('认证产权卡片与同住人申请（US-236、US-238、US-242、US-2
 })
 
 describe('首页（US-232 小程序部分）', () => {
-  it('TC-MP-906 / AC-354-01、AC-368：游客不显示“我的房屋”但有“去认证”；产权业主“待我处理 · 2”进入我的房屋待审批区', async () => {
+  it('TC-MP-906 / AC-354-01、AC-368：游客不显示“我的房屋”但有“去认证”；产权业主“待我确认的同住人申请 2”进入我的房屋待审批区', async () => {
     const table = (units, pending) => ({ 'GET /me': ME(units), 'GET /me/housing': housing(units, pending), 'GET /approval/tasks': { results: [] }, 'GET /resolutions': { results: [] }, 'GET /polls': { results: [] } })
     respondWith(table([], 0))
     const guest = await mountPage(Index)
     expect(guest.wrapper.text()).not.toContain('共 0 套')
     expect(guest.wrapper.text()).not.toContain('我的房屋')
     expect(guest.wrapper.text()).toContain('去认证')
-    expect(guest.wrapper.text()).not.toContain('待我处理')
+    expect(guest.wrapper.text()).not.toContain('待我确认的同住人申请')
     guest.wrapper.unmount()
     respondWith(table([OWNED], 2))
     const owner = await mountPage(Index)
-    const card = owner.wrapper.findAll('.card').find((c) => c.text().includes('待我处理 · 2'))
-    expect(card).toBeTruthy()
+    const card = owner.wrapper.get('.home-property .home-review')
+    expect(card.get('.count').text()).toBe('2')
     await card.trigger('click')
     expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/units/index?review=1' })
   })

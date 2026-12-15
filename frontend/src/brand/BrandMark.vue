@@ -3,7 +3,7 @@
 </template>
 
 <script setup>
-import markSrc from './assets/maple-leaf.png'
+import markSrc from './assets/neon-maple.png'
 
 defineProps({ size: { type: Number, default: 32 } })
 </script>

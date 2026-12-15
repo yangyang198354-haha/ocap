@@ -21,7 +21,7 @@ describe('首页语义区块', () => {
       'GET /polls': { results: [{ id: 9, title: '快递柜选址', status: 'OPEN', deadline: '2030-01-01T00:00:00Z' }, { id: 8, title: '旧调查', status: 'CLOSED' }] }
     })
     const { wrapper } = await mountPage(Index)
-    for (const cls of ['.home-hero', '.home-todo', '.home-poll', '.home-latest']) {
+    for (const cls of ['.home-hero', '.home-todo', '.home-poll', '.home-info']) {
       expect(wrapper.find(cls).exists(), cls).toBe(true)
     }
     expect(wrapper.findAll('.home-stat')).toHaveLength(0)
@@ -29,7 +29,8 @@ describe('首页语义区块', () => {
     expect(wrapper.find('.home-poll').text()).toContain('快递柜选址')
     expect(wrapper.find('.home-poll').text()).not.toContain('旧调查')
     expect(wrapper.text()).toContain('管理快捷')
-    expect(wrapper.text()).toContain('业委会决议')
+    await wrapper.findAll('.feed-tab')[1].trigger('click')
+    expect(wrapper.get('.home-latest').text()).toContain('业委会决议')
   })
 
   it('投票 / 待办取不到时保留空态或不渲染，不编造', async () => {

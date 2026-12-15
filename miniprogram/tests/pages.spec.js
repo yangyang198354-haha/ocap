@@ -30,8 +30,9 @@ describe('首页身份显示（CR-012）', () => {
       'GET /resolutions': { results: [{ id: 1, title: '加装电梯决议', status: 'APPROVED' }] }
     })
     const { wrapper } = await mountPage(Index)
+    await wrapper.findAll('.feed-tab')[1].trigger('click')
     const text = wrapper.text()
-    expect(text).toContain('你好，张三')
+    expect(text).toMatch(/(早上|中午|下午|晚上)好，张三/)
     expect(text).toContain('身份：委员') // REQ-FUNC-149：汇总身份取最高一项
     expect(text).toContain('报销#1')
     expect(text).toContain('加装电梯决议')
@@ -64,7 +65,7 @@ describe('首页身份显示（CR-012）', () => {
     expect(wrapper.text()).toContain('管理快捷')
   })
 
-  it('TC-MP-016 审批待办同意进入详情签字，不在首页直接审批', async () => {
+  it('TC-MP-016 与窄屏 Web 一样进入待办列表处理，不在首页直接审批', async () => {
     respondWith({
       'GET /me': MEMBER_ME,
       'GET /approval/tasks': { results: [{ instance_id: 3, scope: 'EXPENSE', subject_title: '报销#1' }] },
@@ -72,9 +73,9 @@ describe('首页身份显示（CR-012）', () => {
       'POST /approval/instances/3/decision': {}
     })
     const { wrapper } = await mountPage(Index)
-    await byText(wrapper, 'button', '同意').trigger('click')
+    await wrapper.get('.home-todo .story').trigger('click')
     await flushPromises()
-    expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/approvals/detail?id=3&action=APPROVE' })
+    expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/approvals/index' })
     expect(requests().find((r) => r.method === 'POST')).toBeUndefined()
   })
 })

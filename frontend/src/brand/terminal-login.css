@@ -25,18 +25,14 @@ html[data-theme="terminal"] .auth-shell--layered-terminal .auth-art { position: 
 .terminal-login-hero { position: relative; z-index: 1; min-width: 0; }
 .terminal-login-eyebrow { display: flex; align-items: center; gap: 14px; color: #a8bd89; font: 10px Consolas, monospace; letter-spacing: .2em; margin: 0 0 25px; }
 .terminal-login-eyebrow::before { content: ""; width: 35px; height: 1px; background: linear-gradient(90deg, #c8ff76, transparent); }
-.terminal-login-brand { display: grid; grid-template-columns: 27% minmax(0, 1fr); align-items: center; gap: 3%; width: 100%; }
-.terminal-leaf { position: relative; aspect-ratio: 990 / 1080; overflow: hidden; transform: translateY(-1%); filter: drop-shadow(0 0 6px #e24d5338); }
-.terminal-leaf img.brand-mark { position: absolute; max-width: none; width: 316.767677%; height: auto; left: -19.191919%; top: -12.962963%; animation: terminal-leaf-light 6s ease-in-out infinite; filter: none; }
+.terminal-leaf { position: relative; aspect-ratio: 1; filter: drop-shadow(0 0 6px #e24d5338); }
+.terminal-leaf img.brand-mark { width: 100%; height: auto; animation: terminal-leaf-light 6s ease-in-out infinite; filter: none; }
 .terminal-wordmark { display: block; width: 100%; height: auto; overflow: hidden; filter: drop-shadow(0 0 9px #9bd54418); }
 .terminal-wordmark mask { mask-type: alpha; }
 .terminal-sweep-edge { stop-color: #c6f4ff; stop-opacity: 0; }
 .terminal-sweep-soft { stop-color: #e9faff; stop-opacity: .12; }
 .terminal-sweep-core { stop-color: #fff; stop-opacity: .92; }
-.terminal-pulse-core { stop-color: #a0f4ff; }
-.terminal-pulse-edge { stop-color: #bf7cff; stop-opacity: 0; }
 .terminal-letter-sweep { opacity: .38; mix-blend-mode: screen; animation: terminal-letter-sweep 8s cubic-bezier(.4, 0, .2, 1) infinite; }
-.terminal-at-pulse { mix-blend-mode: screen; animation: terminal-at-pulse 4.8s ease-in-out infinite; }
 .terminal-hero-rule { height: 1px; background: linear-gradient(90deg, #bce46e55, #a6c16e17, transparent); margin: 27px 0 24px; }
 .terminal-login-console { width: min(560px, 88%); border: 1px solid #a6c36930; background: #080f0ad9; font: 12px/1.9 Consolas, "Microsoft YaHei", monospace; box-shadow: inset 2px 0 #b8ed6129; margin: 0 0 20px; }
 .terminal-console-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #a1bc6125; padding: 8px 14px; font-size: 9px; letter-spacing: .12em; color: #9db57c; }
@@ -91,8 +87,7 @@ html[data-perf="low"] .auth-shell--layered-terminal .terminal-letter-sweep { dis
 @keyframes terminal-cursor { 0%, 45% { opacity: 1; } 46%, 100% { opacity: 0; } }
 @keyframes terminal-circuit-pulse { 0%, 100% { opacity: .07; } 50% { opacity: .17; } }
 @keyframes terminal-leaf-light { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.06); } }
-@keyframes terminal-letter-sweep { 0%, 20% { transform: translateX(-500px); } 52%, 100% { transform: translateX(2300px); } }
-@keyframes terminal-at-pulse { 0%, 100% { opacity: .06; } 50% { opacity: .2; } }
+@keyframes terminal-letter-sweep { 0%, 20% { transform: translateX(-104px); } 52%, 100% { transform: translateX(450px); } }
 @media (min-width: 2200px) {
   html[data-theme="terminal"] .auth-shell.auth-shell--layered-terminal { grid-template-columns: minmax(0, 2fr) minmax(440px, 510px); gap: 140px; padding-inline: max(70px, calc((100vw - 2028px) / 2)); }
   html[data-theme="terminal"] .auth-shell--layered-terminal .auth-card { padding: 46px 40px 33px; }
@@ -115,7 +110,6 @@ html[data-perf="low"] .auth-shell--layered-terminal .terminal-letter-sweep { dis
   html[data-theme="terminal"] .auth-shell--layered-terminal .auth-card { padding: 27px 24px 23px; }
   html[data-theme="terminal"] .auth-shell--layered-terminal .el-input__inner { font-size: 16px; }
   .terminal-login-eyebrow { font-size: 8px; margin-bottom: 19px; }
-  .terminal-login-brand { grid-template-columns: 26% minmax(0, 1fr); }
   .terminal-hero-rule { margin: 20px 0 17px; }
   .terminal-login-console { font-size: 10px; margin-bottom: 14px; }
   .terminal-console-head { font-size: 8px; }

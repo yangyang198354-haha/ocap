@@ -85,7 +85,7 @@ describe('窄屏导航与主题契约', () => {
     respondWith({ 'GET /me': user(), 'GET /polls': empty, 'GET /resolutions': empty, 'GET /info/posts': empty })
     const { wrapper } = await mountPage(Home)
     expect(uni.hideTabBar).toHaveBeenCalledOnce()
-    await click(wrapper.find('.home-info'), '查看全部', '.link')
+    await click(wrapper.find('.home-feed'), '查看全部', '.link')
     expect(uni.switchTab).toHaveBeenCalledWith({ url: '/pages/info/index' })
     navigatePortal('/pages/polls/detail?id=4')
     expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/polls/detail?id=4' })

@@ -15,10 +15,12 @@ afterEach(() => { wrapper?.unmount(); vi.useRealTimers(); vi.restoreAllMocks(); 
 
 it('品牌使用用户图片与字形 alpha 遮罩，可选星云延后加载', async () => {
   wrapper = mount(NeonLoginArt)
-  expect(wrapper.get('.neon-wordmark').attributes('viewBox')).toBe('1270 470 1220 440')
+  expect(wrapper.get('.neon-wordmark').attributes('viewBox')).toBe('0 0 436 170')
+  expect(wrapper.get('text').text()).toBe('CYBER MAPLE')
+  expect(wrapper.get('title').text()).toBe('赛博红枫')
   const maskId = wrapper.get('mask').attributes('id')
-  expect(wrapper.get('g').attributes('mask')).toBe(`url(#${maskId})`)
-  expect(wrapper.get('.brand-mark').attributes('src')).toContain('maple.png')
+  expect(wrapper.get('g[mask]').attributes('mask')).toBe(`url(#${maskId})`)
+  expect(wrapper.get('.brand-mark').attributes('src')).toContain('neon-maple.png')
   expect(wrapper.find('.neon-nebula').exists()).toBe(false)
   await vi.advanceTimersByTimeAsync(1600)
   expect(wrapper.find('.neon-nebula').exists()).toBe(true)

@@ -7,7 +7,7 @@ import vue from '@vitejs/plugin-vue'
 // 用例范围：utils/api.js、utils/http.js、store、页面脚本与模板（uni 全局对象与 @dcloudio/uni-app 生命周期钩子在 tests/ 下做最小桩）。
 // uni 内置组件标签（view/text/picker 等）按自定义元素处理，仅用于在 jsdom 中挂载。
 const UNI_TAGS = new Set([
-  'view', 'text', 'picker', 'radio', 'radio-group', 'checkbox', 'checkbox-group',
+  'view', 'text', 'block', 'picker', 'radio', 'radio-group', 'checkbox', 'checkbox-group',
   'scroll-view', 'image', 'swiper', 'swiper-item', 'navigator', 'switch', 'slider'
 ])
 

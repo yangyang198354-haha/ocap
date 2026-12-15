@@ -3,7 +3,7 @@
     <view class="page-head">
       <view class="page-eyebrow">PRIVACY</view>
       <view class="page-title">{{ MP_USER_TITLES.privacy }}</view>
-      <view class="page-desc">赛博@红枫岭 · 版本 {{ PRIVACY_VERSION }}</view>
+      <view class="page-desc">赛博红枫 · 版本 {{ PRIVACY_VERSION }}</view>
     </view>
     <view v-for="section in PRIVACY_SECTIONS" :key="section.title" class="card">
       <view class="title">{{ section.title }}</view>

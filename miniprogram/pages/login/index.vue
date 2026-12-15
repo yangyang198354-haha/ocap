@@ -17,17 +17,17 @@
   <view class="auth-art" aria-hidden="true">
     <text class="login-eyebrow">{{ terminal ? 'COMMUNITY ACCESS TERMINAL' : 'A CONNECTED COMMUNITY' }}</text>
     <view class="login-brand-art">
-      <image class="login-leaf" :src="`/static/login/${themeStore.current}-maple.png`" mode="aspectFit" />
+      <image class="login-leaf" src="/static/login/neon-maple.png" mode="aspectFit" />
       <image class="login-wordmark" :src="`/static/login/${themeStore.current}-wordmark.png`" mode="aspectFit" />
     </view>
     <view class="login-rule"></view>
-    <view v-if="terminal" class="login-console"><text>{{ '>' }} boot cyber@hongfengling · done</text><text>{{ '>' }} awaiting identification ▌</text></view>
+    <view v-if="terminal" class="login-console"><text>{{ '>' }} boot cyber-maple · done</text><text>{{ '>' }} awaiting identification ▌</text></view>
     <text class="login-note">让科技连接邻里，让参与共建美好。</text>
   </view>
-  <view class="auth-brand"><text class="auth-brand-name">赛博@红枫岭</text></view>
+  <view class="auth-brand"><text class="auth-brand-name">赛博红枫</text></view>
   <view class="card login-card">
     <view class="login-intro">
-      <text class="login-kicker">{{ terminal ? 'IDENTITY VERIFICATION' : 'WELCOME TO CYBER@HFL' }}</text>
+      <text class="login-kicker">{{ terminal ? 'IDENTITY VERIFICATION' : 'WELCOME TO CYBER MAPLE' }}</text>
       <text class="login-title">{{ terminal ? '欢迎接入' : '欢迎回家' }}</text>
       <text class="login-description">{{ terminal ? '验证身份，连接你的社区空间。' : '登录你的社区，连接每一份关心。' }}</text>
     </view>

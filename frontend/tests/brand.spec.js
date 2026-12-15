@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { ADMIN_BRAND_TITLE, BRAND_NAME } from '@/brand/brand'
+import { ADMIN_BRAND_TITLE, BRAND_NAME, BRAND_ENGLISH } from '@/brand/brand'
 import BrandMark from '@/brand/BrandMark.vue'
 import BrandWordmark from '@/brand/BrandWordmark.vue'
 
@@ -13,19 +13,19 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 const walk = (dir, exts) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
   e.isDirectory() ? walk(path.join(dir, e.name), exts) : (exts.some((x) => e.name.endsWith(x)) ? [path.join(dir, e.name)] : []))
-const OLD_NAMES = /业主委员会\s*[·•]\s*(登录|管理后台)|<title>\s*业主委员会\s*<\/title>|navigationBarTitleText"\s*:\s*"业主委员会"/
+const OLD_NAMES = /赛博[@＠]?红枫岭|[Cc][Yy][Bb][Ee][Rr]@(?:HFL|hongfengling)|业主委员会\s*[·•]\s*(登录|管理后台)|<title>\s*业主委员会\s*<\/title>|navigationBarTitleText"\s*:\s*"业主委员会"/
 
 describe('产品名常量与网页标题', () => {
-  it('TC-UNIT-841 / C-67、AC-207-01：BRAND_NAME 字面为 赛博@红枫岭（@ 半角、无空格）；管理端标题为"赛博@红枫岭 · 管理后台"', () => {
-    expect(BRAND_NAME).toBe('赛博@红枫岭')
-    expect(BRAND_NAME).toMatch(/^赛博@红枫岭$/)
-    expect(BRAND_NAME).not.toMatch(/\s|＠/)
-    expect(ADMIN_BRAND_TITLE).toBe('赛博@红枫岭 · 管理后台')
+  it('TC-UNIT-841 / C-67、AC-207-01：BRAND_NAME 字面为 赛博红枫（无地名、无空格）；管理端标题为"赛博红枫 · 管理后台"', () => {
+    expect(BRAND_NAME).toBe('赛博红枫')
+    expect(BRAND_ENGLISH).toBe('CYBER MAPLE')
+    expect(BRAND_NAME).not.toMatch(/\s|[@＠]/)
+    expect(ADMIN_BRAND_TITLE).toBe('赛博红枫 · 管理后台')
   })
 
-  it('TC-UNIT-842 / AC-207-03、AC-207-04：index.html 静态 <title> 为 赛博@红枫岭（用户端与管理端共用），且源码没有任何地方改写 document.title', () => {
+  it('TC-UNIT-842 / AC-207-03、AC-207-04：index.html 静态 <title> 为 赛博红枫（用户端与管理端共用），且源码没有任何地方改写 document.title', () => {
     const html = read('frontend/index.html')
-    expect(html.match(/<title>([^<]*)<\/title>/)[1]).toBe('赛博@红枫岭')
+    expect(html.match(/<title>([^<]*)<\/title>/)[1]).toBe('赛博红枫')
     expect((html.match(/<title>/g) || [])).toHaveLength(1)
     const offenders = walk('frontend/src', ['.vue', '.js']).filter((f) => /document\.title\s*=|useTitle|useHead|\.meta\.title/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')))
     expect(offenders).toEqual([])
@@ -39,29 +39,31 @@ describe('REQ-NFUNC-041：9 处用户可见产品名位置残留旧名为 0', ()
       '登录页使用 AuthShell': () => /<AuthShell\b[^>]*surface="portal"[^>]*>/.test(read('frontend/src/portal/Login.vue')),
       '注册页使用 AuthShell': () => read('frontend/src/portal/Register.vue').includes('<AuthShell surface="portal" subtitle="手机号注册">'),
       '管理端登录页使用独立三主题外壳': () => read('frontend/src/admin/AdminLogin.vue').includes('<AdminLoginShell>'),
-      '网页标题': () => read('frontend/index.html').includes('<title>赛博@红枫岭</title>'),
+      '网页标题': () => read('frontend/index.html').includes('<title>赛博红枫</title>'),
       '用户端品牌位': () => (read('frontend/src/portal/PortalLayout.vue').match(/<BrandWordmark\b/g) || []).length === 2,
       '管理端品牌位': () => read('frontend/src/admin/AdminLayout.vue').includes(':aria-label="ADMIN_BRAND_TITLE"'),
-      '小程序登录页': () => read('miniprogram/pages/login/index.vue').includes('<text class="auth-brand-name">赛博@红枫岭</text>'),
-      '小程序首页标题': () => JSON.parse(read('miniprogram/pages.json')).pages[0].style.navigationBarTitleText === '赛博@红枫岭',
-      '小程序全局标题': () => JSON.parse(read('miniprogram/pages.json')).globalStyle.navigationBarTitleText === '赛博@红枫岭'
+      '小程序登录页': () => read('miniprogram/pages/login/index.vue').includes('<text class="auth-brand-name">赛博红枫</text>'),
+      '小程序首页标题': () => JSON.parse(read('miniprogram/pages.json')).pages[0].style.navigationBarTitleText === '赛博红枫',
+      '小程序全局标题': () => JSON.parse(read('miniprogram/pages.json')).globalStyle.navigationBarTitleText === '赛博红枫'
     }
     const failed = Object.entries(sites).filter(([, fn]) => !fn()).map(([name]) => name)
     expect(failed).toEqual([])
     expect(Object.keys(sites).length).toBeGreaterThanOrEqual(9)
   })
 
-  it('保持品牌全文可读，只把 @ 放入强调样式', () => {
+  it('紧凑字标保留可访问名称和四个定制字形', () => {
     const wordmark = mount(BrandWordmark)
     expect(wordmark.text()).toBe(BRAND_NAME)
-    expect(wordmark.find('.brand-at').text()).toBe('@')
+    expect(wordmark.attributes('aria-label')).toBe(BRAND_NAME)
+    expect(wordmark.findAll('path')).toHaveLength(4)
+    expect(wordmark.find('text').exists()).toBe(false)
   })
 
   it('TC-UNIT-844 / AC-223-02、AC-207-01：全仓用户可见源码中旧产品名（"业主委员会 · 登录/管理后台"、<title>业主委员会</title>、小程序标题"业主委员会"）残留数 = 0', () => {
     const files = [
       ...walk('frontend/src', ['.vue', '.js', '.css']),
       'frontend/index.html', 'miniprogram/pages.json',
-      ...walk('miniprogram/pages', ['.vue']), ...walk('miniprogram/components', ['.vue'])
+      ...walk('miniprogram/utils', ['.js']), ...walk('miniprogram/pages', ['.vue']), ...walk('miniprogram/components', ['.vue'])
     ]
     const hits = files.filter((f) => OLD_NAMES.test(read(f)))
     expect(hits).toEqual([])
@@ -121,7 +123,7 @@ describe('品牌字体（AC-209-03、ADR-123）', () => {
     expect(read('miniprogram/pages/login/index.vue')).not.toMatch(/@font-face|loadFontFace/)
   })
 
-  it('TC-UNIT-849 / ADR-123：brand.css 在 themes.css 之后引入；新中文品牌名使用系统字体', () => {
+  it('TC-UNIT-849 / ADR-123：brand.css 在 themes.css 之后引入；品牌样式仅用于指定外壳', () => {
     const main = read('frontend/src/main.js')
     expect(main.indexOf("./theme/generated/themes.css")).toBeGreaterThan(-1)
     expect(main.indexOf("./brand/brand.css")).toBeGreaterThan(main.indexOf("./theme/generated/themes.css"))
@@ -144,8 +146,9 @@ describe('BrandMark 品牌标识（IFC-328）', () => {
     expect(mount(BrandMark, { props: { size: 44 } }).attributes('height')).toBe('44')
     const src = read('frontend/src/brand/BrandMark.vue')
     expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/)
-    expect(src).toContain("./assets/maple-leaf.png")
-    const image = fs.readFileSync(path.join(ROOT, 'frontend/src/brand/assets/maple-leaf.png'))
+    expect(src).toContain("./assets/neon-maple.png")
+    const image = fs.readFileSync(path.join(ROOT, 'frontend/src/brand/assets/neon-maple.png'))
+    expect(image.equals(fs.readFileSync(path.join(ROOT, "miniprogram/static/login/neon-maple.png")))).toBe(true)
     expect(image.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
   })
 })

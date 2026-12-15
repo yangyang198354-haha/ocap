@@ -106,10 +106,6 @@
   font-weight: 650;
   letter-spacing: .035em;
 }
-.admin-login-shell .site-name em {
-  font-style: normal;
-  color: var(--accent);
-}
 .admin-login-shell .site-divider {
   width: 1px;
   height: 18px;
@@ -195,25 +191,19 @@
 }
 .admin-login-shell .brand {
   display: grid;
-  grid-template-columns: 26% minmax(0,1fr);
-  gap: 2%;
+  grid-template-columns: 27% minmax(0,1fr);
+  gap: 3%;
   align-items: center;
   max-width: 690px;
   margin-left: -12px;
 }
 .admin-login-shell .leaf {
   position: relative;
-  aspect-ratio: 510/495;
+  aspect-ratio: 1;
   overflow: hidden;
   filter: drop-shadow(0 0 15px #ed5d7133);
 }
-.admin-login-shell .leaf img {
-  position: absolute;
-  max-width: none;
-  width: 592.941176%;
-  left: -131.372549%;
-  top: -55.757576%;
-}
+.admin-login-shell .leaf img { width: 100%; height: auto; }
 .admin-login-shell .wordmark {
   display: block;
   width: 100%;
@@ -503,14 +493,6 @@
   --button: linear-gradient(110deg,#94edff,#b5bcff);
   --button-ink: #142234;
 }
-.admin-login-shell.neon .leaf {
-  aspect-ratio: 550/530;
-}
-.admin-login-shell.neon .leaf img {
-  width: 584.727273%;
-  left: -128%;
-  top: -53.584906%;
-}
 .admin-login-shell[data-theme=terminal] {
   --accent: #d5ff63;
   --ink: #e8eddf;
@@ -541,14 +523,6 @@
 }
 .admin-login-shell.terminal .hero-description,.admin-login-shell.terminal .modules {
   color: #a5b09e;
-}
-.admin-login-shell.terminal .leaf {
-  aspect-ratio: 990/1080;
-}
-.admin-login-shell.terminal .leaf img {
-  width: 316.767677%;
-  left: -19.191919%;
-  top: -12.962963%;
 }
 .admin-login-shell.terminal .console {
   display: block;

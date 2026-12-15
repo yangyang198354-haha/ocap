@@ -95,11 +95,6 @@ html[data-theme="neon"] .auth-art-copy h2 {
   background-clip: text; -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 3px 1px #0009);
 }
-html[data-theme="neon"] .auth-art-copy .brand-at {
-  display: inline-block; margin: 0 .07em;
-  background: conic-gradient(from -60deg, #b282ff, #60edff, #7fffee, #ff79dd, #7c80ff, #b282ff);
-  background-clip: text; filter: drop-shadow(0 0 6px #9c5fff99);
-}
 html[data-theme="neon"] .auth-art-english {
   display: flex; align-items: center; gap: 2cqw; margin: 1.7cqw 0 .55cqw;
   color: #f5f3ff; font-size: clamp(13px, 3.6cqw, 45px); font-weight: 750;

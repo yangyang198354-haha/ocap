@@ -9,7 +9,7 @@
           <UiIcon name="doc" /><span>{{ item.title }}</span><small>{{ item.messages.length / 2 }} 问</small>
         </button>
       </nav>
-      <div class="sidebar-about"><span class="brand-orbit">赛</span><div><strong>赛博 · 红枫岭</strong><p>连接小区知识，解答身边问题</p></div></div>
+      <div class="sidebar-about"><span class="brand-orbit">赛</span><div><strong>赛博红枫</strong><p>连接小区知识，解答身边问题</p></div></div>
     </aside>
     <div class="chat-main">
       <header class="chat-header">

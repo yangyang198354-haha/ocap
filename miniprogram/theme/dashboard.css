@@ -1,0 +1,115 @@
+/* 与 Web 的登录后主题面板同色。微信使用已有的本地登录背景和静态光效。 */
+.theme-root.theme-neon {
+  --dash-bg:linear-gradient(115deg,#1c233df5,#171b32f0); --dash-edge:#98b3ff39; --dash-radius:19px;
+  --dash-shadow:0 10px 32px #04071526,inset 0 1px #ffffff08; --welcome-tint:#48eeff19;
+  --expense-color:#ff96bf; --sun-color:#ffb438; --sky:#100f2c;
+}
+.theme-root.theme-bento {
+  --dash-bg:#ffffffdf; --dash-edge:#ffffffd9; --dash-radius:24px;
+  --dash-shadow:0 9px 26px #5559a013; --welcome-tint:#4f46e51a;
+  --expense-color:#c02661; --sun-color:#ffb438; --sky:#f4f6ff;
+}
+.theme-root.theme-terminal {
+  --dash-bg:#141914; --dash-edge:#b8d59447; --dash-radius:4px;
+  --dash-shadow:none; --welcome-tint:#d5ff6319;
+  --expense-color:#ffc45e; --sun-color:#ffb438; --sky:#090f0c;
+}
+.theme-root--portal.theme-neon { background:radial-gradient(ellipse at 32% 18%,#284b874d,transparent 55%),radial-gradient(ellipse at 95% 61%,#632eae4a,transparent 55%),var(--bg) }
+.theme-root--portal.theme-bento { background:radial-gradient(ellipse at 12% 25%,#b4eafc88,transparent 55%),radial-gradient(ellipse at 94% 22%,#dfbaff7a,transparent 51%),radial-gradient(ellipse at 56% 94%,#ffd1e464,transparent 53%),var(--bg) }
+.theme-root--portal.theme-terminal { background:linear-gradient(#c0ff7006 1px,transparent 1px),linear-gradient(90deg,#c0ff7006 1px,transparent 1px),var(--bg); background-size:34px 34px }
+.theme-root.theme-root--portal { padding-bottom:calc(86px + env(safe-area-inset-bottom)) }
+.theme-root--portal .page-head,.theme-root.theme-root--portal .card,.theme-root--portal .page > .list-item,
+.theme-root.theme-root--portal .home-grid .card:not(.home-hero) {
+  box-sizing:border-box; margin:14px; padding:16px; background:var(--dash-bg);
+  border:1px solid var(--dash-edge); border-radius:var(--dash-radius); box-shadow:var(--dash-shadow);
+  min-width:0; overflow-wrap:anywhere;
+}
+.theme-root--portal .page-head { padding:8px 2px; margin-bottom:0; border:0; box-shadow:none; background:none }
+.theme-root--portal .page-head .page-title { font-size:21px }
+.theme-root--portal .card .title { font-size:16px }
+.theme-root--portal .row { min-width:0; flex-wrap:wrap }
+.theme-root--portal .page { min-width:0; max-width:100%; overflow-wrap:anywhere }
+.theme-root--portal .row .theme-option { min-width:0; flex:1; padding-inline:5px }
+.theme-root--portal .theme-swatch { max-width:100% }
+.theme-root--portal .theme-name { font-size:12px; white-space:nowrap }
+.theme-root--portal .theme-swatch .swatch-tone { flex:1 }
+.theme-root--portal .theme-option .theme-swatch { display:flex }
+.theme-root--portal .row .theme-option { align-self:stretch }
+.theme-root--portal .card .settings-item { display:flex; justify-content:space-between; width:100%; border:0; border-radius:0; border-bottom:1px solid var(--line); background:transparent }
+.theme-root--portal .card .settings-item.logout { border:0; color:var(--danger) }
+.theme-root--portal .portal-tabs .portal-tab { color:var(--muted); font-size:11px; border:0; padding:4px 0; min-height:55px; border-radius:var(--radius-btn); background:transparent }
+.theme-root--portal .portal-tabs .portal-tab.is-active { color:var(--accent-text); background:var(--glass) }
+.home-grid { padding-top:1px; min-width:0 }
+.dashboard-tools,.theme-switch,.profile-link,.notice { display:flex; align-items:center }
+.dashboard-tools { margin:0 14px; height:56px; gap:12px }
+.dashboard-brand { display:flex; align-items:center; gap:4px; margin-right:auto; width:34vw; max-width:145px; min-width:0 }
+.dashboard-leaf { width:23%; height:34px }
+.dashboard-name { width:74%; height:26px }
+.theme-switch { font-size:12px; gap:6px; min-height:40px }
+.palette { width:14px; height:14px; border-radius:50%; background:linear-gradient(135deg,#62e5ea,#9987ff 55%,#f486ac); border:2px solid var(--dash-edge) }
+.profile-link,.notice { position:relative; justify-content:center; width:32px; height:32px }
+.profile-link { border-radius:50%; background:var(--dash-bg); box-shadow:var(--dash-shadow) }
+.avatar { width:26px; height:26px; border-radius:50% }
+.bell { width:13px; height:13px; border:1.5px solid currentColor; border-radius:10px 10px 2px 2px }
+.bell::after { content:""; position:absolute; bottom:5px; left:14px; width:5px; height:2px; background:currentColor }
+.notice::after { content:""; position:absolute; top:4px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--danger) }
+.theme-root .home-grid .card.home-hero {
+  position:relative; overflow:hidden; min-height:178px; margin:4px 14px 14px; padding:16px;
+  display:flex; flex-direction:column; justify-content:center; gap:0;
+  background:var(--sky); color:var(--text); box-sizing:border-box; border-radius:var(--dash-radius);
+}
+.welcome-scene,.welcome-light,.welcome-scan { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.welcome-scene { object-fit:cover }
+.welcome-light { background:linear-gradient(90deg,#100f2c,#100f2ce6 41%,transparent 77%),radial-gradient(ellipse at 93% 20%,#c865f830,transparent 48%) }
+.theme-bento .welcome-light { background:linear-gradient(90deg,#f4f6ff,#f4f6ffe6 41%,transparent 77%),radial-gradient(ellipse at 87% 14%,#fff8,transparent 50%) }
+.theme-terminal .welcome-scene { transform:scaleX(-1); object-fit:fill }
+.theme-terminal .welcome-light { background:linear-gradient(90deg,#090f0c,#090f0ce6 41%,transparent 77%),radial-gradient(circle at 75% 50%,#95b85952,transparent 36%) }
+.welcome-scan { background:repeating-linear-gradient(#cdff9c0a 0 1px,transparent 1px 4px) }
+.theme-root .home-grid .home-hero .home-greeting { color:var(--text); font-family:var(--font) }
+.theme-neon .welcome-name { background:linear-gradient(95deg,#66f6ff,#9ebaff 55%,#dd9dff); -webkit-background-clip:text; background-clip:text; color:transparent }
+.theme-terminal .home-greeting::after { content:""; flex:none; width:.4em; height:.86em; background:var(--accent); margin-left:.2em }
+.theme-root .home-grid .home-hero .home-identity {
+  display:flex; align-items:center; gap:10px; font-size:12px; margin-top:9px;
+  padding:0; border:0; background:none; color:var(--text);
+}
+.theme-root .home-grid .home-hero .link { color:var(--accent-text) }
+.home-grid .card-head { display:flex; justify-content:flex-start; gap:6px; align-items:center; margin-bottom:14px }
+.home-grid .card-head .link { margin-left:auto; color:var(--muted); font-size:13px; white-space:nowrap }
+.section-icon { width:19px; height:19px; flex:none }
+.line-icon { width:14px; height:12px; border:1.5px solid var(--accent-text); border-radius:3px; position:relative; margin-right:2px }
+.wallet-icon::after { content:""; position:absolute; width:5px; height:4px; right:-2px; top:3px; border:1px solid var(--accent-text); border-radius:2px; background:var(--surface) }
+.vote-icon { border:0; border-radius:0; border-bottom:2px solid var(--accent-text) }
+.vote-icon::after { content:""; position:absolute; width:2px; height:9px; top:1px; left:6px; box-shadow:-5px 3px var(--accent-text),5px 1px var(--accent-text); background:var(--accent-text) }
+.feed-tab { color:var(--muted); font-size:16px; padding:6px 0; white-space:nowrap; border-bottom:3px solid transparent }
+.feed-tab + .feed-tab { margin-left:5px }
+.feed-tab.selected { color:var(--text); border-color:var(--accent); font-weight:700 }
+.story { display:flex; gap:10px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line) }
+.story:last-child { border-bottom:0 }
+.story-cover { width:22vw; max-width:100px; height:clamp(35px,10.5vw,48px); border-radius:var(--radius-sm); flex:none; object-fit:cover }
+.story-body { flex:1; min-width:0; overflow-wrap:anywhere }
+.story-title { font-size:14px; font-weight:650; line-height:1.45; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.story-meta { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; font-size:11px; color:var(--muted); margin-top:4px }
+.story-author,.count { background:var(--welcome-tint); color:var(--accent-text); padding:2px 7px; border-radius:5px }
+.story-author { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.theme-root .home-grid .home-accounts .stat-value { display:block; font-size:26px; font-weight:700; color:var(--accent-text); overflow-wrap:anywhere }
+.home-grid .label,.home-grid .muted,.poll-progress,.home-countdown { color:var(--muted); font-size:13px }
+.home-grid .home-empty { padding:24px 0 }
+.account-toggle { color:var(--accent-text); padding:8px 0 0 }
+.home-grid .home-poll-title { padding:0; font-size:16px; font-weight:600 }
+.poll-progress { margin:12px 0 }
+.poll-track,.poll-value { border-radius:8px; height:9px; background:var(--line) }
+.poll-track { margin-top:4px }
+.poll-value { background:var(--accent-bg) }
+.home-countdown { display:flex; gap:5px; align-items:center; flex-wrap:wrap }
+.digit { font:600 16px var(--mono); color:var(--text) }
+.property-row { padding:9px 0; display:flex; flex-direction:column; gap:3px; font-weight:600 }
+.property-row .muted { font-weight:400 }
+.home-review { padding-top:14px; margin-top:4px; border-top:1px solid var(--line) }
+.review-heading { display:flex; align-items:center; gap:8px; font-weight:500; font-size:14px }
+@media (max-width:360px) {
+  .theme-root.theme-root--portal .home-grid .card:not(.home-hero) { padding:13px }
+  .home-feed .section-icon { display:none }
+  .home-grid .feed-tab,.theme-root .home-grid .title { font-size:15px }
+  .home-grid .card-head .link { font-size:12px }
+  .dashboard-tools { gap:6px }
+}

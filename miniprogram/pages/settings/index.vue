@@ -15,7 +15,7 @@
           :data-theme-key="item.key"
           @click="pickTheme(item.key)"
         >
-          <view class="theme-swatch"><view v-for="(c, i) in item.swatch" :key="i" :style="{ background: c }" /></view>
+          <view class="theme-swatch"><view v-for="(c, i) in item.swatch" :key="i" class="swatch-tone" :style="{ background: c }" /></view>
           <text class="theme-name">{{ item.name }}</text>
           <text v-if="theme.current === item.key" class="muted">已选</text>
         </view>

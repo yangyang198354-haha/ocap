@@ -8,12 +8,12 @@
     <view v-else class="muted">尚未保存审批手写签字</view>
     <template v-if="editing">
       <SignaturePad v-model="drawing" :disabled="busy" />
-      <button class="btn" :disabled="busy" @click="save">保存本人签字</button>
-      <button :disabled="busy" @click="editing = false">取消</button>
+      <button class="btn signature-action" :disabled="busy" @click="save">保存本人签字</button>
+      <button class="signature-action" :disabled="busy" @click="editing = false">取消</button>
     </template>
     <template v-else>
-      <button :disabled="busy || !ready" @click="drawing = null; editing = true">{{ saved?.version ? '重新手写并替换' : '手写并保存' }}</button>
-      <button v-if="saved?.version" :disabled="busy" @click="remove">删除保存的签字</button>
+      <button class="signature-action" :disabled="busy || !ready" @click="drawing = null; editing = true">{{ saved?.version ? '重新手写并替换' : '手写并保存' }}</button>
+      <button class="signature-action" v-if="saved?.version" :disabled="busy" @click="remove">删除保存的签字</button>
     </template>
   </view>
 </template>
@@ -44,4 +44,7 @@ function remove() {
 }
 onMounted(load)
 </script>
-<style scoped>.signature-preview { display: block; width: 280px; height: 112px; background: white; }.card button { margin-top: 16rpx; }</style>
+<style scoped>
+.signature-preview { display:block; width:280px; max-width:100%; height:112px; background:white }
+.signature-action { margin-top:16rpx }
+</style>

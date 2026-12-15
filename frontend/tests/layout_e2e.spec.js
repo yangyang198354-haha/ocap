@@ -146,7 +146,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     // 1 登录页：品牌名 + neon 配图 + 无风格入口 + 静态标题（US-207、US-209、AC-207-01/03、AC-209-01/02）
     await go('/login')
     expect(html().getAttribute('data-theme')).toBe('neon')
-    expect(wrapper.find('h1.auth-brand').text()).toBe('赛博@红枫岭')
+    expect(wrapper.find('h1.auth-brand').text()).toBe('赛博红枫')
     expect(wrapper.find('.auth-art .neon-login-art').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('业主委员会 · 登录')
     expect(wrapper.find('[role=radio]').exists()).toBe(false)
@@ -156,7 +156,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     await loginAs(wrapper, 'alice')
     expect(router.currentRoute.value.path).toBe('/')
     expect(S.logins).toEqual([{ identifier: 'alice', password: 'Ocap2026pass', remember_me: false }])
-    expect(side(wrapper).find('.side-brand').text()).toBe('赛博@红枫岭')
+    expect(side(wrapper).find('.side-brand').text()).toBe('赛博红枫')
     expect(topLabels(wrapper)).toEqual(['主页', '财务公开', '信息公开', '决议公开', '意见收集'])
     expect(side(wrapper).findAll('ul.side-sub')).toHaveLength(0)
     expect(wrapper.find('header.topbar .user-menu-name').text()).toBe('小明')
@@ -339,10 +339,10 @@ describe('TC-E2E-803 管理端旅程', () => {
     expect(router.currentRoute.value.path).toBe('/admin/login')
     expect(html().getAttribute('data-theme')).toBe('terminal')
     expect(html().getAttribute('data-surface')).toBe('admin')
-    expect(wrapper.find('.site-name').text()).toBe('赛博@红枫岭')
+    expect(wrapper.find('.site-name').text()).toBe('赛博红枫')
     expect(wrapper.find('#admin-login-heading').text()).toBe('管理后台登录')
     await vi.waitFor(() => expect(wrapper.find('.admin-login-shell').attributes('data-theme')).toBe('terminal'))
-    expect(wrapper.find('.wordmark image').attributes('href')).toContain('terminal-layers/wordmark.png')
+    expect(wrapper.get('.wordmark text').text()).toBe('CYBER MAPLE')
     expect(wrapper.find('[role=radio]').exists()).toBe(false)
 
     // 2 错误密码：服务端文案、不保存令牌（AC-227-03）
@@ -364,7 +364,7 @@ describe('TC-E2E-803 管理端旅程', () => {
     expect(localStorage.getItem('ocap_admin_name')).toBe('admin01')
 
     // 4 管理端布局：品牌位、9 个一级、顶栏无横排导航与退出（US-223/224，AC-223-01、AC-224-01）
-    expect(wrapper.find('aside.admin-side .side-brand').attributes('aria-label')).toBe('赛博@红枫岭 · 管理后台')
+    expect(wrapper.find('aside.admin-side .side-brand').attributes('aria-label')).toBe('赛博红枫 · 管理后台')
     expect(wrapper.findAll('aside.admin-side .side-nav > .side-item .side-label').map((e) => e.text())).toEqual(
       ['管理主页', '业主清册', '申诉', '房屋关系', '业委会席位', '审批流程', '财务', '账号', '内容管理', '审计/配置', '赛博']
     )

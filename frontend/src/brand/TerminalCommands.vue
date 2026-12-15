@@ -17,7 +17,7 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
 const commands = [
-  'boot cyber@hongfengling', 'init community-console', 'scan neighborhood nodes',
+  'boot cyber-maple', 'init community-console', 'scan neighborhood nodes',
   'load resident directory', 'mount service gateway', 'sync community status',
   'check identity channel', 'link established [OK]', 'open sign-in station',
 ]

@@ -2,7 +2,7 @@
   <div class="page admin-home">
     <PageHead title="管理主页" sr-only />
     <div class="dashboard">
-      <CityBanner :name="name" admin>赛博@红枫岭 · 管理后台</CityBanner>
+      <CityBanner :name="name" admin>赛博红枫 · 管理后台</CityBanner>
       <section class="panel">
         <h2 class="panel-heading"><UiIcon name="doc" />信息公开
           <router-link class="card-link" to="/admin/content/posts">内容管理 ›</router-link>

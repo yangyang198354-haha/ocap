@@ -16,8 +16,8 @@
         <rich-blocks :blocks="block.children || []" :theme="theme" :api-base="apiBase" />
       </view>
       <view v-else-if="block.type === 'hr'" class="hr" />
-      <image v-else-if="block.type === 'image'" :src="mediaUrl(block.src)" mode="widthFix" @tap="preview(block.src)" />
-      <video v-else-if="block.type === 'video'" :src="mediaUrl(block.src)" controls />
+      <image class="block-media" v-else-if="block.type === 'image'" :src="mediaUrl(block.src)" mode="widthFix" @tap="preview(block.src)" />
+      <video class="block-media" v-else-if="block.type === 'video'" :src="mediaUrl(block.src)" controls />
       <view v-else-if="block.type === 'page_break'" class="page-break" />
     </template>
   </view>
@@ -76,5 +76,5 @@ defineExpose({ openLink })
 .quote { border-left: 6rpx solid var(--line); padding-left: 16rpx; color: var(--muted); }
 .hr { height: 2rpx; background: var(--line); margin: 24rpx 0; }
 .page-break { height: 2rpx; border-top: 2rpx dashed var(--line); margin: 24rpx 0; }
-image, video { width: 100%; margin: 16rpx 0; }
+.block-media { width: 100%; margin: 16rpx 0; }
 </style>

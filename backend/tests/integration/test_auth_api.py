@@ -144,6 +144,7 @@ class ProfileTests(ApiTestBase):
         resp = self.api("post", "/auth/codes", {"target": "owner@example.com",
                                                 "target_type": "EMAIL", "purpose": "PASSWORD_RESET"})
         self.assert_ok(resp, 202)
+        self.assertEqual(mail.outbox[-1].subject, "赛博红枫 · 找回密码")
         body = mail.outbox[-1].body
         import re
 

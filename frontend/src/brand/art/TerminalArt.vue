@@ -26,10 +26,10 @@
         <circle class="dot dot-b" cx="158" cy="169" r="6" />
         <circle class="dot dot-c" cx="180" cy="169" r="6" />
         <foreignObject x="200" y="155" width="470" height="30">
-          <div class="title-text" data-t="cyber@hongfengling"></div>
+          <div class="title-text" data-t="cyber-maple"></div>
         </foreignObject>
         <foreignObject x="140" y="205" width="520" height="150">
-          <div class="cmd" data-t="> boot cyber@hongfengling"></div>
+          <div class="cmd" data-t="> boot cyber-maple"></div>
           <div class="cmd" data-t="> auth --mode secure"></div>
           <div class="cmd cmd-dim" data-t="> link established ... ok"></div>
         </foreignObject>

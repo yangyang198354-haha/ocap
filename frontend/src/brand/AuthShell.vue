@@ -14,8 +14,8 @@
         <template v-else-if="themeKey === 'neon'">
           <img class="brand-mark" :src="neonMaple" width="240" height="240" alt="" />
           <div class="auth-art-wordmark">
-            <h2 class="brand-wordmark"><BrandWordmark /></h2>
-            <p class="auth-art-english">Cyber@HFL</p>
+            <h2 class="brand-wordmark">{{ BRAND_NAME }}</h2>
+            <p class="auth-art-english">CYBER MAPLE</p>
             <p class="auth-art-tagline">科技驱动社区发展</p>
           </div>
         </template>
@@ -29,7 +29,7 @@
       <div class="auth-card">
         <div class="auth-head" :class="{ 'auth-head--title-only': themeKey === 'neon' && !subtitle }">
           <div v-if="layeredNeon || layeredAurora" :class="layeredAurora ? 'aurora-login-intro' : 'neon-login-intro'">
-            <p class="neon-login-kicker">WELCOME TO CYBER@HFL</p>
+            <p class="neon-login-kicker">WELCOME TO CYBER MAPLE</p>
             <h2>欢迎回家</h2>
             <p class="neon-login-description">登录你的社区，连接每一份关心。</p>
           </div>
@@ -54,12 +54,13 @@
 import { computed } from 'vue'
 import { useThemeStore } from '@/theme/store'
 import { useAdminThemeStore } from '@/theme/adminStore'
+import { BRAND_NAME } from './brand'
 import BrandMark from './BrandMark.vue'
 import BrandWordmark from './BrandWordmark.vue'
 import TerminalCommands from './TerminalCommands.vue'
 import TerminalMatrix from './TerminalMatrix.vue'
 import { artFor } from './art'
-import neonMaple from './art/neon-maple.svg'
+import neonMaple from './assets/neon-maple.png'
 import NeonLoginArt from './art/NeonLoginArt.vue'
 import AuroraLoginArt from './art/AuroraLoginArt.vue'
 import TerminalLoginArt from './art/TerminalLoginArt.vue'

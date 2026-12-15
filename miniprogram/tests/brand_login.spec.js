@@ -21,10 +21,10 @@ beforeEach(() => {
 })
 
 describe('pages.json 标题（US-208）', () => {
-  it('TC-UNIT-881 / AC-208-02：首页 navigationBarTitleText 与 globalStyle 均为 赛博@红枫岭', () => {
+  it('TC-UNIT-881 / AC-208-02：首页 navigationBarTitleText 与 globalStyle 均为 赛博红枫', () => {
     expect(pagesJson.pages[0].path).toBe('pages/index/index')
-    expect(pagesJson.pages[0].style.navigationBarTitleText).toBe('赛博@红枫岭')
-    expect(pagesJson.globalStyle.navigationBarTitleText).toBe('赛博@红枫岭')
+    expect(pagesJson.pages[0].style.navigationBarTitleText).toBe('赛博红枫')
+    expect(pagesJson.globalStyle.navigationBarTitleText).toBe('赛博红枫')
   })
 
   it('TC-UNIT-882 / AC-208-02：tabBar 文案与功能页标题同步', () => {
@@ -40,7 +40,7 @@ describe('pages.json 标题（US-208）', () => {
     expect(titleOf('pages/me/index')).toBe('我的')
     expect(pagesJson.pages).toHaveLength(26)
     // 其余页面标题没有被误改为品牌名
-    const branded = pagesJson.pages.filter((p) => p.style.navigationBarTitleText.includes('赛博@'))
+    const branded = pagesJson.pages.filter((p) => p.style.navigationBarTitleText.includes('赛博红枫'))
     expect(branded.map((p) => p.path)).toEqual(['pages/index/index'])
   })
 
@@ -56,7 +56,7 @@ describe('登录页品牌头与配图（US-208、US-228）', () => {
     for (const key of KEYS) {
       uni.setStorageSync('ocap_theme', key)
       const { wrapper } = await mountPage(Login, { token: '' })
-      expect(wrapper.find('.auth-brand-name').text(), key).toBe('赛博@红枫岭')
+      expect(wrapper.find('.auth-brand-name').text(), key).toBe('赛博红枫')
       expect(wrapper.find('.auth-brand-sub').exists(), key).toBe(false)
       expect(wrapper.text(), key).not.toContain('业主委员会')
       expect(wrapper.find('.login-leaf').exists(), key).toBe(true)
@@ -73,7 +73,7 @@ describe('登录页品牌头与配图（US-208、US-228）', () => {
       const art = root.find('.auth-art')
       expect(art.exists(), key).toBe(true)
       expect(art.attributes('aria-hidden')).toBe('true')
-      expect(art.find('.login-leaf').attributes('src')).toBe(`/static/login/${key}-maple.png`)
+      expect(art.find('.login-leaf').attributes('src')).toBe('/static/login/neon-maple.png')
       expect(art.find('.login-wordmark').attributes('src')).toBe(`/static/login/${key}-wordmark.png`)
       expect(wrapper.find('.login-scene').attributes('src')).toBe(`/static/login/${key}-scene.jpg`)
       expect(wrapper.find('.login-title').text()).toBe(key === 'terminal' ? '欢迎接入' : '欢迎回家')

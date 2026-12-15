@@ -1,13 +1,15 @@
 ﻿<template>
-  <view class="home-weather">
+  <view class="home-weather" :class="{ 'weather-banner': nickname }">
     <view class="home-weather-capsule" role="group" aria-label="日期、农历与天气">
       <view class="home-calendar">
         <view class="home-calendar-main">
+          <view v-if="nickname" class="calendar-icon" aria-hidden="true" />
           <text class="home-calendar-date" aria-current="date">{{ calendar.solar }}</text>
           <text class="home-calendar-weekday">{{ calendar.weekday }}</text>
         </view>
         <view v-if="calendar.lunar" class="home-calendar-lunar">{{ calendar.lunar }}</view>
       </view>
+      <view v-if="nickname" class="home-greeting">{{ greeting }}，<text class="welcome-name">{{ nickname }}</text></view>
       <view class="home-weather-summary" role="status" :aria-label="locationLabel">
         <view v-if="weather" class="home-weather-reading">
           <view v-if="weather.icon === '☀'" class="home-weather-icon home-weather-sun" aria-hidden="true">
@@ -27,6 +29,7 @@
         <text v-else>{{ loading ? '正在获取天气' : '天气暂不可用' }}</text>
       </view>
     </view>
+    <slot />
     <view class="home-weather-panel">
       <view class="home-weather-details">
         <view class="home-weather-toggle" role="button" :aria-expanded="expanded" @click="expanded = !expanded">
@@ -54,7 +57,15 @@ import {
   approximateWeatherLocation, readCurrentWeather, welcomeDate
 } from '../../shared/home-weather.mjs'
 
+defineProps({ nickname: String })
+const emit = defineEmits(['tick'])
 const now = ref(new Date())
+const greeting = computed(() => {
+  const hour = now.value.getHours()
+  if (hour < 5 || hour >= 18) return '晚上好'
+  if (hour < 11) return '早上好'
+  return hour < 14 ? '中午好' : '下午好'
+})
 const calendar = computed(() => welcomeDate(now.value))
 const defaultWeather = ref(null)
 const localWeather = ref(null)
@@ -145,7 +156,10 @@ function copySource() {
 }
 
 onMounted(async () => {
-  dateTimer = setInterval(() => { now.value = new Date() }, 30000)
+  dateTimer = setInterval(() => {
+    now.value = new Date()
+    emit('tick', now.value.getTime())
+  }, 30000)
   try {
     const result = await fetchCurrentWeather(DEFAULT_COORDS)
     if (active) defaultWeather.value = result
@@ -181,4 +195,26 @@ onUnmounted(() => {
 .sun-ray-horizontal { transform: rotate(90deg); }
 .sun-ray-forward { transform: rotate(45deg); }
 .sun-ray-back { transform: rotate(-45deg); }
+.home-weather.weather-banner { width:100%; margin:0; color:var(--text); --weather-icon:var(--sun-color) }
+.weather-banner .home-weather-capsule { display:block; padding:0; border:0; border-radius:0; background:none; box-shadow:none; backdrop-filter:none }
+.weather-banner .home-calendar-main { gap:9px; line-height:1.45 }
+.weather-banner .home-calendar-date,.weather-banner .home-calendar-weekday { font-size:12px; color:inherit; border:0; padding:0 }
+.weather-banner .home-calendar-lunar { display:none }
+.calendar-icon { width:14px; height:13px; border:1.5px solid currentColor; border-radius:3px; position:relative }
+.calendar-icon::before { content:""; position:absolute; top:-3px; left:3px; right:3px; height:5px; border-left:1.5px solid; border-right:1.5px solid }
+.calendar-icon::after { content:""; position:absolute; top:4px; left:0; right:0; border-top:1px solid }
+.weather-banner .home-greeting {
+  display:flex; align-items:center; font-size:clamp(20px,5.6vw,29px); font-weight:750;
+  line-height:1.4; margin:9px 0 11px; max-width:76%; white-space:nowrap; color:var(--text);
+}
+.welcome-name { min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--accent) }
+.weather-banner .home-weather-summary { border:0; padding:0; width:auto }
+.weather-banner .home-weather-reading { gap:6px; flex-wrap:wrap }
+.weather-banner .home-weather-icon { width:24px; height:24px; line-height:24px; font-size:21px }
+.weather-banner .home-weather-temperature { font-size:16px }
+.weather-banner .home-weather-description { display:flex; gap:9px; font-size:12px; align-items:center }
+.weather-banner .home-weather-location { color:inherit; font-size:13px; border-left:1px solid var(--muted); padding-left:10px }
+.weather-banner .home-weather-panel { text-align:left; font-size:12px; color:inherit; max-width:75% }
+.weather-banner .home-weather-actions { justify-content:flex-start; flex-wrap:wrap }
+.weather-banner .home-weather-note { color:inherit }
 </style>

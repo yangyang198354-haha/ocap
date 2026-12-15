@@ -1,24 +1,19 @@
 """Pack existing Web artwork for miniapp (Pillow); no source artwork changes."""
 from pathlib import Path
+from shutil import copyfile
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "miniprogram/static/login"
 OUT.mkdir(parents=True, exist_ok=True)
-LAYERS = {
-    "bento": ("aurora", (670, 276, 1180, 771), (1200, 440, 2330, 860)),
-    "neon": ("neon", (710, 290, 1260, 825), (1270, 470, 2490, 910)),
-    "terminal": ("terminal", (190, 140, 1180, 1220), (1190, 350, 2930, 980)),
-}
-for key, (name, leaf_box, word_box) in LAYERS.items():
+# The three themes use the same transparent leaf. Export the Vue wordmarks
+# separately with render_wordmarks.py so the old layered titles cannot return.
+copyfile(ROOT / "frontend/src/brand/assets/neon-maple.png", OUT / "neon-maple.png")
+for key, name in {"bento": "aurora", "neon": "neon", "terminal": "terminal"}.items():
     source = ROOT / f"frontend/src/brand/art/{name}-layers"
     scene = Image.open(source / "landscape.png").convert("RGB")
     scene.thumbnail((1100, 600), Image.Resampling.LANCZOS)
     scene.save(OUT / f"{key}-scene.jpg", quality=80, optimize=True)
-    for layer, box, size in [("maple", leaf_box, (200, 220)), ("wordmark", word_box, (650, 250))]:
-        img = Image.open(source / f"{layer}.png").crop(box)
-        img.thumbnail(size, Image.Resampling.LANCZOS)
-        img.save(OUT / f"{key}-{layer}.png", optimize=True)
 
 # Raster fallback for WeChat's native image component; keep the SVG source alongside it.
 scale = 8

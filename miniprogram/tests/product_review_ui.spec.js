@@ -108,26 +108,26 @@ describe('小程序 首页 / 我的 / 决议', () => {
     'GET /resolutions': { count: 0, results: [] }, 'GET /polls': { count: 0, results: [] }, ...over
   })
 
-  it('TC-UNIT-555 / AC-151-05、AC-151-04、AC-368：产权业主首页显示“待我处理 · 2”并进入我的房屋待审批区；无待审时不显示', async () => {
+  it('TC-UNIT-555 / AC-151-05、AC-151-04、AC-368：产权业主首页显示“待我确认的同住人申请 2”并进入我的房屋待审批区；无待审时不显示', async () => {
     respondWith(indexTable(ME()))
     let { wrapper } = await mountPage(Index)
-    const card = wrapper.findAll('.card').find((c) => c.text().includes('待我处理 · 2'))
-    expect(card).toBeTruthy()
+    const card = wrapper.get('.home-property .home-review')
+    expect(card.get('.count').text()).toBe('2')
     await card.trigger('click')
     expect(uni.navigateTo.mock.calls.at(-1)[0].url).toBe('/pages/units/index?review=1')
     document.body.innerHTML = ''
     respondWith(indexTable(ME(), { 'GET /me/housing': housing({ pending_review_count: 0 }) }))
     ;({ wrapper } = await mountPage(Index))
-    expect(wrapper.text()).not.toContain('待我处理')
+    expect(wrapper.text()).not.toContain('待我确认的同住人申请')
   })
 
-  it('TC-UNIT-556 / AC-166-01、AC-154-04、AC-166-03：非成员首页不请求待办、无待办卡与快捷宫格，但仍见“待我处理”；委员不请求待办时也不渲染 0 条卡', async () => {
+  it('TC-UNIT-556 / AC-166-01、AC-154-04、AC-166-03：非成员首页不请求待办、无待办卡与快捷宫格，但仍见“待我确认的同住人申请”；委员不请求待办时也不渲染 0 条卡', async () => {
     respondWith(indexTable(ME()))
     let { wrapper } = await mountPage(Index)
     expect(requests().some((r) => r.path === '/approval/tasks')).toBe(false)
     expect(wrapper.find('.home-todo').exists()).toBe(false)
     expect(wrapper.findAll('.home-q-label')).toHaveLength(0)
-    expect(wrapper.text()).toContain('待我处理 · 2')
+    expect(wrapper.text()).toContain('待我确认的同住人申请 2')
     document.body.innerHTML = ''
     respondWith(indexTable(ME('MEMBER')))
     ;({ wrapper } = await mountPage(Index))

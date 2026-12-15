@@ -64,9 +64,9 @@
     </div>
     <div class="page">
       <header class="header">
-        <router-link class="site" to="/" aria-label="赛博红枫岭">
-          <img class="site-mark" :src="brandLeaf" alt="">
-          <span class="site-name">赛博<em>@</em>红枫岭</span>
+        <router-link class="site" to="/" aria-label="赛博红枫">
+          <BrandMark class="site-mark" />
+          <BrandWordmark class="site-name" />
           <span class="site-divider">
           </span>
           <span class="site-tag">管理平台</span>
@@ -76,13 +76,9 @@
       <main class="layout">
         <section class="admin-login-hero" aria-labelledby="hero-heading">
           <p class="eyebrow" >{{ themeKey === 'terminal' ? 'COMMUNITY ADMIN TERMINAL' : 'COMMUNITY MANAGEMENT' }}</p>
-          <div class="brand" aria-label="赛博红枫岭品牌">
-            <div class="leaf">
-              <img :src="art.maple" alt="" decoding="async">
-            </div>
-            <svg class="wordmark" :viewBox="art.view" aria-hidden="true">
-              <image :href="art.wordmark" :width="art.width" :height="art.height"/>
-            </svg>
+          <div class="brand" aria-label="赛博红枫品牌">
+            <div class="leaf"><BrandMark /></div>
+            <BrandWordmark class="wordmark" :theme="themeKey" />
           </div>
           <div class="hero-rule">
           </div>
@@ -91,7 +87,7 @@
           <div class="console" aria-hidden="true">
             <div class="console-head">
               <span>ADMIN ACCESS TERMINAL</span>
-              <span>CYBER@HFL</span>
+              <span>CYBER MAPLE</span>
             </div>
             <p>
               <b>&gt;</b> community.management</p>
@@ -137,7 +133,7 @@
         </section>
       </main>
       <footer class="footer">
-        <span>赛博红枫岭 · 社区管理平台</span>
+        <span>赛博红枫 · 社区管理平台</span>
         <span>信息公开 / 协同治理 / 知识共建</span>
       </footer>
     </div>
@@ -147,21 +143,16 @@
 <script setup>
 import { computed } from 'vue'
 import { useAdminThemeStore } from '@/theme/adminStore'
-import brandLeaf from './assets/maple-leaf.png'
+import BrandMark from './BrandMark.vue'
+import BrandWordmark from './BrandWordmark.vue'
 import './admin-login.css'
 
 const store = useAdminThemeStore()
 const themeKey = computed(() => store.current)
-const images = import.meta.glob('./art/*-layers/*.png', { eager: true, query: '?url', import: 'default' })
-const variants = {
-  bento: { dir: 'aurora-layers', view: '1200 440 1130 420', width: 3024, height: 1296 },
-  neon: { dir: 'neon-layers', view: '1270 470 1220 440', width: 3216, height: 1376 },
-  terminal: { dir: 'terminal-layers', view: '1190 350 1740 630', width: 3136, height: 1344 }
-}
+const images = import.meta.glob('./art/*-layers/{landscape,glow,circuits}.png', { eager: true, query: '?url', import: 'default' })
 const art = computed(() => {
-  const spec = variants[themeKey.value] || variants.bento
-  const src = file => images[`./art/${spec.dir}/${file}.png`]
-  return { ...spec, landscape: src('landscape'), maple: src('maple'), wordmark: src('wordmark'),
-    glow: src(themeKey.value === 'terminal' ? 'circuits' : 'glow') }
+  const dir = themeKey.value === 'bento' ? 'aurora' : themeKey.value
+  const src = file => images[`./art/${dir}-layers/${file}.png`]
+  return { landscape: src('landscape'), glow: src(themeKey.value === 'terminal' ? 'circuits' : 'glow') }
 })
 </script>

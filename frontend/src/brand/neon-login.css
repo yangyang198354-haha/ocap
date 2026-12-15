@@ -28,18 +28,14 @@ html[data-theme="neon"] .auth-shell--layered-neon .auth-art {
 .neon-login-hero { position: relative; z-index: 1; min-width: 0; transform: translateY(-22px); }
 .neon-login-eyebrow { display: flex; align-items: center; gap: 14px; color: #acd8eb; font-size: 11px; letter-spacing: .27em; margin: 0 0 29px; }
 .neon-login-eyebrow::before { content: ""; width: 35px; height: 1px; background: linear-gradient(90deg, #6de1ff, transparent); }
-.neon-login-brand { display: grid; grid-template-columns: minmax(70px, 23%) minmax(0, 1fr); align-items: center; gap: 3%; width: 100%; }
-.neon-leaf { position: relative; aspect-ratio: 550 / 535; overflow: hidden; transform: translateY(-9%); animation: neon-leaf-float 7s ease-in-out infinite; filter: drop-shadow(0 0 9px #ff426452); }
-.neon-leaf img.brand-mark { position: absolute; max-width: none; width: 584.727273%; height: auto; left: -129.090909%; top: -54.205607%; filter: none; animation: neon-leaf-light 5s ease-in-out infinite; }
+.neon-leaf { position: relative; aspect-ratio: 1; animation: neon-leaf-float 7s ease-in-out infinite; filter: drop-shadow(0 0 9px #ff426452); }
+.neon-leaf img.brand-mark { width: 100%; height: auto; filter: none; animation: neon-leaf-light 5s ease-in-out infinite; }
 html[data-theme="neon"] .auth-shell--layered-neon .neon-wordmark { position: static; display: block; width: 100%; height: auto; overflow: hidden; filter: drop-shadow(0 3px 12px #0205158c); }
 .neon-wordmark mask { mask-type: alpha; }
 .neon-sweep-edge { stop-color: #c6f4ff; stop-opacity: 0; }
 .neon-sweep-soft { stop-color: #e9faff; stop-opacity: .12; }
 .neon-sweep-core { stop-color: #fff; stop-opacity: .92; }
-.neon-pulse-core { stop-color: #a0f4ff; }
-.neon-pulse-edge { stop-color: #bf7cff; stop-opacity: 0; }
 .neon-letter-sweep { opacity: .7; mix-blend-mode: screen; animation: neon-letter-sweep 7s cubic-bezier(.4, 0, .2, 1) infinite; }
-.neon-at-pulse { mix-blend-mode: screen; animation: neon-at-pulse 4.8s ease-in-out infinite; }
 .neon-hero-rule { height: 1px; background: linear-gradient(90deg, #86e4ff66, #ae97f82e, transparent); margin: 38px 0 22px; width: 78%; }
 .neon-hero-note { margin: 0; color: #d0d6ea; font-size: clamp(13px, 1vw, 15px); font-weight: 300; letter-spacing: .12em; }
 .neon-hero-features { display: flex; align-items: center; gap: 16px; margin: 24px 0 0; color: #afbdd2; font-size: 12px; letter-spacing: .06em; }
@@ -93,10 +89,9 @@ html[data-perf="low"] .auth-shell--layered-neon .neon-letter-sweep { display: no
 @keyframes neon-landscape-breathe { from { transform: scale(1.025) translate3d(-.3%, 0, 0); } to { transform: scale(1.075) translate3d(.3%, -.5%, 0); } }
 @keyframes neon-nebula-drift { from { transform: translate3d(-1.5%, 1.3%, 0) scale(1.02); } to { transform: translate3d(2%, -1.5%, 0) scale(1.07); } }
 @keyframes neon-star-twinkle { 0%, 100% { opacity: .06; transform: translateY(0); } 50% { opacity: .68; transform: translateY(-6px); } }
-@keyframes neon-leaf-float { 0%, 100% { transform: translateY(-9%); } 50% { transform: translateY(-12%); } }
+@keyframes neon-leaf-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3%); } }
 @keyframes neon-leaf-light { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.1); } }
-@keyframes neon-at-pulse { 0%, 100% { opacity: .06; } 50% { opacity: .22; } }
-@keyframes neon-letter-sweep { 0%, 18% { transform: translateX(-700px); } 47%, 100% { transform: translateX(1850px); } }
+@keyframes neon-letter-sweep { 0%, 18% { transform: translateX(-104px); } 47%, 100% { transform: translateX(450px); } }
 @media (min-width: 2200px) {
   html[data-theme="neon"] .auth-shell.auth-shell--layered-neon { grid-template-columns: minmax(0, 1.9fr) minmax(440px, 510px); gap: 150px; padding-inline: max(70px, calc((100vw - 1910px) / 2)); }
   html[data-theme="neon"] .auth-shell--layered-neon .auth-card { padding: 48px 43px 38px; }

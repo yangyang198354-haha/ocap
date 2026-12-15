@@ -3,7 +3,7 @@
     {
       "path": "pages/index/index",
       "style": {
-        "navigationBarTitleText": "赛博@红枫岭"
+        "navigationBarTitleText": "赛博红枫"
       }
     },
     {
@@ -161,7 +161,7 @@
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "赛博@红枫岭",
+    "navigationBarTitleText": "赛博红枫",
     "navigationBarBackgroundColor": "#F3F4FA",
     "backgroundColor": "#F3F4FA"
   },

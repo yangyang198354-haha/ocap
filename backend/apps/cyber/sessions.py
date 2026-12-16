@@ -11,7 +11,7 @@ def turn_sources(row):
     return row.context.get('source_refs') or next((p.get('sources', []) for p in row.events.filter(type='sources').values_list('payload', flat=True)), [])
 
 
-def valid_turn(user, row):
+def valid_turn(user, row, *, delivery_sources=None):
     require_eligible(user)
     if row.expires_at <= timezone.now():
         return False
@@ -20,7 +20,15 @@ def valid_turn(user, row):
     if len(originals) != len(set(dependencies)):
         return False
     try:
-        validate_sources(user, turn_sources(row))
+        # A delivery must validate the exact event under lock, even during preview.
+        # Avoid reloading the same chunks and media a second time for the context.
+        if delivery_sources is not None:
+            validate_sources(user, delivery_sources, lock=True)
+            saved = row.context.get('source_refs')
+            if saved and saved != delivery_sources:
+                validate_sources(user, saved)
+        else:
+            validate_sources(user, turn_sources(row))
         for original in originals:
             validate_sources(user, turn_sources(original))
         return True

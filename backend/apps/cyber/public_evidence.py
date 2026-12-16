@@ -7,8 +7,9 @@ from django.db.models import Q
 from apps.content.models import MediaItem
 from apps.content.posts import PostService
 from apps.content.richtext import extract_media_ids, render_text
-from .subjects import aliases, matches, ALIASES
+from .subjects import aliases, ALIASES
 from .performance import update_current
+from . import relevance
 
 SCAN_LIMIT = 200
 EVENT_GROUPS = (('退场', '退出', '交接', '移交'), ('责令', '决定书', '行政命令'),
@@ -42,11 +43,28 @@ def _match_ids(term):
         return [row[0] for row in cursor.fetchall()]
 
 
+def _title_candidates(rows, keys):
+    """Resolve a distinctive document title before scanning every attachment."""
+    if len(keys) < 3:
+        return None
+    titles = rows.order_by('-published_at', '-pk').values_list('pk', 'title')[:2001]
+    matches = [(sum(term in title.lower() for term in keys), pk) for pk, title in titles]
+    if len(matches) > 2000:
+        return None
+    best = max((n for n, _ in matches), default=0)
+    if best < max(3, len(keys) * .2):
+        return None
+    ids = [pk for count, pk in matches if count >= max(3, .72 * best)]
+    if len(ids) > 12:
+        return None
+    return list(rows.filter(pk__in=ids).order_by('-published_at', '-pk'))
+
+
 def _fresh_candidates(rows, terms):
     from django.db import DatabaseError, connection
     if connection.vendor == 'mysql' and _FULLTEXT_STATE['available'] is not False:
         try:
-            result = list(rows.filter(_condition(terms, _match_ids(terms[0]))).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
+            result = list(rows.filter(_condition(terms, _match_ids(' '.join(terms)))).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
             _FULLTEXT_STATE['available'] = True
             return result
         except (DatabaseError, FieldError):
@@ -73,8 +91,13 @@ def media_map(posts, *, lock=False):
     return {str(row.pk): row for row in rows} if ids else {}
 
 
-def snapshot(post, media):
-    body = render_text(post.doc or {}).replace('[图片]', '').replace('[视频]', '').strip()
+def _body(post):
+    return render_text(post.doc or {}).replace('[图片]', '').replace('[视频]', '').strip()
+
+
+def snapshot(post, media, *, body=None):
+    if body is None:
+        body = _body(post)
     image_rows, missing = [], 0
     seen = set()
     for value in extract_media_ids(post.doc or {}):
@@ -122,16 +145,20 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
         rows = rows.filter(published_at__date__gte=start)
     if end:
         rows = rows.filter(published_at__date__lte=end)
-    subject_terms=next((group for group in ALIASES if any(name in query for name in group)),aliases(query.split()[0] if query.split() else query))
-    followup=subject and query not in subject_terms
-    terms = subject_terms if subject else tuple(dict.fromkeys(
-        [query] + [query[i:i+2] for i in range(len(query)-1) if query[i:i+2].isalpha()]))[:40]
+    names = next((group for group in ALIASES if any(name in query for name in group)), ())
+    subject_terms = names or aliases(query.split()[0] if query.split() else query)
+    followup = subject and query not in subject_terms
+    keys = relevance.terms(query, public=True)
+    terms = subject_terms if subject else (names + keys or (query,))
     from .contracts import current_budget
     budget=current_budget.get()
-    cache_key=(tuple(terms),str(start),str(end))
+    by_title = (not subject and not names and
+                any(word in query for word in ('通知', '公告', '声明', '答复', '纪要', '公示', '通告')) and
+                not any(word in query for group in EVENT_GROUPS for word in group))
+    cache_key=(tuple(terms),str(start),str(end),by_title)
     cacheable=budget and getattr(budget,'execution_user',None) is not None
     cached=budget.publication_catalogs.get(cache_key) if cacheable else None
-    fresh=_fresh_candidates(rows, terms)
+    fresh=(_title_candidates(rows, keys) if by_title else None) or _fresh_candidates(rows, terms)
     signature=[(post.pk,post.updated_at) for post in fresh]
     cache_hit=False
     if cached and cached[0]==signature:
@@ -152,14 +179,23 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
     topic = query if followup else evidence_query or query
     event_terms = set(word for group in EVENT_GROUPS if any(word in topic for word in group) for word in group)
     for post in candidates:
-        row = snapshot(post, media)
+        body = _body(post)
+        row = snapshot(post, media, body=body)
         snapshots.append(row)
-        searchable = row['title'] + '\n' + row['text']
+        # Exclude generated OCR disclaimers and media identifiers from topic matches.
+        body = body[:3000] + '\n' + '\n'.join(img['text'] for img in row['images'])
+        searchable = row['title'] + '\n' + body
         if subject and not any(term in searchable for term in subject_terms):
             continue
-        if not subject and not any(term in searchable for term in terms):
-            continue
         score = sum(3 if word in row['title'] else 1 for word in event_terms if word in searchable)
+        if not subject:
+            if names and not any(name in searchable for name in names):
+                continue
+            overlap, title_overlap = relevance.coverage(keys, body, row['title'])
+            if not names and query not in searchable and (not overlap or
+                    (len(keys) >= 6 and overlap * len(keys) < 1.99 and not event_terms)):
+                continue
+            score += 12 * overlap + 5 * title_overlap
         # Administrative orders about the requested event outrank incidental mentions.
         if not followup and event_terms & {'退出', '退场'} and any(word in searchable for word in ('责令', '决定书')):
             score += 12
@@ -167,6 +203,9 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
                 score += 12
         ranked.append((score, post.published_at, post.pk, row))
     ordered=sorted(ranked,key=lambda x:x[:3],reverse=True)
+    if not subject and not event_terms and ordered and ordered[0][0] >= 10:
+        # A clear topic match should not pull in unrelated notices sharing one pair.
+        ordered = [entry for entry in ordered if entry[0] >= .35 * ordered[0][0]]
     if followup:
         # Reserve the first slot for the latest event-bearing publication, not a long older judgment.
         recent=[entry for entry in ranked if entry[0]>0]

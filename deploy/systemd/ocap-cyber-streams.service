@@ -1,0 +1,24 @@
+[Unit]
+Description=OCAP private Redis Streams for Cyber SSE
+Before=ocap-backend.service ocap-cyber-worker.service
+
+[Service]
+User=yangyang
+Group=yangyang
+RuntimeDirectory=ocap-cyber-streams
+RuntimeDirectoryMode=0700
+WorkingDirectory=/run/ocap-cyber-streams
+ExecStart=/usr/bin/redis-server --port 0 --unixsocket /run/ocap-cyber-streams/redis.sock --unixsocketperm 700 --save "" --appendonly no --maxmemory 32mb --maxmemory-policy noeviction --daemonize no --logfile ""
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target

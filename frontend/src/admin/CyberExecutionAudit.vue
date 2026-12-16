@@ -1,6 +1,7 @@
 <template>
   <section class="execution-audit" aria-label="执行追踪与性能诊断">
     <h3>执行概览</h3>
+    <p v-if="delivery" class="cyber-muted">从问题入队到服务端首次尝试发送 · 草稿首字 {{ ms(delivery.draft) }} · 正文首字 {{ ms(delivery.delta) }} · 完成 {{ ms(delivery.done) }}</p>
     <p v-if="!audits?.length" class="cyber-muted">尚无统一执行统计：任务可能尚未开始、统计尚未写入，或属于历史记录。起止时间、执行者、SQL 来源等未记录。旧记录见原始追踪。</p>
     <article v-for="audit in audits || []" :key="audit.attempt" class="execution-attempt">
       <h4>执行尝试 {{ audit.attempt }}</h4>
@@ -56,7 +57,7 @@
   </section>
 </template>
 <script setup>
-defineProps({ audits: Array })
+defineProps({ audits: Array, delivery: Object })
 const metrics = [['total_ms', '服务端总耗时'], ['queue_ms', '排队耗时'], ['execution_ms', '执行耗时'], ['task_work_ms', '专家任务累计耗时（可重叠）'], ['first_event_ms', '首个生成事件就绪'], ['final_answer_ms', '最终答案就绪']]
 const stages = { route: '意图识别 route', plan: '任务规划 plan', retrieve: '数据查询 retrieve', expert: '专家分析 expert', fuse: '结果汇总 fuse', review: '输出审核 review', publish: '答案发布 publish', initialization: '初始化', all: '全程' }
 const actors = { coordinator: '主协调器', legal: '法律专家', case: '案件专家', community: '小区信息专家', public: '公开查询专家', tool: '查询工具', reviewers: '审核与来源校验器', privacy_checker: '隐私检查器', content_reviewer: '内容审核器', source_validator: '来源校验器' }

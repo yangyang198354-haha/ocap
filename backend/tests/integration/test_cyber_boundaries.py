@@ -36,6 +36,20 @@ class CyberBoundaryTests(ApiTestBase):
 
     @patch('apps.cyber.providers.embed', return_value=[[1., 0.]])
     @patch('apps.cyber.providers.fingerprint', return_value='test')
+    def test_title_and_text_recall_below_cosine_cutoff_preserves_strong_paraphrase(self, *_):
+        relevant = self.chunk('GENERAL', (.6, .8), '快递柜取件超时后退回。')
+        relevant.title = '快递柜取件规则'
+        relevant.save()
+        other = self.chunk('GENERAL', (.7, .714), '大堂清洁规则。')
+        synonym = self.chunk('GENERAL', (.9, .436), '逾期包裹退回派送站。')
+        hits = search('请问快递柜取件规则是什么？', kind='GENERAL')
+        self.assertEqual([hit.document_id for hit in hits], [relevant.pk, synonym.pk])
+        self.assertNotIn(other.pk, [hit.document_id for hit in hits])
+        self.assertLess(hits[0].cosine, .65)
+        self.assertEqual(hits[0].coverage, 1)
+
+    @patch('apps.cyber.providers.embed', return_value=[[1., 0.]])
+    @patch('apps.cyber.providers.fingerprint', return_value='test')
     @patch('apps.cyber.privacy.chat', return_value='{"complete":true,"entities":[]}')
     @patch('apps.cyber.providers.chat', return_value='根据证据，尚待确认。')
     def test_tc_int_001_experts_retrieve_own_kind(self, chat, privacy_chat, *_):

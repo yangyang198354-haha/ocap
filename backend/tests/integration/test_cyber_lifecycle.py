@@ -41,6 +41,16 @@ class CyberLifecycleTests(ApiTestBase):
         finally:
             response.close()
 
+    def test_idle_claim_does_not_lock_admission_but_recovers_other_expired_jobs(self):
+        with patch('apps.cyber.jobs.capacity_lock', side_effect=AssertionError('idle lock')):
+            self.assertIsNone(claim_job('QUESTION'))
+        job = CyberJob.objects.create(kind='RISK', object_id=str(uuid.uuid4()), state='RUNNING',
+                                      attempts=1, lease_until=timezone.now()-timedelta(seconds=5))
+        self.assertIsNone(claim_job('QUESTION'))
+        job.refresh_from_db()
+        self.assertEqual(job.state, 'QUEUED')
+        self.assertEqual(claim_job('RISK').pk, job.pk)
+
     def test_tc_int_026_isolated_ingest_deadline_terminate_then_kill(self):
         """Only isolated parser work uses process termination."""
         from apps.cyber.resident_worker import poll_child

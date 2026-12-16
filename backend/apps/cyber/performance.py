@@ -331,7 +331,11 @@ def mark_request(kind=None, *, model=None):
         # Async transports invoke this on a DB thread; collect that connection too.
         from .contracts import current_budget
         budget=current_budget.get()
-        with budget.measure_sql(): buffer.flush(checkpoint=True)
+        with budget.measure_sql():
+            if kind == 'LLM' and budget.dispatch_charge:
+                budget.dispatch_charge()
+            else:
+                buffer.flush(checkpoint=True)
 
 
 def audits_for(question):

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="neon">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>赛博@红枫岭 · 业主主页样稿</title>
+  <link rel="icon" href="../../../../frontend/public/favicon.png">
+  <link rel="stylesheet" href="../../../../frontend/src/brand/brand.css">
+  <link rel="stylesheet" href="home.css">
+  <script defer src="skyline.js"></script>
+  <script defer src="covers.js"></script>
+  <script defer src="home.js"></script>
+</head>
+<body>
+<button class="mask" aria-label="关闭导航" data-act="menu"></button>
+<aside>
+  <button class="brand" data-act="home"><img class="brand-mark" alt="" src="../../../../frontend/src/brand/assets/maple-leaf.png"><span>赛博<span class="brand-at">@</span>红枫岭</span></button>
+  <nav aria-label="社区导航">
+    <small>社区服务</small>
+    <button class="selected" data-act="home"><i data-i="home"></i>主页</button>
+    <button data-act="money"><i data-i="wallet"></i>财务公开</button>
+    <button data-act="news"><i data-i="news"></i>信息公开</button>
+    <button data-act="decisions"><i data-i="doc"></i>决议公开</button>
+    <button data-act="vote"><i data-i="vote"></i>意见收集</button>
+    <small>个人中心</small>
+    <button data-act="house"><i data-i="building"></i>房屋信息<span class="badge">1</span></button>
+    <button data-act="people"><i data-i="people"></i>同住信息</button>
+    <button data-act="settings"><i data-i="settings"></i>系统设置</button>
+  </nav>
+  <button class="cyber" data-act="cyber">
+    <svg class="singularity" viewBox="-90 -52 180 104" aria-hidden="true">
+      <defs>
+        <linearGradient id="spectrum" x1="0" y1=".75" x2="1" y2=".25">
+          <stop stop-color="var(--alt)"/><stop offset=".38" stop-color="var(--ac)"/>
+          <stop offset=".58" stop-color="#fff"/><stop offset="1" stop-color="var(--alt)"/>
+        </linearGradient>
+        <radialGradient id="void" fx=".42" fy=".56">
+          <stop offset=".55" stop-color="#020211"/><stop offset=".85" stop-color="var(--abyss)"/>
+          <stop offset="1" stop-color="var(--alt)"/>
+        </radialGradient>
+        <radialGradient id="corona">
+          <stop offset=".28" stop-color="var(--ac)"/><stop offset=".51" stop-color="var(--alt)" stop-opacity=".42"/>
+          <stop offset="1" stop-color="var(--alt)" stop-opacity="0"/>
+        </radialGradient>
+        <filter id="diffusion" x="-60%" y="-80%" width="220%" height="260%">
+          <feGaussianBlur stdDeviation="3"/>
+        </filter>
+        <path id="horizon" d="M-72 0Q-34 2-23-11C-12-29 12-29 23-11Q34 2 72 0Q35 1 24-7C9-23-9-23-24-7Q-35 1-72 0"/>
+        <path id="stream" d="M-78 0Q-44 1-21 7Q0 12 21 7Q44 1 78 0Q43 4 22 10Q0 16-22 10Q-43 4-78 0"/>
+      </defs>
+      <ellipse rx="67" ry="51" fill="url(#corona)"/>
+      <g class="dust" fill="var(--ac)"></g>
+      <g fill="none" stroke="var(--ac)" class="dial">
+        <circle r="41" stroke-dasharray=".8 4.1" stroke-width="2.6" opacity=".58"/>
+        <circle r="37" stroke-dasharray="27 9 2 30 55 18 2 15 40 34" stroke-width=".7" opacity=".7"/>
+        <circle r="46" stroke-dasharray="1 56.8" stroke-width="5"/>
+      </g>
+      <g transform="rotate(-20)" fill="url(#spectrum)">
+        <g fill="none" stroke="url(#spectrum)">
+          <ellipse rx="78" ry="12" opacity=".42" stroke-width=".7"/>
+          <ellipse rx="65" ry="9" stroke-width=".8" stroke-dasharray="80 8 64 12 28 12"/>
+          <ellipse rx="54" ry="5" stroke-width="1.5"/>
+          <path d="M-82 0H82" stroke-width=".6"/>
+        </g>
+        <circle r="24" fill="url(#void)" stroke="url(#spectrum)" stroke-width="1.6"/>
+        <circle r="18" fill="#030411" stroke="url(#spectrum)" stroke-width=".55"/>
+        <g filter="url(#diffusion)">
+          <use href="#horizon"/><use href="#stream"/>
+          <ellipse rx="62" ry="3" opacity=".38"/>
+        </g>
+        <use href="#horizon"/><use href="#stream"/>
+        <path d="M-60 2Q-22 8 0 8T60 2M-65 6Q-34 12-18 17T18 17T65 6" fill="none" stroke="url(#spectrum)" stroke-width=".8"/>
+        <path d="M-57 2Q-9 13 12 9Q-14 16-57 2M-23-10Q-13-27 4-23Q-12-23-23-10" fill="white"/>
+        <circle cx="-57" cy="8" r="1.7"/><circle cx="67" cy="-6" r="1.25"/>
+      </g>
+    </svg>
+    <strong>问问赛博 <i data-i="out"></i></strong><span>你的小区知识助手</span>
+  </button>
+</aside>
+<div class="shell">
+  <header>
+    <button class="icon" data-act="menu" aria-label="切换导航"><i data-i="menu"></i></button>
+    <strong class="crumb">主页</strong><div id="mobileBrand"></div>
+    <div class="spacer"></div>
+    <div class="themes" aria-label="切换主题">
+      <button data-theme-key="terminal"><em></em>赛博终端</button>
+      <button data-theme-key="neon"><em></em>霓虹玻璃</button>
+      <button data-theme-key="bento"><em></em>极光 Bento</button>
+    </div>
+    <button class="icon previewPhone" data-act="phone" aria-label="手机预览" title="手机预览"><i data-i="phone"></i></button>
+    <button class="icon mobileTheme" data-act="settings" aria-label="切换主题"><i data-i="palette"></i></button>
+    <button class="icon bell" data-act="notices" aria-label="通知"><i data-i="bell"></i></button>
+    <button class="user" data-act="profile"><canvas width="96" height="96" id="avatar"></canvas><span>林小枫</span><i data-i="down"></i></button>
+  </header>
+  <main>
+    <section class="hero">
+      <canvas id="city" width="1800" height="420" aria-hidden="true"></canvas>
+      <div class="heroText">
+        <div class="date"><i data-i="calendar"></i>2026年12月14日<span>星期一</span><span class="lunar">农历冬月初六</span></div>
+        <h1>早上好，<span>林小枫</span><b class="caret"></b></h1>
+        <div class="weather"><i data-i="sun"></i><b>16°C</b> 晴 <span></span><i data-i="pin"></i>成都市成华区</div>
+      </div>
+    </section>
+    <section class="panel feed">
+      <div class="heading">
+        <i data-i="news"></i>
+        <button data-tab="news">信息公开</button>
+        <button data-tab="decisions">公开决议</button>
+        <button class="link" id="allNews" data-act="news">查看全部<i data-i="right"></i></button>
+      </div>
+      <div id="stories"></div>
+    </section>
+    <section class="panel finance">
+      <div class="heading"><i data-i="wallet"></i><h2>财务公开</h2><button class="link" data-act="money">财务报表<i data-i="right"></i></button></div>
+      <div class="balance">
+        <div><small>启用账户合计（元）</small><strong>328,560<em>.82</em></strong></div>
+        <button id="period" aria-label="切换余额趋势周期"></button>
+      </div>
+      <div id="chart"></div>
+      <div class="io">
+        <div><small><i data-i="in"></i>本月收入</small><b>¥ 28,640.00</b></div>
+        <div><small><i data-i="out"></i>本月支出</small><b>¥ 12,380.50</b></div>
+      </div>
+    </section>
+    <section class="panel poll">
+      <div class="heading"><i data-i="vote"></i><h2>意见收集</h2><button class="link" data-act="vote">查看全部<i data-i="right"></i></button></div>
+      <div class="pollTitle"><span class="status">进行中</span><strong>小区儿童活动区改造方案征集</strong></div>
+      <div class="deadline"><i data-i="clock"></i>12月17日 18:00 截止<span>剩余 3 天</span></div>
+      <div class="join">
+        <div><small id="count"></small><div class="bar"><div></div></div></div>
+        <button class="primary" data-act="vote" id="joinBtn"></button>
+      </div>
+    </section>
+    <section class="panel housing">
+      <div class="heading"><i data-i="building"></i><h2>我的房屋</h2><button class="link" data-act="house">房屋明细<i data-i="right"></i></button></div>
+      <button class="unit" data-act="house"><span><i data-i="home"></i></span><div><strong>3 栋 2 单元 1206 室</strong><small>住宅 · 98.6 m²</small></div><b><i data-i="check"></i>产权业主</b></button>
+      <button class="pending" data-act="people"><i data-i="people"></i><span>待我确认的同住人申请</span><b class="badge">1</b><i data-i="right"></i></button>
+    </section>
+  </main>
+  <footer>赛博<span>@</span>红枫岭　·　主页设计预览　/　模拟数据</footer>
+</div>
+<nav class="bottom" aria-label="底部导航">
+  <button data-act="home"><i data-i="home"></i>首页</button>
+  <button data-act="news"><i data-i="news"></i>信息公开</button>
+  <button data-act="cyber"><i data-i="orbit"></i>赛博</button>
+  <button data-act="profile"><i data-i="user"></i>我的</button>
+</nav>
+<dialog aria-labelledby="modalName">
+  <div class="heading"><h2 id="modalName"></h2><button data-act="close" class="icon" aria-label="关闭"><i data-i="close"></i></button></div>
+  <div id="content"></div>
+</dialog>
+</body>
+</html>

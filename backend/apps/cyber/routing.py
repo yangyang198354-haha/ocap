@@ -184,11 +184,18 @@ def _intent_plan(question, period):
     """按类别把信息咨询直接映射到对应检索库；未命中时仍由模型路由。"""
     text = question.strip('？?。 ')
     rules, case_re, law_strong_re, law_weak_re, public_re = _intent()
-    if not text or len(text) > 2000 or _CONTEXT_REF_RE.search(text) or '公开' in text:
+    if not text or len(text) > 2000 or _CONTEXT_REF_RE.search(text):
         return None
     # Unresolved explicit dates belong to the classifier, not an unfiltered
     # domain rule (for example 2025年2月财务情况).
     if period is None and re.search(r'20\d{2}年.*(?:月|日)|20\d{2}-\d{2}-\d{2}', text):
+        return None
+    if '公开' in text:
+        if (text.startswith('信息公开') and any(w in text for w in ('答复', '声明', '公告', '通知'))
+                and not (law_strong_re and law_strong_re.search(text))
+                and not (case_re and case_re.search(text))
+                and not any(w in text for w in ('最近', '近期', '最新', '哪些', '所有'))):
+            return RoutePlan([RouteAction('search', 'public_info', query=text, time=period)])
         return None
     if case_re and case_re.search(text) and law_weak_re and law_weak_re.search(text):
         return None
@@ -241,10 +248,11 @@ def _classify(messages, budget):
     """分类器读取：登记了推理旁路时改走流式，把模型推理增量一并交给调用方展示。"""
     if providers.current_reasoning.get() is None:
         return providers.chat(messages)
-    chunks = []
-    for chunk in providers.chat_stream(messages, budget=budget):
-        chunks.append(chunk)
-    return ''.join(chunks).strip()
+    token = providers.fast_response.set(True)
+    try:
+        return ''.join(providers.chat_stream(messages, budget=budget)).strip()
+    finally:
+        providers.fast_response.reset(token)
 
 
 def _route_once(question, context, budget, *, repair=False):

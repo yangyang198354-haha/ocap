@@ -37,6 +37,86 @@ class AuditBufferTests(TransactionTestCase):
     def row(self):
         return CyberTrace(question=self.q,stage='expert',tool='stage_duration',elapsed_ms=3)
 
+    def save_with_charge(self, key):
+        from apps.cyber.contracts import Budget, current_budget
+        from apps.cyber.execution import save_orchestration
+        metadata = dict(schema_version=1, engine='langgraph', graph_version='1.0.0',
+                        profile_version='1.0.0', plan_digest='a'*64, state='RUNNING',
+                        published=False, tasks=[], owner_attempt=1)
+        budget = Budget(time.monotonic()+30, audit=self.audit)
+        budget.event_buffer = self.buffer
+        token = current_budget.set(budget)
+        try:
+            save_orchestration(self.q.pk, metadata, attempt=1, charge_key=key)
+        finally:
+            current_budget.reset(token)
+
+    def test_plan_and_debit_have_one_commit_and_one_question_update(self):
+        self.q.budget = {'tools': 3}
+        self.q.save(update_fields=['budget'])
+        self.events(1)
+        with CaptureQueriesContext(connection) as queries:
+            self.save_with_charge('tool_remaining')
+        self.assertEqual(sum(q['sql'] == 'COMMIT' for q in queries), 1)
+        self.assertEqual(sum(q['sql'].startswith('UPDATE "cyber_cyberquestion"') for q in queries), 1)
+        self.q.refresh_from_db()
+        self.assertEqual(self.q.budget['tool_remaining'], 2)
+        self.assertEqual(self.q.orchestration['plan_digest'], 'a'*64)
+        self.assertEqual(self.q.events.count(), 1)
+        self.assertTrue(CyberAuditCheckpoint.objects.filter(question=self.q).exists())
+
+    def test_checkpoint_failure_rolls_back_both_state_and_debit(self):
+        self.events(1)
+        with patch.object(CyberQuestion, 'save', side_effect=OperationalError('write interrupted')):
+            with self.assertRaises(OperationalError):
+                self.save_with_charge('llm_remaining')
+        self.q.refresh_from_db()
+        self.assertNotIn('llm_remaining', self.q.budget)
+        self.assertFalse(self.q.orchestration)
+        self.assertFalse(self.q.events.exists())
+        self.assertFalse(CyberAuditCheckpoint.objects.filter(question=self.q).exists())
+
+    def test_merged_checkpoint_rejects_exhaustion_and_lost_lease(self):
+        self.q.budget = {'llm_remaining': 0}
+        self.q.save(update_fields=['budget'])
+        self.events(1)
+        with self.assertRaisesMessage(ValueError, 'BUDGET_EXHAUSTED'):
+            self.save_with_charge('llm_remaining')
+        self.job.lease_until = timezone.now() - timedelta(seconds=1)
+        self.job.save(update_fields=['lease_until'])
+        with self.assertRaisesMessage(ValueError, 'CANCELLED'):
+            self.save_with_charge('tool_remaining')
+        self.q.refresh_from_db()
+        self.assertEqual(self.q.budget, {'llm_remaining': 0})
+        self.assertFalse(self.q.orchestration)
+        self.assertFalse(self.q.events.exists())
+
+    def test_reserve_then_charge_each_dispatch_with_its_checkpoint(self):
+        from apps.cyber.contracts import Budget, current_budget
+        from apps.cyber.performance import mark_request
+        calls = []
+        def dispatch():
+            calls.append('dispatch')
+            self.buffer.flush(checkpoint=True)
+        budget = Budget(time.monotonic()+30, llm_remaining=2, audit=self.audit,
+                        charge=calls.append, dispatch_charge=dispatch)
+        budget.event_buffer = self.buffer
+        token = current_budget.set(budget)
+        try:
+            for attempt in (1, 2):
+                budget.consume('llm', provider_request=True)
+                self.assertEqual(len(calls), attempt-1)
+                with self.audit.operation('provider_request', kind='external_request', provider='LLM'):
+                    mark_request('LLM', model='test')
+                snapshot, _ = checkpoint_data(CyberAuditCheckpoint.objects.get(question=self.q))
+                self.assertEqual(snapshot['counters']['external_requests'], attempt)
+            with self.assertRaisesMessage(ValueError, 'BUDGET_EXHAUSTED'):
+                budget.consume('llm', provider_request=True)
+            budget.consume('tool')
+            self.assertEqual(calls, ['dispatch', 'dispatch', 'tool_remaining'])
+        finally:
+            current_budget.reset(token)
+
     def events(self,n=3):
         for i in range(n): self.buffer.process({'kind':'plan','stage':'plan','task_id':f't{i+1}',
             'expert':'public','skill':'public_info','status':'PENDING'})

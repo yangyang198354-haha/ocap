@@ -7,6 +7,24 @@ from .thesaurus import ARTICLE_RE as ARTICLE, SEED_FOCUS, law_focus_terms
 FOCUS = SEED_FOCUS
 
 
+def article_key(heading):
+    """Compare 第69条 and 第六十九条 without rewriting the cited heading."""
+    def number(match):
+        raw = match[0]
+        digits = {char: i for i, char in enumerate('零一二三四五六七八九')}
+        digits['〇'] = 0
+        units = {'十': 10, '百': 100, '千': 1000, '万': 10000}
+        total = part = 0
+        for char in raw:
+            if char in units:
+                total += (part or 1) * units[char]
+                part = 0
+            else:
+                part = part * 10 + digits[char]
+        return str(total + part)
+    return re.sub(r'[一二三四五六七八九十百千万零〇]+', number, heading)
+
+
 def focus_terms():
     """种子聚焦词 ∪ 词库从真实语料富集的法律聚焦词（内部按制品 mtime 缓存）。"""
     return law_focus_terms()

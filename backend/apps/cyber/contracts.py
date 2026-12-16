@@ -18,6 +18,9 @@ class Budget:
     cancelled: bool = False
     check_cancelled: object = None
     charge: object = None
+    # When installed, an LLM reservation is persisted by mark_request together
+    # with its dispatch checkpoint, before the transport sends any bytes.
+    dispatch_charge: object = field(default=None, repr=False, kw_only=True)
     record: object = None
     audit: object = None
     privacy_retries_remaining: int = 1
@@ -112,7 +115,7 @@ class Budget:
                 setattr(connection, kind, original)
             self._sql_scope.active = False
 
-    def consume(self, kind, *, reserve=0):
+    def consume(self, kind, *, reserve=0, provider_request=False):
         with self._lock:
             self.check()
             key = 'llm_remaining' if kind == 'llm' else 'tool_remaining'
@@ -121,7 +124,7 @@ class Budget:
                     raise ValueError('TASK_BUDGET_INSUFFICIENT')
             if getattr(self, key) <= 0:
                 raise ValueError('BUDGET_EXHAUSTED')
-            if self.charge:
+            if self.charge and not (kind == 'llm' and provider_request and self.dispatch_charge):
                 self.charge(key)
             setattr(self, key, getattr(self, key) - 1)
 

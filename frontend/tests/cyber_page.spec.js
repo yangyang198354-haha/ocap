@@ -37,6 +37,15 @@ it('submits without a notice checkbox and types protected Unicode text increment
   expect(wrapper.find('.process-details').exists()).toBe(false)
   expect(wrapper.find('.message-actions').text()).toContain('已完成')
 })
+it('finishes a long answer without a draft within 400ms of done', async () => {
+  const text = '道路维护期间请从西门通行。'.repeat(50)
+  mockStream(frame(1, 'sources', { sources: [] }) + frame(2, 'delta', { text }) + frame(3, 'done'))
+  await ready(); await send()
+  await vi.advanceTimersByTimeAsync(400)
+  await flushPromises()
+  expect(wrapper.find('.answer-text').text()).toBe(text)
+  expect(wrapper.find('.stop-button').exists()).toBe(false)
+})
 it('cancels a backend question whose create response arrives after the user stops', async () => {
   let resolveAsk
   api.ask.mockImplementation(() => new Promise(resolve => { resolveAsk = resolve }))

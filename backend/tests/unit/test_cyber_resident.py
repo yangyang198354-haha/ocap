@@ -153,17 +153,80 @@ class ResidentProviderTests(SimpleTestCase):
 
 
 class ResidentSchedulerTests(SimpleTestCase):
+    async def test_claim_deadlock_defers_only_the_claim_and_keeps_other_tasks(self):
+        from django.db import OperationalError
+        from apps.cyber.resident_worker import try_claim
+        for code in (1213, 1205):
+            with patch('apps.cyber.resident_worker.db_call', new=AsyncMock(side_effect=[
+                    OperationalError(code, 'private'), ['claimed']])) as db:
+                with self.assertLogs('apps.cyber.resident_worker', level='WARNING') as logs:
+                    self.assertIsNone(await try_claim(Mock()))
+                self.assertNotIn('private', ''.join(logs.output))
+                self.assertEqual(await try_claim(Mock()), ['claimed'])
+                self.assertEqual(db.await_count, 2)
+        with patch('apps.cyber.resident_worker.db_call', new=AsyncMock(side_effect=OperationalError(2006))):
+            with self.assertRaises(OperationalError):
+                await try_claim(Mock())
+
+    async def test_dual_limit_cancel_and_drain_are_per_job(self):
+        worker = ResidentWorker(limit=2)
+        loop = asyncio.get_running_loop()
+        for key in (1, 2):
+            job = SimpleNamespace(pk=key, attempts=1)
+            worker.questions[key] = QuestionTask(job, Execution(loop, worker.pool),
+                asyncio.create_task(asyncio.Event().wait()), time.monotonic()+90, time.monotonic())
+        first, other = worker.questions.values()
+        try:
+            with patch('apps.cyber.resident_worker.db_call', new=AsyncMock(side_effect=[
+                    (SimpleNamespace(state='CANCELLED'), True), None,
+                    (SimpleNamespace(state='RUNNING'), True)])) as db:
+                await worker.admit_questions(True)
+                db.assert_not_awaited()
+                await worker.poll_question()
+            self.assertEqual(first.execution.reason, 'CANCELLED')
+            self.assertIsNone(other.execution.reason)
+            first.task.cancel()
+            other.task.cancel()
+            with patch('apps.cyber.resident_worker.db_call', new=AsyncMock()) as db:
+                await worker.stop_questions()
+                self.assertEqual(db.await_count, 2)
+            self.assertEqual(other.execution.reason, 'CANCELLED')
+        finally:
+            for item in (first, other):
+                item.task.cancel()
+            await asyncio.gather(first.task, other.task, return_exceptions=True)
+            await worker.pool.aclose()
+
+    async def test_wake_reader_resumes_cursor_and_completed_task_skips_final_poll(self):
+        worker = ResidentWorker()
+        try:
+            with patch('apps.cyber.live_stream.enabled', return_value=True), \
+                    patch('apps.cyber.live_stream.wait_question_ready', return_value=('81-0', None)) as wait:
+                await worker.idle_wait()
+                await worker.idle_wait()
+                self.assertEqual([call.args[0] for call in wait.call_args_list], ['0-0','81-0'])
+            task = asyncio.create_task(asyncio.sleep(0, result=True))
+            await task
+            worker.questions[1] = QuestionTask(Mock(pk=1), Execution(asyncio.get_running_loop(), worker.pool),
+                                           task, time.monotonic()+10, time.monotonic())
+            with patch('apps.cyber.resident_worker.db_call', new=AsyncMock()) as database:
+                await worker.poll_question()
+                database.assert_not_awaited()
+            self.assertFalse(worker.questions)
+        finally:
+            await worker.pool.aclose()
+
     async def test_expiry_requests_cancellation_without_killing_process(self):
         worker = ResidentWorker()
         execution = Execution(asyncio.get_running_loop(), worker.pool)
         task = asyncio.create_task(asyncio.Event().wait())
         job = SimpleNamespace(pk=1, attempts=1)
-        worker.question = QuestionTask(job, execution, task, 0, time.monotonic())
+        worker.questions[1] = QuestionTask(job, execution, task, 0, time.monotonic())
         try:
             with patch('apps.cyber.resident_worker.db_call', new=AsyncMock(side_effect=[(SimpleNamespace(state='RUNNING'),True),None])) as database:
                 await worker.poll_question()
             self.assertEqual(execution.reason, 'DEADLINE_EXCEEDED')
-            self.assertIsNotNone(worker.question.stopping_at)
+            self.assertIsNotNone(worker.questions[1].stopping_at)
             self.assertEqual(database.await_count, 2)
         finally:
             task.cancel()
@@ -174,7 +237,7 @@ class ResidentSchedulerTests(SimpleTestCase):
         worker = ResidentWorker()
         task = asyncio.create_task(asyncio.Event().wait())
         execution = Execution(asyncio.get_running_loop(), worker.pool)
-        worker.question = QuestionTask(Mock(), execution, task, time.monotonic()+100, 0)
+        worker.questions[1] = QuestionTask(Mock(pk=1), execution, task, time.monotonic()+100, 0)
         try:
             with patch('apps.cyber.resident_worker.db_call', new=AsyncMock(side_effect=[(SimpleNamespace(state='RUNNING'),True),True])) as database:
                 await worker.poll_question()
@@ -195,20 +258,29 @@ class ResidentSchedulerTests(SimpleTestCase):
         task = asyncio.create_task(asyncio.sleep(0))
         await task
         current = QuestionTask(Mock(), execution, task, 0, 0, stopping_at=0)
-        worker.question = current
+        worker.questions[current.job.pk] = current
         try:
             with execution.node():
                 with patch('apps.cyber.resident_worker.db_call', new=AsyncMock(return_value=(SimpleNamespace(state='CANCELLED'),False))):
                     await worker.poll_question()
-                self.assertIsNone(worker.question)
+                self.assertFalse(worker.questions)
                 self.assertEqual(worker.quarantined, [current])
             self.assertFalse(execution.busy)
         finally:
             await worker.pool.aclose()
 
+    async def test_expired_claim_never_starts_question_thread(self):
+        worker = ResidentWorker()
+        try:
+            with patch('apps.cyber.resident_worker.db_call', new=AsyncMock(return_value=(None,False))):
+                await worker.start_question(SimpleNamespace(object_id='expired'))
+            self.assertFalse(worker.questions)
+        finally:
+            await worker.pool.aclose()
+
     async def test_idle_worker_closes_pool_and_maintenance_failure_is_isolated(self):
         worker = ResidentWorker()
-        with patch('apps.cyber.resident_worker.db_call', new=AsyncMock(return_value=None)), patch.object(worker.pool, 'aclose', new=AsyncMock()) as close, patch.object(asyncio.get_running_loop(), 'add_signal_handler') as signals:
+        with patch('apps.cyber.resident_worker.db_call', new=AsyncMock(side_effect=lambda fn,*a,**kw: [] if fn.__name__ == 'claim_questions' else None)), patch.object(worker.pool, 'aclose', new=AsyncMock()) as close, patch.object(asyncio.get_running_loop(), 'add_signal_handler') as signals:
             await worker.run(once=True)
             close.assert_awaited_once()
             # Django runs async tests on a background loop, matching embedded execution.

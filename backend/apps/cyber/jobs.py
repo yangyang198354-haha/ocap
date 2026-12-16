@@ -4,7 +4,7 @@ import struct
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 
 from . import providers
@@ -82,12 +82,48 @@ def finish_question_job(job, code=None):
         current.save(update_fields=['state', 'error_code', 'lease_until'])
 
 
-def claim_job(kind=None):
+def claim_job(kind=None, *, reserve_tool=False):
+    rows = _claim_jobs(kind, reserve_tool=reserve_tool)
+    return rows[0] if rows else None
+
+
+def claim_questions(slots, *, limit, reserve_tool=False):
+    """Lease up to two independent conversations in a single transaction."""
+    if limit not in (1, 2) or not 1 <= slots <= limit:
+        raise ValueError('invalid question capacity')
+    return _claim_jobs('QUESTION', reserve_tool=reserve_tool, limit=limit, slots=slots)
+
+
+def _claim_jobs(kind, *, reserve_tool, limit=1, slots=1):
     now = timezone.now()
+    # Polling an idle queue must not serialize with question admission. This is
+    # only a hint; all claims and lease recovery are rechecked under the lock.
+    waiting = Q(state='QUEUED', attempts__lt=2)
+    if kind:
+        waiting &= Q(kind=kind)
+    if not CyberJob.objects.filter(waiting | Q(state='RUNNING', lease_until__lte=now)).exists():
+        return []
+    claimed = []
+    claim_started = timezone.now()
     with transaction.atomic():
         capacity_lock()
-        exhausted = list(CyberJob.objects.select_for_update().filter(state="RUNNING", lease_until__lte=now, attempts__gte=2).order_by("pk"))
-        for job in exhausted:
+        now = timezone.now()
+        # A locking range scan of the lease index can deadlock with publication
+        # (which updates the primary key first). Discover expired IDs without
+        # locks, then recheck by primary key after locking the question.
+        expired = list(CyberJob.objects.filter(state='RUNNING', lease_until__lte=now)
+                       .order_by('pk').values_list('pk', 'kind', 'object_id', 'attempts'))
+        for pk, expired_kind, object_id, attempts in expired:
+            if expired_kind == 'QUESTION':
+                CyberQuestion.all_objects.select_for_update().filter(pk=object_id).only('pk').first()
+            job = CyberJob.objects.select_for_update().filter(pk=pk, state='RUNNING',
+                attempts=attempts, lease_until__lte=now).first()
+            if job is None:
+                continue
+            if job.attempts < 2:
+                job.state = 'QUEUED'
+                job.save(update_fields=['state'])
+                continue
             job.state, job.error_code = "FAILED", "LEASE_EXHAUSTED"
             job.save(update_fields=["state", "error_code"])
             if job.kind == "INGEST":
@@ -101,30 +137,67 @@ def claim_job(kind=None):
                 if question is not None:
                     risk, _ = CyberRisk.objects.get_or_create(question=question)
                     CyberRisk.objects.filter(pk=risk.pk, state="FAILED").update(reason="风险识别任务租约耗尽，未完成识别")
-        CyberJob.objects.filter(state="RUNNING", lease_until__lte=now, attempts__lt=2).update(state="QUEUED")
         candidates = CyberJob.objects.filter(state='QUEUED', attempts__lt=2)
         if kind:
             candidates = candidates.filter(kind=kind)
+        running = CyberJob.objects.filter(state='RUNNING', lease_until__gt=now)
+        busy_sessions = set()
+        if kind == 'QUESTION':
+            active_ids = list(running.filter(kind=kind).values_list('object_id', flat=True)[:limit])
+            slots = min(slots, limit - len(active_ids))
+            if slots <= 0:
+                return []
+            if active_ids:
+                busy_sessions.update(CyberQuestion.all_objects.filter(pk__in=active_ids,
+                    session_id__isnull=False).values_list('session_id', flat=True))
         for row in candidates.order_by("pk")[:20]:
-            family = [row.kind]
-            if CyberJob.objects.filter(kind__in=family, state="RUNNING", lease_until__gt=now).exists():
+            if kind != 'QUESTION' and running.filter(kind=row.kind).exists():
                 continue
+            # Take locks in the same Question -> Job order as cancellation.
+            # A fresh lease and its RUNNING transition share one commit.
+            question = None
+            if row.kind == 'QUESTION':
+                question = CyberQuestion.objects.select_for_update().only('state', 'budget', 'session_id').filter(
+                    pk=row.object_id).first()
+                if question and question.session_id:
+                    if question.session_id in busy_sessions:
+                        continue
+                    busy_sessions.add(question.session_id)
             updated = CyberJob.objects.filter(pk=row.pk, state="QUEUED", attempts=row.attempts).update(
                 state="RUNNING", attempts=F("attempts") + 1, lease_until=now + timedelta(seconds=QUESTION_LEASE_SECONDS if row.kind == "QUESTION" else 320 if row.kind == "INGEST" else 300))
             if updated:
+                if question is not None and not row.attempts and question.state == 'QUEUED':
+                    question.state = 'RUNNING'
+                    fields = ['state']
+                    # The reservation belongs to this in-memory lease only.
+                    # A lost process cannot spend it again on a later attempt.
+                    if (reserve_tool and question.budget.get('tools')
+                            and 'tool_remaining' not in question.budget):
+                        from .execution import debit_budget
+                        debit_budget(question, 'tool_remaining')
+                        fields.append('budget')
+                        row._reserved_tool = True
+                    question.save(update_fields=fields)
                 row.refresh_from_db()
-                return row
-    return None
+                claimed.append(row)
+                if len(claimed) == slots:
+                    break
+        before_commit = timezone.now()
+    committed = timezone.now()
+    for row in claimed:
+        row._claim_times = (claim_started, before_commit, committed, len(claimed))
+    return claimed
 
 
 def capacity_lock():
-    CyberCapacity.objects.get_or_create(pk=1)
-    return CyberCapacity.objects.select_for_update().get(pk=1)
+    return CyberCapacity.objects.select_for_update().get_or_create(pk=1)[0]
 
 
-def execute_job(job_id):
+def execute_job(job_id, *, claimed=None):
     job = CyberJob.objects.filter(pk=job_id, state="RUNNING", lease_until__gt=timezone.now()).first()
     if job is None:
+        return
+    if claimed is not None and (claimed.pk != job.pk or claimed.attempts != job.attempts):
         return
     def active():
         return CyberJob.objects.filter(pk=job.pk, state='RUNNING', attempts=job.attempts, lease_until__gt=timezone.now())
@@ -133,7 +206,13 @@ def execute_job(job_id):
             ingest(int(job.object_id), job.revision, job=job)
         elif job.kind == "QUESTION":
             from .orchestrator import answer
-            answer(job.object_id, attempt=job.attempts)
+            if claimed is not None:
+                retired = answer(job.object_id, attempt=job.attempts, job_id=job.pk,
+                                 prepaid_tool=claimed.__dict__.pop('_reserved_tool', False))
+                if retired:
+                    return True
+            else:
+                answer(job.object_id, attempt=job.attempts)
             if CyberQuestion.objects.filter(pk=job.object_id, state='FAILED').exists():
                 from .observability import safe_code
                 code=CyberQuestion.objects.get(pk=job.object_id).events.filter(type='error').order_by('-seq').values_list('payload',flat=True).first() or {}

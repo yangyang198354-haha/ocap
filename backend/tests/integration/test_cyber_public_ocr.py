@@ -50,6 +50,38 @@ class PublicOCRTests(helpers.CyberJourneyTests):
         self.assertEqual(merge_sources([source]), [source])
         validate_sources(self.user, [source], lock=False)
 
+    def test_public_topic_beats_recency_and_reaches_late_quote(self):
+        from apps.cyber.evidence import prepare
+        for title, body in [('电梯检修公告', '本次维护范围较广。'*48 + '电梯检修需要三小时。'),
+                            ('小区活动公告', '周末出行安排')]:
+            ContentPost.objects.create(title=title, status='PUBLISHED', published_at=timezone.now(),
+                created_by_admin_id=self.admin.pk, doc={'type':'doc','content':[{'type':'paragraph',
+                'content':[{'type':'text','text':body}]}]})
+        question = '小区公告说电梯检修多久？'
+        rows = query_skill(self.user, 'public_info', question)
+        self.assertEqual([r['title'] for r in rows], ['电梯检修公告'])
+        material = prepare({**business_source('public_info', rows[0]), 'text': rows[0]['text']}, query=question)
+        self.assertTrue(any('三小时' in q['text'] for q in material['evidence_quotes']))
+        self.assertEqual(query_skill(self.user, 'public_info', '小区公告里游泳池水质如何？'), [])
+
+    def test_regular_search_accepts_only_the_named_alias_in_current_ocr(self):
+        post, _, _ = self.order()
+        ContentPost.objects.create(title='其他物业退场公告', status='PUBLISHED', published_at=timezone.now(),
+                                   created_by_admin_id=self.admin.pk, doc={'type':'doc','content':[]})
+        rows = query_skill(self.user, 'public_info', '中房物业退场')
+        self.assertEqual([r['id'] for r in rows], [post.pk])
+
+    def test_distinctive_title_beats_newer_generic_and_weak_negative(self):
+        post = ContentPost.objects.create(title='关于中秋、国庆假期业委会值班安排的通知',
+            status='PUBLISHED', published_at=timezone.now(), created_by_admin_id=self.admin.pk,
+            doc={'type':'doc','content':[{'type':'paragraph','content':[{'type':'text','text':'节后第一次值班'}]}]})
+        ContentPost.objects.create(title='2026年设备启用公告', status='PUBLISHED', published_at=timezone.now(),
+            created_by_admin_id=self.admin.pk, doc={'type':'doc','content':[]})
+        with patch('apps.cyber.public_evidence._fresh_candidates', side_effect=AssertionError('full scan')):
+            hits = query_skill(self.user, 'public_info', '2026年中秋国庆值班通知里，节后第一次值班是哪天？')
+            self.assertEqual([row['id'] for row in hits], [post.pk])
+        self.assertEqual(query_skill(self.user, 'public_info', '信息公开里有火星基地量子传送舱启用公告吗？'), [])
+
     def test_mysql_native_match_used_when_available(self):
         post, _, _ = self.order()
         from django.db import connection

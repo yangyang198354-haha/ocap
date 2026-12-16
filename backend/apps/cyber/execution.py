@@ -65,14 +65,26 @@ def diagnostic_projection(metadata):
     return json.loads(json.dumps(metadata))
 
 
-def save_orchestration(question_id, metadata, *, attempt=None):
+def debit_budget(row, key):
+    """Debit a locked question. The caller persists it in the current transaction."""
+    defaults = {'llm_remaining': ('llm', 12), 'tool_remaining': ('tools', 8)}
+    legacy, default = defaults[key]
+    remaining = row.budget.get(key, row.budget.get(legacy, default))
+    if remaining <= 0:
+        raise ValueError('BUDGET_EXHAUSTED')
+    row.budget = {**row.budget, key: remaining - 1}
+
+
+def save_orchestration(question_id, metadata, *, attempt=None, charge_key=None):
     data=diagnostic_projection(metadata)
     from .audit_buffer import current_buffer
     from contextlib import nullcontext
     buffer=current_buffer()
     if buffer: buffer.drain()
     with buffer.lock if buffer else nullcontext(), transaction.atomic():
-        row=CyberQuestion.objects.select_for_update().select_related('user').get(pk=question_id,state='RUNNING')
+        row=CyberQuestion.objects.select_for_update().select_related('user').filter(pk=question_id,state='RUNNING').first()
+        if row is None:
+            raise ValueError('CANCELLED')
         require_eligible(row.user)
         from django.utils import timezone
         if row.deadline_at and row.deadline_at<=timezone.now(): raise ValueError('DEADLINE_EXCEEDED')
@@ -99,5 +111,10 @@ def save_orchestration(question_id, metadata, *, attempt=None):
                         raise ValueError('PLAN_INVALID')
                 if task['status']=='PLANNED' and {k:v for k,v in task.items() if k!='depends_on'} != {k:v for k,v in updated.items() if k!='depends_on'}:
                     raise ValueError('PLAN_INVALID')
+        fields = ['orchestration']
+        if charge_key is not None:
+            debit_budget(row, charge_key)
+            fields.append('budget')
         if buffer: buffer.flush(checkpoint=True)
-        row.orchestration=data; row.save(update_fields=['orchestration'])
+        row.orchestration=data
+        row.save(update_fields=fields)

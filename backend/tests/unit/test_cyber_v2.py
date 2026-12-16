@@ -79,6 +79,23 @@ class CyberV2UnitTests(SimpleTestCase):
              patch.object(providers,'_stream_request',return_value=iter([])) as request:
             list(providers.chat_stream([{'role':'user','content':'问题'}],budget=Budget(time.monotonic()+10)))
         self.assertEqual(request.call_args.args[2]['thinking'],{'type':'enabled'})
+    def test_fast_stream_only_disables_thinking_on_known_models(self):
+        from apps.cyber import conf
+        token = providers.fast_response.set(True)
+        try:
+            for url, model, expected in [
+                (conf.DEEPSEEK_BASE_URL, 'deepseek-flash', {'type':'disabled'}),
+                (conf.ARK_BASE_URL, 'doubao-seed-2-1-pro-260915', {'type':'disabled'}),
+                (conf.ARK_BASE_URL, 'other-model', None),
+                ('https://example.invalid', 'custom', None),
+            ]:
+                with patch.object(providers, 'provider_config', return_value={'base_url':url, 'model':model}), \
+                        patch.object(providers, '_request', return_value=[]) as request:
+                    list(providers.chat_stream([], budget=Budget(time.monotonic()+10)))
+                    self.assertEqual(request.call_args.args[2].get('thinking'), expected)
+        finally:
+            providers.fast_response.reset(token)
+
     def test_tc_unit_448_skill_definitions_cached_by_mtime(self):
         """技能定义只按文件版本读取一次，避免每个任务重复解析。"""
         from pathlib import Path

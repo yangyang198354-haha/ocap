@@ -28,7 +28,9 @@
         <button class="btn btn--compact btn--secondary" :disabled="busy" @click="edit(turn.question)">重新编辑</button>
       </view>
     </view>
-    <view v-if="activeTurn" class="chat-question">{{ activeTurn.question }}</view><view>{{ state }}</view><text selectable>{{ answer }}</text>
+    <view v-if="activeTurn" class="chat-question">{{ activeTurn.question }}</view><view>{{ state }}</view>
+    <view v-if="draft" class="muted">草稿生成中，复核后可能调整</view>
+    <text :selectable="!draft">{{ draft || answer }}</text>
     <view v-if="activeTurn?.process"><button @click="activeTurn.processOpen = !(activeTurn.processOpen ?? busy)">处理过程</button><view v-if="activeTurn.processOpen ?? (busy || activeTurn.state === 'FAILED')"><view v-for="step in activeTurn.process.events" :key="step.key">{{ step.title }} · {{ step.elapsed_ms }} ms</view><text selectable>诊断编号：{{ activeTurn.id }}</text></view></view>
     <view v-for="(source,index) in sources" :key="index">来源 {{ source.source_id }} · {{ source.locator }} {{ source.article || '' }}{{ source.images && source.images.length ? ' OCR' : '' }} · {{ source.source_date || '时间未知' }}</view>
     <view v-if="activeTurn && !busy" class="row mt-16">
@@ -57,6 +59,7 @@ import { streamAnswer } from '@/utils/cyberStream'
 import {createProcessState,reduceProcess,restoreProcess} from '@/utils/cyberProcess'
 const capability = ref({}), question = ref(''), answer = ref(''), state = ref(''), busy = ref(false), recording = ref(false), sources = ref([]), history = ref([])
 const activeTurn = ref(null)
+const draft = ref('')
 const before = ref(null), loadingOlder = ref(false), historyError = ref('')
 const showSessions = ref(false)
 const sessions = ref([])
@@ -175,12 +178,20 @@ async function receive(request, after = 0) {
     remember(request, event.seq)
     request.turn.process=reduceProcess(request.turn.process,event)
     if (event.type === 'progress') { request.turn.state = 'RUNNING'; state.value = stages[event.data.stage] || '处理中' }
-    if (event.type === 'delta') answer.value += event.data.text
+    if (event.type === 'draft') draft.value += event.data.text
+    if (event.type === 'delta' || event.type === 'revision') {
+      draft.value = ''
+      answer.value = event.type === 'revision' ? event.data.text : answer.value + event.data.text
+    }
     if (event.type === 'sources') sources.value = event.data.sources
-    if (event.type === 'error') { request.turn.state = event.data.state || 'FAILED'; if (event.data.code === 'SOURCE_REVOKED') { answer.value = ''; sources.value = []; request.turn.outcome = 'REJECTED' } }
+    if (event.type === 'error') { request.turn.state = event.data.state || 'FAILED'; answer.value = ''; sources.value = []; request.turn.outcome = 'REJECTED' }
     if (event.type === 'done') { request.turn.state = event.data.state || 'COMPLETE'; request.turn.outcome = event.data.outcome || null; state.value = outcomes[event.data.outcome] || '已完成'; request.id = null; remember(null, event.seq) }
   }, undefined, after)
-  await request.stream.promise
+  try {
+    await request.stream.promise
+  } finally {
+    if (current === request) draft.value = ''
+  }
 }
 let current, recorder, leaving = false, voiceGeneration = 0, voiceRun
 function requestId() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.floor(Math.random() * 16); return (c === 'x' ? r : (r & 3) | 8).toString(16) }) }
@@ -208,7 +219,7 @@ async function send() {
 async function cancel() {
   const request = current
   if (!request) return
-  request.cancelled = true; request.stream?.abort(); current = null
+  request.cancelled = true; request.stream?.abort(); current = null; draft.value = ''
   if (request.turn.state !== 'COMPLETE') request.turn.state = 'CANCELLED'
   if(request.turn.process)request.turn.process={...request.turn.process,terminal:true,events:request.turn.process.events.map(row=>['RUNNING','WAITING','PENDING'].includes(row.status)?{...row,status:'CANCELLED',title:row.title.replace(/进行中|等待前序任务|待执行/g,'已停止')}:row)}
   if (!leaving) { busy.value = false; state.value = '已停止，回答未完成' }

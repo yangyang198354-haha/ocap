@@ -2,6 +2,11 @@ import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 import ExecutionAudit from '../src/admin/CyberExecutionAudit.vue'
 
+it('distinguishes answer and completion delivery from progress events', () => {
+  const wrapper = mount(ExecutionAudit, { props: { delivery: { draft: 312, delta: 720, done: 840 } } })
+  expect(wrapper.text()).toContain('草稿首字 312.0 ms · 正文首字 720.0 ms · 完成 840.0 ms')
+})
+
 it('marks missing historical data instead of inventing zero or a coordinator', () => {
   const wrapper = mount(ExecutionAudit, { props: {} })
   expect(wrapper.text()).toContain('未记录')

@@ -43,8 +43,12 @@ def spool_root():
 
 
 def journal(body):
-    root = spool_root()
     name = f"{uuid.UUID(body['question']).hex}-{body['attempt']:03}-{body['ordinal']:04}-{body['id']}.batch"
+    return write_signed(name, body, salt=SALT)
+
+
+def write_signed(name, body, *, salt):
+    root = spool_root()
     target = root/name
     if target.is_symlink(): raise OSError('AUDIT_SPOOL_UNSAFE')
     if not target.exists():
@@ -52,7 +56,7 @@ def journal(body):
         try:
             with temp.open('x', encoding='utf-8') as stream:
                 os.chmod(temp, 0o600)
-                stream.write(signing.dumps(body, salt=SALT, compress=True))
+                stream.write(signing.dumps(body, salt=salt, compress=True))
                 stream.flush(); os.fsync(stream.fileno())
             os.replace(temp, target)
             if os.name != 'nt':
@@ -296,6 +300,10 @@ def current_buffer():
 
 def recover_batches(limit=32):
     """Run before worker admissions and during maintenance; no public replay after lease loss."""
+    from .live_stream import recover_frames
+    from .delivery import recover_deliveries
+    recover_frames(limit=limit)
+    recover_deliveries(limit=limit)
     count=0
     for path in sorted(spool_root().glob('*.batch'))[:limit]:
         try:

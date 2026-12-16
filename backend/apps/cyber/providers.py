@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import requests
 from urllib3.exceptions import ReadTimeoutError
 
-from .conf import provider_config, get_provider_config, DEEPSEEK_BASE_URL
+from .conf import provider_config, get_provider_config, DEEPSEEK_BASE_URL, ARK_BASE_URL
 from .performance import audited, mark_request, update_current
 
 
@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 # 思考过程旁路：调用方设置回调后，流式响应中的 reasoning_content 回调给调用方，
 # 正文 content 仍按原有 chat_stream 接口返回，保持既有调用方与测试兼容。
 current_reasoning = ContextVar('cyber_reasoning', default=None)
+fast_response = ContextVar('cyber_fast_response', default=False)
 current_reserve = ContextVar('cyber_review_reserve', default=0)
 STREAM_WIRE_LIMIT = 4 * 1024 * 1024
 STREAM_REASONING_LIMIT = 32000
@@ -165,7 +166,7 @@ def _resident_frames(execution, kind, endpoint, payload, files=None, *, streamin
             if not budget.can_start(reserve=reserve, seconds=10, kind=charge):
                 raise
             try:
-                budget.consume(charge, reserve=reserve)
+                budget.consume(charge, reserve=reserve, provider_request=kind == 'LLM')
             except ValueError as stopped:
                 if str(stopped) in ('BUDGET_EXHAUSTED','TASK_BUDGET_INSUFFICIENT'):
                     raise error from None
@@ -273,7 +274,7 @@ def chat(messages):
     budget = current_budget.get()
     if budget:
         try:
-            budget.consume('llm', reserve=current_reserve.get())
+            budget.consume('llm', reserve=current_reserve.get(), provider_request=True)
         except ValueError as error:
             if str(error) == 'TASK_BUDGET_INSUFFICIENT':
                 raise ProviderError('TASK_BUDGET_INSUFFICIENT') from None
@@ -303,7 +304,7 @@ def chat(messages):
 
 def chat_stream(messages, *, budget):
     try:
-        budget.consume('llm', reserve=current_reserve.get())
+        budget.consume('llm', reserve=current_reserve.get(), provider_request=True)
     except ValueError as error:
         if str(error) == 'TASK_BUDGET_INSUFFICIENT':
             raise ProviderError('TASK_BUDGET_INSUFFICIENT') from None
@@ -312,8 +313,12 @@ def chat_stream(messages, *, budget):
         raise ProviderError('PROVIDER_INPUT_TOO_LARGE')
     config = provider_config('LLM')
     payload = {'model': config['model'], 'messages': messages, 'stream': True}
-    if config['base_url'] == DEEPSEEK_BASE_URL:
-        # 正文生成启用思考，reasoning_content 通过 current_reasoning 旁路回调展示。
+    deepseek = config['base_url'] == DEEPSEEK_BASE_URL
+    # Only opt in known Ark models, never send vendor extensions to legacy endpoints.
+    seed = config['base_url'] == ARK_BASE_URL and config['model'] == 'doubao-seed-2-1-pro-260915'
+    if fast_response.get() and (deepseek or seed):
+        payload['thinking'] = {'type': 'disabled'}
+    elif deepseek:
         payload['thinking'] = {'type': 'enabled'}
     started = time.monotonic()
     code = 'OK'

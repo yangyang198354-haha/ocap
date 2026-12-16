@@ -119,7 +119,7 @@ def validate_sources(user, sources, *, lock=False):
     validated = []
     # One fresh document read and one fresh chunk read per boundary, including publish.
     ids = set()
-    plain_ids, clause_ids = set(), set()
+    plain_ids, plain_locators, clause_ids = set(), set(), set()
     for source in sources:
         parts = source['source_id'].split(':')
         if parts[0] != 'biz':
@@ -133,7 +133,8 @@ def validate_sources(user, sources, *, lock=False):
                     clause_ids.update(source['chunk_ids'])
                 else:
                     plain_ids.add(ident)
-            except (ValueError, TypeError):
+                    plain_locators.add(source['locator'])
+            except (ValueError, TypeError, KeyError):
                 raise ValueError('SOURCE_REVOKED') from None
     docs = CyberDocument.objects.filter(pk__in=ids, active=True, state='READY')
     if lock:
@@ -143,7 +144,7 @@ def validate_sources(user, sources, *, lock=False):
     chunks_by_doc = {}
     if ids:
         from django.db.models import F
-        chunk_rows = CyberChunk.objects.filter(Q(document_id__in=plain_ids) | Q(pk__in=clause_ids),
+        chunk_rows = CyberChunk.objects.filter(Q(document_id__in=plain_ids, locator__in=plain_locators) | Q(pk__in=clause_ids),
             document_id__in=ids, revision=F('document__revision')).only(
                 'id', 'document_id', 'revision', 'locator', 'chunk_no', 'text').order_by('document_id', 'chunk_no')
         if lock:

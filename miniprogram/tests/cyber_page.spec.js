@@ -13,6 +13,34 @@ async function ready() {
   expect(wrapper.find('checkbox-group').exists()).toBe(false)
   await wrapper.find('textarea').setValue('公开信息')
 }
+it('shows live draft, replaces it with deltas and applies the review revision', async () => {
+  let emit, finish
+  boundary.cyberAsk.mockResolvedValue({ id: 'preview' })
+  uni.request.mockImplementation(options => ({ abort: vi.fn(), onChunkReceived(callback) {
+    let seq = 0
+    emit = (type, data) => callback({ data: new TextEncoder().encode(
+      'data: ' + JSON.stringify({ seq: ++seq, type, data }) + '\n\n').buffer })
+    finish = () => options.success({ statusCode: 200 })
+  } }))
+  await ready()
+  await wrapper.findAll('button').find(b => b.text() === '发送').trigger('click')
+  await flushPromises()
+  emit('draft', { text: '正在查证' })
+  await flushPromises()
+  expect(wrapper.text()).toContain('正在查证')
+  emit('sources', { sources: [] })
+  emit('delta', { text: '原始' })
+  emit('delta', { text: '内容' })
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('正在查证')
+  expect(wrapper.text()).toContain('原始内容')
+  emit('revision', { text: '已复核内容' })
+  emit('done', { outcome: 'ANSWERED' })
+  finish()
+  await flushPromises()
+  expect(wrapper.text()).toContain('已复核内容')
+  expect(wrapper.text()).not.toContain('原始内容')
+})
 it('TC-INT-022 AC-433-02 stopping before ask returns cancels server and does not start stream',async()=>{
   let resolveAsk
   boundary.cyberAsk.mockImplementation(()=>new Promise(resolve=>{resolveAsk=resolve}))

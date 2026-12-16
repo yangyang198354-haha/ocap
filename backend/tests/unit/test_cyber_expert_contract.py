@@ -12,6 +12,20 @@ from tests.cyber_contract_helpers import response
 
 
 class ExpertContractTests(SimpleTestCase):
+    def test_audience_location_must_come_from_referenced_quote(self):
+        packet = {'sources':[{'quotes':[{'id':'q1','text':'地下产权车位业主'},
+                                          {'id':'q2','text':'地上产权车位业主'}]}]}
+        result = {'status':'complete','answer':'尚未投票的产权车位业主','claims':[{'quote_refs':['q1']}]}
+        check = expert_contract.missing_audience_scope
+        self.assertTrue(check('面向哪类业主？', result, packet))
+        self.assertFalse(check('何时领取？', result, packet))
+        result['answer'] = '尚未投票的地下产权车位业主'
+        self.assertFalse(check('面向谁？', result, packet))
+        result['claims'][0]['quote_refs'] = ['q2']
+        self.assertTrue(check('面向谁？', result, packet))
+        result['claims'][0]['quote_refs'].append('q1')
+        self.assertFalse(check('面向谁？', result, packet))
+
     def fixture(self):
         material=evidence.prepare({'source_id':'1:1','locator':'body','text':'依据第六十九条，合同终止后须依法交接。','article':'第六十九条'})
         packet=evidence.packet([material]);messages=[{'role':'system','content':expert('legal')},
@@ -24,6 +38,91 @@ class ExpertContractTests(SimpleTestCase):
         audit=expert_contract.audit_result(result,packet)
         self.assertTrue(expert_contract.valid_audit(audit))
         self.assertNotIn(raw['answer'],json.dumps(audit,ensure_ascii=False))
+
+    def test_single_answer_reference_requires_opt_in_and_verified_quote(self):
+        packet, _, raw = self.fixture()
+        raw = dict(answer=raw['answer'], status='complete', checks=raw['checks'],
+                   quote_refs=raw['claims'][0]['quote_refs'])
+        with self.assertRaises(providers.ProviderError):
+            expert_contract.parse(json.dumps(raw), packet)
+        parsed = expert_contract.parse(json.dumps(raw), packet, document_lookup=True)
+        self.assertEqual(parsed['claims'][0]['text'], raw['answer'])
+        self.assertEqual(parsed['claims'][0]['kind'], 'document_record')
+        raw['quote_refs'] = ['q-invalid']
+        with self.assertRaises(providers.ProviderError):
+            expert_contract.parse(json.dumps(raw), packet, document_lookup=True)
+
+    def test_rule_lookup_requires_a_single_verified_article(self):
+        packet, _, raw = self.fixture()
+        compact = dict(answer=raw['answer'], status='complete', checks=raw['checks'],
+                       quote_refs=list(raw['claims'][0]['quote_refs']))
+        result = expert_contract.parse(json.dumps(compact), packet, rule_lookup=True)
+        self.assertEqual(result['claims'][0]['kind'], 'rule')
+        self.assertTrue(expert_contract.valid_audit(expert_contract.audit_result(result, packet)))
+        second = evidence.prepare({'source_id':'1:1','locator':'next','text':'另有交接要求。','article':'第七十条'})
+        packet['sources'].extend(evidence.packet([second])['sources'])
+        compact['quote_refs'].append(packet['sources'][-1]['quotes'][0]['id'])
+        with self.assertRaises(providers.ProviderError) as caught:
+            expert_contract.parse(json.dumps(compact), packet, rule_lookup=True)
+        self.assertEqual(caught.exception.contract_rule, 'rule_requires_one_article')
+        compact['quote_refs'].pop()
+        packet['omitted'] = [{'source_id': '2:1', 'article': None}]
+        with self.assertRaises(providers.ProviderError):
+            expert_contract.parse(json.dumps(compact), packet, rule_lookup=True)
+
+    def test_exclusive_claim_must_be_grounded_in_its_own_quote(self):
+        packet, messages, raw = self.fixture()
+        compact = dict(answer='只能通过交接处理。', status='complete', checks=raw['checks'],
+                       quote_refs=list(raw['claims'][0]['quote_refs']))
+        parsed = expert_contract.parse(json.dumps(compact), packet, rule_lookup=True)
+        self.assertTrue(expert_contract.added_restriction(parsed, packet))
+        with patch.object(providers, 'chat_stream', side_effect=[
+                [json.dumps(compact)], [json.dumps(raw)]]) as stream:
+            result = expert_contract.generate(messages, packet, budget=Budget(time.monotonic()+60),
+                                              rule_lookup=True)
+        self.assertEqual(stream.call_count, 2)
+        self.assertEqual(result['answer'], raw['answer'])
+        self.assertIn('排他性', stream.call_args.args[0][0]['content'])
+        packet['sources'][0]['quotes'][0]['text'] = compact['answer']
+        self.assertFalse(expert_contract.added_restriction(parsed, packet))
+
+    def test_rule_lookup_falls_back_to_legal_schema_only(self):
+        packet, messages, raw = self.fixture()
+        with patch.object(providers, 'chat_stream', side_effect=[['{"status":"partial"}'], [json.dumps(raw)]]) as stream:
+            expert_contract.generate(messages, packet, budget=Budget(time.monotonic()+120), rule_lookup=True)
+        retry = stream.call_args_list[1].args[0]
+        self.assertTrue(retry[0]['content'].startswith(expert('legal')))
+        self.assertIn('六个字段', retry[0]['content'])
+        self.assertEqual(retry[1], messages[1])
+
+    def test_partial_lookup_retries_with_the_full_contract(self):
+        packet, messages, raw = self.fixture()
+        calls = []
+        def stream(prompt, *, budget):
+            calls.append(prompt)
+            yield '{"status":"partial"}' if len(calls) == 1 else json.dumps(raw)
+        with patch.object(providers, 'chat_stream', stream):
+            result = expert_contract.generate(messages, packet, budget=Budget(time.monotonic()+120),
+                                              document_lookup=True)
+        self.assertEqual(result, raw)
+        self.assertTrue(calls[1][0]['content'].startswith(expert('public')))
+        self.assertIn('$claims', calls[1][0]['content'])
+        self.assertEqual(calls[1][1], messages[1])
+
+    def test_explicit_retry_assembly_checks_quotes_and_rejects_mismatched_answer(self):
+        packet, messages, raw = self.fixture()
+        retry = dict(raw, answer='$claims')
+        with self.assertRaises(providers.ProviderError):
+            expert_contract.parse(json.dumps(retry), packet)
+        bad = dict(raw, answer='无来源的补充结论')
+        with self.assertRaises(providers.ProviderError):
+            expert_contract.parse(json.dumps(bad), packet, retry=True)
+        with patch.object(providers, 'chat_stream', side_effect=[[json.dumps(bad)], [json.dumps(retry)]]):
+            result = expert_contract.generate(messages, packet, budget=Budget(time.monotonic()+120))
+        self.assertEqual(result, raw)
+        retry['claims'][0]['quote_refs'] = ['q-invalid']
+        with self.assertRaises(providers.ProviderError):
+            expert_contract.parse(json.dumps(retry), packet, retry=True)
 
     def test_fabricated_quote_extra_field_or_unbound_paragraph_is_rejected(self):
         packet,_,raw=self.fixture()

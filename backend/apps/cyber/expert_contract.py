@@ -18,13 +18,27 @@ def _text(value, maximum, *, empty=False):
         and not any(0xD800<=ord(c)<=0xDFFF or (ord(c)<32 and c not in '\n\r\t') for c in value))
 
 
-def parse(text, packet):
+def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False):
     """Check shape, exact quote membership, and complete presentation coverage, not model confidence."""
     from .providers import ProviderError
     try:
         raw=json.loads(text)
+        compact_rule = False
+        if ((document_lookup or rule_lookup) and isinstance(raw,dict) and set(raw)=={'answer','status','quote_refs','checks'}
+                and raw['status']=='complete' and not packet['omitted']):
+            # Expand one statement before the normal quote, check and coverage gates.
+            compact_rule = rule_lookup
+            raw['claims']=[{'id':'c1','kind':'rule' if rule_lookup else 'document_record','text':raw['answer'],
+                            'quote_refs':raw.pop('quote_refs')}]
+            raw.update(gaps=[],fact_requests=[])
         if not isinstance(raw,dict) or set(raw)!={'answer','status','claims','gaps','fact_requests','checks'}:
             raise ValueError('envelope_fields')
+        # A retry need not reproduce each claim twice. Only an explicit marker
+        # permits assembly. Never silently replace a contradictory answer.
+        if raw['answer'] == '$claims':
+            if not retry or not isinstance(raw['claims'], list) or not 1 <= len(raw['claims']) <= 16:
+                raise ValueError('answer_or_claims_shape')
+            raw['answer'] = '\n\n'.join(c['text'] for c in raw['claims'])
         if raw['status'] not in {'complete','partial','no_evidence'}:raise ValueError('status_enum')
         if not _text(raw['answer'],6500) or not isinstance(raw['claims'],list) or not 1<=len(raw['claims'])<=16:
             raise ValueError('answer_or_claims_shape')
@@ -39,6 +53,10 @@ def parse(text, packet):
             refs=claim['quote_refs']
             if not isinstance(refs,list) or len(refs)>12 or any(not isinstance(q,str) or q not in quotes for q in refs):raise ValueError('quote_ref_unknown')
             if claim['kind']!='uncertainty' and not refs:raise ValueError('claim_missing_quote')
+            if compact_rule:
+                articles = {(quotes[q]['source_id'], quotes[q]['article']) for q in refs}
+                if len(articles) != 1 or any(not article for _, article in articles):
+                    raise ValueError('rule_requires_one_article')
         # No unsupported extra paragraph can hide outside the structured claims.
         compact=lambda s:re.sub(r'\s','',s)
         if compact(raw['answer'])!=compact('\n\n'.join(c['text'] for c in raw['claims'])):raise ValueError('answer_claims_mismatch')
@@ -71,6 +89,10 @@ def parse(text, packet):
             exc.contract_hint='gaps.source_ids 必须逐字复制 evidence_packet.sources 中的 source_id，不得编造或简写；本次可用值：'+known[:600]
         elif exc.contract_rule=='quote_ref_unknown':
             exc.contract_hint='claims.quote_refs 必须逐字复制 evidence_packet.sources[].quotes[].id，不得编造。'
+        elif exc.contract_rule=='answer_claims_mismatch':
+            exc.contract_hint='claims[].text 按顺序拼接必须与 answer 逐字相同，不能改写、增减标点或省略开头结尾。'
+        elif exc.contract_rule=='uncertainty_without_gap':
+            exc.contract_hint='不确定性主张必须填写对应的gaps并标记partial；只问公告记载时无需推断当前状态。'
         raise exc from None
 
 
@@ -124,7 +146,39 @@ def answer_prefix(text):
     except (ValueError,TypeError):return ''
 
 
-def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, task_id=None):
+def missing_audience_scope(question, result, packet):
+    """Flag a shortened group name only for unambiguous, quoted location qualifiers."""
+    if result['status'] != 'complete' or not re.search('哪类|哪种|面向|对象', question):
+        return False
+    refs = {ref for claim in result['claims'] for ref in claim['quote_refs']}
+    groups = set()
+    for source in packet['sources']:
+        for quote in source['quotes']:
+            if quote['id'] in refs:
+                groups.update(re.findall(
+                    r'(地下|地上|地面|露天|室内|室外|东区|西区|南区|北区)((?:产权|租赁|固定|临时)?(?:车位|车库|商铺|住宅)(?:业主|使用人|承租人))',
+                    re.sub(r'\s+', '', quote['text'])))
+    if len(groups) != 1:
+        return False
+    place, group = groups.pop()
+    answer = re.sub(r'\s+', '', result['answer'])
+    return group in answer and not re.search(place + r'.{0,6}' + group, answer)
+
+
+def added_restriction(result, packet):
+    """Keep exclusive wording in a direct lookup tied to that claim's evidence."""
+    quotes = {q['id']: q['text'] for source in packet['sources'] for q in source['quotes']}
+    for claim in result['claims']:
+        if claim['kind'] not in ('rule', 'document_record'):
+            continue
+        for word in ('只能', '仅能', '唯一途径'):
+            if word in claim['text'] and not any(word in quotes[ref] for ref in claim['quote_refs']):
+                return True
+    return False
+
+
+def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, task_id=None,
+             document_lookup=False, rule_lookup=False, question=''):
     from . import providers
     from .evidence_dates import conflicts
     for attempt in range(2):
@@ -141,8 +195,17 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
             providers.current_reasoning.reset(token)
         text=''.join(chunks)
         try:
-            result=parse(text,packet)
+            result=parse(text,packet,document_lookup=document_lookup and not attempt,
+                         rule_lookup=rule_lookup and not attempt, retry=bool(attempt))
             if dates and conflicts(result['answer'],dates):raise providers.ProviderError('DATE_EVIDENCE_CONFLICT')
+            if rule_lookup and added_restriction(result, packet):
+                error = providers.ProviderError('EXPERT_CONTRACT_INVALID')
+                error.contract_rule = 'unsupported_restriction'
+                raise error
+            if document_lookup and missing_audience_scope(question, result, packet):
+                error = providers.ProviderError('EXPERT_CONTRACT_INVALID')
+                error.contract_rule = 'audience_scope_missing'
+                raise error
             return result
         except providers.ProviderError as error:
             if attempt or not budget.can_start(calls=1,reserve=3,seconds=15):
@@ -151,7 +214,26 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
                 raise
             code=str(error)
             if budget.audit:budget.audit.decision('expert','date_evidence_retry' if code=='DATE_EVIDENCE_CONFLICT' else 'expert_contract_retry',task_id=task_id)
+            assembly = ('本轮只在claims[].text中写出逐段完整答复，answer首字段填写固定字符串"$claims"，'
+                        '程序将按顺序拼接所有主张。逐条绑定原文引文，保留前提、例外和证据缺口。')
+            assembly += '顶层必须恰有answer、status、claims、gaps、fact_requests、checks六个字段，空数组也不能省略。'
+            if document_lookup or rule_lookup:
+                # Ambiguous, partial or malformed results require the full schema.
+                from .prompts import expert, identity
+                from .performance import update_current
+                role = 'legal' if rule_lookup else 'public'
+                if rule_lookup:
+                    assembly += '只引用直接相关的法条原句，不添加原文没有的排他性要求。只返回一个JSON对象。'
+                if getattr(error, 'contract_rule', '') == 'audience_scope_missing':
+                    assembly += '上一轮遗漏了通知对象的地点限定，请逐字保留完整对象称谓及其限定条件。'
+                prompt = expert(role) + assembly
+                messages = [{'role':'system','content':prompt}, messages[1]]
+                update_current(**identity(role,prompt))
+                if len(json.dumps(messages,ensure_ascii=False))>16000:raise error
+                continue
             hint=getattr(error,'contract_hint','')
+            if getattr(error,'contract_rule',None) in ('answer_claims_mismatch', 'envelope_fields'):
+                hint=assembly
             messages=[*messages,{'role':'user','content':
                 '上一轮'+('日期与evidence_dates冲突' if code=='DATE_EVIDENCE_CONFLICT' else '结构或引用校验失败')+
                 ('；'+hint if hint else '')+

@@ -5,6 +5,15 @@ import { toWav } from '../src/shared/cyberAudio'
 const frame = (seq, type, data = {}) => `data: ${JSON.stringify({ seq, type, data })}\n\n`
 afterEach(() => vi.unstubAllGlobals())
 describe('UNIT AC-432-01/02 AC-435-01/02', () => {
+  it('receives live draft and archived events in a single sequence', () => {
+    const events = [], parser = eventDecoder(event => events.push(event))
+    const wire = frame(1, 'thinking') + ': live\n\n' + frame(2, 'draft', { text: '首段' }) +
+      frame(3, 'delta', { text: '回答' }) + frame(4, 'done')
+    for (const char of wire) parser.push(char)
+    parser.finish()
+    expect(events.map(event => event.seq)).toEqual([1, 2, 3, 4])
+    expect(events[1].data.text).toBe('首段')
+  })
   it('reads allowlisted task progress comments without changing the answer cursor', () => {
     const events = [], parser = eventDecoder(event => events.push(event))
     parser.push(': progress RUN')

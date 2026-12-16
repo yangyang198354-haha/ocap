@@ -1,14 +1,13 @@
 """MOD-403 / IFC-415: bounded cosine search over published revisions."""
-import json
-import struct
 import re
+import struct
 import threading
 from dataclasses import dataclass
 from datetime import date
 
 from django.db.models import F
 
-from . import providers
+from . import providers, relevance
 from .models import CyberChunk, CyberDocument
 from .conf import MAX_CHUNKS, rag_cache_enabled, retrieval_thresholds
 from .performance import audited, update_current
@@ -177,10 +176,48 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
         rows = rows.filter(document__source_date__lte=end)
     if not rows.exists():
         return []
-    vector = _query_vector(parts)
     best = {}
     law_rows = {}
-    from .passages import focus_terms, passages, digest
+    from .passages import focus_terms, passages, digest, article_key
+    from .thesaurus import ARTICLE_RE, extract_law_names
+    requested_articles = {article_key(a) for a in ARTICLE_RE.findall(query)} if kind == 'LAW' else set()
+    law_names = extract_law_names(query) if kind == 'LAW' else []
+    # A regulation cited in another document's preamble is not that regulation.
+    # Resolve each explicit title independently, preferring the official short name.
+    law_ids = set()
+    if law_names:
+        titles = dict(rows.order_by().values_list('document_id', 'document__title').distinct())
+        for name in law_names:
+            if any(name != other and name in other for other in law_names):
+                continue
+            exact = {pk for pk, title in titles.items()
+                     if re.sub(r'[（(]\d{4}.*?[）)]$', '', title).removeprefix('中华人民共和国') ==
+                        name.removeprefix('中华人民共和国')}
+            law_ids.update(exact or {pk for pk, title in titles.items() if name in title})
+        if law_ids:
+            rows = rows.filter(document_id__in=law_ids)
+        elif requested_articles or '《' in query:
+            return []
+    if requested_articles and law_names:
+        # A document + article number is a deterministic lookup. Keep the same
+        # revision, complete-clause and revocation checks without loading vectors.
+        grouped = {}
+        chunks = list(rows.select_related('document').defer('embedding').order_by('pk')[:MAX_CHUNKS + 1])
+        for row in chunks[:MAX_CHUNKS]:
+            grouped.setdefault((row.document_id, row.revision, row.locator), []).append(row)
+        hits = []
+        for (doc, revision, locator), group in grouped.items():
+            document = group[0].document
+            for article, text, ids in passages(group):
+                if article_key(article) in requested_articles:
+                    hits.append(Hit(doc, revision, locator, text, 1., document.source_date,
+                                    title=document.title, article=article, chunk_ids=tuple(ids), excerpt_hash=digest(text)))
+        hits = hits[:limit]
+        update_current(candidate_count=sum(map(len, grouped.values())), truncated=len(chunks) > MAX_CHUNKS,
+                       references=[{'document_id': h.document_id, 'revision': h.revision, 'locator': h.locator,
+                                    'article': h.article, 'chunk_ids': list(h.chunk_ids), 'excerpt_hash': h.excerpt_hash} for h in hits])
+        return hits
+    vector = _query_vector(parts)
     focus = [term for term in focus_terms() if term in query]
     withdrawal = any(term in query for term in ('退场', '退出', '交接', '移交'))
     if withdrawal:
@@ -188,9 +225,9 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     minimum_cosine, minimum_coverage = retrieval_thresholds()
     update_current(minimum_cosine=minimum_cosine, minimum_coverage=minimum_coverage)
     fingerprint = providers.fingerprint()
-    terms = set(re.findall(r'[A-Za-z0-9]{2,}|[\u4e00-\u9fff]{2}', query)) - {'什么', '如何', '请问', '最近', '一下', '这个', '那个'}
+    terms = relevance.terms(query)
     from .subjects import matches
-    corpus = _corpus(kind, fingerprint, len(vector))
+    corpus = None if law_ids else _corpus(kind, fingerprint, len(vector))
     scanned = 0
 
     def entries():
@@ -208,7 +245,9 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
                 indices.append(index)
             scanned = len(indices)
             update_current(candidate_count=scanned, truncated=corpus.truncated)
-            scores = corpus.matrix[indices] @ np.asarray(vector, dtype=np.float64) if indices else []
+            # Avoid copying the entire embedding matrix on every unfiltered search.
+            matrix = corpus.matrix if len(indices) == len(corpus.rows) else corpus.matrix[indices]
+            scores = matrix @ np.asarray(vector, dtype=np.float64) if indices else []
             for index, score in zip(indices, scores):
                 yield corpus.rows[index], float(score)
             return
@@ -231,13 +270,13 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
 
     for row, score in entries():
         key = (row.document_id, row.revision, row.locator)
-        coverage = sum(term.lower() in row.text.lower() for term in terms) / max(1, len(terms))
-        if kind == 'LAW' and focus:
+        coverage, title_coverage = relevance.coverage(terms, row.text, row.document.title)
+        if kind == 'LAW' and (focus or requested_articles):
             law_rows.setdefault(key, []).append((row, score))
         if not terms or (score < minimum_cosine and (len(terms) < 2 or coverage < minimum_coverage)):
             continue
         cosine = score
-        score = 0.7 * score + 0.3 * coverage
+        score = 0.65 * score + 0.30 * coverage + 0.05 * title_coverage
         entry = (score, row.pk, Hit(row.document_id, row.revision, row.locator, row.text, score, row.document.source_date, cosine, coverage, row.document.title))
         if key not in best or entry[:2] > best[key][:2]:
             best[key] = entry
@@ -247,16 +286,18 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
         for key, entries in law_rows.items():
             for article, text, ids in passages([row for row, _ in entries]):
                 headed.add(key)
-                matches = sum(term in text for term in focus)
-                if not matches:
+                focus_count = sum(term in text for term in focus)
+                if requested_articles and article_key(article) not in requested_articles:
                     continue
-                if withdrawal and not any(term in text for term in ('退场', '退出', '交接')):
+                if not requested_articles and not focus_count:
+                    continue
+                if not requested_articles and withdrawal and not any(term in text for term in ('退场', '退出', '交接', '移交')):
                     continue
                 row = entries[0][0]
                 cosine = max(score for chunk, score in entries if chunk.pk in ids)
-                coverage = matches / len(focus)
+                coverage, _ = relevance.coverage(terms, text, row.document.title)
                 score = .7 * cosine + .3 * coverage
-                if withdrawal:
+                if withdrawal and not requested_articles:
                     refusal = '拒' in query and '拒' in text and any(term in text for term in ('退出', '退场', '交接'))
                     score = .5 * cosine + .2 * coverage + .3 * bool(refusal)
                 article_hits.append(Hit(row.document_id, row.revision, row.locator, text, score,
@@ -270,9 +311,16 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
             if per_doc.get(hit.document_id, 0) < 3:
                 selected.append(hit)
                 per_doc[hit.document_id] = per_doc.get(hit.document_id, 0) + 1
-        hits = (selected + [entry[2] for entry in sorted(best.values(), reverse=True)])[:limit]
+        hits = selected[:limit] if requested_articles else (
+            selected + [entry[2] for entry in sorted(best.values(), reverse=True)])[:limit]
     else:
-        hits = [entry[2] for entry in sorted(best.values(), reverse=True)[:limit]]
+        hits = [entry[2] for entry in sorted(best.values(), reverse=True)]
+        if hits and kind in ('GENERAL', 'CASE') and not exact_subject and hits[0].coverage >= minimum_coverage:
+            # Keep semantic paraphrases with high cosine, but do not fill all five
+            # slots with weak matches once we have a well-grounded leading hit.
+            floor = hits[0].coverage * .6
+            hits = [h for h in hits if h.coverage >= floor or h.cosine >= .85]
+        hits = hits[:limit]
     update_current(references=[{'document_id': hit.document_id, 'revision': hit.revision, 'locator': hit.locator,
         **({'article': hit.article, 'chunk_ids': list(hit.chunk_ids), 'excerpt_hash': hit.excerpt_hash} if hit.article else {})} for hit in hits])
     return hits

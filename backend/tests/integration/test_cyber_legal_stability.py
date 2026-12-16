@@ -21,6 +21,25 @@ class LegalStabilityIntegrationTests(helpers.CyberJourneyTests):
     def law(self):
         return self.upload_doc('第六十九条\n合同终止后物业应退出并移交资料。\n第七十条\n拒绝交接时依法处理。', kind='LAW', title='测试物业条例')
 
+    def test_single_article_joint_review_preserves_evidence_and_checks(self):
+        self.upload_doc('第五条\n电子系统由市住房主管部门维护。', kind='LAW', title='成都市业主电子投票规则')
+        seen = []
+        def verify(messages):
+            seen.append(messages)
+            return '{"complete":true,"entities":[],"safe":true,"reason":"","quote":""}'
+        def generate(messages, *, budget):
+            budget.consume('llm')
+            yield expert_response(messages,'由市住房主管部门维护。')
+        with patch.object(providers, 'chat_stream', side_effect=generate), \
+                patch('apps.cyber.privacy.chat', side_effect=verify):
+            q = self.ask('《成都市业主电子投票规则》第五条规定谁维护电子系统？')
+            frames = self.process_and_stream(q)
+        self.assertEqual(frames[-1]['type'], 'done')
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(json.loads(seen[0][1]['content'])['quotes'][0]['article'], '第五条')
+        decisions = q.traces.get(tool='execution_audit').details['decisions']
+        self.assertTrue(any(row['code']=='statute_review_passed' for row in decisions))
+
     def other_case(self):
         doc = self.upload_doc('其他公司移交案件。', title='其他物业案件')
         # CASE ingestion accepts PDF only; this fixture targets retrieval of an already indexed case.
@@ -74,6 +93,22 @@ class LegalStabilityIntegrationTests(helpers.CyberJourneyTests):
         CyberChunk.objects.filter(document=doc).update(text='第六十九条\n已经变化。')
         with self.assertRaisesMessage(ValueError, 'SOURCE_REVOKED'):
             validate_sources(self.user, sources)
+
+    def test_article_number_overrides_generic_withdrawal_and_refusal_terms(self):
+        self.law()
+        for number in ('第69条', '第六十九条'):
+            hits = rag.search('测试物业条例' + number + '如何移交资料', kind='LAW')
+            self.assertEqual([h.article for h in hits], ['第六十九条'])
+        self.assertEqual(rag.search('测试物业条例第八十条', kind='LAW'), [])
+        self.assertEqual(rag.search('民法典第六十九条', kind='LAW'), [])
+
+    def test_exact_article_excludes_documents_that_merely_cite_the_law(self):
+        law = self.upload_doc('第九百四十四条\n不得停电催缴。', kind='LAW', title='中华人民共和国民法典')
+        self.upload_doc('第九百四十四条\n依据民法典另行制定。', kind='LAW', title='其他条例')
+        with patch.object(providers, 'embed', side_effect=AssertionError('unneeded vector')):
+            hits = rag.search('民法典第944条规定什么？', kind='LAW')
+            self.assertEqual([(h.document_id, h.article) for h in hits], [(law.pk, '第九百四十四条')])
+            self.assertEqual(rag.search('《其他规定》第944条', kind='LAW'), [])
 
     def test_legal_certainty_gate_never_publishes_rejected_model_draft(self):
         self.law()

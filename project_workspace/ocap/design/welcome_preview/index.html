@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>赛博@红枫岭 · 欢迎卡样板</title>
+  <link rel="icon" href="../../../../frontend/public/favicon.png">
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+  <header>
+    <h1><img alt="" src="../../../../frontend/src/brand/assets/maple-leaf.png">欢迎卡样板</h1>
+    <div class="tools">
+      <div role="group" aria-label="页面">
+        <button data-role="owner" aria-pressed="true">用户端</button>
+        <button data-role="admin" aria-pressed="false">管理后台</button>
+      </div>
+      <div role="group" aria-label="预览尺寸">
+        <button data-size="wide" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>宽屏</button>
+        <button data-size="small" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg>窄屏</button>
+      </div>
+      <button id="maple" aria-label="显示红枫叶" title="显示或隐藏红枫叶" aria-pressed="true"><img src="../../../../frontend/src/brand/assets/maple-leaf.png" alt=""></button>
+      <button id="motion" aria-label="播放动效" title="播放或暂停动效" aria-pressed="true">
+        <svg viewBox="0 0 24 24"><path class="pause" d="M8 5v14m8-14v14"/><path class="play" d="M6 4v16l13-8Z"/></svg>
+      </button>
+    </div>
+  </header>
+  <main>
+    <section class="neon"><h2>霓虹玻璃</h2></section>
+    <section class="terminal"><h2>赛博终端</h2></section>
+    <section class="bento"><h2>极光 Bento</h2></section>
+  </main>
+  <template id="welcome">
+    <article>
+      <div class="art" aria-hidden="true">
+        <img alt="" class="landscape">
+        <img alt="" class="light">
+        <div class="particles"></div>
+        <div class="beacon">
+          <svg class="orbit" viewBox="-110 -110 220 220">
+            <circle r="98" stroke-dasharray="0.8 5.08" stroke-width="3" opacity=".7"/>
+            <circle r="89" stroke-width=".7" opacity=".52"/>
+            <circle r="89" stroke-width="2" stroke-dasharray="42 102 4 8 4 120"/>
+            <path d="M-104 0h13M91 0h13M0 91v13M0-104v13"/>
+          </svg>
+          <div class="leaf"><img alt=""></div>
+          <div class="reflection"></div>
+        </div>
+      </div>
+      <div class="copy">
+        <div class="date">
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-14 4h2m3 0h2m-7 3h2"/></svg>
+          <time datetime="2026-12-15">2026年12月15日</time> 星期二 <span class="lunar">农历 十一月初七 · 丙午年</span>
+        </div>
+        <h3>早上好，<span>林小枫</span></h3>
+        <div class="weather">
+          <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="7" fill="currentColor"/><path d="M16 2v4m0 20v4M2 16h4m20 0h4M6 6l3 3m14 14 3 3M6 26l3-3M23 9l3-3"/></svg>
+          <strong>12°C</strong>晴<span class="place">成都市成华区</span>
+        </div>
+        <div class="identity"><span>当前身份：产权业主</span>
+          <details>
+            <summary>定位与数据来源</summary>
+            <div>样板使用示例天气，不获取位置。</div>
+          </details>
+        </div>
+        <div class="admin-label">赛博@红枫岭 · 管理后台</div>
+      </div>
+    </article>
+  </template>
+  <script>
+    const root = document.documentElement
+    const base = '../../../../frontend/src/brand/art/'
+    for (const section of document.querySelectorAll('section')) {
+      const theme = section.className
+      const dir = base + (theme === 'bento' ? 'aurora' : theme) + '-layers/'
+      const card = document.querySelector('#welcome').content.cloneNode(true)
+      card.querySelector('.landscape').src = dir + 'landscape.png'
+      card.querySelector('.light').src = dir + (theme === 'terminal' ? 'circuits.png' : 'glow.png')
+      card.querySelector('.leaf img').src = dir + 'maple.png'
+      const particles = card.querySelector('.particles')
+      for (let i = 1; i <= 42; i++) {
+        const node = document.createElement('i')
+        if (theme === 'terminal') node.textContent = (i * 7583).toString(2).slice(-9)
+        node.style.cssText = 'left:' + ((i*73)%101) + '%;top:' + ((i*i*31)%97-4) + '%;animation-delay:-' + (i*3.71) + 's'
+        particles.append(node)
+      }
+      section.append(card)
+    }
+    for (const key of ['role', 'size']) {
+      const buttons = document.querySelectorAll('[data-' + key + ']')
+      for (const button of buttons) button.onclick = () => {
+        root.dataset[key] = button.dataset[key]
+        for (const item of buttons) item.setAttribute('aria-pressed', item === button)
+      }
+    }
+    const maple = document.querySelector('#maple')
+    maple.onclick = () => maple.setAttribute('aria-pressed', !root.classList.toggle('scenery'))
+    const motion = document.querySelector('#motion')
+    function setMotion(on) {
+      root.classList.toggle('still', !on)
+      motion.setAttribute('aria-pressed', on)
+    }
+    setMotion(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    motion.onclick = () => setMotion(root.classList.contains('still'))
+  </script>
+</body>
+</html>

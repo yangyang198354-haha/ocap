@@ -2,6 +2,7 @@
 import json
 import re
 from .expert_contract import digest
+from . import relevance
 
 
 def quotes(material, *, query=''):
@@ -17,6 +18,18 @@ def quotes(material, *, query=''):
             [q for q in re.split(r'\s+',query) if 1<len(q)<30]+['责令于','期限','送达','生效','届满','交接','退出','履行','裁判主文']))
         # Scan iteratively: a long OCR must not allocate a list of every matching word.
         targets=[term for term in ('送达','回证','签收','期限','截止','届满','责令于','生效','解除','终止','裁判主文','退场','退出','交接','移交','履行') if term in query]
+        # A natural-language question rarely occurs verbatim in a long post.
+        # Keep the header and add the most relevant later window with its original text.
+        if len(text) > 320 and not targets:
+            keys = relevance.terms(query, public=material.get('kind') == 'public_info')
+            if keys:
+                def score(offset):
+                    return relevance.coverage(keys, text[offset:offset+320], '')[0]
+                offset = max(range(0, len(text), 240), key=score)
+                # The introduction can repeat the title and outrank the answer
+                # immediately below it. Include that continuation in this case.
+                offset = offset or 240
+                parts.append(text[offset:offset+320])
         for expression in (*targets,r'责令于|期限|送达|生效|届满|裁判主文',pattern):
             if len(parts)>=3:break
             for match in re.finditer(expression,text):

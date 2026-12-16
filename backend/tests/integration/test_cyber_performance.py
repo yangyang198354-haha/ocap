@@ -53,6 +53,140 @@ class PerformanceIntegrationTests(helpers.CyberJourneyTests):
         self.assertTrue(all(r['elapsed_ms'] >= 0 for r in data['operations']))
         return data
 
+    def test_single_lookup_checkpoints_before_transport_and_preserves_draft_tail(self):
+        from apps.cyber.performance import mark_request
+        from tests.cyber_contract_helpers import response
+        self.upload_doc('楼道不得堆放杂物', title='楼道管理规约')
+        question = self.ask('管理规约允许堆放杂物吗')
+        observed = []
+        def stream(messages, *, budget):
+            budget.consume('llm', provider_request=True)
+            question.refresh_from_db()
+            observed.append(question.orchestration['tasks'][0]['status'])
+            with budget.audit.operation('provider_request', kind='external_request', provider='LLM'):
+                mark_request('LLM', model='test')
+            question.refresh_from_db()
+            observed.append(question.orchestration['tasks'][0]['status'])
+            observed.append(question.budget['llm_remaining'] == budget.llm_remaining)
+            wire = response(messages, '楼道不得堆放杂物。')
+            split = wire.index('不得')
+            yield wire[:split]
+            observed.append(question.events.get(type='draft').payload['text'])
+            yield wire[split:]
+        with patch('apps.cyber.providers.chat_stream', side_effect=stream):
+            frames = self.process_and_stream(question)
+        self.assertEqual(observed, ['PLANNED', 'RUNNING', True, '楼道'])
+        self.assertEqual(''.join(f['data']['text'] for f in frames if f['type']=='draft'), '楼道不得堆放杂物。')
+        self.assertEqual([f['data']['text'] for f in frames if f['type']=='delta'], ['楼道不得堆放杂物。'])
+        self.assertEqual([f['type'] for f in frames if f['type'] in ('sources','delta','done')],
+                         ['sources','delta','done'])
+        self.assertEqual(frames[-1]['type'], 'done')
+        self.assertEqual(self.summary(question)['counters']['model_requests'], 1)
+
+    def test_live_archive_and_review_debit_share_checkpoint(self):
+        from apps.cyber.contracts import current_budget
+        from apps.cyber.performance import mark_request
+        from apps.cyber import privacy
+        self.upload_doc('楼道不得堆放杂物', title='楼道管理规约')
+        question = self.ask('管理规约允许堆放杂物吗')
+        record = []
+        original = privacy.chat
+
+        def review(messages):
+            budget = current_budget.get()
+            record.append(question.events.filter(type='delta').exists())
+            with budget.audit.operation('provider_request', kind='external_request', provider='LLM'):
+                mark_request('LLM', model='test')
+            question.refresh_from_db()
+            record.append(question.events.filter(type='delta').exists())
+            record.append(question.budget['llm_remaining'])
+            return original(messages)
+
+        with patch('apps.cyber.live_stream.enabled', return_value=True), \
+                patch('apps.cyber.live_stream._send', return_value=True), \
+                patch('apps.cyber.privacy.chat', side_effect=review):
+            frames = self.process_and_stream(question)
+        self.assertEqual(frames[-1]['type'], 'done')
+        self.assertEqual(record[:2], [False, True])
+        self.assertTrue(question.events.filter(type='draft').exists())
+        self.assertEqual(question.events.filter(type='delta').count(), 1)
+
+    def test_reserved_lookup_is_debited_once_and_plan_saved_before_http(self):
+        from apps.cyber.jobs import claim_job, execute_job
+        from apps.cyber.performance import mark_request
+        from tests.cyber_contract_helpers import response
+        self.upload_doc('楼道不得堆放杂物', title='楼道管理规约')
+        question = self.ask('管理规约允许堆放杂物吗')
+        job = claim_job('QUESTION', reserve_tool=True)
+        question.refresh_from_db()
+        self.assertEqual(question.budget['tool_remaining'], question.budget['tools'] - 1)
+        seen = []
+
+        def stream(messages, *, budget):
+            budget.consume('llm', provider_request=True)
+            with budget.audit.operation('provider_request', kind='external_request', provider='LLM'):
+                mark_request('LLM', model='test')
+            question.refresh_from_db()
+            seen.append((question.orchestration['tasks'][0]['status'], budget.tool_remaining,
+                         question.budget['tool_remaining']))
+            yield response(messages, '楼道不得堆放杂物。')
+
+        with patch('apps.cyber.live_stream.enabled', return_value=True), \
+                patch('apps.cyber.live_stream._send', return_value=True), \
+                patch('apps.cyber.providers.chat_stream', side_effect=stream):
+            self.assertTrue(execute_job(job.pk, claimed=job))
+        job.refresh_from_db()
+        self.assertEqual(job.state, 'COMPLETE')
+        self.assertIsNone(job.lease_until)
+        self.assertTrue(question.traces.filter(tool='execution_audit').exists())
+        question.refresh_from_db()
+        self.assertEqual(question.state, 'COMPLETE')
+        self.assertEqual(seen, [('RUNNING', 7, 7)])
+        self.assertEqual(question.budget['tool_remaining'], 7)
+        self.assertFalse(hasattr(job, '_reserved_tool'))
+
+    def test_no_lookup_refunds_reservation_at_publication(self):
+        from apps.cyber.jobs import claim_job, execute_job
+        question = self.ask('你是谁')
+        job = claim_job('QUESTION', reserve_tool=True)
+        execute_job(job.pk, claimed=job)
+        question.refresh_from_db()
+        self.assertEqual(question.state, 'COMPLETE')
+        self.assertEqual(question.budget['tool_remaining'], question.budget['tools'])
+
+    def test_delivery_timing_excludes_receipt_and_is_stable_across_replay(self):
+        from apps.cyber.views import delivery_ms
+        self.upload_doc('楼道不得堆放杂物', title='楼道管理规约')
+        question = self.ask('管理规约允许堆放杂物吗')
+        self.assertEqual(delivery_ms(question), {})
+        self.process_and_stream(question)
+        first = delivery_ms(question)
+        self.assertLessEqual(first['draft'], first['delta'])
+        self.assertLessEqual(first['delta'], first['done'])
+        replay = self.api('get', f'/cyber/questions/{question.pk}/stream', token=self.token)
+        self.assertIn(b'"done"', b''.join(replay.streaming_content))
+        record = self.api('get', f'/admin/cyber/audits/{question.pk}', token=self.admin_token).data['results'][0]
+        self.assertEqual(record['delivery_ms'], first)
+
+    def test_simple_factual_fast_mode_does_not_leak_into_legal_analysis(self):
+        from apps.cyber import providers
+        self.upload_doc('门禁卡补办请到服务台', title='门禁管理规约')
+        self.upload_doc('物业合同终止后须移交资料', kind='LAW')
+        calls = []
+        stream = providers.chat_stream
+
+        def capture(*args, **kwargs):
+            calls.append(providers.fast_response.get())
+            yield from stream(*args, **kwargs)
+
+        with patch.object(providers, 'chat_stream', capture):
+            for query in ('管理规约里门禁卡在哪补办', '物业合同终止的法律依据'):
+                question = self.ask(query)
+                self.assertEqual(self.process_and_stream(question)[-1]['type'], 'done')
+                self.assertFalse(providers.fast_response.get())
+                self.risk(question)
+        self.assertEqual(calls, [True, False])
+
     def test_completed_attempt_admin_contract_and_public_isolation(self):
         question = self.ask('你是谁')
         events = self.process_and_stream(question)

@@ -1,9 +1,11 @@
 """MOD-401: qualified question APIs; only persisted protected events stream."""
 import json
 import time
+from contextlib import nullcontext
 from datetime import timedelta
 
-from django.db import transaction, close_old_connections
+from django.db import transaction
+from django.db.models.functions import Coalesce
 from django.http import StreamingHttpResponse
 from django.utils import timezone
 from rest_framework.response import Response
@@ -292,10 +294,13 @@ class Questions(APIView):
                                                notice_version=NOTICE_VERSION, client_request_id=request_id,
                                                deadline_at=timezone.now() + timedelta(seconds=config['deadline']), budget=config)
             CyberJob.objects.create(kind="QUESTION", object_id=str(row.pk))
+            from .live_stream import notify_question_ready
             # 提交即回执：前端不必等待 worker 领取或模型首 token 才有反馈。
             CyberEvent.objects.create(question=row, seq=1, type='thinking',
                 payload={'version': 1, 'task_id': None, 'expert': 'coordinator',
                          'text': '已收到问题，正在分析并检索相关材料…'})
+            before_commit = timezone.now().timestamp()
+            transaction.on_commit(lambda: notify_question_ready(row.pk, before_commit))
         return Response({"id": str(row.pk), 'diagnostic_id':str(row.pk), 'session_id': str(row.session_id), "state": "QUEUED"}, status=201)
 
 
@@ -337,74 +342,125 @@ class Stream(APIView):
             raise ApiError("INVALID_CURSOR", "游标须为非负整数") from None
 
         def chunks():
-            from .skills import validate_sources
+            from .delivery import DeliveryIntents, PROGRESS, PROTECTED, use_journal
+            from . import live_stream
+            intents = DeliveryIntents(row.pk) if use_journal() else None
+            streaming = intents is not None and live_stream.enabled()
             seq = after
             heartbeat = time.monotonic() + 15
+            idle_delay = .05
             try:
                 while True:
                     require_eligible(request.user)
-                    current = CyberQuestion.objects.filter(pk=row.pk, user=request.user).first()
+                    current = CyberQuestion.objects.only('state').filter(pk=row.pk, user=request.user).first()
                     if current is None:
                         raise ApiError('ANSWER_EXPIRED', '回答已到期', 410)
                     events = list(current.events.filter(seq__gt=seq).order_by('seq')[:30])
                     if not events and current.state in ('COMPLETE', 'FAILED', 'CANCELLED', 'DISCONNECTED'):
                         return
+                    if not events and streaming:
+                        frame = live_stream.read(row.pk, seq)
+                        if frame is not None:
+                            events = [frame]
                     # Process facts already waiting together share one durable
                     # delivery intent. Content frames retain individual revocation
                     # boundaries, including sources -> delta -> done.
                     batches = []
                     for event in events:
-                        if event.type == 'process' and batches and batches[-1][0].type == 'process':
+                        if event.type in ('process', 'thinking') and batches and batches[-1][0].type == event.type:
                             batches[-1].append(event)
                         else:
                             batches.append([event])
                     for batch in batches:
                         event = batch[0]
                         require_eligible(request.user)
-                        with transaction.atomic():
-                            locked = CyberQuestion.objects.select_for_update().filter(pk=row.pk, user=request.user).first()
+                        local = intents is not None and event.type in PROGRESS
+                        checked = streaming and event.type in PROTECTED
+                        with nullcontext() if local else transaction.atomic():
+                            delivery = CyberQuestion.objects.filter(pk=row.pk, user=request.user)
+                            # Live drafts already have a durable spool and sequence.
+                            if event.type in PROGRESS:
+                                locked = delivery.only('state').first()
+                            else:
+                                locked = delivery.select_for_update().only(
+                                    'state', 'context', 'session_id', 'expires_at').first()
                             if locked is None:
                                 raise ApiError('ANSWER_EXPIRED', '回答已到期', 410)
+                            if (event.type == 'draft' or event.pk is None) and locked.state not in ('RUNNING', 'COMPLETE'):
+                                seq = batch[-1].seq
+                                continue
                             if event.type in ('sources', 'delta', 'revision'):
                                 # 答案在隐私复核前即已定稿下发；复核结论由 revision/done/error 收敛。
                                 if locked.state not in ('RUNNING', 'COMPLETE'):
+                                    seq = batch[-1].seq
                                     continue
                                 source_event = locked.events.filter(type='sources').first()
-                                try:
-                                    validate_sources(request.user, source_event.payload.get('sources', []) if source_event else [], lock=True)
-                                    from .sessions import valid_turn
-                                    if not valid_turn(request.user, locked):
-                                        raise ValueError('SOURCE_REVOKED')
-                                except ValueError:
-                                    raise ApiError('SOURCE_REVOKED', '资料已变更，请重新提问', 409) from None
+                                from .sessions import valid_turn
+                                sources = source_event.payload.get('sources', []) if source_event else []
+                                if not valid_turn(request.user, locked, delivery_sources=sources):
+                                    raise ApiError('SOURCE_REVOKED', '资料已变更，请重新提问', 409)
                             if event.type == 'done' and locked.state != 'COMPLETE':
                                 continue
-                            emitted_at = timezone.now()
-                            if len(batch) > 1:
-                                locked.events.filter(pk__in=[item.pk for item in batch]).update(emitted_at=emitted_at)
-                            else:
-                                event.emitted_at = emitted_at
+                            if intents is not None and not (local or checked):
+                                # The terminal transaction also persists receipts
+                                # before scheduling risk analysis.
+                                intents.flush()
+                            journaled = (local or checked) and intents.record(batch, checked=checked)
+                            if not journaled and event.pk is None:
+                                # No safe synchronous UPDATE for an unarchived frame.
+                                # Do not send it without an intent.
+                                raise ApiError('STREAM_FAILED', '回答传输失败，未完成', 503)
+                            if not journaled and len(batch) > 1:
+                                locked.events.filter(pk__in=[item.pk for item in batch], emitted_at__isnull=True).update(
+                                    emitted_at=timezone.now())
+                            elif not journaled and event.emitted_at is None:
+                                event.emitted_at = Coalesce('emitted_at', timezone.now())
                                 event.save(update_fields=['emitted_at'])
                             if event.type == 'done' and not CyberJob.objects.filter(kind='RISK', object_id=str(row.pk)).exists():
                                 CyberJob.objects.create(kind='RISK', object_id=str(row.pk))
                         # Intent is durably committed before handing bytes to the network.
                         seq = batch[-1].seq
-                        yield ''.join('data: ' + json.dumps({'seq': item.seq, 'type': item.type, 'data': item.payload}, ensure_ascii=False) + '\n\n' for item in batch)
+                        # Both deployed clients parse one data line per SSE frame.
+                        # Keep diagnostics in a standalone comment frame.
+                        prefix = ': live\n\n' if event.pk is None else ''
+                        yield prefix + ''.join('data: ' + json.dumps({'seq': item.seq, 'type': item.type, 'data': item.payload}, ensure_ascii=False) + '\n\n' for item in batch)
                         if event.type in ('done', 'error'):
                             return
                     if time.monotonic() >= heartbeat:
                         yield ': heartbeat\n\n'
                         heartbeat = time.monotonic() + 15
-                    close_old_connections()
-                    time.sleep(.25)
+                    # This request owns its connection until the stream ends.
+                    # Do not reconnect to MySQL on every empty poll.
+                    if events:
+                        idle_delay = .05
+                        if seq == events[-1].seq:
+                            continue
+                    elif streaming:
+                        continue  # XREAD already waited for data or a SQL notification.
+                    else:
+                        idle_delay = min(.12, idle_delay * 1.5)
+                    time.sleep(idle_delay)
             except ApiError as error:
                 yield 'data: ' + json.dumps({'seq': seq + 1, 'type': 'error', 'data': {'code': error.code, 'message': error.message, 'state': 'FAILED'}}) + '\n\n'
             except Exception:
                 yield 'data: ' + json.dumps({'seq': seq + 1, 'type': 'error', 'data': {'code': 'STREAM_FAILED', 'message': '回答传输失败，未完成', 'state': 'FAILED'}}) + '\n\n'
+            finally:
+                if intents is not None:
+                    intents.close()
         response = StreamingHttpResponse(chunks(), content_type="text/event-stream")
         response["Cache-Control"] = "no-cache"
         response["X-Accel-Buffering"] = "no"
         return response
+
+
+def delivery_ms(question):
+    """Elapsed from admission to first SSE delivery attempt, excluding progress."""
+    times = {}
+    events = question.events.filter(type__in=('draft', 'delta', 'done'), emitted_at__isnull=False)
+    for kind, at, payload in events.order_by('emitted_at').values_list('type', 'emitted_at', 'payload'):
+        if kind == 'done' or payload.get('text', '').strip():
+            times.setdefault(kind, round((at - question.created_at).total_seconds() * 1000, 1))
+    return times
 
 
 class Audits(APIView):
@@ -443,6 +499,7 @@ class Audits(APIView):
             results.append({"id": str(row.pk), "user_id": row.user_id, "question": row.question, "state": row.state,
                             "delivery_state": "INTERRUPTED" if row.state in ("DISCONNECTED", "CANCELLED") else "ATTEMPTED_COMPLETE" if row.events.filter(type="done", emitted_at__isnull=False).exists() else "UNCONFIRMED",
                             "delivery_notice": "仅记录服务端准备/尝试发送的片段；网络实际接收及用户阅读均未确认。",
+                            "delivery_ms": delivery_ms(row),
                             "sent_events": list(row.events.filter(emitted_at__isnull=False).exclude(type__in=("draft", "thinking")).values("seq", "type", "payload", "emitted_at")),
                             "risk": risk or {"state": "FAILED"}, "expires_at": row.expires_at,
                             'diagnostic_id':str(row.pk), 'process':__import__('apps.cyber.observability',fromlist=['public_process']).public_process(row),

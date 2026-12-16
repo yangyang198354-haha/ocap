@@ -26,7 +26,9 @@ class ProviderPool:
                 raise ProviderError('PROVIDER_URL_REJECTED')
             self.clients[origin] = httpx.AsyncClient(
                 trust_env=False, follow_redirects=False, transport=self.transport,
-                limits=httpx.Limits(max_connections=8, max_keepalive_connections=4),
+                # Preserve a warm connection across retrieval, generation and
+                # review. Each request still resolves and validates the host.
+                limits=httpx.Limits(max_connections=8, max_keepalive_connections=4, keepalive_expiry=30),
             )
         return self.clients[origin]
 
@@ -130,7 +132,12 @@ async def frames(pool, config, allowed, endpoint, payload, *, deadline, streamin
         raise ProviderError('PROVIDER_READ_TIMEOUT') from None
     except TimeoutError:
         raise ProviderError('PROVIDER_TIMEOUT') from None
-    except (ValueError, TypeError, KeyError, AttributeError):
+    except ValueError as error:
+        # A dispatch checkpoint can reject a cancelled or exhausted job before HTTP.
+        if str(error) in ('CANCELLED', 'DEADLINE_EXCEEDED', 'BUDGET_EXHAUSTED'):
+            raise
+        raise ProviderError('PROVIDER_BAD_RESPONSE') from None
+    except (TypeError, KeyError, AttributeError):
         raise ProviderError('PROVIDER_BAD_RESPONSE') from None
     except httpx.ConnectError:
         raise ProviderError('PROVIDER_UNAVAILABLE', retryable=True) from None

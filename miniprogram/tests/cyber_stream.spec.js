@@ -3,6 +3,21 @@ import { streamAnswer } from '../utils/cyberStream'
 const frame = (seq, type, data = {}) => `data: ${JSON.stringify({ seq, type, data })}\n\n`
 afterEach(() => vi.unstubAllGlobals())
 describe('UNIT AC-433-01/02', () => {
+  it('receives live draft and archive across byte boundaries', async () => {
+    let chunk, response
+    vi.stubGlobal('uni', { getStorageSync: () => '', request: options => {
+      response = options
+      return { abort: vi.fn(), onChunkReceived: fn => { chunk = fn } }
+    } })
+    const events = [], stream = streamAnswer('id', e => events.push(e))
+    const wire = frame(1, 'thinking') + ': live\n\n' + frame(2, 'draft', { text: '首段' }) +
+      frame(3, 'delta', { text: '回答' }) + frame(4, 'done')
+    for (const byte of new TextEncoder().encode(wire)) chunk({ data: new Uint8Array([byte]).buffer })
+    response.success({ statusCode: 200 })
+    await stream.promise
+    expect(events.map(event => event.seq)).toEqual([1, 2, 3, 4])
+    expect(events[1].data.text).toBe('首段')
+  })
   it('TC-UNIT-010 decodes Chinese across every byte boundary and multiple frames', async () => {
     let chunk, response
     const abort = vi.fn()

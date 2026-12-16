@@ -57,9 +57,8 @@ def emit_process(question_id, *, attempt, event, supervisor=False, detail=None):
                 buffer.flush(checkpoint=True)
             else:
                 buffer.process(event,detail)
-                # First feedback is immediate. Later stage starts share the next
-                # mandatory tool/plan/delivery transaction instead of adding one.
-                if event.get('kind')=='stage' and event.get('status')=='RUNNING' and event.get('stage')=='route': buffer.flush()
+                # The admission receipt is already durable. Route progress shares
+                # the plan write or the pre-dispatch checkpoint of the classifier.
                 return None
         return _emit_process(question_id,attempt=attempt,event=event,supervisor=supervisor,detail=detail)
     except DatabaseError:
@@ -71,6 +70,8 @@ def emit_process(question_id, *, attempt, event, supervisor=False, detail=None):
 def _emit_process_batch_locked(q, entries, *, attempt):
     """One fresh fence and one sequence allocation for a whole process batch."""
     if not entries: return
+    from .live_stream import archive_locked, notify
+    archive_locked(q)
     from django.db.models import Count,Max,Q
     from .permissions import eligible
     owner=q.state in ('RUNNING','QUEUED') and eligible(q.user) and CyberJob.objects.filter(
@@ -96,12 +97,16 @@ def _emit_process_batch_locked(q, entries, *, attempt):
             'attempt':attempt,'occurred_at':entry['occurred_at'],'truncated':count>=127,**event}))
         if event.get('task_id'): latest[event['task_id']]=event
     CyberEvent.objects.bulk_create(events)
+    if events:
+        notify(events[-1])
 
 def _emit_process(question_id, *, attempt, event, supervisor=False, detail=None):
     event=_validate(event)
     with transaction.atomic():
         q=CyberQuestion.objects.select_for_update().select_related('user').filter(pk=question_id).first()
         if not q or q.state not in ('RUNNING','QUEUED'): return None
+        from .live_stream import archive_locked, notify
+        archive_locked(q)
         from .permissions import eligible
         if not eligible(q.user):return None
         if attempt is not None and not CyberJob.objects.filter(kind='QUESTION',object_id=str(q.pk),state='RUNNING',attempts=attempt,lease_until__gt=timezone.now()).exists(): return None
@@ -137,7 +142,7 @@ def _emit_process(question_id, *, attempt, event, supervisor=False, detail=None)
             if q.orchestration:q.save(update_fields=['orchestration'])
         seq=(q.events.order_by('-seq').values_list('seq',flat=True).first() or 0)+1
         payload={'version':1,'request_id':str(q.pk),'attempt':attempt or 1,'occurred_at':timezone.now().isoformat(),'truncated':count>=127,**event}
-        CyberEvent.objects.create(question=q,seq=seq,type='process',payload=payload)
+        notify(CyberEvent.objects.create(question=q,seq=seq,type='process',payload=payload))
         _record_detail_locked(q,attempt=attempt,detail=detail or event,supervisor=supervisor)
         return seq
 

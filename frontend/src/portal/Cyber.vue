@@ -253,7 +253,7 @@ function typeText(request) {
     if (request.cancelled || leaving) return
     const remaining = request.characters.length - request.shown
     // 草稿流按到达速率快速追赶，正式答案保持温和的打字节奏。
-    const speed = request.message.drafting ? Math.max(2, Math.ceil(remaining / 10)) : Math.max(1, Math.ceil(remaining / 80))
+    const speed = request.message.drafting ? Math.max(2, Math.ceil(remaining / 10)) : Math.max(1, Math.ceil(request.characters.length / 20))
     request.shown += Math.min(remaining, speed)
     request.message.text = request.characters.slice(0, request.shown).join(''); scrollBottom()
     if (request.shown < request.characters.length) request.typingTimer = setTimeout(tick, 20)

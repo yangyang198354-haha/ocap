@@ -1,5 +1,6 @@
 """MOD-402: expert coordination with protected, durable output."""
 import json
+import re
 import time
 from dataclasses import dataclass
 
@@ -146,6 +147,7 @@ TERMINAL_MESSAGES = {
 
 
 def terminal(question_id, code, *, attempt=None, stage='review', elapsed_ms=0):
+    from .live_stream import archive_locked, notify
     from .models import CyberJob, CyberTrace
     from .audit_buffer import current_buffer
     from contextlib import nullcontext
@@ -159,6 +161,7 @@ def terminal(question_id, code, *, attempt=None, stage='review', elapsed_ms=0):
         if attempt is not None and not CyberJob.objects.filter(kind='QUESTION', object_id=str(question_id), state='RUNNING', attempts=attempt, lease_until__gt=timezone.now()).exists():
             return
         from .observability import emit_process, safe_code
+        archive_locked(current)
         code=safe_code(code)
         emit_process(current.pk,attempt=attempt,event={'kind':'terminal','stage':stage,'status':'CANCELLED' if code=='CANCELLED' else 'FAILED','code':code,'elapsed_ms':min(1000000,elapsed_ms)},supervisor=attempt is None)
         current.refresh_from_db(fields=['orchestration'])
@@ -171,8 +174,9 @@ def terminal(question_id, code, *, attempt=None, stage='review', elapsed_ms=0):
         current.save(update_fields=['state', 'outcome','orchestration'])
         seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
         code = safe_code(code)
-        CyberEvent.objects.create(question=current, seq=seq, type='error',
+        failed_event = CyberEvent.objects.create(question=current, seq=seq, type='error',
                                   payload={'code': code, 'message': TERMINAL_MESSAGES.get(code, '回答未完成，请重新提问'), 'state': current.state,'diagnostic_id':str(current.pk),'stage':stage})
+        notify(failed_event)
         row = CyberTrace(question=current, stage=stage, elapsed_ms=elapsed_ms, error_code=code, prompt_version=PROMPT_VERSION)
         from .contracts import current_budget
         budget = current_budget.get()
@@ -184,11 +188,13 @@ def terminal(question_id, code, *, attempt=None, stage='review', elapsed_ms=0):
             row.save()
 
 
-def answer(question_id, *, attempt=None):
+def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
+    from .live_stream import archive_locked, enabled as streams_enabled, notify, stage_locked
     execution_started = time.monotonic()
     audit_started = time.perf_counter()
     execution_started_at = timezone.now()
     from concurrent.futures import ThreadPoolExecutor
+    from contextlib import nullcontext
     from contextvars import copy_context
     from datetime import date
     from django.db import close_old_connections
@@ -207,30 +213,62 @@ def answer(question_id, *, attempt=None):
     config = question.budget or orchestration_config()
     remaining = (question.deadline_at - timezone.now()).total_seconds() if question.deadline_at else config.get('deadline', 90)
     def stale():
-        if not CyberQuestion.objects.filter(pk=question.pk, state='RUNNING').exists():
-            return True
-        return attempt is not None and not CyberJob.objects.filter(kind='QUESTION', object_id=str(question.pk), state='RUNNING', attempts=attempt, lease_until__gt=timezone.now()).exists()
-    def charge(key):
-        from .audit_buffer import current_buffer
-        from contextlib import nullcontext
-        buffer=current_buffer()
-        with buffer.lock if buffer else nullcontext(), transaction.atomic():
-            current = CyberQuestion.objects.select_for_update().get(pk=question.pk)
+        from django.db.models import Exists
+        current = CyberQuestion.objects.filter(pk=question.pk, state='RUNNING')
+        if attempt is not None:
+            current = current.filter(Exists(CyberJob.objects.filter(kind='QUESTION', object_id=str(question.pk),
+                state='RUNNING', attempts=attempt, lease_until__gt=timezone.now())))
+        return not current.exists()
+    from .execution import debit_budget, save_orchestration
+    # Only a single, dependency-free task may fold a state change into the
+    # immediately following debit. Never hold a transaction across graph nodes.
+    pending_debit = None
+
+    def charge(key, *, checkpoint=False):
+        nonlocal pending_debit, preview_pending, prepaid_tool
+        if prepaid_tool and key == 'tool_remaining':
+            # Budget.consume serializes spenders. Recheck the lease without
+            # using its short-lived cancellation cache at this boundary.
             if stale():
                 raise ValueError('CANCELLED')
-            remaining = current.budget.get(key, current.budget.get('llm' if key == 'llm_remaining' else 'tools', 12 if key == 'llm_remaining' else 8))
-            if remaining <= 0:
-                raise ValueError('BUDGET_EXHAUSTED')
-            current.budget = {**current.budget, key: remaining - 1}
-            if buffer: buffer.flush()
-            current.save(update_fields=['budget'])
-    with transaction.atomic():
-        admitted = CyberQuestion.objects.select_for_update().filter(pk=question.pk, state__in=['QUEUED','RUNNING']).first()
-        if admitted is None or (attempt is not None and not CyberJob.objects.filter(kind='QUESTION',object_id=str(question.pk),state='RUNNING',attempts=attempt,lease_until__gt=timezone.now()).exists()):
+            # The next model checkpoint (or task completion) saves the plan.
+            prepaid_tool = False
+            if pending_debit == key:
+                pending_debit = None
             return
-        CyberQuestion.objects.filter(pk=question.pk, state='QUEUED').update(state='RUNNING')
+        if pending_debit == key:
+            save_orchestration(question.pk, metadata, attempt=attempt, charge_key=key)
+            pending_debit = None
+            return
+        from .audit_buffer import current_buffer
+        buffer=current_buffer()
+        with buffer.atomic() if buffer else transaction.atomic():
+            if preview_pending and key == 'llm_remaining' and checkpoint:
+                # The review transport has not sent any bytes. Persist the
+                # completed task, preview and first review debit atomically.
+                persist_collection(charge_key=key)
+                publish_preview(candidate)
+                preview_pending = False
+                return
+            current = CyberQuestion.objects.select_for_update().only('budget').get(pk=question.pk)
+            if stale():
+                raise ValueError('CANCELLED')
+            debit_budget(current, key)
+            current.save(update_fields=['budget'])
+            if buffer: buffer.flush(checkpoint=checkpoint)
+    if question.state == 'RUNNING':
+        if stale():
+            return
+    else:
+        # Direct invocations and recovered leases can still arrive queued.
+        with transaction.atomic():
+            admitted = CyberQuestion.objects.select_for_update().filter(pk=question.pk, state__in=['QUEUED','RUNNING']).first()
+            if admitted is None or (attempt is not None and not CyberJob.objects.filter(kind='QUESTION',object_id=str(question.pk),state='RUNNING',attempts=attempt,lease_until__gt=timezone.now()).exists()):
+                return
+            CyberQuestion.objects.filter(pk=question.pk, state='QUEUED').update(state='RUNNING')
     budget = Budget(time.monotonic() + remaining, llm_remaining=config.get('llm_remaining', config.get('llm', 12)),
-                    tool_remaining=config.get('tool_remaining', config.get('tools', 8)), max_parallel=config.get('parallel', 2), check_cancelled=stale, charge=charge)
+                    tool_remaining=config.get('tool_remaining', config.get('tools', 8)) + int(prepaid_tool),
+                    max_parallel=config.get('parallel', 2), check_cancelled=stale, charge=charge)
     from .performance import ExecutionAudit
     budget.audit = audit = ExecutionAudit(attempt=attempt, queued_at=question.created_at,
         started=audit_started, started_at=execution_started_at)
@@ -241,7 +279,8 @@ def answer(question_id, *, attempt=None):
     observation_token=scope.set((question.pk,attempt,'route',None))
     started = execution_started
     stage_index = -1
-    timing_tools = {'queue_wait','provider_dns','provider_headers','provider_first_delta',
+    timing_tools = {'queue_wait','admit_commit','claim_wait','wake_delay','claim_work','claim_commit','claim_dispatch',
+                    'provider_dns','provider_headers','provider_first_delta',
                     'provider_retry','db_query','first_event','stage_duration'}
     def record_diagnostic(tool, code, elapsed, count):
         # Persist only closed codes and counts; worker child stdout/stderr is discarded.
@@ -258,31 +297,13 @@ def answer(question_id, *, attempt=None):
         budget.add_timing('queue_wait', audit.queue_ms / 1000)
     from .audit_buffer import ExecutionBuffer
     budget.event_buffer = buffer = ExecutionBuffer(question.pk,attempt,audit)
+    budget.dispatch_charge = lambda: charge('llm_remaining', checkpoint=True)
     pending_traces = buffer
     trace_lock = buffer.lock
     budget.question_id = question.pk
     budget.execution_user = question.user
     budget.trace_sink = pending_traces.append
     diagnostic_count = question.traces.exclude(details={}).count()
-
-    first_event_recorded = False
-    def notice(text, expert='coordinator', task_id=None):
-        """在路由/检索阶段立即发布可见思考提示，避免用户等模型首 token 才看到反馈。"""
-        nonlocal first_event_recorded
-        try:
-            with buffer.atomic():
-                current = CyberQuestion.objects.select_for_update().filter(pk=question.pk).first()
-                if current is None or current.state != 'RUNNING' or stale():
-                    return
-                seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
-                CyberEvent.objects.create(question=current, seq=seq, type='thinking',
-                                          payload={'version': 1, 'task_id': task_id, 'expert': expert, 'text': text})
-            if not first_event_recorded:
-                first_event_recorded = True
-                budget.add_timing('first_event', time.monotonic() - started)
-                audit.mark_first_event()
-        except Exception:
-            return
 
     def diagnostic_sink(base, extras, owner_attempt):
         nonlocal diagnostic_count
@@ -328,11 +349,12 @@ def answer(question_id, *, attempt=None):
         if status == 'COMPLETE':
             stage_finished.add(stage)
             trace(stage, tool='stage_duration', elapsed=int((time.monotonic() - stage_started[stage]) * 1000))
-            buffer.flush()
+            # The next plan, tool charge, external request or terminal event
+            # checkpoints these diagnostics. Avoid a separate durable transaction
+            # competing with each of those writes on the same question.
 
 
     from .persona import load_profile, self_introduction, persona_instruction
-    from .execution import save_orchestration
     profile=None
     context=plan=tasks=evidence=raw=privacy_input=entity_map=parts=citations=failures=sections=expert_labels=candidate=outcome=text=used_entities=frozen=task_specs=metadata=retrieve=None
     public_names=public_phones=frozenset()
@@ -345,6 +367,9 @@ def answer(question_id, *, attempt=None):
     direct_text=''
     needs_retrieval=True
     preview={'emitted': False, 'text': ''}
+    draft_tail = None
+    collection_pending = False
+    preview_pending = False
     from threading import Lock
     privacy_lock=Lock(); state_lock=Lock()
 
@@ -355,8 +380,11 @@ def answer(question_id, *, attempt=None):
         require_eligible(question.user)
         if question.orchestration:
             raise ValueError('EXECUTION_INTERRUPTED')
-        notice('正在理解问题并制定查询计划…')
+        # Admission already sent a receipt. The route event is the worker's
+        # first progress update; delivery_ms measures actual visible content.
         progress('route', 'STARTED')
+        budget.add_timing('first_event', time.monotonic() - started)
+        audit.mark_first_event()
         context = load_context(question.user, question.session_id)
         # 意图识别过程中把模型推理增量实时推成思考事件，用户不必空等分类模型返回。
         feed_reasoning, close_reasoning = draft_emitter('thinking', _EmitterTask())
@@ -376,11 +404,20 @@ def answer(question_id, *, attempt=None):
             direct = True
             direct_text = direct_answer()
             return
-        notice('已确定需要检索的方向，开始查找相关材料…')
+        # The persisted stage events already report planning and retrieval.
 
 
-    @buffer.atomic()
+    batch_actions = ('search', 'knowledge', 'legal', 'case', 'recent', 'history')
+
     def node_plan():
+        if not direct and len(plan.actions) == 1 and plan.actions[0].action in batch_actions:
+            build_tasks(batch_retrieval=True)
+        else:
+            with buffer.atomic():
+                build_tasks(batch_retrieval=False)
+
+    def build_tasks(*, batch_retrieval):
+        nonlocal pending_debit
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         nonlocal direct, direct_text, needs_retrieval, public_names, public_phones
         progress('plan', 'STARTED')
@@ -412,7 +449,12 @@ def answer(question_id, *, attempt=None):
         metadata={'schema_version':1,'engine':'langgraph','graph_version':'1.0.0','profile_version':profile['version'],'plan_digest':frozen.digest,'owner_attempt':attempt,'state':'RUNNING','published':False,'tasks':[{'id':t.id,'action':t.action.action,'domain':t.action.domain,'expert':t.expert,'skill':t.skill,'skill_version':skills[t.skill]['version'],'depends_on':list(t.depends_on),'on_failure':t.on_failure,'completion':t.completion,'status':'PLANNED','attempt':attempt,'initiator':'coordinator','recipient':t.expert,'time':t.action.time} for t in task_specs]}
         if any(t.expert!='coordinator' for t in task_specs):
             metadata['react']={'state':'OBSERVE','round':0,'gaps':[],'stop_reason':None,'revisions':[],'observed_tasks':[]}
-        save_orchestration(question.pk, metadata, attempt=attempt)
+        if batch_retrieval and len(task_specs) == 1 and not task_specs[0].depends_on:
+            # execute_skill validates the assignment and consumes the tool
+            # budget before reading any material or calling an embedding API.
+            pending_debit = 'tool_remaining'
+        else:
+            save_orchestration(question.pk, metadata, attempt=attempt)
         progress('plan', 'COMPLETE')
         if direct:
             public_names, public_phones = public_official_identity()
@@ -447,6 +489,7 @@ def answer(question_id, *, attempt=None):
 
 
     def node_retrieve():
+        nonlocal pending_debit
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         progress('retrieve', 'STARTED')
 
@@ -490,6 +533,12 @@ def answer(question_id, *, attempt=None):
                     materials=[prepare(m,query=query) if not row.get('passage_quotes') else
                         {**m,'text':'\n'.join(q['text'] for q in row['passage_quotes']),
                          'evidence_quotes':row['passage_quotes']} for m,row in zip(materials,rows)]
+                    if action.domain == 'public_info' and not action.evidence_only:
+                        # The packet already carries the original quotes. Do not
+                        # evict a long OCR post for duplicating its full raw text.
+                        for material in materials:
+                            if len(material['text']) > 1200:
+                                material['text'] = material['text'][:1200] + '\n（公告节选）'
                     if action.evidence_only:
                         # Keep image identities, not repeated content hashes, in the model material budget.
                         materials=[{k:v for k,v in m.items() if k not in ('images','evidence_version')} |
@@ -537,14 +586,22 @@ def answer(question_id, *, attempt=None):
         # SQLite in-memory tests cannot share thread connections. Production and fixture file databases can.
         from django.db import connection
         parallel = budget.max_parallel if connection.vendor != 'sqlite' or connection.settings_dict['NAME'] not in (':memory:', 'file:memorydb_default?mode=memory&cache=shared') else 1
+        # Two resident questions share a 16-task service. Avoid another four
+        # transient lookup threads while leaving graph delegates independent.
+        from .runtime import current_execution
+        if getattr(current_execution.get(), 'question_limit', 1) == 2:
+            parallel = 1
         if parallel > 1 and len(tasks) > 1 and not any(t.depends_on for t in task_specs):
             with ThreadPoolExecutor(max_workers=parallel) as pool:
                 futures = [pool.submit(copy_context().run, retrieve, task) for task in tasks]
                 evidence = [future.result() for future in futures]
         else:
             evidence = [retrieve(task) if not task_specs[i].depends_on else {'action':task[0],'expert':task[1],'materials':[],'sources':[],'error':None,'deferred':True} for i,task in enumerate(tasks)]
+        if pending_debit is not None:
+            # A rejected or skipped lookup did not consume a tool.
+            save_orchestration(question.pk, metadata, attempt=attempt)
+            pending_debit = None
         progress('retrieve', 'COMPLETE')
-        notice('已取得材料，专家正在阅读并作答…')
 
 
     def node_expert():
@@ -584,45 +641,50 @@ def answer(question_id, *, attempt=None):
         """
         state = {'buffer': '', 'last': 0.0, 'closed': False}
         def flush(force=False):
-            nonlocal first_event_recorded
             text = state['buffer']
             if not text:
                 return
             if force:
                 chunk, state['buffer'] = text, ''
-            elif len(text) > 16:
-                # 保留尾部，避免把待替换的实体截断成两半。
-                chunk, state['buffer'] = text[:-16], text[-16:]
             else:
-                # 慢速生成也须按时可见，不能等积攒到固定长度。
-                chunk, state['buffer'] = text, ''
+                # Never split a phone/card number across separately masked frames.
+                tail = re.search(r'\d+$', text)
+                end = tail.start() if tail else len(text)
+                chunk, state['buffer'] = text[:end], text[end:]
+                if not chunk:
+                    return
             try:
                 safe = mask_stream(alias(chunk, entity_map or {}), public_phones=public_phones)
                 if not safe:
                     return
                 with buffer.atomic():
-                    current = CyberQuestion.objects.select_for_update().filter(pk=question.pk).first()
+                    current = CyberQuestion.objects.select_for_update().only('state').filter(pk=question.pk).first()
                     if current is None or current.state != 'RUNNING' or stale():
                         return
-                    seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
-                    CyberEvent.objects.create(question=current, seq=seq, type=kind,
-                                              payload={'version': 1, 'task_id': spec.id, 'expert': spec.expert, 'text': safe})
-                if not first_event_recorded:
-                    first_event_recorded = True
-                    budget.add_timing('first_event', time.monotonic() - started)
-                    audit.mark_first_event()
+                    payload = {'version': 1, 'task_id': spec.id, 'expert': spec.expert, 'text': safe}
+                    # A tail already inside collection shares its write transaction.
+                    if force or not stage_locked(current, kind, payload):
+                        archive_locked(current)
+                        seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
+                        CyberEvent.objects.create(question=current, seq=seq, type=kind, payload=payload)
 
             except Exception:
                 return
             state['last'] = time.monotonic()
         def feed(value):
             state['buffer'] += value
-            if time.monotonic() - state['last'] >= 0.8 or len(state['buffer']) >= 1200:
+            if time.monotonic() - state['last'] >= (0.25 if kind == 'draft' else 0.8) or len(state['buffer']) >= 1200:
                 flush()
-        def close():
+        def close(*, batch_tail=False):
+            nonlocal draft_tail
             if state['closed']:
                 return
             state['closed'] = True
+            if batch_tail and state['last'] and state['buffer']:
+                # First text and periodic updates were already sent. Only
+                # the final partial frame can share the collection commit.
+                draft_tail = lambda: flush(force=True)
+                return
             flush(force=True)
         return feed, close
 
@@ -638,6 +700,7 @@ def answer(question_id, *, attempt=None):
     def direct_answer():
         """直出通道：单次生成即答复，跳过检索与专家契约，随后仍走同一输出复核。"""
         feed, close = draft_emitter('draft', _EmitterTask('t1', 'community'))
+        fast_token = providers.fast_response.set(True)
         try:
             if not budget.can_start(reserve=2, seconds=20):
                 raise providers.ProviderError('TASK_BUDGET_INSUFFICIENT')
@@ -651,35 +714,36 @@ def answer(question_id, *, attempt=None):
                 raise providers.ProviderError('PROVIDER_BAD_RESPONSE')
             return answer
         finally:
+            providers.fast_response.reset(fast_token)
             close()
 
     def publish_preview(value):
         """答案定稿即先下发，隐私复核随后完成；文本有改动时由 revision 事件覆盖。"""
-        nonlocal first_event_recorded
         safe = mask_stream(alias(value, entity_map or {}), public_phones=public_phones)
         if not safe:
             return
         try:
             with buffer.atomic():
-                current = CyberQuestion.objects.select_for_update().filter(pk=question.pk).first()
+                current = CyberQuestion.objects.select_for_update().only('state').filter(pk=question.pk).first()
                 if current is None or current.state != 'RUNNING' or stale():
                     return
                 validate_sources(question.user, citations)
+                archive_locked(current)
                 seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
-                chunk = min(500, max(1, len(safe) // 2))
+                # Short single-task replies are already streamed via draft.
+                # Avoid forcing two delivery commits for one final paragraph.
+                chunk = 500 if len(task_specs) == 1 else min(500, max(1, (len(safe) + 1) // 2))
                 events = [CyberEvent(question=current, seq=seq, type='sources', payload={'sources': citations})]
                 events += [CyberEvent(question=current, seq=seq + 1 + offset, type='delta', payload={'text': safe[start:start + chunk]})
                            for offset, start in enumerate(range(0, len(safe), chunk))]
                 CyberEvent.objects.bulk_create(events)
+                notify(events[-1])
             preview['emitted'], preview['text'] = True, safe
-            if not first_event_recorded:
-                first_event_recorded = True
-                budget.add_timing('first_event', time.monotonic() - started)
-                audit.mark_first_event()
         except Exception:
             return
 
     def node_delegate(index):
+        nonlocal pending_debit
         nonlocal privacy_input
         cursor=index
         tick=time.monotonic()
@@ -707,10 +771,19 @@ def answer(question_id, *, attempt=None):
         item['provenance_sources']=merge_sources(item['sources'],*(d['sources'] for d in task_context['dependency_results']))
         from .evidence_dates import collect as collect_dates,merge as merge_dates,audit_facts,sha,conflicts,model_facts
         item['date_evidence']=merge_dates(collect_dates(item['materials'],item['sources']),task_context.get('evidence_dates',[]))
-        with state_lock, buffer.atomic():
+        batch_start = (len(task_specs) == 1 and not spec.depends_on and not item['error']
+                       and bool(item['materials']) and not item['date_evidence']
+                       and spec.completion != 'EVIDENCE_ONLY'
+                       and spec.action.action in batch_actions)
+        with state_lock, nullcontext() if batch_start else buffer.atomic():
             emit_process(question.pk,attempt=attempt,event={'kind':'task','stage':'expert','task_id':spec.id,'expert':spec.expert,'skill':spec.skill,'status':'RUNNING'})
             metadata['tasks'][cursor]['status']='RUNNING'
-            save_orchestration(question.pk,metadata,attempt=attempt)
+            if batch_start:
+                # mark_request persists the running task, debit and audit
+                # checkpoint together before the first outgoing request.
+                pending_debit = 'llm_remaining'
+            else:
+                save_orchestration(question.pk,metadata,attempt=attempt)
         action, expert = item['action'], item['expert']
         label = expert_labels.get(expert.id, '赛博')
         if action.action == 'selfintro':
@@ -750,6 +823,36 @@ def answer(question_id, *, attempt=None):
                     'evidence_packet':packet(item['materials'],dependencies),
                     'evidence_dates':model_facts(item['date_evidence'])}
                 system_prompt=expert_prompt(expert.id,dates=bool(item['date_evidence']))
+                named_clause = (action.domain == 'LAW' and all(m.get('article') for m in item['materials'])
+                                and len({m['source_id'] for m in item['materials']}) == 1
+                                and (('条' in action.query and len(item['materials']) == 1)
+                                     or ('《' in action.query and '哪些' in action.query)))
+                fast = (len(task_specs) == 1 and (named_clause or (action.domain in ('public_info', 'GENERAL')
+                        and action.action in ('search', 'knowledge'))) and not item['date_evidence']
+                        and not item.get('partial') and len(question.question) <= 80
+                        and not any(word in question.question for word in (
+                            '对比', '比较', '分析', '原因', '为什么', '建议', '如何处理', '怎么办',
+                            '是否合法', '违法', '责任', '争议', '合同', '送达', '决定书')))
+                lookup = (fast and action.domain == 'public_info' and not payload['evidence_packet']['omitted']
+                          and any(word in question.question for word in ('通知', '公告', '声明', '答复', '纪要', '公示'))
+                          and any(word in question.question for word in (
+                              '多少', '几', '哪天', '哪类', '哪种', '哪里', '何处', '谁', '何时', '什么时候')))
+                rule_lookup = (fast and named_clause and expert.id == 'legal'
+                               and not payload['evidence_packet']['omitted']
+                               and (any(word in question.question for word in ('谁', '哪些', '是否包括'))
+                                    or ('条' in question.question and '能' in question.question
+                                        and question.question.rstrip('？?。').endswith('吗'))))
+                if lookup or rule_lookup:
+                    from .prompts import document_lookup
+                    system_prompt = document_lookup(rule=rule_lookup)
+                    if rule_lookup:
+                        system_prompt += ('逐字引用直接回答提问的原句或分项，保留其适用条件，禁止补写未问的其他程序、'
+                                          '后果或建议。不得把“可以”改成“只能”，不得扩写封闭清单。'
+                                          '仅输出一个JSON对象，结束后立即停止。')
+                    if lookup and any(word in question.question for word in ('哪类', '哪种', '面向', '对象')):
+                        system_prompt += '先逐字引用通知抬头或正文中的完整对象名称，逐项核对位置、权属和参与条件，再说明领取或参与资格。'
+                elif fast:
+                    system_prompt += '单项查询先回答具体问题，用一至三句话引用关键事实和必要条件，无需逐篇复述。'
                 # 材料被裁剪时只向模型说明覆盖范围，由模型自行组织自然语言说明，不使用固定提示句。
                 if item.get('partial'):
                     payload['coverage']={'provided':len(item['materials']),'truncated':True}
@@ -764,6 +867,9 @@ def answer(question_id, *, attempt=None):
                 if len(json.dumps(messages,ensure_ascii=False))>16000:
                     raise providers.ProviderError('EVIDENCE_MESSAGE_BUDGET')
                 item['evidence_packet']=payload['evidence_packet']
+                item['statute_lookup'] = (fast and named_clause and expert.id == 'legal'
+                    and not spec.depends_on and not spec.reanalysis_of
+                    and not item['evidence_packet']['omitted'])
                 cached=None
                 if spec.reanalysis_of:
                     original=results[spec.reanalysis_of]
@@ -778,6 +884,7 @@ def answer(question_id, *, attempt=None):
                 update_current(**identity(expert.id,messages[0]['content']),evidence_input_hash=item['evidence_input_hash'],cache_hit=bool(cached))
                 if item['date_evidence']:update_current(date_facts=audit_facts(item['date_evidence']))
                 reserve_token=providers.current_reserve.set(3)
+                fast_token=providers.fast_response.set(fast)
                 feed_draft=feed_thinking=None
                 try:
                     live=index==0 or (spec.expert=='legal' and any(t.completion=='EVIDENCE_ONLY' for t in task_specs))
@@ -793,11 +900,13 @@ def answer(question_id, *, attempt=None):
                             if feed_draft:feed_draft(result['answer'])
                         else:
                             result=generate(messages,item['evidence_packet'],budget=budget,
-                                dates=item['date_evidence'],draft=feed_draft,thinking=feed_thinking,task_id=spec.id)
+                                dates=item['date_evidence'],draft=feed_draft,thinking=feed_thinking,task_id=spec.id,
+                                document_lookup=lookup, rule_lookup=rule_lookup, question=question.question)
                     finally:
                         close_thinking()
-                        if close_draft:close_draft()
+                        if close_draft:close_draft(batch_tail=fast and len(task_specs) == 1)
                 finally:
+                    providers.fast_response.reset(fast_token)
                     providers.current_reserve.reset(reserve_token)
                 item['contract']=result
                 item['contract_facts']=audit_result(result,item['evidence_packet'])
@@ -834,6 +943,7 @@ def answer(question_id, *, attempt=None):
 
 
     def node_fuse():
+        nonlocal collection_pending, preview_pending
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         progress('expert', 'COMPLETE')
         if failed == len(tasks):
@@ -932,7 +1042,19 @@ def answer(question_id, *, attempt=None):
             if react['stop_reason'] in notices: candidate+='\n'+notices[react['stop_reason']]
             if react['state']=='WAITING_INPUT': outcome='CLARIFY'
         # 答案已定稿：不等隐私复核，先作为可修正增量下发，用户不必再空等复核耗时。
-        publish_preview(candidate)
+        if collection_pending and streams_enabled():
+            # No open transaction while preparing the reviewer request.
+            preview_pending = True
+            collection_pending = False
+        elif collection_pending:
+            # A single complete result needs no synthesis or further tools.
+            # Only open this transaction after building and checking the answer.
+            with buffer.atomic():
+                persist_collection()
+                publish_preview(candidate)
+            collection_pending = False
+        else:
+            publish_preview(candidate)
         progress('fuse', 'COMPLETE')
 
 
@@ -961,7 +1083,10 @@ def answer(question_id, *, attempt=None):
         text = protect(candidate, entity_map, citations, source_text=audit_packet, identity_terms=terms,
                        public_names=public_names, public_phones=public_phones,
                        legal_gap_fallback=any(t.completion == 'EVIDENCE_ONLY' for t in task_specs),
-                       legal_review=legal_review)
+                       legal_review=legal_review,
+                       statute_lookup=(outcome == 'ANSWERED' and len(evidence) == 1
+                                       and evidence[0].get('statute_lookup', False)
+                                       and evidence[0].get('contract', {}).get('status') == 'complete'))
         if getattr(budget, 'review_fallback_used', False):
             outcome = 'CLARIFY'
         validate_sources(question.user, citations)
@@ -969,6 +1094,7 @@ def answer(question_id, *, attempt=None):
 
 
     def node_publish():
+        nonlocal preview_pending
         nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         budget.check()
         audit.stage('publish', 'STARTED')
@@ -982,6 +1108,11 @@ def answer(question_id, *, attempt=None):
             if stale():
                 return
             validate_sources(question.user, citations, lock=True)
+            if preview_pending:
+                # Local-only review made no request and consumes no model budget.
+                persist_collection()
+                preview_pending = False
+            archive_locked(current)
             from .observability import emit_process
             emit_process(question.pk,attempt=attempt,event={'kind':'terminal','stage':'review','status':'COMPLETE'})
             buffer.flush(materialize=True)
@@ -989,14 +1120,16 @@ def answer(question_id, *, attempt=None):
             events = []
             if not preview['emitted']:
                 events.append(('sources', {'sources': citations}))
-                chunk_size = min(500, max(1, len(text) // 2))
+                chunk_size = 500 if len(task_specs) == 1 else min(500, max(1, (len(text) + 1) // 2))
                 events += [('delta', {'text': text[start:start + chunk_size]}) for start in range(0, len(text), chunk_size)]
             elif text != preview['text']:
                 # 复核改写了已下发文本（例如补做姓名脱敏）：整段覆盖，避免用户看到未复核内容。
                 events.append(('revision', {'text': text}))
             events.append(('done', {'state': 'COMPLETE', 'outcome': outcome}))
-            CyberEvent.objects.bulk_create([CyberEvent(question=current, seq=offset + index + 1, type=kind, payload=payload)
-                                            for index, (kind, payload) in enumerate(events)])
+            published = [CyberEvent(question=current, seq=offset + index + 1, type=kind, payload=payload)
+                         for index, (kind, payload) in enumerate(events)]
+            CyberEvent.objects.bulk_create(published)
+            notify(published[-1])
             saved_entities = []
             for item in evidence:
                 if item.get('answered'):
@@ -1017,7 +1150,13 @@ def answer(question_id, *, attempt=None):
                 metadata['react']['state']='COMPLETE'
             current.orchestration=metadata
             current.state, current.outcome = 'COMPLETE', outcome
-            current.save(update_fields=['state', 'outcome','orchestration'])
+            fields = ['state', 'outcome', 'orchestration']
+            if prepaid_tool:
+                # Successful no-tool answers (e.g. self-introduction) refund
+                # their unused reservation in the final publication transaction.
+                current.budget['tool_remaining'] += 1
+                fields.append('budget')
+            current.save(update_fields=fields)
         audit.stage('publish', 'COMPLETE')
         audit.decision('publish', 'result_persisted', status='COMPLETE', citation_count=len(citations))
         audit.finish('COMPLETE')
@@ -1030,6 +1169,10 @@ def answer(question_id, *, attempt=None):
         nonlocal frozen,task_specs,tasks,plan
         react=metadata.get('react')
         if not react or react['state'] in ('WAITING_INPUT','COMPLETE'):return
+        # A multi-task planner may also say "finish" before the dependent
+        # expert runs. Its later fact requests still require assessment.
+        if len(task_specs) == 1 and react['state'] == 'READY' and react['stop_reason'] == 'finish':
+            return  # Single-task completion was checkpointed in collect.
         from .react import decide,extend,signature,MAX_ROUNDS,MAX_TASKS
         from .context import merge_sources
         from .expert_contract import digest
@@ -1160,9 +1303,30 @@ def answer(question_id, *, attempt=None):
         save_orchestration(question.pk,metadata,attempt=attempt)
 
 
-    @buffer.atomic()
+    def persist_collection(*, charge_key=None):
+        nonlocal draft_tail
+        if draft_tail is not None:
+            draft_tail()
+            draft_tail = None
+        save_orchestration(question.pk, metadata, attempt=attempt, charge_key=charge_key)
+
     def node_collect(batch):
-        nonlocal cursor, successful, failed
+        nonlocal collection_pending
+        if (len(task_specs) == 1 and not results and metadata.get('react', {}).get('state') == 'OBSERVE'
+                and evidence[0].get('answered') and evidence[0].get('contract', {}).get('status') == 'complete'
+                and not evidence[0]['contract'].get('fact_requests')):
+            collect_results(batch)
+            collection_pending = True
+        else:
+            with buffer.atomic():
+                collect_results(batch)
+                persist_collection()
+
+    def collect_results(batch):
+        nonlocal cursor, successful, failed, pending_debit
+        # If no model request was dispatched the status is persisted below
+        # without charging. Review or reanalysis must not inherit the debit.
+        pending_debit = None
         for result in sorted(batch,key=lambda r:r['index']):
             index=result['index']; spec=task_specs[index]
             if spec.id in results: continue
@@ -1182,7 +1346,14 @@ def answer(question_id, *, attempt=None):
             parts.extend(result['parts']); citations.extend(result['citations']); failures.extend(result['failures']); sections.extend(result['sections'])
             successful+=result['successful']; failed+=result['failed']
             results[spec.id]=item
-        save_orchestration(question.pk,metadata,attempt=attempt)
+        react = metadata.get('react')
+        if (len(task_specs) == 1 and len(results) == 1 and react and react['state'] == 'OBSERVE'
+                and not results[task_specs[0].id].get('contract', {}).get('fact_requests')):
+            # There are no dependencies, model calls or follow-up tasks left
+            # to plan. Persist the terminal decision with its task result.
+            react.update(state='READY', stop_reason='finish')
+            audit.decision('expert', 'react_decision', round=react['round'], gaps=react['gaps'],
+                           status='READY', stop_reason='finish', digest=frozen.digest, added_tasks=[])
         cursor=len(results)
 
     def snapshot():
@@ -1198,6 +1369,7 @@ def answer(question_id, *, attempt=None):
                 'direct':direct,'needs_retrieval':needs_retrieval}
 
     sql_context = budget.measure_sql()
+    retired = False
     sql_context.__enter__()
     try:
         from .graph import run_graph
@@ -1223,6 +1395,12 @@ def answer(question_id, *, attempt=None):
                 if stage not in stage_finished:
                     pending_traces.append(CyberTrace(question=question, stage=stage, tool='stage_duration',
                         elapsed_ms=min(1000000, int((time.monotonic()-tick)*1000)), prompt_version=PROMPT_VERSION))
+            if attempt == 1:
+                from .runtime import current_execution
+                from .live_stream import queue_timings
+                for metric, (seconds, count) in queue_timings(
+                        current_execution.get(), question.created_at, execution_started_at).items():
+                    budget.add_timing(metric, seconds, count)
             for metric, (elapsed, count) in budget.timings().items():
                 if metric in timing_tools:
                     record_diagnostic(metric, 'OK', elapsed, count)
@@ -1234,7 +1412,18 @@ def answer(question_id, *, attempt=None):
         try:
             pending_traces.append(CyberTrace(question=question, stage='all', tool='execution_audit',
                 elapsed_ms=min(4294967295, int(audit.finished or 0)), details=audit.snapshot()))
-            buffer.flush(final=True)
+            if job_id is not None and attempt is not None and final_state == 'COMPLETE':
+                # The answer is already published. Retire only our own lease
+                # with its final audit, without another synchronous write.
+                with buffer.atomic():
+                    buffer.flush(final=True)
+                    changed = CyberJob.objects.filter(
+                        pk=job_id, kind='QUESTION', object_id=str(question.pk), attempts=attempt,
+                        state='RUNNING', lease_until__gt=timezone.now()
+                    ).update(state='COMPLETE', lease_until=None)
+                retired = bool(changed)
+            else:
+                buffer.flush(final=True)
         except Exception:
             import logging
             logging.getLogger(__name__).error('AUDIT_BATCH_RETRY_PENDING')
@@ -1245,3 +1434,4 @@ def answer(question_id, *, attempt=None):
                 pass
             current_budget.reset(token)
             scope.reset(observation_token)
+    return retired

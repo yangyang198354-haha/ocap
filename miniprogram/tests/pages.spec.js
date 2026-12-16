@@ -8,6 +8,8 @@ import Claims from '../pages/claims/index.vue'
 import PollDetail from '../pages/polls/detail.vue'
 import Phone from '../pages/phone/index.vue'
 import Login from '../pages/login/index.vue'
+import Auth from '../pages/auth/index.vue'
+import CancelPane from '../pages/account/panes/CancelPane.vue'
 import ProfileSetup from '../pages/profile-setup/index.vue'
 import ProfilePane from '../pages/account/panes/ProfilePane.vue'
 import { useAuthStore } from '@/store/auth'
@@ -212,6 +214,43 @@ describe('投票提交（CR-014）', () => {
     await byText(wrapper, 'button', '查看结果').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('甲：1（100%）')
+  })
+})
+
+describe('验证码发送提示', () => {
+  it.each([
+    ['登录', Login, '获取验证码', '手机号'],
+    ['注册', Auth, '获取验证码', '手机号'],
+    ['绑定', Phone, '发送验证码', '手机号'],
+    ['换绑原号', Phone, '发送原号验证码', '原手机号'],
+    ['换绑新号', Phone, '发送新号验证码', '新手机号'],
+    ['注销', CancelPane, '发送注销验证码', '已绑定的手机号']
+  ])('%s短信仅发送成功后提示签名', async (scene, page, label, placeholder) => {
+    const routes = { 'GET /me': ME(['游客'], scene === '绑定' ? null : '138****0000') }
+    respondWith(routes)
+    const { wrapper } = await mountPage(page)
+    if (page === Login) wrapper.vm.privacyAgreed = true
+    await wrapper.get('input[placeholder="' + placeholder + '"]').setValue('13900000000')
+    const send = byText(wrapper, 'button', label)
+    await send.trigger('click')
+    await flushPromises()
+    const notice = expect.objectContaining({ title: '验证码已发送，请留意「恒创联众」签名的短信', icon: 'none' })
+    expect(uni.showToast).not.toHaveBeenCalledWith(notice)
+    respondWith({ ...routes, 'POST /auth/codes': {}, 'POST /me/codes': {} })
+    await send.trigger('click')
+    await flushPromises()
+    expect(uni.showToast).toHaveBeenCalledWith(notice)
+    wrapper.unmount()
+  })
+
+  it('邮箱找回密码只提示查看邮箱', async () => {
+    respondWith({ 'POST /auth/codes': {} })
+    const { wrapper } = await mountPage(Auth, { query: { mode: 'reset' } })
+    wrapper.vm.form.email = 'owner@example.com'
+    await wrapper.vm.send()
+    expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '验证码已发送，请查看邮箱' }))
+    expect(uni.showToast).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 })
 

@@ -29,6 +29,8 @@ class ConsoleSmsGateway:
 
 def get_sms_gateway() -> SmsGateway:
     backend = settings.SMS_GATEWAY_BACKEND
+    if backend == "console":
+        return ConsoleSmsGateway()
     if backend == "memory":
         from .fakes import FakeSmsGateway
 
@@ -37,4 +39,8 @@ def get_sms_gateway() -> SmsGateway:
         from .aliyun_sms import AliyunSmsGateway
 
         return AliyunSmsGateway()
-    return ConsoleSmsGateway()
+    if backend == "aliyun_pnvs":
+        from .aliyun_pnvs import AliyunPnvsGateway
+
+        return AliyunPnvsGateway()
+    raise SmsSendError("CONFIG", provider_code="UNKNOWN_BACKEND")

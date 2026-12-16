@@ -89,7 +89,7 @@ class AccountService:
         code = "".join(str(secrets.randbelow(10)) for _ in range(length))
         ttl = int(SystemConfig.get("code.sms.ttl_seconds" if target_type == "PHONE" else "code.email.ttl_seconds"))
         expires_at = timezone.now() + timedelta(seconds=ttl)
-        VerificationCode.objects.create(
+        verification = VerificationCode.objects.create(
             target=target, target_type=target_type, purpose=purpose,
             code_hmac=_code_hmac(target, purpose, code), expires_at=expires_at, ip=ip,
         )
@@ -99,6 +99,9 @@ class AccountService:
             else:
                 get_email_gateway().send_code(target, code, purpose, ttl // 60)
         except SmsSendError as exc:
+            # 网关拒绝或超时时，刚写入的验证码不可用于绑定或登录。
+            verification.consumed_at = timezone.now()
+            verification.save(update_fields=["consumed_at"])
             mapping = {
                 "RATE_LIMITED": ("CODE_RATE_LIMITED", 429),
                 "INVALID_NUMBER": ("INVALID_TARGET", 400),

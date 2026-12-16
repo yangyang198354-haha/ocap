@@ -4,7 +4,7 @@
 （见 apps.accounts.services._code_hmac）。本命令用服务端已知的 SECRET_KEY
 对固定长度的数字验证码做暴力反算（10^length 次 HMAC，秒级），还原明文供人工测试。
 
-安全：仅限测试/开发环境。当 SMS_GATEWAY_BACKEND=aliyun（接了真实短信平台）时拒绝执行，
+安全：仅限使用 console 或 memory 替身的测试/开发环境，
 避免在接近生产的部署上被用来读取他人验证码。命令只能由有 manage.py 执行权限的人运行，
 这类人本就持有 SECRET_KEY 与数据库访问权，能力不超出其既有权限。
 
@@ -34,11 +34,9 @@ class Command(BaseCommand):
         parser.add_argument("--limit", type=int, default=5, help="--all 时最多显示条数（默认 5）")
 
     def handle(self, *args, **options):
-        backend = getattr(settings, "SMS_GATEWAY_BACKEND", "console")
-        if backend == "aliyun":
+        if settings.SMS_GATEWAY_BACKEND not in {"console", "memory"}:
             raise CommandError(
-                "SMS_GATEWAY_BACKEND=aliyun（真实短信平台），拒绝执行 showcode；"
-                "此命令仅用于 console/memory 替身的测试环境。")
+                "拒绝执行 showcode，此命令仅用于 console/memory 替身的测试环境。")
 
         target = options["target"]
         qs = VerificationCode.objects.filter(target=target).order_by("-created_at")

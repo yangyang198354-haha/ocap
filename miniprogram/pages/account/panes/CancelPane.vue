@@ -17,6 +17,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { api } from '@/utils/api'
+import { showSmsCodeSent } from '@/utils/sms'
 import { confirmDanger } from '@/utils/confirm'
 import { useAuthStore } from '@/store/auth'
 
@@ -41,7 +42,7 @@ async function sendCode() {
   if (!/^\d{11}$/.test(phone.value)) return toast('请输入已绑定的手机号')
   try {
     await api.sendMeCode('CANCEL')
-    toast('验证码已发送')
+    showSmsCodeSent()
   } catch (e) {
     toast(e.message)
   }

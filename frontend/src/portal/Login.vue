@@ -40,6 +40,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { authApi } from '@/shared/api'
+import { SMS_CODE_SENT } from '../../../shared/sms.mjs'
 import { useAuthStore } from '@/stores/auth'
 import { errorText } from '@/shared/format'
 import { useThemeStore } from '@/theme/store'
@@ -71,7 +72,7 @@ async function sendCode() {
     counting.value = 60
     sessionStorage.setItem('ocap_code_countdown', '60')
     tick()
-    ElMessage.success('验证码已发送')
+    ElMessage.success(SMS_CODE_SENT)
   } catch (e) {
     ElMessage.error(errorText(e))
   }

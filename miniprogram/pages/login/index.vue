@@ -78,6 +78,7 @@ import { isRememberedSession } from '@/utils/http'
 import { MP_USER_TITLES } from '@/utils/menu'
 import { PRIVACY_URL } from '@/utils/privacy'
 import { api } from '@/utils/api'
+import { showSmsCodeSent } from '@/utils/sms'
 import { useAuthStore } from '@/store/auth'
 import { useThemeStore } from '@/store/theme'
 
@@ -122,6 +123,7 @@ async function send() {
   sending.value = true
   try {
     await api.sendCode(phone.value, 'LOGIN')
+    showSmsCodeSent()
     left.value = 60
     timer = setInterval(() => {
       left.value -= 1

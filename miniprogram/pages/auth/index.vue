@@ -30,6 +30,7 @@ import { onBeforeUnmount, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import { api } from '@/utils/api'
+import { showSmsCodeSent } from '@/utils/sms'
 import { useAuthStore } from '@/store/auth'
 import { useThemeStore } from '@/store/theme'
 
@@ -62,7 +63,8 @@ async function send() {
     const data = await (reset.value ? api.sendCode(email, 'PASSWORD_RESET', 'EMAIL') : api.sendCode(phone, 'REGISTER'))
     left.value = data?.resend_after || 60
     timer = setInterval(() => { if (--left.value <= 0) clearInterval(timer) }, 1000)
-    toast(reset.value ? '验证码已发送，请查看邮箱' : '验证码已发送')
+    if (reset.value) toast('验证码已发送，请查看邮箱')
+    else showSmsCodeSent()
   } catch (error) {
     toast(error.message)
   } finally {

@@ -47,8 +47,8 @@ class ShowCodeCommandTests(ApiTestBase):
         with self.assertRaises(CommandError):
             call_command("showcode", next_phone())
 
-    @override_settings(SMS_GATEWAY_BACKEND="aliyun")
     def test_tc_int_showcode_refused_on_real_sms(self):
-        phone = next_phone()
-        with self.assertRaises(CommandError):
-            call_command("showcode", phone)
+        for backend in ("aliyun", "aliyun_pnvs", "unknown"):
+            with self.subTest(backend=backend), override_settings(SMS_GATEWAY_BACKEND=backend):
+                with self.assertRaisesRegex(CommandError, "拒绝执行 showcode"):
+                    call_command("showcode", next_phone())

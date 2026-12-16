@@ -35,6 +35,7 @@ import { onMounted, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { meApi } from '@/shared/api'
+import { SMS_CODE_SENT } from '../../../../shared/sms.mjs'
 import { useAuthStore } from '@/stores/auth'
 import { errorText } from '@/shared/format'
 import { useProfile } from './useProfile'
@@ -47,10 +48,10 @@ const change = reactive({ oldPhone: '', newPhone: '', oldCode: '', newCode: '' }
 
 onMounted(loadProfile)
 
-async function sendCode(purpose, target, tip = '验证码已发送') {
+async function sendCode(purpose, target) {
   try {
     await meApi.sendCode(purpose, target)
-    ElMessage.success(tip)
+    ElMessage.success(SMS_CODE_SENT)
   } catch (e) {
     ElMessage.error(errorText(e))
   }

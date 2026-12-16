@@ -20,6 +20,7 @@ import { reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { meApi } from '@/shared/api'
+import { SMS_CODE_SENT } from '../../../../shared/sms.mjs'
 import { useAuthStore } from '@/stores/auth'
 import { useHousingStore } from '@/stores/housing'
 import { errorText } from '@/shared/format'
@@ -32,7 +33,7 @@ const cancel = reactive({ phone: '', code: '' })
 async function sendCancelCode() {
   try {
     await meApi.sendCode('CANCEL')
-    ElMessage.success('验证码已发送')
+    ElMessage.success(SMS_CODE_SENT)
   } catch (e) {
     ElMessage.error(errorText(e))
   }

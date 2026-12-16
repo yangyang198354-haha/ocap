@@ -3,6 +3,8 @@ from django.conf import settings
 from django.core.checks import register, Error, Warning
 from django.db.utils import OperationalError, ProgrammingError
 
+from apps.integrations.sms import SmsSendError, get_sms_gateway
+
 from .config import SystemConfig
 from .user_refs import assert_all_user_fks_registered
 
@@ -14,6 +16,16 @@ def _config_int(key: str, default: int) -> int:
         from .config import DEFAULTS
 
         return int(DEFAULTS.get(key, default))
+
+
+@register()
+def check_sms_gateway(app_configs, **kwargs):
+    try:
+        get_sms_gateway()
+    except SmsSendError as exc:
+        return [Error(f"短信网关配置错误，请检查 SMS_GATEWAY_BACKEND 及相关配置（{exc.provider_code}）",
+                      id="core.E004")]
+    return []
 
 
 @register()

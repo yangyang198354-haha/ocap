@@ -32,6 +32,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { api } from '@/utils/api'
+import { showSmsCodeSent } from '@/utils/sms'
 import { useAuthStore } from '@/store/auth'
 
 const auth = useAuthStore()
@@ -50,7 +51,7 @@ function toast(title) {
 async function sendCode(purpose, target) {
   try {
     await api.sendMeCode(purpose, target)
-    toast('验证码已发送')
+    showSmsCodeSent()
   } catch (e) {
     toast(e.message)
   }

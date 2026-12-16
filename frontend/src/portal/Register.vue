@@ -20,6 +20,7 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { authApi } from '@/shared/api'
+import { SMS_CODE_SENT } from '../../../shared/sms.mjs'
 import { useAuthStore } from '@/stores/auth'
 import { errorText } from '@/shared/format'
 import { useThemeStore } from '@/theme/store'
@@ -39,7 +40,7 @@ async function send() {
       left.value -= 1
       if (left.value <= 0) clearInterval(timer)
     }, 1000)
-    ElMessage.success('验证码已发送')
+    ElMessage.success(SMS_CODE_SENT)
   } catch (e) {
     ElMessage.error(errorText(e))
   }

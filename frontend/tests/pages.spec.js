@@ -11,6 +11,10 @@ vi.mock('@/shared/http', () => mocked)
 vi.mock('@/shared/confirm', () => ({ confirmDanger: vi.fn().mockResolvedValue(true) }))
 
 import { mountPage, routeTable } from './helpers.js'
+import { ElMessage } from 'element-plus'
+import Login from '@/portal/Login.vue'
+import Register from '@/portal/Register.vue'
+import ForgotPassword from '@/portal/ForgotPassword.vue'
 import Home from '@/portal/Home.vue'
 import Claims from '@/portal/Claims.vue'
 import PollDetail from '@/portal/PollDetail.vue'
@@ -228,6 +232,40 @@ describe('投票提交（CR-014）', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('结果（参与 1 / 3）')
     expect(wrapper.text()).toContain('甲：1（100%）')
+  })
+})
+
+describe('验证码发送提示', () => {
+  it.each([
+    ['登录', Login, vm => vm.sendCode()],
+    ['注册', Register, vm => vm.send()],
+    ['绑定', MePhone, vm => vm.sendBindCode()],
+    ['换绑', MePhone, vm => vm.sendChangeCode('13900000000')],
+    ['注销', MeCancel, vm => vm.sendCancelCode()]
+  ])('%s短信仅发送成功后提示签名', async (_, page, send) => {
+    http.get.mockResolvedValue({})
+    http.post.mockRejectedValueOnce(new Error('短信发送失败')).mockResolvedValueOnce({})
+    const { wrapper } = await mountPage(page)
+    const success = vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
+    try {
+      await send(wrapper.vm)
+      expect(success).not.toHaveBeenCalled()
+      await send(wrapper.vm)
+      expect(success).toHaveBeenCalledWith('验证码已发送，请留意「恒创联众」签名的短信')
+    } finally {
+      success.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
+  it('邮箱找回密码只提示查看邮箱', async () => {
+    http.post.mockResolvedValueOnce({})
+    const { wrapper } = await mountPage(ForgotPassword)
+    wrapper.vm.form.email = 'owner@example.com'
+    await wrapper.vm.send()
+    expect(document.body.textContent).toContain('验证码已发送，请查看邮箱')
+    expect(document.body.textContent).not.toContain('恒创联众')
+    wrapper.unmount()
   })
 })
 

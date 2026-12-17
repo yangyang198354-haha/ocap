@@ -165,4 +165,34 @@ describe('小程序 UnitPicker：商铺第二级显示名', () => {
     expect(wrapper.text()).toContain('单元：请选择')
     expect(wrapper.text()).not.toContain('楼栋/门牌：')
   })
+
+  it('TC-MP-511 / IFC-152：单元与楼层选项无 label 字段时 picker 回退显示 value，不出现 null/undefined', async () => {
+    const responses = {
+      '': { level: 'building', skipped: [], has_empty: false, options: [{ value: '1栋' }, { value: '2栋' }] },
+      '1栋': { level: 'unit_no', skipped: [], has_empty: false, options: [{ value: '1单元' }, { value: '2单元' }] },
+      '1栋|2单元': { level: 'floor', skipped: [], has_empty: false, options: [{ value: '1层' }, { value: '2层' }] },
+      '1栋|2单元|1层': {
+        level: 'room', skipped: [], has_empty: false,
+        options: [{ unit_id: 11, value: '101', label: '101（住宅 80 ㎡）' }]
+      }
+    }
+    uni.request.mockImplementation(({ data, success }) => {
+      const key = [data?.building, data?.unit_no, data?.floor].filter((v) => v !== undefined).join('|')
+      success({ statusCode: 200, data: responses[key] })
+    })
+    const { wrapper } = await mountPage(UnitPicker)
+    await flushPromises()
+    const pickers = () => wrapper.findAll('picker')
+    await pickers()[0].trigger('change', { detail: { value: 0 } })
+    await flushPromises()
+    expect(pickers()).toHaveLength(3) // 楼栋 + 单元 + 房号
+    const unitRange = String(wrapper.vm.$.setupState.unitLabels)
+    expect(unitRange).toBe('1单元,2单元')
+    await pickers()[1].trigger('change', { detail: { value: 1 } })
+    await flushPromises()
+    const floorRange = String(wrapper.vm.$.setupState.floorLabels)
+    expect(floorRange).toBe('1层,2层')
+    expect(wrapper.text()).toContain('单元：2单元')
+    expect(wrapper.text()).not.toContain('null')
+  })
 })

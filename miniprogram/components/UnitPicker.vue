@@ -33,8 +33,8 @@ const skipHint = ref('')
 const levelLabel = ref('单元') // IFC-300：商铺第二级由接口返回 level_label（"楼栋/门牌"），其余为"单元"
 const picked = reactive({ building: '', unitNo: '', floor: '', roomLabel: '', unitId: null })
 // 选项：[{ value, label }]；has_empty 时插入“未划分”项（IFC-152）
-const unitLabels = computed(() => unitChoices.value.map((c) => c.label))
-const floorLabels = computed(() => floorChoices.value.map((c) => c.label))
+const unitLabels = computed(() => unitChoices.value.map((c) => c.label || c.value))
+const floorLabels = computed(() => floorChoices.value.map((c) => c.label || c.value))
 const roomLabels = computed(() => rooms.value.map((r) => r.label || r.value))
 
 function toast(title) {

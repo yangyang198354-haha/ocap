@@ -9,7 +9,8 @@
     <view v-show="subTab === 'appeal'" class="card">
       <view class="title">认证申请</view>
       <view class="muted">姓名与手机号未能通过清册核对时，可选择房屋、填写产权人姓名并添加 1–5 份产权证明（JPG、PNG 或 PDF，单份不超过 10 MB）。点击“提交申请”后，材料将一并提交给管理员审核。</view>
-      <UnitPicker v-model="pickedUnitId" />
+      <UnitPicker v-model="pickedUnitId" @change="onUnitPicked" />
+      <view v-if="pickedUnitId && pickedLabel" class="muted mt-16">已带入房屋：{{ pickedLabel }}</view>
       <view v-if="previousId" class="muted mt-16">原申请房屋：{{ previousUnit }} · 重新提交自 #{{ previousId }}</view>
       <input v-model="ownerName" class="field mt-16" maxlength="64" placeholder="产权人名字" />
       <button class="btn btn--secondary mt-16" :disabled="saving" @click="chooseProof">选择产权证明</button>
@@ -45,11 +46,16 @@ import UnitPicker from '@/components/UnitPicker.vue'
 import { api } from '@/utils/api'
 import { formatDateTime, statusLabel } from '@/utils/labels'
 
-const props = defineProps({ prefillName: { type: String, default: '' } })
+const props = defineProps({
+  prefillName: { type: String, default: '' },
+  prefillUnitId: { type: Number, default: null },
+  prefillUnitLabel: { type: String, default: '' }
+})
 const emit = defineEmits(['submitted'])
 
 const subTab = ref('appeal')
-const pickedUnitId = ref(null)
+const pickedUnitId = ref(props.prefillUnitId || null)
+const pickedLabel = ref(props.prefillUnitLabel || '')
 const ownerName = ref('')
 const proofs = ref([])
 const previousId = ref(null)
@@ -63,6 +69,14 @@ function toast(title) {
 }
 
 const listOf = (data) => data?.results || data || []
+
+function onUnitPicked(payload) {
+  pickedLabel.value = payload?.specific_part || payload?.label || ''
+}
+
+watch(pickedUnitId, (value) => {
+  if (!value) pickedLabel.value = ''
+})
 
 async function loadMyAppeals() {
   try {
@@ -113,6 +127,7 @@ async function submitAppeal() {
     toast('认证申请已提交')
     proofs.value = []
     pickedUnitId.value = null
+    pickedLabel.value = ''
     ownerName.value = ''
     previousId.value = null
     previousUnit.value = ''
@@ -129,6 +144,7 @@ async function submitAppeal() {
 function resubmit(item) {
   previousId.value = item.id
   pickedUnitId.value = item.unit?.unit_id || null
+  pickedLabel.value = item.unit?.specific_part || ''
   previousUnit.value = item.unit?.specific_part || ''
   ownerName.value = ''
   proofs.value = []

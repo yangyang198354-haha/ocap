@@ -262,3 +262,35 @@ describe('引导卡片 RegistryMatchCard（US-239、US-240、US-242）', () => {
     expect(wrapper.emitted('resolved')).toHaveLength(1)
   })
 })
+
+describe('认证流程与绑定手机号闭环', () => {
+  it('TC-MP-915：从认证页进入绑定手机号，绑定成功后跳回认证流程并携带房屋与姓名参数', async () => {
+    respondWith({
+      'GET /me': { profile: { id: 1, nickname: '微信用户', phone: null }, identities: { is_guest: true, units: [], labels: [], summary: { code: 'GUEST', label: '游客' }, committee: null } },
+      'POST /me/phone/bind': { merged: false, phone: '139****0004', auto_bound: [], registry_match: { pending: true, count: 1 } }
+    })
+    const { wrapper } = await mountPage(Phone, {
+      query: { return: 'units-certify', unit_id: '7', name: encodeURIComponent('杨扬'), unit: encodeURIComponent('1栋1单元902号') }
+    })
+    await wrapper.findAll('input')[0].setValue('13900000004')
+    await wrapper.findAll('input')[1].setValue('123456')
+    await byText(wrapper, 'button', '绑定').trigger('click')
+    await flushPromises()
+    const call = uni.navigateTo.mock.calls.map((c) => c[0].url).find((url) => url.startsWith('/pages/units/index'))
+    expect(call).toContain('certify=1')
+    expect(call).toContain('unit_id=7')
+    expect(call).toContain(`name=${encodeURIComponent('杨扬')}`)
+    expect(call).toContain(`unit=${encodeURIComponent('1栋1单元902号')}`)
+  })
+
+  it('TC-MP-916：带 certify=1 回到房屋页——自动用原房屋与姓名重试认证并提示成功', async () => {
+    respondWith(base({ 'POST /certifications': { unit_id: 7, role: 'HEAD' } }))
+    await mountPage(Units, {
+      query: { certify: '1', unit_id: '7', name: encodeURIComponent('杨扬'), unit: encodeURIComponent('1栋1单元902号') }
+    })
+    await flushPromises()
+    const post = requests().find((r) => r.method === 'POST' && r.path === '/certifications')
+    expect(post.data).toEqual({ unit_id: 7, name: '杨扬' })
+    expect(toasts()).toContain('认证成功，身份：户主')
+  })
+})

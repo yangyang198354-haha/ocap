@@ -8,10 +8,16 @@
       :housing="housing"
       :owns-any-unit="ownsAnyUnit"
       :initial-review="reviewRequested"
+      :prefill="certifyPrefill"
       @refresh="loadHousing"
       @appeal="onAppealRequested"
     />
-    <AppealPane v-else-if="tab === 'appeal'" :prefill-name="appealPrefillName" />
+    <AppealPane
+      v-else-if="tab === 'appeal'"
+      :prefill-name="appealPrefillName"
+      :prefill-unit-id="appealPrefillUnitId"
+      :prefill-unit-label="appealPrefillUnitLabel"
+    />
     <ResidentPane v-else @refresh="loadHousing" />
   </view>
   </ThemeRoot>
@@ -33,6 +39,9 @@ const auth = useAuthStore()
 const tab = ref('identity')
 const reviewRequested = ref(false)
 const appealPrefillName = ref('')
+const appealPrefillUnitId = ref(null)
+const appealPrefillUnitLabel = ref('')
+const certifyPrefill = ref(null)
 const housing = reactive({ summary: { code: 'GUEST', label: '游客' }, units: [], pending_review_count: 0 })
 
 watch(tab, (active) => {
@@ -60,8 +69,25 @@ async function loadHousing() {
   }
 }
 
-function onAppealRequested(name) {
-  appealPrefillName.value = typeof name === 'string' ? name : ''
+function decodeQuery(value) {
+  if (!value) return ''
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return String(value)
+  }
+}
+
+function onAppealRequested(payload) {
+  if (payload && typeof payload === 'object') {
+    appealPrefillName.value = payload.name || ''
+    appealPrefillUnitId.value = payload.unitId || null
+    appealPrefillUnitLabel.value = payload.unitLabel || ''
+  } else {
+    appealPrefillName.value = typeof payload === 'string' ? payload : ''
+    appealPrefillUnitId.value = null
+    appealPrefillUnitLabel.value = ''
+  }
   tab.value = 'appeal'
 }
 
@@ -71,6 +97,14 @@ onLoad((query) => {
   if (flag === '1' || flag === 'true') {
     tab.value = 'identity'
     reviewRequested.value = true
+  }
+  if (String(query?.certify ?? '') === '1' && Number(query?.unit_id)) {
+    tab.value = 'identity'
+    certifyPrefill.value = {
+      unitId: Number(query.unit_id),
+      name: decodeQuery(query.name),
+      unitLabel: decodeQuery(query.unit)
+    }
   }
 })
 

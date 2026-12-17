@@ -35,6 +35,7 @@ import { api } from '@/utils/api'
 import { showSmsCodeSent } from '@/utils/sms'
 import { useAuthStore } from '@/store/auth'
 
+const props = defineProps({ returnContext: { type: Object, default: null } })
 const auth = useAuthStore()
 const phone = ref('')
 const code = ref('')
@@ -66,6 +67,14 @@ async function done(result) {
     toast('已完成')
   }
   await auth.fetchMe()
+  // 从认证产权页进入：绑定/换绑成功后回到认证流程，自动重试原房屋认证；失败时页面会提示改走资料申请
+  if (props.returnContext?.unitId) {
+    const ctx = props.returnContext
+    const params = ['tab=identity', 'certify=1', `unit_id=${ctx.unitId}`, `name=${encodeURIComponent(ctx.name || '')}`]
+    if (ctx.unitLabel) params.push(`unit=${encodeURIComponent(ctx.unitLabel)}`)
+    uni.navigateTo({ url: `/pages/units/index?${params.join('&')}` })
+    return
+  }
   // 首次绑定手机号匹配到清册专有部分：进入"我的房屋"页由用户确认后绑定（REQ-FUNC-233/234/236）
   if (!result.merged && result.registry_match?.pending) uni.navigateTo({ url: '/pages/units/index' })
 }

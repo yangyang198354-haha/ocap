@@ -42,12 +42,31 @@
 
       <view class="card" id="certify">
         <view class="title">认证产权</view>
-        <UnitPicker v-model="pickedUnitId" />
+        <UnitPicker v-model="pickedUnitId" @change="onUnitPicked" />
         <input v-model="certifyName" class="field mt-16" maxlength="64" placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）" />
         <button class="btn" style="margin-top: 20rpx" @click="certify">认证</button>
         <view class="muted">本人姓名和当前手机号与清册中同一位业主一致时，可立即认证为产权业主。信息不一致或未绑定手机号时，可前往<text class="link" @click="navigatePortal('/pages/units/index?tab=appeal')">「身份核验」</text>提交认证申请。如需申请成为同住人，请前往<text class="link" @click="navigatePortal('/pages/units/index?tab=applications')">「同住信息」</text>。</view>
       </view>
     </view>
+
+    <PortalDialog v-if="certifyPrompt" :open="true" label="认证产权提示" @close="certifyPrompt = null">
+      <view class="card">
+        <template v-if="certifyPrompt === 'bind'">
+          <view class="title">绑定手机号，可能可免资料快速认证</view>
+          <view class="muted">绑定与业主清册登记一致的手机号后，系统会自动核对。若该手机号已在其他账号注册，将与原账号合并（以原账号为主）。</view>
+          <button class="btn" style="margin-top: 16rpx" @click="goBindPhone">去绑定手机号</button>
+          <button class="btn btn--secondary" style="margin-top: 16rpx" @click="goAppeal">上传产权证明申请认证</button>
+          <button class="btn btn--secondary" style="margin-top: 16rpx" @click="certifyPrompt = null">取消</button>
+        </template>
+        <template v-else>
+          <view class="title">未能通过业主清册核对</view>
+          <view class="muted">姓名与手机号未通过业主清册核对。可上传产权证明提交人工审核；如手机号已更换，也可更换为清册登记的手机号后重试。</view>
+          <button class="btn" style="margin-top: 16rpx" @click="goAppeal">上传产权证明申请认证</button>
+          <button class="btn btn--secondary" style="margin-top: 16rpx" @click="goChangePhone">更换手机号</button>
+          <button class="btn btn--secondary" style="margin-top: 16rpx" @click="certifyPrompt = null">取消</button>
+        </template>
+      </view>
+    </PortalDialog>
 
     <view v-if="ownsAnyUnit" v-show="subTab === 'review'" id="review" class="card">
       <view class="title">{{ RESIDENT_REVIEW_TITLE }}<text v-if="toReview.length" class="muted">（{{ toReview.length }}）</text></view>
@@ -75,6 +94,7 @@
 <script setup>
 import { RESIDENT_REVIEW_TITLE } from '../../../../shared/portal-titles.mjs'
 import { computed, onMounted, ref, watch } from 'vue'
+import PortalDialog from '@/components/PortalDialog.vue'
 import UnitPicker from '@/components/UnitPicker.vue'
 import { api } from '@/utils/api'
 import { MP_USER_TITLES, navigatePortal } from '@/utils/menu'
@@ -85,16 +105,24 @@ import { useAuthStore } from '@/store/auth'
 const props = defineProps({
   housing: { type: Object, required: true },
   ownsAnyUnit: { type: Boolean, default: false },
-  initialReview: { type: Boolean, default: false }
+  initialReview: { type: Boolean, default: false },
+  prefill: { type: Object, default: null }
 })
 const emit = defineEmits(['refresh', 'appeal'])
 
 const auth = useAuthStore()
 const pickedUnitId = ref(null)
+const pickedUnitLabel = ref('')
 const certifyName = ref('')
+const certifyPrompt = ref(null)
 const toReview = ref([])
 const approved = ref([])
 const subTab = ref('identity')
+const hasPhone = computed(() => Boolean(auth.me?.profile?.phone))
+
+watch(pickedUnitId, (value) => {
+  if (!value) pickedUnitLabel.value = ''
+})
 
 const isOwner = (unit) => unit.role === 'HEAD' || unit.role === 'OWNER'
 const subTabs = computed(() => {
@@ -125,10 +153,33 @@ async function loadReview() {
   approved.value = await history
 }
 
-async function certify() {
-  if (!pickedUnitId.value) return toast('请先选择房号')
-  const name = certifyName.value.trim()
-  if (!name) return toast('请输入姓名')
+function onUnitPicked(payload) {
+  pickedUnitLabel.value = payload?.specific_part || payload?.label || ''
+}
+
+function certifyReturnQuery() {
+  const params = ['return=units-certify', `unit_id=${pickedUnitId.value}`, `name=${encodeURIComponent(certifyName.value.trim())}`]
+  if (pickedUnitLabel.value) params.push(`unit=${encodeURIComponent(pickedUnitLabel.value)}`)
+  return params.join('&')
+}
+
+function goBindPhone() {
+  certifyPrompt.value = null
+  uni.navigateTo({ url: `/pages/phone/index?${certifyReturnQuery()}` })
+}
+
+function goChangePhone() {
+  certifyPrompt.value = null
+  uni.navigateTo({ url: `/pages/phone/index?${certifyReturnQuery()}` })
+}
+
+function goAppeal() {
+  const payload = { name: certifyName.value.trim(), unitId: pickedUnitId.value, unitLabel: pickedUnitLabel.value }
+  certifyPrompt.value = null
+  emit('appeal', payload)
+}
+
+async function submitCertify(name) {
   try {
     const result = await api.certify(pickedUnitId.value, name)
     toast(`认证成功，身份：${ROLE_LABELS[result.role] || result.role}`)
@@ -136,12 +187,23 @@ async function certify() {
     emit('refresh')
   } catch (e) {
     if (e?.code === 'OWNER_NOT_MATCHED') {
-      toast('姓名与手机号未能通过核对，请上传产权证明并提交认证申请')
-      emit('appeal', name)
+      certifyPrompt.value = 'mismatch'
       return
     }
     toast(e.message)
   }
+}
+
+async function certify() {
+  if (!pickedUnitId.value) return toast('请先选择房号')
+  const name = certifyName.value.trim()
+  if (!name) return toast('请输入姓名')
+  if (!auth.me) await auth.fetchMe().catch(() => null)
+  if (!hasPhone.value) {
+    certifyPrompt.value = 'bind'
+    return
+  }
+  await submitCertify(name)
 }
 
 async function decideResident(id, decision) {
@@ -189,8 +251,15 @@ watch(() => props.ownsAnyUnit, (owns) => {
   if (owns) loadReview()
 })
 onMounted(async () => {
+  if (!auth.me) await auth.fetchMe().catch(() => null)
   await loadReview()
   applyInitialReview()
+  if (props.prefill?.unitId) {
+    pickedUnitId.value = props.prefill.unitId
+    certifyName.value = props.prefill.name || ''
+    pickedUnitLabel.value = props.prefill.unitLabel || ''
+    if (props.prefill.name) await certify()
+  }
 })
 </script>
 

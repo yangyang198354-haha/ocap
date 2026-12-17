@@ -9,7 +9,7 @@ import UnitPicker from '../components/UnitPicker.vue'
 
 const toasts = () => uni.showToast.mock.calls.map((c) => c[0].title)
 const HOUSING = { summary: { code: 'GUEST', label: '游客' }, pending_review_count: 0, units: [] }
-const ME = { profile: { id: 1, nickname: '张三' }, identities: { is_guest: true, units: [], labels: [], summary: { code: 'GUEST', label: '游客' }, committee: null } }
+const ME = { profile: { id: 1, nickname: '张三', phone: '138****0000' }, identities: { is_guest: true, units: [], labels: [], summary: { code: 'GUEST', label: '游客' }, committee: null } }
 
 /** 可返回非 200 状态的 uni.request 桩：table 值为 [statusCode, body] 或 body；未登记 404。 */
 function respond(table) {
@@ -37,8 +37,10 @@ const inputs = (wrapper) => ({
 })
 const certifyPosts = () => requests().filter((r) => r.method === 'POST' && r.path === '/certifications')
 // MOD-179（ocap_navigation_ia）：页面拆为三个面板，UnitPicker 顺序为 认证产权(0) / 认证申请(1) / 同住人申请(2)
-const pickUnit = async (wrapper, id = 7, index = 0) => {
-  wrapper.findAllComponents(UnitPicker)[index].vm.$emit('update:modelValue', id)
+const pickUnit = async (wrapper, id = 7, index = 0, label = '1栋1单元902号') => {
+  const picker = wrapper.findAllComponents(UnitPicker)[index]
+  picker.vm.$emit('update:modelValue', id)
+  picker.vm.$emit('change', { unit_id: id, specific_part: label, label })
   await flushPromises()
 }
 
@@ -68,17 +70,55 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
     expect(toasts()).toContain('认证成功，身份：户主')
   })
 
-  it('TC-MP-506 / AC-201-01/02、AC-199-04：OWNER_NOT_MATCHED → 提示转申诉，姓名带入"产权人名字"，不显示服务端文案里的清册信息', async () => {
+  it('TC-MP-506 / AC-201-01/02、AC-199-04：OWNER_NOT_MATCHED → 显示核对未通过面板，不显示服务端文案里的清册信息；选择上传资料并带入姓名与房屋', async () => {
     respond(base({ 'POST /certifications': [422, { code: 'OWNER_NOT_MATCHED', message: '清册该户业主为李某某 138****0001', details: { appeal_available: true } }] }))
     const { wrapper } = await mountPage(Units)
     await pickUnit(wrapper, 7)
     await inputs(wrapper).name.setValue('张三')
     await certifyButton(wrapper).trigger('click')
     await flushPromises()
-    expect(toasts()).toContain('姓名与手机号未能通过核对，请上传产权证明并提交认证申请')
+    expect(wrapper.text()).toContain('未能通过业主清册核对')
+    expect(byText(wrapper, 'button', '更换手机号')).toBeTruthy()
     expect(toasts().join('|')).not.toMatch(/李某某|138/)
-    expect(inputs(wrapper).owner.element.value).toBe('张三')
     expect(wrapper.text()).not.toContain('李某某')
+    await byText(wrapper, 'button', '上传产权证明申请认证').trigger('click')
+    await flushPromises()
+    expect(inputs(wrapper).owner.element.value).toBe('张三')
+    expect(wrapper.text()).toContain('已带入房屋：1栋1单元902号')
+  })
+
+  it('TC-MP-512：未绑定手机号点认证——不发认证请求，显示绑定/上传资料两个选择；去绑定手机号携带房屋与姓名参数', async () => {
+    const unbound = { ...ME, profile: { ...ME.profile, phone: null } }
+    respond(base({ 'GET /me': unbound }))
+    const { wrapper } = await mountPage(Units)
+    await pickUnit(wrapper, 7)
+    await inputs(wrapper).name.setValue('杨扬')
+    await certifyButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(certifyPosts()).toHaveLength(0)
+    expect(wrapper.text()).toContain('绑定手机号，可能可免资料快速认证')
+    expect(byText(wrapper, 'button', '上传产权证明申请认证')).toBeTruthy()
+    await byText(wrapper, 'button', '去绑定手机号').trigger('click')
+    await flushPromises()
+    const call = uni.navigateTo.mock.calls.map((c) => c[0].url).find((url) => url.startsWith('/pages/phone/index'))
+    expect(call).toContain('return=units-certify')
+    expect(call).toContain('unit_id=7')
+    expect(call).toContain(`name=${encodeURIComponent('杨扬')}`)
+    expect(call).toContain(`unit=${encodeURIComponent('1栋1单元902号')}`)
+  })
+
+  it('TC-MP-513：未绑定手机号选择上传产权证明——切到认证申请页，姓名与房屋预填', async () => {
+    const unbound = { ...ME, profile: { ...ME.profile, phone: null } }
+    respond(base({ 'GET /me': unbound }))
+    const { wrapper } = await mountPage(Units)
+    await pickUnit(wrapper, 7)
+    await inputs(wrapper).name.setValue('杨扬')
+    await certifyButton(wrapper).trigger('click')
+    await flushPromises()
+    await byText(wrapper, 'button', '上传产权证明申请认证').trigger('click')
+    await flushPromises()
+    expect(inputs(wrapper).owner.element.value).toBe('杨扬')
+    expect(wrapper.text()).toContain('已带入房屋：1栋1单元902号')
   })
 
   it('TC-MP-507 / AC-199-02、AC-201-04：申诉——产权人名字为空提示"请输入产权人名字"；有名字无资料提示"请先选择产权证明"；都不发 POST /appeals', async () => {

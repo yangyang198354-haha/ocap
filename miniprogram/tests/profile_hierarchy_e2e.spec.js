@@ -1,6 +1,6 @@
 // ocap_profile_hierarchy GROUP_D：critical path 替代用例（小程序用户主页多步旅程）。
-import { describe, expect, it } from 'vitest'
-import { mountPage, respondWith } from './helpers.js'
+import { describe, expect, it, vi } from 'vitest'
+import { mountPage, requests, respondWith } from './helpers.js'
 import UserProfile from '../pages/account/user.vue'
 
 const UNIT_A = {
@@ -32,9 +32,50 @@ describe('critical path（替代）：小程序用户主页实名降级与恢复
     })
     const recovered = await mountPage(UserProfile, { query: { id: '1' } })
     const text = recovered.wrapper.text()
-    expect(text.indexOf('张三')).toBeLessThan(text.indexOf('杨扬'))
-    expect(text.indexOf('杨扬')).toBeLessThan(text.indexOf('产权业主'))
-    const badge = recovered.wrapper.findAll('.tag').find((t) => t.text().includes('已实名认证'))
-    expect(badge).toBeTruthy()
+    expect(text).toMatch(/张三.*产权业主.*杨扬.*已实名认证/)
+    expect(recovered.wrapper.get('.verified').text()).toContain('已实名认证')
   })
+})
+
+describe('个人名片公开视角', () => {
+  for (const theme of ['bento', 'neon', 'terminal']) {
+    it.each([true, false])(`${theme} 本人视角=%s 使用公开资料，支持头像放大和原生返回`, async self => {
+      uni.setStorageSync('ocap_theme', theme)
+      vi.stubGlobal('getCurrentPages', () => [{ route: 'pages/account/user' }])
+      uni.downloadFile = vi.fn(({ success }) => success({ statusCode: 200, tempFilePath: 'wxfile://photo.jpg' }))
+      uni.previewImage = vi.fn()
+      try {
+        respondWith({
+          'GET /users/7/profile': {
+            is_self: self, nickname: '小满', identity: { label: '产权业主' }, real_name: self ? null : '林小满',
+            avatar_url: '/api/v1/attachments/photo/download', signature: self ? '  ' : '分享花种\n一起种花',
+            phone: '13812345678', email: 'hidden@example.test', birthday: '1995-02-03'
+          }
+        })
+        const { wrapper } = await mountPage(UserProfile, { query: { id: '7' } })
+        expect(requests().map(r => r.path)).toEqual(['/users/7/profile'])
+        expect(uni.setNavigationBarTitle).toHaveBeenCalledWith({ title: self ? '主页预览' : '个人主页' })
+        expect(wrapper.get('.city').attributes('src')).toBe('/static/profile/' + theme + '.png')
+        expect(wrapper.find('.portal-tabs').exists()).toBe(false)
+        expect(wrapper.text()).not.toMatch(/编辑资料|主页预览|个人主页|签名档|这个人很懒|13812345678|hidden@|1995-02-03/)
+        expect(wrapper.find('.real-name').exists()).toBe(!self)
+        expect(wrapper.find('.verified').exists()).toBe(!self)
+        expect(wrapper.find('.signature').exists()).toBe(!self)
+        expect(wrapper.find('.divider').exists()).toBe(!self)
+        if (!self) expect(wrapper.get('.signature').text()).toContain('分享花种\n一起种花')
+        expect(uni.downloadFile).toHaveBeenCalledWith(expect.objectContaining({
+          url: '/api/v1/attachments/photo/download', header: { Authorization: 'Bearer tok' }
+        }))
+        await wrapper.get('.avatar').trigger('click')
+        expect(uni.previewImage).toHaveBeenCalledWith({ current: 'wxfile://photo.jpg', urls: ['wxfile://photo.jpg'] })
+        await wrapper.get('.avatar').trigger('error')
+        expect(wrapper.get('.initial').text()).toBe('小')
+        wrapper.unmount()
+      } finally {
+        vi.unstubAllGlobals()
+        delete uni.downloadFile
+        delete uni.previewImage
+      }
+    })
+  }
 })

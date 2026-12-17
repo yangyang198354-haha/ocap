@@ -102,24 +102,29 @@ describe('小程序“我的”页入口与个人资料/系统设置页（US-305
     expect(MP_HOUSING_TABS.map((t) => t.label)).toEqual(['房屋信息', '身份核验', '同住信息'])
   })
 
-  it('TC-E2E-1105 / AC-305-01、AC-305-02、AC-305-03：「我的」页逐项验证六个跳转目标', async () => {
+  it('TC-E2E-1105 我的页房屋直达、设置入口和界面风格', async () => {
     respondWith(meTable)
     const { wrapper } = await mountPage(Me)
-    const settingLabels = wrapper.findAll('.settings-item:not(.logout)').map((i) => i.find('text').text())
-    expect(settingLabels).toEqual(MP_USER_ENTRIES.map((item) => item.label))
-    for (const { label, url } of MP_USER_ENTRIES) {
-      uni.navigateTo.mockClear()
-      await byText(wrapper, '.settings-item', label).trigger('click')
-      await flushPromises()
-      expect(uni.navigateTo.mock.calls[0][0]).toMatchObject({ url })
+    expect(wrapper.findAll('.shortcut').map(i => i.text())).toEqual(['房屋信息', '身份核验', '同住信息'])
+    for (const { label, url } of MP_USER_ENTRIES.slice(1, 4)) {
+      await byText(wrapper, '.shortcut', label).trigger('click')
+      expect(uni.navigateTo).toHaveBeenLastCalledWith({ url })
     }
-    expect(wrapper.findAll('.settings-item').some((i) => i.text().includes('绑定手机'))).toBe(false)
+    await wrapper.get('.gear').trigger('click')
+    expect(uni.navigateTo).toHaveBeenLastCalledWith({ url: '/pages/settings/index' })
+    await byText(wrapper, '.profile-row', '界面风格').trigger('click')
+    expect(uni.navigateTo).toHaveBeenLastCalledWith({ url: '/pages/settings/index?tab=style' })
+    const settings = await mountPage(Settings)
+    for (const [name, url] of [['隐私保护', '/pages/privacy/index'], ['账号与安全', '/pages/account/index?tab=security'], ['界面风格', '/pages/settings/index?tab=style']]) {
+      await byText(settings.wrapper, '.account-row', name).trigger('click')
+      expect(uni.navigateTo).toHaveBeenLastCalledWith({ url })
+    }
   })
 
-  it('TC-E2E-1106 / AC-305-04：系统设置页内“界面风格”Tab 渲染 3 个风格，点选调用主题保存', async () => {
+  it('TC-E2E-1106 / AC-305-04：界面风格选择页渲染 3 个风格，点选调用主题保存', async () => {
     respondWith(meTable)
-    const { wrapper } = await mountPage(Settings)
-    expect(wrapper.findAll('.settings-tab').map((t) => t.text())).toEqual(['界面风格'])
+    const { wrapper } = await mountPage(Settings, { query: { tab: 'style' } })
+    expect(uni.setNavigationBarTitle).toHaveBeenCalledWith({ title: '界面风格' })
     expect(wrapper.findAll('.theme-option')).toHaveLength(3)
     const other = wrapper.findAll('.theme-option').find((o) => !o.classes('is-selected'))
     await other.trigger('click')
@@ -127,24 +132,18 @@ describe('小程序“我的”页入口与个人资料/系统设置页（US-305
     expect(requests().some((r) => r.method === 'PUT' && r.path === '/me/theme')).toBe(true)
   })
 
-  it('TC-E2E-1109 / AC-305-01：个人资料页 5 个 Tab，含设置密码', async () => {
-    respondWith(meTable)
-    const { wrapper } = await mountPage(Account)
-    expect(wrapper.findAll('.account-tab').map((t) => t.text())).toEqual(['个人资料', '绑定手机', '设置密码', '邮箱验证', '账号注销'])
-    expect(wrapper.find('.account-tab.is-active').text()).toBe('个人资料')
-    expect(wrapper.find('input[name="nickname"][type="nickname"]').exists()).toBe(true)
-    await byText(wrapper, '.account-tab', '绑定手机').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('.account-tab.is-active').text()).toBe('绑定手机')
-    expect(wrapper.text()).toContain('需要原手机号和新手机号各自的验证码')
-    await byText(wrapper, '.account-tab', '设置密码').trigger('click')
-    expect(wrapper.text()).toContain('保存密码')
-    await byText(wrapper, '.account-tab', '邮箱验证').trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).toContain('当前邮箱')
-    await byText(wrapper, '.account-tab', '账号注销').trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).toContain('确认注销')
+  it('TC-E2E-1109 账号与安全展示联系方式，四个入口均可到达原表单', async () => {
+    respondWith({ ...meTable, 'GET /me/profile': ME().profile })
+    const { wrapper } = await mountPage(Account, { query: { tab: 'security' } })
+    expect(wrapper.text()).toContain('138****0000')
+    expect(wrapper.text()).toContain('old@example.com')
+    const expected = { phone: '需要原手机号和新手机号各自的验证码', password: '保存密码', email: '当前邮箱', cancel: '确认注销' }
+    for (const { key, label } of MP_ACCOUNT_TABS.slice(1)) {
+      await byText(wrapper, '.account-row', label).trigger('click')
+      expect(uni.navigateTo).toHaveBeenLastCalledWith(expect.objectContaining({ url: '/pages/account/index?tab=' + key }))
+      const page = await mountPage(Account, { query: { tab: key } })
+      expect(page.wrapper.text()).toContain(expected[key])
+    }
   })
 })
 

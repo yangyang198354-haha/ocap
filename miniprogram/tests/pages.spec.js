@@ -375,11 +375,9 @@ describe('首次微信登录后设置头像昵称（US-070）', () => {
 
   it('从相册选择并预览图片，留空昵称时只保存头像', async () => {
     respondWith({ 'PATCH /me/profile': {} })
-    uni.chooseImage.mockImplementation(({ success }) => success({ tempFilePaths: ['/tmp/album.png'] }))
     uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: '{"id":10}' }))
     const { wrapper } = await mountPage(ProfileSetup)
-    await wrapper.findAll('button').find(button => button.text() === '从相册选择').trigger('click')
-    expect(uni.chooseImage).toHaveBeenCalledWith(expect.objectContaining({ sourceType: ['album'], count: 1 }))
+    await wrapper.get('[open-type="chooseAvatar"]').trigger('chooseavatar', { detail: { avatarUrl: '/tmp/album.png' } })
     expect(wrapper.get('image').attributes('src')).toBe('/tmp/album.png')
     expect(uni.uploadFile).not.toHaveBeenCalled()
     await wrapper.get('form').trigger('submit', { detail: { value: { nickname: ' ' } } })
@@ -387,35 +385,19 @@ describe('首次微信登录后设置头像昵称（US-070）', () => {
     expect(requests()[0].data).toEqual({ avatar_attachment_id: 10 })
   })
 
-  it('微信文件选择可取消，选择成功后可与手输昵称一起保存', async () => {
-    const chooseMessageFile = vi.fn()
-      .mockImplementationOnce(({ fail }) => fail({ errMsg: 'chooseMessageFile:fail cancel' }))
-      .mockImplementationOnce(({ success }) => success({ tempFiles: [{ path: '/tmp/from-file.png' }] }))
-    vi.stubGlobal('wx', { chooseMessageFile })
-    try {
-      respondWith({ 'PATCH /me/profile': {} })
-      uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: '{"id":11}' }))
-      const { wrapper } = await mountPage(ProfileSetup)
-      const fileButton = wrapper.findAll('button').find(button => button.text() === '从微信文件选择')
-      await fileButton.trigger('click')
-      expect(uni.showToast).not.toHaveBeenCalled()
-      expect(wrapper.find('image').exists()).toBe(false)
-      await fileButton.trigger('click')
-      expect(wrapper.get('image').attributes('src')).toBe('/tmp/from-file.png')
-      await wrapper.get('input').setValue('  自定义昵称  ')
-      await wrapper.get('form').trigger('submit')
-      await flushPromises()
-      expect(requests()[0].data).toEqual({ nickname: '自定义昵称', avatar_attachment_id: 11 })
-    } finally {
-      vi.unstubAllGlobals()
-    }
+  it('首次完善资料也只提供微信原生头像入口，取消不上传', async () => {
+    const { wrapper } = await mountPage(ProfileSetup)
+    expect(wrapper.findAll('[open-type="chooseAvatar"]')).toHaveLength(1)
+    expect(wrapper.text()).not.toMatch(/从相册选择|从微信文件选择/)
+    await wrapper.get('[open-type="chooseAvatar"]').trigger('chooseavatar', { detail: {} })
+    expect(uni.uploadFile).not.toHaveBeenCalled()
+    expect(uni.showToast).not.toHaveBeenCalled()
   })
 
   it('头像选择：不支持的文件类型在前端拦截并 toast，不发上传请求', async () => {
     respondWith({ 'GET /me': ME(['游客']), 'GET /me/profile': { nickname: '原昵称' } })
-    uni.chooseImage.mockImplementation(({ success }) => success({ tempFilePaths: ['/tmp/avatar.webp'] }))
     const { wrapper } = await mountPage(ProfilePane)
-    await wrapper.findAll('button').find(button => button.text() === '从相册选择').trigger('click')
+    await wrapper.get('.avatar-trigger').trigger('chooseavatar', { detail: { avatarUrl: '/tmp/avatar.webp' } })
     expect(uni.uploadFile).not.toHaveBeenCalled()
     expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '头像仅支持 jpg/jpeg/png 图片' }))
     expect(wrapper.find('image').exists()).toBe(false)
@@ -425,9 +407,8 @@ describe('首次微信登录后设置头像昵称（US-070）', () => {
     respondWith({ 'GET /me': ME(['游客']), 'GET /me/profile': { nickname: '原昵称' } })
     uni.getFileSystemManager = vi.fn(() => ({ getFileInfo: ({ success }) => success({ size: 6 * 1024 * 1024 }) }))
     try {
-      uni.chooseImage.mockImplementation(({ success }) => success({ tempFilePaths: ['/tmp/big.png'] }))
       const { wrapper } = await mountPage(ProfilePane)
-      await wrapper.findAll('button').find(button => button.text() === '从相册选择').trigger('click')
+      await wrapper.get('.avatar-trigger').trigger('chooseavatar', { detail: { avatarUrl: '/tmp/big.png' } })
       expect(uni.uploadFile).not.toHaveBeenCalled()
       expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '头像不能超过 5 MB' }))
     } finally {
@@ -439,9 +420,8 @@ describe('首次微信登录后设置头像昵称（US-070）', () => {
     respondWith({ 'GET /me': ME(['游客']), 'GET /me/profile': { nickname: '原昵称' } })
     uni.getImageInfo = vi.fn(({ success }) => success({ type: 'gif' }))
     try {
-      uni.chooseImage.mockImplementation(({ success }) => success({ tempFilePaths: ['/tmp/fake.png'] }))
       const { wrapper } = await mountPage(ProfilePane)
-      await wrapper.findAll('button').find(button => button.text() === '从相册选择').trigger('click')
+      await wrapper.get('.avatar-trigger').trigger('chooseavatar', { detail: { avatarUrl: '/tmp/fake.png' } })
       expect(uni.uploadFile).not.toHaveBeenCalled()
       expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '头像仅支持 jpg/jpeg/png 图片' }))
     } finally {
@@ -471,18 +451,19 @@ describe('首次微信登录后设置头像昵称（US-070）', () => {
       'GET /me/profile': { nickname: '原昵称', gender: 0 },
       'PATCH /me/profile': (data) => data
     })
-    uni.chooseImage.mockImplementation(({ success }) => success({ tempFilePaths: ['/tmp/replacement.png'] }))
     uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: '{"id":12}' }))
     const { wrapper } = await mountPage(ProfilePane)
-    await wrapper.findAll('button').find(button => button.text() === '从相册选择').trigger('click')
+    await wrapper.get('.avatar-trigger').trigger('chooseavatar', { detail: { avatarUrl: '/tmp/replacement.png' } })
     await flushPromises()
     expect(wrapper.get('image').attributes('src')).toBe('/tmp/replacement.png')
+    await wrapper.get('.edit-profile').trigger('click')
+    await byText(wrapper, '.profile-row', '昵称').trigger('click')
     await wrapper.get('form').trigger('submit', { detail: { value: { nickname: '新昵称' } } })
     await flushPromises()
     const patches = requests().filter(row => row.method === 'PATCH' && row.path === '/me/profile')
     expect(patches.map(row => row.data)).toEqual([
       { avatar_attachment_id: 12 },
-      { nickname: '新昵称', gender: 0, birthday: null }
+      { nickname: '新昵称' }
     ])
   })
 

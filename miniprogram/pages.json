@@ -3,7 +3,7 @@
     {
       "path": "pages/index/index",
       "style": {
-        "navigationBarTitleText": "赛博红枫"
+        "navigationBarTitleText": "首页"
       }
     },
     {
@@ -99,7 +99,7 @@
     {
       "path": "pages/account/user",
       "style": {
-        "navigationBarTitleText": "用户主页"
+        "navigationBarTitleText": "个人主页"
       }
     },
     {

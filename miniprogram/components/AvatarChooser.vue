@@ -1,20 +1,16 @@
 <template>
-  <view>
-    <image v-if="src" :src="src" class="avatar-preview" mode="aspectFill" />
-    <view class="row">
-      <button class="btn btn--secondary btn--compact" open-type="chooseAvatar" :disabled="disabled"
-              @chooseavatar="select($event.detail?.avatarUrl)">选择微信头像</button>
-      <button class="btn btn--secondary btn--compact" :disabled="disabled" @click="chooseAlbum">从相册选择</button>
-      <button v-if="filePicker" class="btn btn--secondary btn--compact" :disabled="disabled"
-              @click="chooseFile">从微信文件选择</button>
-    </view>
-  </view>
+  <button class="avatar-trigger" open-type="chooseAvatar" :disabled="disabled"
+          aria-label="更换头像" @chooseavatar="select($event.detail?.avatarUrl)">
+    <slot>
+      <image v-if="src" :src="src" class="avatar-preview" mode="aspectFill" />
+      <text>{{ src ? '更换头像' : '选择头像' }}</text>
+    </slot>
+  </button>
 </template>
 
 <script setup>
 const props = defineProps({ src: String, disabled: Boolean })
 const emit = defineEmits(['select'])
-const filePicker = uni.chooseMessageFile ? uni : (typeof wx !== 'undefined' && wx.chooseMessageFile ? wx : null)
 
 // 与后端 ATTACHMENT SPECS.AVATAR 保持一致：仅 jpg/jpeg/png，单文件不超过 5 MB
 const AVATAR_EXTS = ['jpg', 'jpeg', 'png']
@@ -70,32 +66,10 @@ function select(path) {
   if (ext && !AVATAR_EXTS.includes(ext)) return reject('头像仅支持 jpg/jpeg/png 图片')
   checkSize(path, () => verifyType(path, ext, (readyPath) => emit('select', readyPath)))
 }
-
-function reportFailure(error) {
-  if (!error?.errMsg?.includes('cancel')) {
-    uni.showToast({ title: '无法选择图片，请重试', icon: 'none' })
-  }
-}
-
-function chooseAlbum() {
-  if (props.disabled) return
-  const options = { count: 1, sourceType: ['album'], sizeType: ['compressed'], fail: reportFailure }
-  if (uni.chooseMedia) {
-    uni.chooseMedia({ ...options, mediaType: ['image'], success: (result) => select(result.tempFiles?.[0]?.tempFilePath) })
-  } else {
-    uni.chooseImage({ ...options, success: (result) => select(result.tempFilePaths?.[0]) })
-  }
-}
-
-function chooseFile() {
-  if (props.disabled) return
-  filePicker?.chooseMessageFile({
-    count: 1, type: 'image', fail: reportFailure,
-    success: (result) => select(result.tempFiles?.[0]?.path)
-  })
-}
 </script>
 
 <style scoped>
+.avatar-trigger { display: flex; flex-direction: column; align-items: center; justify-content: center; background: transparent; color: var(--accent-text); min-height: 88rpx; padding: 0; border: 0; border-radius: 0; overflow: visible; line-height: 1.5; }
+.avatar-trigger::after { border: 0; }
 .avatar-preview { display: block; width: 64px; height: 64px; border-radius: 50%; margin-bottom: 12px; }
 </style>

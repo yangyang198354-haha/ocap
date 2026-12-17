@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>个人资料 · 小程序交互样板</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e9edf3;color:#20232e;font:15px/1.5 "PingFang SC","Microsoft YaHei",sans-serif}
+button,input,textarea{font:inherit;color:inherit;border:0;background:none;padding:0}
+button{cursor:pointer;touch-action:manipulation}
+button:active{opacity:.65}
+header,main{width:min(1180px,96%);margin:auto;display:flex;align-items:center;justify-content:space-between;gap:22px}
+header{padding:24px 0 16px}
+h1{font-size:22px;margin:0;letter-spacing:1px}
+small,footer{font-size:13px;color:#586173}
+article{flex:1;min-width:0;--a:#4f46e5;--bg:#f3f4fa;--card:#ffffffed;--text:#11121a;--sub:#5e6378;--line:#e6e8f0;--panel:white;--radius:20px;--sky:linear-gradient(115deg,#caf0fa,#e4e4ff 55%,#fbe4f6);--city:#736dce;--sun:#fffdea;--ink:white}
+.neon{--a:#b4a4ff;--bg:#07080f;--card:#ffffff0e;--text:#eceefa;--sub:#abb1c9;--line:#ffffff19;--panel:#191a2b;--sky:linear-gradient(130deg,#132346,#482c83 55%,#17203f);--city:#7ceeff;--sun:#fac3ff;--ink:#141326;color-scheme:dark}
+.terminal{--a:#c6ff3d;--bg:#0a0a0b;--card:#111113;--text:#f2f2f0;--sub:#a7a7a0;--line:#29292c;--panel:#171719;--radius:6px;--sky:repeating-linear-gradient(0deg,#a8d35c0b 0 1px,transparent 1px 4px),linear-gradient(120deg,#172015,#26321d,#10120e);--city:#c6ff3d;--sun:#c6ff3d;--ink:#111;color-scheme:dark}
+h2{font-size:14px;text-align:center;margin:0 0 12px}
+h2:before{content:"";display:inline-block;width:10px;height:10px;background:var(--a);border-radius:50%;margin-right:8px;box-shadow:0 0 0 3px #fff}
+.phone{position:relative;overflow:hidden;border-radius:32px;color:var(--text);background:var(--bg);box-shadow:0 14px 36px #1827471a,0 0 0 1px #19243812;isolation:isolate}
+.phone:before{content:"";position:absolute;inset:0 0 auto;height:325px;background:var(--sky);mask-image:linear-gradient(#000 50%,transparent);z-index:-1}
+.status,nav,.row,.bar{display:flex;align-items:center;justify-content:space-between}
+.status{padding:12px 23px 4px;font:bold 13px Arial}
+nav{height:44px;position:relative;padding:0 12px}
+nav strong{position:absolute;left:50%;transform:translateX(-50%);font-size:17px}
+nav button{width:36px;height:40px;text-align:left}
+.capsule{border:1px solid #90909855;border-radius:22px;width:82px;height:30px;display:grid;place-items:center;background:#8881}
+.bento .capsule{background:#ffffffad}
+svg{vertical-align:middle}
+.hero{height:148px;display:grid;place-items:center;position:relative}
+.scene{position:absolute;width:100%;height:100%;color:var(--city);mask-image:linear-gradient(black 63%,transparent)}
+.change{position:relative;font-size:13px;color:var(--a);font-weight:600}
+.portrait{display:block;position:relative;margin:0 auto 8px;width:86px;height:86px;border-radius:50%;background:#fff3d5;border:3px solid var(--panel);box-shadow:0 4px 15px #0002}
+.portrait>svg,.portrait img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.camera{position:absolute;bottom:-2px;right:-5px;border-radius:50%;display:grid;place-items:center;background:var(--a);color:var(--ink);width:29px;height:29px;border:2px solid var(--panel)}
+section{margin:0 15px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:0 16px}
+.neon section{box-shadow:inset 0 1px 0 #ffffff09;background:linear-gradient(115deg,#938bff18,#ffffff0a)}
+.row{min-height:56px;width:100%;gap:10px;text-align:left}
+.row+.row,.option+.option{border-top:1px solid var(--line)}
+.row span:first-child{flex:none}
+.value{margin-left:auto;color:var(--sub);font-size:14px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.row>svg{color:var(--sub);opacity:.65;flex:none}
+.row span svg{color:var(--a);margin-right:10px}
+.terminal .value{font-family:Consolas,"Microsoft YaHei",monospace}
+.switch{width:44px;height:26px;background:#90909b66;padding:3px;border-radius:20px}
+.switch:before{content:"";display:block;width:20px;height:20px;border-radius:50%;background:white;box-shadow:0 1px 4px #0002}
+[aria-checked=true] .switch{background:var(--a)}
+[aria-checked=true] .switch:before{margin-left:auto;background:var(--ink)}
+.hint{color:var(--sub);font-size:12px;display:block;font-weight:400}
+.privacy{min-height:70px}
+.home{width:110px;height:4px;margin:26px auto 10px;border-radius:10px;background:currentColor}
+footer{text-align:center;margin:20px 10px}
+dialog{padding:0;border:0;color:inherit;background:var(--panel);width:100%;max-width:none;margin:0;position:absolute;inset:auto 0 0;border-radius:var(--radius) var(--radius) 0 0;max-height:95%;box-shadow:0 0 0 150vh #02031173}
+dialog:before{content:"";display:block;width:38px;height:4px;background:var(--line);margin:9px auto;border-radius:5px}
+.bar{padding:8px 18px 18px;border-bottom:1px solid var(--line)}
+.bar button{min-width:36px;color:var(--sub)}
+.bar button:last-child,.selected{color:var(--a);font-weight:bold}
+.option{width:100%;height:55px;display:block;font-size:16px}
+.option:last-child{margin-bottom:12px}
+.edit{padding:20px 18px 34px;text-align:center}
+input,textarea{background:var(--bg);width:100%;border-radius:10px;padding:14px;outline-color:var(--a)}
+textarea{resize:none;height:120px}
+.edit .hint{margin-top:10px}
+.wheels{display:flex;position:relative;background:linear-gradient(transparent 40%,var(--bg) 40% 60%,transparent 60%)}
+.wheel{flex:1;height:200px;scroll-snap-type:y mandatory;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;padding:80px 0;mask-image:linear-gradient(transparent,#000 40% 60%,transparent)}
+.wheel button{display:block;width:100%;height:40px;scroll-snap-align:center;font-variant-numeric:tabular-nums}
+.clear{margin-top:18px;color:var(--sub);padding:8px 25px}
+output{position:absolute;top:43%;left:50%;transform:translateX(-50%);background:#20212bea;color:white;border-radius:12px;padding:12px 20px;white-space:nowrap;pointer-events:none;z-index:5}
+output:empty,#tabs{display:none}
+@media(max-width:1010px){
+header,main{width:min(400px,100%)}header{padding:12px;display:block}h1,small,h2,article:not(.active){display:none}
+#tabs{display:flex;gap:6px}#tabs button{flex:1;padding:7px 0;font-size:13px;border-radius:20px}
+#tabs .on{background:#222637;color:white}
+.phone{border-radius:18px}footer{font-size:12px}
+}
+</style>
+<header><h1>个人资料</h1><small>点击头像或资料行体验编辑，修改后在三套主题中同步预览</small><div id="tabs"></div></header>
+<main></main>
+<footer>微信小程序交互样板　·　仅使用本地示例数据，刷新后重置</footer>
+<script>
+const $=s=>document.querySelector(s)
+const themes={bento:'极光 Bento',neon:'霓虹玻璃',terminal:'赛博终端'}
+const profile={昵称:'胖子熊',性别:'男',生日:'1996-11-11',个性签名:'喜欢散步，也喜欢晚风。'}
+const paths={
+ back:'M15 4l-8 8 8 8',arrow:'M9 5l7 7-7 7',
+ camera:'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ house:'M3 11l9-8 9 8v10h-7v-7h-4v7H3z',
+ eye:'M2 12Q12-3 22 12Q12 27 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ pen:'M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4M13 21h8',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3'
+}
+function icon(key,size=19){
+ return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`
+}
+function city(){
+ let blocks=''
+ for(let i=0;i<18;i++){
+  const x=i*23-10,y=[53,77,41,62,79,91,102,99,109,99,89,90,77,56,69,39,66,49][i]
+  blocks+=`<path opacity=".16" fill="currentColor" d="M${x} 148V${y}h5v-5h12v5h5V148z"/>`
+  for(let j=0;j<5;j++)for(let k=0;k<3;k++)if((i+j*k+k)%4)
+   blocks+=`<rect x="${x+4+k*6}" y="${y+6+j*9}" width="2.8" height="4" opacity=".48" fill="${(j+i+k)%3?'currentColor':'var(--sun)'}"/>`
+ }
+ return `<svg class="scene" viewBox="0 0 390 148" preserveAspectRatio="none" aria-hidden="true">
+ <circle cx="304" cy="35" r="19" fill="var(--sun)" opacity=".88"/>
+ <path fill="none" stroke="currentColor" stroke-width="1.6" d="M93 22q5-1 8 4q1-6 7-7m1 15q4 0 6 3q1-5 6-5"/>
+ <path fill="currentColor" opacity=".09" d="M0 47Q45 52 95 83T217 91T390 36V148H0Z"/>
+ ${blocks}
+ <path fill="currentColor" opacity=".19" d="M0 86q24-30 42 1q19-10 32 15q23-12 40 7l174-1q8-32 39-14q10-25 31-15q9-20 32-13v82H0Z"/>
+ </svg>`
+}
+function bear(color='#b7723d'){
+ return `<svg viewBox="0 0 100 100" aria-label="小熊头像">
+ <path fill="#ffd593" d="M0 0h100v100H0z"/>
+ <g fill="${color}" stroke="#4d2b20" stroke-width="3">
+ <circle cx="23" cy="30" r="13"/><circle cx="77" cy="30" r="13"/>
+ <path d="M12 59C12 7 88 7 88 59Q89 86 50 86Q11 86 12 59Z"/>
+ </g>
+ <ellipse cx="50" cy="64" rx="20" ry="15" fill="#ffe5bd"/>
+ <g fill="#35211d"><circle cx="33" cy="50" r="3.6"/><circle cx="67" cy="50" r="3.6"/><ellipse cx="50" cy="58" rx="6" ry="4"/></g>
+ <path stroke="#35211d" fill="none" stroke-width="2.5" stroke-linecap="round" d="M50 60v5q-5 7-10 1m10-1q5 7 10 1"/>
+ <path fill="#fe9478" d="M19 58h10v5H19zm52 0h10v5H71z"/>
+ <path fill="#496179" stroke="#35211d" stroke-width="3" d="M10 102Q13 87 29 83Q50 90 71 83Q87 87 90 102"/>
+ <path stroke="#ffefc3" stroke-width="5" d="M20 94h60"/></svg>`
+}
+let avatar=bear(),real=false,phone,sheet,timer
+function row(key,value='',symbol=''){
+ return `<button class="row" data-key="${key}"><span>${symbol?icon(symbol):''}${key}</span><span class="value">${value}</span>${icon('arrow',15)}</button>`
+}
+for(const [key,title] of Object.entries(themes)){
+ $('#tabs').insertAdjacentHTML('beforeend',`<button data-theme="${key}">${title}</button>`)
+ $('main').insertAdjacentHTML('beforeend',`<article class="${key}"><h2>${title}</h2><div class="phone">
+ <div class="content"><div class="status">9:41<svg width="65" height="13" fill="currentColor"><path d="M0 12V9h3v3zm5 0V6h3v6zm5 0V4h3v8zm5 0V1h3v11zM23 4q8-7 16 0l-2 2q-6-5-12 0zm3 3q5-5 10 0l-2 2q-3-3-6 0zm3 3q2-2 4 0l-2 2z"/><rect x="44" y="1" width="19" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="46" y="3" width="15" height="7" rx="1"/></svg></div>
+ <nav><button data-key="返回" aria-label="返回">${icon('back',23)}</button><strong>个人资料</strong><div class="capsule"><svg width="60" height="20" fill="currentColor"><circle cx="4" cy="10" r="2"/><circle cx="11" cy="10" r="2.8"/><circle cx="18" cy="10" r="2"/><path stroke="currentColor" opacity=".25" d="M30 3v14"/><circle cx="49" cy="10" r="7" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="49" cy="10" r="3"/></svg></div></nav>
+ <div class="hero">${city()}<button class="change" data-key="更换头像"><span class="portrait"></span>更换头像</button></div>
+ <section>${Object.keys(profile).map(k=>row(k)).join('')}</section>
+ <section>${row('我的主页','','house')}
+ <button class="row privacy" data-key="展示实名" role="switch"><span>${icon('eye')}展示实名<small class="hint" style="margin-left:29px"></small></span><span class="switch"></span></button></section>
+ <section>${row('审批手写签字','未设置','pen')}${row('账号与安全','','lock')}</section>
+ <div class="home"></div></div><dialog></dialog><output></output>
+ </div></article>`)
+}
+function refresh(){
+ document.querySelectorAll('.portrait').forEach(el=>el.innerHTML=avatar+'<span class="camera">'+icon('camera',16)+'</span>')
+ document.querySelectorAll('.privacy').forEach(el=>{
+  el.setAttribute('aria-checked',real)
+  el.querySelector('.hint').textContent=real?'主页将展示实名 · 陈小雨':'主页仅展示昵称'
+ })
+ for(const [key,value] of Object.entries(profile)){
+  document.querySelectorAll('[data-key="'+key+'"] .value').forEach(el=>el.textContent=value||'未填写')
+ }
+}
+function closeSheet(){
+ sheet.close()
+ phone.querySelector('.content').inert=false
+}
+function theme(key){
+ if(sheet?.open)closeSheet()
+ document.querySelectorAll('article').forEach(el=>el.classList.toggle('active',el.classList.contains(key)))
+ document.querySelectorAll('#tabs button').forEach(el=>el.classList.toggle('on',el.dataset.theme===key))
+}
+theme('bento')
+refresh()
+$('#tabs').onclick=e=>{if(e.target.dataset.theme)theme(e.target.dataset.theme)}
+function toast(msg){
+ clearTimeout(timer)
+ document.querySelectorAll('output').forEach(el=>el.textContent='')
+ const out=phone.querySelector('output')
+ out.textContent=msg
+ timer=setTimeout(()=>out.textContent='',1550)
+}
+function openSheet(title,html,save){
+ sheet.innerHTML=`<div class="bar"><button>取消</button><strong>${title}</strong><button>${save?'完成':''}</button></div>${html}`
+ sheet.querySelector('button').onclick=closeSheet
+ const done=sheet.querySelector('.bar button:last-child')
+ done.disabled=!save
+ if(save)done.onclick=save
+ phone.querySelector('.content').inert=true
+ sheet.show()
+ requestAnimationFrame(()=>{if(sheet.open)sheet.scrollIntoView({block:'nearest'})})
+}
+function options(title,items,choose){
+ openSheet(title,items.map(item=>`<button class="option ${profile[title]===item?'selected':''}">${item}${profile[title]===item?'　✓':''}</button>`).join(''))
+ sheet.querySelectorAll('.option').forEach((b,i)=>b.onclick=()=>choose(items[i]))
+}
+function commit(key,value){
+ profile[key]=value
+ refresh()
+ closeSheet()
+ toast('已保存')
+}
+function birthday(){
+ const now=new Date(), year=now.getFullYear()
+ const [y,m,d]=(profile.生日||'2000-01-01').split('-').map(Number)
+ const days=(a,b)=>new Date(a,b,0).getDate()
+ const pad=n=>String(n).padStart(2,'0')
+ openSheet('生日','<div class="edit"><div class="wheels"></div><button class="clear">不填写生日</button></div>',()=>{
+  const a=Y(),b=M(),c=Math.min(D(),days(a,b))
+  if(new Date(a,b-1,c)>now)return toast('生日不能晚于今天')
+  commit('生日',a+'-'+pad(b)+'-'+pad(c))
+ })
+ function wheel(first,last,value,unit,change){
+  const el=document.createElement('div')
+  el.className='wheel'
+  sheet.querySelector('.wheels').append(el)
+  const read=()=>first+Math.round(el.scrollTop/40)
+  function fill(end){
+   el.replaceChildren()
+   for(let n=first;n<=end;n++){
+    const b=document.createElement('button')
+    b.textContent=n+unit
+    b.onclick=()=>el.scrollTop=(n-first)*40
+    el.append(b)
+   }
+  }
+  fill(last)
+  el.scrollTop=(value-first)*40
+  el.onscroll=change
+  read.resize=end=>{
+   if(end===el.childElementCount)return
+   const current=read()
+   fill(end)
+   el.scrollTop=(Math.min(current,end)-first)*40
+  }
+  return read
+ }
+ const update=()=>D.resize(days(Y(),M()))
+ const Y=wheel(1900,year,y,'年',update),M=wheel(1,12,m,'月',update),D=wheel(1,days(y,m),d,'日',null)
+ const clear=sheet.querySelector('.clear')
+ clear.hidden=!profile.生日
+ clear.onclick=()=>commit('生日','')
+}
+function edit(key){
+ const bio=key==='个性签名',limit=bio?100:30
+ openSheet(key,'<div class="edit">'+(bio?'<textarea placeholder="写一句自我介绍"></textarea>':'<input placeholder="请输入昵称">')+'<span class="hint"></span></div>',()=>{
+  if(!bio&&!input.value.trim())return toast('请输入昵称')
+  commit(key,input.value.trim())
+ })
+ const input=sheet.querySelector('input,textarea')
+ input.maxLength=limit
+ input.value=profile[key]
+ input.oninput=()=>sheet.querySelector('.hint').textContent=input.value.length+' / '+limit
+ input.oninput()
+ input.focus()
+}
+function chooseAvatar(item){
+ const apply=src=>{
+  avatar=src
+  refresh()
+  closeSheet()
+  toast('头像已更新')
+ }
+ if(item==='使用微信头像')return apply(avatar===bear()?bear('#fff6e8'):bear())
+ const file=document.createElement('input')
+ file.type='file'
+ file.accept='image/jpeg,image/png'
+ if(item==='拍照')file.capture='user'
+ file.onchange=()=>{
+  const f=file.files[0]
+  if(!f)return
+  if(!['image/jpeg','image/png'].includes(f.type)||f.size>5242880)return toast('请选择 5 MB 以内的 JPG 或 PNG')
+  const img=new Image()
+  img.onload=()=>apply(img.outerHTML)
+  img.onerror=()=>toast('图片无法读取')
+  img.src=URL.createObjectURL(f)
+ }
+ file.click()
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet?.open)closeSheet()})
+$('main').addEventListener('click',e=>{
+ if(e.target.closest('dialog'))return
+ if(sheet?.open)closeSheet()
+ const key=e.target.closest('button')?.dataset.key
+ if(!key)return
+ phone=e.target.closest('.phone')
+ sheet=phone.querySelector('dialog')
+ switch(key){
+  case '昵称':case '个性签名':return edit(key)
+  case '生日':return birthday()
+  case '性别':return options(key,['男','女','未知'],v=>commit(key,v))
+  case '更换头像':return options(key,['使用微信头像','从相册选择','拍照'],chooseAvatar)
+  case '展示实名':real=!real;refresh();return toast(real?'已开启实名展示':'已关闭实名展示')
+  case '我的主页':
+   openSheet(key,'<div class="edit"><span class="portrait"></span><strong></strong><p style="overflow-wrap:anywhere"></p></div>')
+   refresh()
+   sheet.querySelector('.edit strong').textContent=real?'陈小雨':profile.昵称
+   sheet.querySelector('p').textContent=profile.个性签名
+   return
+  case '账号与安全':return options(key,['绑定手机　177****0286','邮箱验证　5***@qq.com','设置密码','账号注销'],()=>toast('样板仅展示入口'))
+  case '审批手写签字':return openSheet(key,'<div class="edit">尚未保存审批手写签字<span class="hint">每次复用须本人确认。样板仅展示入口。</span></div>')
+  default:toast('返回「我的」 · 样板演示')
+ }
+})
+</script>
+</html>

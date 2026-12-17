@@ -97,7 +97,7 @@ describe('系统设置页风格选择（AC-077-01/04）', () => {
   const ME = { profile: { id: 1, nickname: '张三', phone: '138****0000' }, identities: { labels: ['户主'] } }
   it('列出全部启用风格；点选后 PUT /me/theme {theme} 并切换', async () => {
     respondWith({ 'GET /me': ME, 'GET /ledger/reports': { results: [] }, 'PUT /me/theme': { theme: 'neon' } })
-    const { wrapper } = await mountPage(Settings)
+    const { wrapper } = await mountPage(Settings, { query: { tab: 'style' } })
     expect(wrapper.findAll('.theme-option')).toHaveLength(3)
     await wrapper.find('[data-theme-key=neon]').trigger('click')
     await flushPromises()
@@ -106,7 +106,7 @@ describe('系统设置页风格选择（AC-077-01/04）', () => {
   })
   it('保存失败：回滚并 toast“保存失败”', async () => {
     respondWith({ 'GET /me': ME, 'GET /ledger/reports': { results: [] } })
-    const { wrapper } = await mountPage(Settings)
+    const { wrapper } = await mountPage(Settings, { query: { tab: 'style' } })
     await wrapper.find('[data-theme-key=terminal]').trigger('click')
     await flushPromises()
     expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '保存失败' }))

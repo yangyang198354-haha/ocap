@@ -1,4 +1,16 @@
 /* 与登录页同源的 bento 材质；页面内容区保持静态，避免装饰干扰阅读。 */
+.theme-bento {
+  --profile-city: #736dce;
+  --public-card: #fff;
+  --public-border: #ffffff99;
+  --public-shadow: 0 18px 50px -24px #4034873b;
+  --public-avatar-shadow: 0 7px 22px #32296724;
+  --public-radius: 52rpx;
+  --profile-badge: #eceaff;
+  --profile-sun: #fffdea;
+  --profile-sky: linear-gradient(115deg,#caf0fa,#e4e4ff 55%,#fbe4f6);
+  --profile-radius: 40rpx;
+}
 .theme-bento.theme-root { background: radial-gradient(ellipse at 90% 0, #DAD0F54D, transparent 48%), radial-gradient(ellipse at 0 25%, #D7EDF34D, transparent 42%), var(--bg); }
 .theme-bento { --mp-button-primary-fill: var(--accent); --mp-button-primary-shadow: none; }
 .theme-bento .card { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-rest); }

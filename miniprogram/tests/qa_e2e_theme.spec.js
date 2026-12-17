@@ -5,7 +5,6 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { mountPage } from './helpers.js'
 import Login from '../pages/login/index.vue'
-import Me from '../pages/me/index.vue'
 import Settings from '../pages/settings/index.vue'
 import { useThemeStore } from '@/store/theme'
 
@@ -59,14 +58,16 @@ describe('TC-E2E-201 小程序旅程', () => {
     expect(useThemeStore().current).toBe('bento')
     expect(uni.reLaunch).toHaveBeenLastCalledWith({ url: '/pages/index/index' })
     // 系统设置页选择 A
-    ;({ wrapper } = await mountPage(Settings, { token: 'TA' }))
+    ;({ wrapper } = await mountPage(Settings, { token: 'TA', query: { tab: 'style' } }))
     await wrapper.find('[data-theme-key=neon]').trigger('click')
     await flushPromises()
     expect(accounts.alice.theme).toBe('neon')
     expect(wrapper.find('.theme-root').classes()).toContain('theme-neon')
     // 退出登录后登录页仍是 A（本设备记忆）
-    ;({ wrapper } = await mountPage(Me, { token: 'TA' }))
+    ;({ wrapper } = await mountPage(Settings, { token: 'TA' }))
+    uni.showModal.mockImplementation(({ success }) => success({ confirm: true }))
     await wrapper.findAll('button').find((b) => b.text().includes('退出登录')).trigger('click')
+    await flushPromises()
     freshApp()
     ;({ wrapper } = await mountPage(Login, { token: '' }))
     expect(wrapper.find('.theme-root').classes()).toContain('theme-neon')
@@ -83,7 +84,7 @@ describe('TC-E2E-201 小程序旅程', () => {
     freshApp()
     await loginAs('alice')
     expect(useThemeStore().current).toBe('bento')
-    const { wrapper } = await mountPage(Settings, { token: 'TA' })
+    const { wrapper } = await mountPage(Settings, { token: 'TA', query: { tab: 'style' } })
     expect(wrapper.findAll('.theme-option')).toHaveLength(3)
     await wrapper.find('[data-theme-key=terminal]').trigger('click')
     await flushPromises()

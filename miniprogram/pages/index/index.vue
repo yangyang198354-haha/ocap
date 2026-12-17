@@ -6,9 +6,6 @@
           <image class="dashboard-leaf" src="/static/login/neon-maple.png" mode="aspectFit" aria-hidden="true" />
           <image class="dashboard-name" :src="theme.current === 'bento' ? '/static/login/name-dark.png' : '/static/login/name-light.png'" mode="aspectFit" aria-hidden="true" />
         </view>
-        <view class="theme-switch" role="button" aria-label="切换界面风格" @click="chooseTheme">
-          <view class="palette" />界面风格
-        </view>
         <view v-if="reviewCount" class="notice" role="button" aria-label="待我确认的同住人申请" @click="go(reviewUrl)">
           <view class="bell" />
         </view>
@@ -260,18 +257,6 @@ function loadAvatar(token) {
   })
 }
 const rows = data => Array.isArray(data) ? data : data?.results || []
-
-function chooseTheme() {
-  uni.showActionSheet({
-    itemList: theme.list.map(item => item.name),
-    async success({ tapIndex }) {
-      const key = theme.list[tapIndex]?.key
-      if (!key || key === theme.current) return
-      try { await theme.select(key) }
-      catch { uni.showToast({ title: '保存失败', icon: 'none' }) }
-    }
-  })
-}
 
 const publicFeed = computed(() => {
   const committeeItems = resolutions.value.map((r) => ({

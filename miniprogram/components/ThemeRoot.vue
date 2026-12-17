@@ -14,10 +14,10 @@ import { MP_BOTTOM_TABS } from '@/utils/menu'
 import PortalTabs from './PortalTabs.vue'
 
 const theme = useThemeStore()
-const props = defineProps({ auth: { type: Boolean, default: false } })
+const props = defineProps({ auth: Boolean, hideTabs: Boolean })
 const page = typeof getCurrentPages === 'function' ? getCurrentPages().slice(-1)[0] : null
 const path = page?.route ? `/${page.route}` : ''
-const showTabs = computed(() => Boolean(path && !props.auth && getToken()))
+const showTabs = computed(() => Boolean(path && !props.auth && !props.hideTabs && getToken()))
 
 onMounted(() => {
   theme.applyNative(theme.current)

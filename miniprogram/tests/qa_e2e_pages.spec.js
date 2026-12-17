@@ -53,7 +53,7 @@ describe('TC-E2E-202 小程序注册页面 × 三套风格逐页走查（AC-083-
         uni.setStorageSync('ocap_theme', key)
         const { wrapper } = await mountPage(component, { query: { id: '1' } })
         const root = wrapper.find('.theme-root')
-        expect(wrapper.find('.portal-tabs').exists(), page).toBe(!root.classes().includes('theme-root--auth'))
+        expect(wrapper.find('.portal-tabs').exists(), page).toBe(page !== 'pages/account/user' && !root.classes().includes('theme-root--auth'))
         if (!root.exists() || !root.classes().includes(`theme-${key}`)) bad.push(`${page} ${key}: 缺少 theme-${key}`)
         else if (!root.attributes('style')?.includes('--bg:')) bad.push(`${page} ${key}: 未注入 CSS 变量`)
         const html = wrapper.html()
@@ -63,7 +63,7 @@ describe('TC-E2E-202 小程序注册页面 × 三套风格逐页走查（AC-083-
         const nonSwatch = page.includes('/me/') || page.includes('/settings/') ? [] : inline
         if (nonSwatch.length) bad.push(`${page} ${key}: 内联颜色 ${nonSwatch.join('|')}`)
         const clone = wrapper.element.cloneNode(true)
-        clone.querySelectorAll('.theme-option').forEach((n) => n.remove())
+        clone.querySelectorAll('.theme-option, .current-style').forEach((n) => n.remove())
         texts[page][key] = clone.textContent.replace(/\s+/g, ' ').trim()
         wrapper.unmount()
       }

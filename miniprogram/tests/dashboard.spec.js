@@ -35,19 +35,25 @@ afterEach(() => {
   wrapper?.unmount()
   wrapper = null
   vi.useRealTimers()
-  delete uni.showActionSheet
 })
 
 describe('窄屏首页', () => {
-  it('使用实际主题的登录场景，切换后保持天气顺序和主题偏好，不含枫叶或字标', async () => {
-    uni.showActionSheet = vi.fn()
-    await render({ 'PUT /me/theme': {} })
+  it('首页不提供风格切换，点击头像进入我的', async () => {
+    await render()
+    expect(wrapper.find('.theme-switch').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('界面风格')
+    await wrapper.get('.profile-link').trigger('click')
+    expect(uni.switchTab).toHaveBeenCalledWith({ url: '/pages/me/index' })
+    expect(requests().some(r => r.method === 'PUT' && r.path === '/me/theme')).toBe(false)
+  })
+
+  it('首页跟随当前主题更新品牌 Logo 和场景图，保持天气顺序', async () => {
+    await render()
     const theme = useThemeStore()
-    for (const [tapIndex, item] of theme.list.entries()) {
-      await wrapper.get('.theme-switch').trigger('click')
-      await uni.showActionSheet.mock.calls.at(-1)[0].success({ tapIndex })
+    for (const item of theme.list) {
+      theme.current = item.key
       await flushPromises()
-      expect(theme.current).toBe(item.key)
+      expect(wrapper.get('.theme-root').classes()).toContain('theme-' + item.key)
       expect(wrapper.get('.dashboard-brand').attributes('aria-label')).toBe('赛博红枫')
       expect(wrapper.get('.dashboard-leaf').attributes('src')).toBe('/static/login/neon-maple.png')
       expect(wrapper.get('.dashboard-name').attributes('src')).toBe(item.key === 'bento' ? '/static/login/name-dark.png' : '/static/login/name-light.png')
@@ -59,7 +65,6 @@ describe('窄屏首页', () => {
       expect(html.indexOf('home-greeting')).toBeLessThan(html.indexOf('home-weather-summary'))
       expect(html.indexOf('home-weather-summary')).toBeLessThan(html.indexOf('home-identity'))
     }
-    expect(requests().some(r => r.method === 'PUT' && r.path === '/me/theme')).toBe(true)
   })
 
   it('公告封面优先缩略图，两个决议来源按时间排序且同号记录独立跳转', async () => {

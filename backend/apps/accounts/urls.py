@@ -2,7 +2,7 @@ from django.urls import path
 
 from .views import (
     AdminAccountListCreateView, AdminLoginView, AdminPasswordResetView, AdminThemePreferenceView,
-    AdminUserListView, AvatarUploadView, CodeRequestView, EmailVerifyView, LoginByCodeView, PasswordResetView,
+    AdminUserListView, CodeRequestView, EmailVerifyView, LoginByCodeView, PasswordResetView,
     LoginByPasswordView, LogoutView, MeCodeRequestView, MiniappLoginView, PasswordUpdateView,
     ProfileView, RegisterView, ThemePreferenceView, WebWechatCallbackView, WebWechatExchangeView, WebWechatParamsView,
 )
@@ -22,7 +22,6 @@ urlpatterns = [
     path("me/password", PasswordUpdateView.as_view()),
     path("me/profile", ProfileView.as_view()),
     path("me/theme", ThemePreferenceView.as_view()),
-    path("me/avatar", AvatarUploadView.as_view()),
     path("me/email/verify", EmailVerifyView.as_view()),
     path("admin/auth/login", AdminLoginView.as_view()),
     path("admin/me/theme", AdminThemePreferenceView.as_view()),

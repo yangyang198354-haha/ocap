@@ -40,13 +40,11 @@
 .theme-root--portal .portal-tabs .portal-tab { color:var(--muted); font-size:11px; border:0; padding:4px 0; min-height:55px; border-radius:var(--radius-btn); background:transparent }
 .theme-root--portal .portal-tabs .portal-tab.is-active { color:var(--accent-text); background:var(--glass) }
 .home-grid { padding-top:1px; min-width:0 }
-.dashboard-tools,.theme-switch,.profile-link,.notice { display:flex; align-items:center }
+.dashboard-tools,.profile-link,.notice { display:flex; align-items:center }
 .dashboard-tools { margin:0 14px; height:56px; gap:12px }
 .dashboard-brand { display:flex; align-items:center; gap:4px; margin-right:auto; width:34vw; max-width:145px; min-width:0 }
 .dashboard-leaf { width:23%; height:34px }
 .dashboard-name { width:74%; height:26px }
-.theme-switch { font-size:12px; gap:6px; min-height:40px }
-.palette { width:14px; height:14px; border-radius:50%; background:linear-gradient(135deg,#62e5ea,#9987ff 55%,#f486ac); border:2px solid var(--dash-edge) }
 .profile-link,.notice { position:relative; justify-content:center; width:32px; height:32px }
 .profile-link { border-radius:50%; background:var(--dash-bg); box-shadow:var(--dash-shadow) }
 .avatar { width:26px; height:26px; border-radius:50% }

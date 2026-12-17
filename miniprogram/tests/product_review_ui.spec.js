@@ -138,12 +138,15 @@ describe('小程序 首页 / 我的 / 决议', () => {
     expect(requests().some((r) => r.path === '/approval/tasks')).toBe(true)
   })
 
-  it('TC-UNIT-557 我的页与窄屏 Web 一样仅显示个人中心入口和退出', async () => {
-    respondWith(indexTable(ME()))
+  it('TC-UNIT-557 我的页合并资料与房屋入口，退出移入设置', async () => {
+    respondWith({ ...indexTable(ME()), 'GET /me/profile': { nickname: '林小枫', signature: '你好' }, 'GET /approval/signature-template': {} })
     const { wrapper } = await mountPage(Me)
-    expect(wrapper.findAll('.settings-item').map(item => item.text().replace('›', '')))
-      .toEqual(['个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护', '退出登录'])
-    expect(requests()).toHaveLength(0)
+    expect(wrapper.get('.nickname').text()).toBe('林小枫')
+    expect(wrapper.get('.bio-line').text()).toBe('你好')
+    expect(wrapper.findAll('.shortcut')).toHaveLength(3)
+    expect(wrapper.text()).not.toContain('退出登录')
+    expect(wrapper.text()).not.toContain('账号注销')
+    expect(requests().map(r => r.path).sort()).toEqual(['/approval/signature-template', '/me', '/me/profile'])
   })
 
   it('TC-UNIT-558 / AC-161-03：决议列表按页翻动，第二页替换当前列表并禁用下一页', async () => {

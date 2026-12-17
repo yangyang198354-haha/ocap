@@ -21,15 +21,16 @@ beforeEach(() => {
 })
 
 describe('pages.json 标题（US-208）', () => {
-  it('TC-UNIT-881 / AC-208-02：首页 navigationBarTitleText 与 globalStyle 均为 赛博红枫', () => {
+  it('TC-UNIT-881 首页标题与底部导航一致，全局默认标题保留品牌名', () => {
     expect(pagesJson.pages[0].path).toBe('pages/index/index')
-    expect(pagesJson.pages[0].style.navigationBarTitleText).toBe('赛博红枫')
+    expect(pagesJson.pages[0].style.navigationBarTitleText).toBe('首页')
     expect(pagesJson.globalStyle.navigationBarTitleText).toBe('赛博红枫')
   })
 
   it('TC-UNIT-882 / AC-208-02：tabBar 文案与功能页标题同步', () => {
     expect(pagesJson.tabBar.list.map((t) => t.text)).toEqual(['首页', '信息公开', '赛博', '我的'])
     const titleOf = (p) => pagesJson.pages.find((x) => x.path === p).style.navigationBarTitleText
+    for (const tab of pagesJson.tabBar.list) expect(titleOf(tab.pagePath)).toBe(tab.text)
     expect(titleOf('pages/login/index')).toBe('登录')
     expect(titleOf('pages/resolutions/index')).toBe('决议公开')
     expect(titleOf('pages/polls/index')).toBe('意见收集')
@@ -39,9 +40,8 @@ describe('pages.json 标题（US-208）', () => {
     expect(titleOf('pages/privacy/index')).toBe('隐私保护')
     expect(titleOf('pages/me/index')).toBe('我的')
     expect(pagesJson.pages).toHaveLength(26)
-    // 其余页面标题没有被误改为品牌名
     const branded = pagesJson.pages.filter((p) => p.style.navigationBarTitleText.includes('赛博红枫'))
-    expect(branded.map((p) => p.path)).toEqual(['pages/index/index'])
+    expect(branded).toEqual([])
   })
 
   it('TC-UNIT-883 / REQ-NFUNC-041、AC-223-02：小程序源码用户可见处无旧产品名"业主委员会 · 登录"/"业主委员会"标题（manifest 描述不在本批范围，保持原样）', () => {

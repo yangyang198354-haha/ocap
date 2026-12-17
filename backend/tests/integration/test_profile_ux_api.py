@@ -97,13 +97,18 @@ class ProfileFieldsTests(ApiTestBase):
 
 
 class AvatarLimitTests(ApiTestBase):
+    def test_direct_avatar_file_endpoint_removed(self):
+        _, token = self.make_user()
+        response = self.upload("/me/avatar", {"file": png(128)}, token=token)
+        self.assertEqual(response.status_code, 404)
+
     def test_avatar_5mb_boundary_and_type(self):
         _, token = self.make_user()
-        self.assert_ok(self.upload("/me/avatar", {"file": png(int(4.9 * 1024 * 1024))}, token=token), 201)
-        resp = self.upload("/me/avatar", {"file": png(5 * 1024 * 1024 + 1)}, token=token)
+        self.assert_ok(self.upload("/attachments", {"purpose": "AVATAR", "file": png(int(4.9 * 1024 * 1024))}, token=token), 201)
+        resp = self.upload("/attachments", {"purpose": "AVATAR", "file": png(5 * 1024 * 1024 + 1)}, token=token)
         self.assert_error(resp, 413, "FILE_TOO_LARGE")
         gif = SimpleUploadedFile("a.gif", b"GIF89a", content_type="image/gif")
-        self.assert_error(self.upload("/me/avatar", {"file": gif}, token=token), 400)
+        self.assert_error(self.upload("/attachments", {"purpose": "AVATAR", "file": gif}, token=token), 400)
 
 
 class SeatListProfileUxTests(SeatHolderBase):

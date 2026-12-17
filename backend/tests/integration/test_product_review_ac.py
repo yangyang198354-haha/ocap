@@ -644,16 +644,17 @@ class ShouldHaveAccountTests(PRBase):
     def test_tc_int_461_ac_165_02_avatar_upload_is_downloadable_by_owner(self):
         """TC-INT-461 / AC-165-02：上传合规头像并保存后，资料含 avatar_url，且该 URL 经鉴权可下载。"""
         _, token = self.make_user()
-        up = self.upload("/me/avatar", {"file": SimpleUploadedFile("a.png", PNG, content_type="image/png")},
+        up = self.upload("/attachments", {"purpose": "AVATAR", "file": SimpleUploadedFile("a.png", PNG, content_type="image/png")},
                          token=token)
         self.assertIn(up.status_code, (200, 201), up.content)
+        self.assert_ok(self.api("patch", "/me/profile", {"avatar_attachment_id": up.json()["id"]}, token=token))
         url = self.api("get", "/me/profile", token=token).data["avatar_url"]
         self.assertTrue(url, "avatar_url 为空")
         self.assertTrue(url.startswith("/api/v1/attachments/") or url.startswith("/attachments/"), url)
         path = url.replace("/api/v1", "", 1)
         dl = self.client_for(token).get(f"/api/v1{path}")
         self.assertEqual(dl.status_code, 200)
-        bad = self.upload("/me/avatar", {"file": SimpleUploadedFile("a.gif", b"GIF89a" + b"0" * 20,
+        bad = self.upload("/attachments", {"purpose": "AVATAR", "file": SimpleUploadedFile("a.gif", b"GIF89a" + b"0" * 20,
                                                                     content_type="image/gif")}, token=token)
         self.assertGreaterEqual(bad.status_code, 400)
 

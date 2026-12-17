@@ -1,36 +1,51 @@
-<!-- MOD-182 / IFC-401：小程序“个人资料”页；绑定手机/邮箱验证/账号注销收敛为页内 Tab，不再直接出现在“我的”列表 -->
 <template>
   <ThemeRoot>
-  <view>
-    <view class="account-tabs">
-      <view
-        v-for="t in MP_ACCOUNT_TABS"
-        :key="t.key"
-        class="account-tab"
-        :class="{ 'is-active': tab === t.key }"
-        @click="tab = t.key"
-      >
-        {{ t.label }}
+    <view v-if="tab === 'security'" class="account-list">
+      <view v-for="item in security" :key="item.key" class="account-row" role="button"
+            hover-class="account-pressed" @click="navigatePortal('/pages/account/index?tab=' + item.key)">
+        <text :class="{ 'account-danger': item.key === 'cancel' }">{{ item.label }}</text>
+        <text v-if="item.key === 'phone'" class="account-value">{{ details.phone || '未绑定' }}</text>
+        <text v-if="item.key === 'email'" class="account-value">{{ details.email || '未填写' }}</text>
+        <view class="account-arrow" />
       </view>
     </view>
-    <ProfilePane v-if="tab === 'profile'" />
     <PhonePane v-else-if="tab === 'phone'" />
     <PasswordPane v-else-if="tab === 'password'" />
     <EmailPane v-else-if="tab === 'email'" />
-    <CancelPane v-else />
-  </view>
+    <CancelPane v-else-if="tab === 'cancel'" />
+    <SignatureManager v-else-if="tab === 'signature'" />
+    <view v-else class="card" role="button" @click="openProfileEditor">编辑资料</view>
   </ThemeRoot>
 </template>
 
 <script setup>
+import { ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
-import ProfilePane from './panes/ProfilePane.vue'
+import SignatureManager from '@/components/SignatureManager.vue'
+import { api } from '@/utils/api'
 import PhonePane from './panes/PhonePane.vue'
 import PasswordPane from './panes/PasswordPane.vue'
 import EmailPane from './panes/EmailPane.vue'
 import CancelPane from './panes/CancelPane.vue'
-import { ref } from 'vue'
-import { MP_ACCOUNT_TABS } from '@/utils/menu'
+import { MP_ACCOUNT_TABS, navigatePortal, openProfileEditor } from '@/utils/menu'
 
-const tab = ref('profile')
+const tab = ref('')
+const details = ref({})
+const security = MP_ACCOUNT_TABS.filter(item => item.key !== 'profile')
+onLoad(query => {
+  const items = [...security, { key: 'security', label: '账号与安全' }, { key: 'signature', label: '审批手写签字' }]
+  const item = items.find(entry => entry.key === query?.tab)
+  if (!item) return openProfileEditor()
+  tab.value = item.key
+  uni.setNavigationBarTitle({ title: item.label })
+})
+onShow(async () => {
+  if (tab.value !== 'security') return
+  try {
+    details.value = await api.profile()
+  } catch (error) {
+    uni.showToast({ title: error.message || '账号信息加载失败', icon: 'none' })
+  }
+})
 </script>

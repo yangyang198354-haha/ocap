@@ -29,9 +29,27 @@ export const MP_ACCOUNT_TABS = [
   { key: 'cancel', label: '账号注销' }
 ]
 
-export const MP_SETTINGS_TABS = [
-  { key: 'style', label: '界面风格' }
-]
+export const MP_HOUSING_ENTRIES = MP_USER_ENTRIES.filter(item =>
+  ['housing', 'verification', 'residents'].includes(item.key))
+export const STYLE_URL = '/pages/settings/index?tab=style'
+
+// switchTab 不支持查询参数，编辑请求只在下一次显示「我的」时消费。
+let editRequested = false
+export function openProfileEditor() {
+  editRequested = true
+  uni.switchTab({
+    url: '/pages/me/index',
+    fail() {
+      editRequested = false
+      uni.showToast({ title: '无法打开个人资料', icon: 'none' })
+    }
+  })
+}
+export function takeProfileEditRequest() {
+  const requested = editRequested
+  editRequested = false
+  return requested
+}
 
 export const MP_BOTTOM_TABS = [
   { label: '首页', path: '/pages/index/index', icon: 'home' },
@@ -39,7 +57,7 @@ export const MP_BOTTOM_TABS = [
   { label: '赛博', path: '/pages/cyber/index', icon: 'orbit' },
   {
     label: '我的', path: '/pages/me/index', icon: 'user',
-    children: ['/pages/account/index', '/pages/settings/index', '/pages/privacy/index',
+    children: ['/pages/account/index', '/pages/account/user', '/pages/units/index', '/pages/settings/index', '/pages/privacy/index',
       '/pages/phone/index', '/pages/email/index', '/pages/cancel/index']
   }
 ]

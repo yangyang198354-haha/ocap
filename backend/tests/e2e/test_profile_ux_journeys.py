@@ -37,7 +37,7 @@ class ProfileUxJourneyTests(ApiTestBase):
         # 3 头像 4.9MB 上传成功（5.1MB 在集成层覆盖）
         big = SimpleUploadedFile("avatar.png", b"\x89PNG\r\n\x1a\n" + b"0" * int(4.9 * 1024 * 1024),
                                  content_type="image/png")
-        uploaded = self.assert_ok(self.upload("/me/avatar", {"file": big}, token=token), 201).json()
+        uploaded = self.assert_ok(self.upload("/attachments", {"purpose": "AVATAR", "file": big}, token=token), 201).json()
         self.assert_ok(self.api("patch", "/me/profile", {"avatar_attachment_id": uploaded["id"]}, token=token))
         self.assertIsNotNone(self.api("get", f"/users/{user['id']}/profile",
                                       token=viewer_token).json()["avatar_url"])

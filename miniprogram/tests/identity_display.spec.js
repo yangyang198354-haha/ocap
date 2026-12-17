@@ -59,10 +59,11 @@ describe('小程序认证房屋（US-146 / US-148）', () => {
     const { wrapper } = await mountPage(UserProfile, { query: { id: '1' } })
     const text = wrapper.text()
     expect(text).toContain('产权业主')
-    expect(wrapper.findAll('.tag').map(item => item.text())).toEqual(['产权业主'])
+    expect(wrapper.findAll('.identity-badge').map(item => item.text())).toEqual(['产权业主'])
+    expect(text).not.toContain('户主')
   })
 
-  it('TC-MP-504 用户主页：实名在身份前并带认证徽章（AC-276-01）', async () => {
+  it('TC-MP-504 个人名片依次显示昵称、身份和带认证徽章的公开实名', async () => {
     respondWith({
       'GET /me': ME(['产权业主'], [UNIT_A]),
       'GET /me/housing': { units: [UNIT_A] },
@@ -71,11 +72,11 @@ describe('小程序认证房屋（US-146 / US-148）', () => {
     })
     const { wrapper } = await mountPage(UserProfile, { query: { id: '1' } })
     const text = wrapper.text()
-    expect(text.indexOf('张三')).toBeLessThan(text.indexOf('杨扬'))
-    expect(text.indexOf('杨扬')).toBeLessThan(text.indexOf('产权业主'))
-    expect(wrapper.find('.real-name').text()).toContain('实名：杨扬')
-    const badge = wrapper.findAll('.tag').find((t) => t.text().includes('已实名认证'))
-    expect(badge).toBeTruthy()
+    expect(wrapper.get('.nickname').text()).toBe('张三')
+    expect(text.indexOf('张三')).toBeLessThan(text.indexOf('产权业主'))
+    expect(text.indexOf('产权业主')).toBeLessThan(text.indexOf('杨扬'))
+    expect(wrapper.get('.real-value').text()).toBe('杨扬')
+    expect(wrapper.get('.verified').text()).toContain('已实名认证')
   })
 
   it('TC-MP-505 实名接口失败时静默降级，昵称与身份仍展示（AC-276-02/276-03）', async () => {

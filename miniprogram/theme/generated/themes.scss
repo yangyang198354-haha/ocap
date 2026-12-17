@@ -42,6 +42,25 @@ page {
 
 /* themes/neon.mp.css */
 /* 与登录页同源的 neon 材质；页面内容区保持静态，避免装饰干扰阅读。 */
+.theme-neon {
+  --profile-city: #7ceeff;
+  --public-card: linear-gradient(160deg,#323065ed,#171731f5 60%,#121626);
+  --public-border: #b5afff50;
+  --public-shadow: inset 0 1px #ffffff24,0 12px 60px -24px #7564ff66;
+  --public-avatar-shadow: 0 0 0 1px #7ceeff,0 0 26px #7ceeff64,0 0 44px #a327fc64;
+  --public-avatar-ring: #191934;
+  --public-radius: 52rpx;
+  --public-badge: #b4a4ff1a;
+  --public-signature: #eceefa;
+  --profile-badge: #213552;
+  --profile-action-radius: 999px;
+  --profile-action: linear-gradient(115deg,#8e63ff,#4a5ff8);
+  --profile-action-text: #fff;
+  --profile-edit-icon: brightness(0) invert(1);
+  --profile-sun: #fac3ff;
+  --profile-sky: linear-gradient(130deg,#132346,#482c83 55%,#17203f);
+  --profile-card: linear-gradient(115deg,rgba(147,139,255,.12),rgba(255,255,255,.04));
+}
 .theme-neon.theme-root { background: radial-gradient(ellipse at 88% 0, #AD76FF16, transparent 45%), radial-gradient(ellipse at 0 22%, #6DE1FF10, transparent 46%), var(--bg); }
 .theme-neon { --mp-button-primary-fill: var(--accent); --mp-button-primary-shadow: none; }
 .theme-neon .card { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-rest); }
@@ -75,6 +94,18 @@ page {
 
 /* themes/bento.mp.css */
 /* 与登录页同源的 bento 材质；页面内容区保持静态，避免装饰干扰阅读。 */
+.theme-bento {
+  --profile-city: #736dce;
+  --public-card: #fff;
+  --public-border: #ffffff99;
+  --public-shadow: 0 18px 50px -24px #4034873b;
+  --public-avatar-shadow: 0 7px 22px #32296724;
+  --public-radius: 52rpx;
+  --profile-badge: #eceaff;
+  --profile-sun: #fffdea;
+  --profile-sky: linear-gradient(115deg,#caf0fa,#e4e4ff 55%,#fbe4f6);
+  --profile-radius: 40rpx;
+}
 .theme-bento.theme-root { background: radial-gradient(ellipse at 90% 0, #DAD0F54D, transparent 48%), radial-gradient(ellipse at 0 25%, #D7EDF34D, transparent 42%), var(--bg); }
 .theme-bento { --mp-button-primary-fill: var(--accent); --mp-button-primary-shadow: none; }
 .theme-bento .card { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-rest); }
@@ -109,6 +140,20 @@ page {
 
 /* themes/terminal.mp.css */
 /* 与登录页同源的 terminal 材质；页面内容区保持静态，避免装饰干扰阅读。 */
+.theme-terminal {
+  --profile-city: #c6ff3d;
+  --public-card: linear-gradient(155deg,#192014,#101110 67%);
+  --public-border: #c6ff3d40;
+  --public-avatar-shadow: 0 0 0 2px #c6ff3d;
+  --public-avatar-ring: #121411;
+  --public-radius: 12rpx;
+  --public-corner: 4rpx;
+  --public-signature: #f2f2f0;
+  --profile-badge: #263218;
+  --profile-sun: #c6ff3d;
+  --profile-sky: repeating-linear-gradient(0deg,rgba(168,211,92,.05) 0 1px,transparent 1px 4px),linear-gradient(120deg,#172015,#26321d,#10120e);
+  --profile-value-font: monospace;
+}
 .theme-terminal.theme-root { background: linear-gradient(180deg, #16200E55, transparent 380rpx), var(--bg); }
 .theme-terminal { --mp-button-primary-fill: var(--accent); --mp-button-primary-shadow: none; }
 .theme-terminal .card { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-rest); }

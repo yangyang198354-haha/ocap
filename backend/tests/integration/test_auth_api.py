@@ -126,10 +126,10 @@ class ProfileTests(ApiTestBase):
 
         good = SimpleUploadedFile("avatar.png", b"\x89PNG\r\n\x1a\n" + b"0" * 32,
                                   content_type="image/png")
-        resp = self.upload("/me/avatar", {"file": good}, token=token)
+        resp = self.upload("/attachments", {"purpose": "AVATAR", "file": good}, token=token)
         self.assert_ok(resp, 201)
         bad = SimpleUploadedFile("avatar.exe", b"MZ", content_type="application/octet-stream")
-        resp = self.upload("/me/avatar", {"file": bad}, token=token)
+        resp = self.upload("/attachments", {"purpose": "AVATAR", "file": bad}, token=token)
         self.assert_error(resp, 400)
 
     def test_email_verify_and_recover_password(self):

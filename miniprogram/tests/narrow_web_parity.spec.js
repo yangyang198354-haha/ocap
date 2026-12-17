@@ -107,8 +107,7 @@ describe('窄屏导航与主题契约', () => {
 describe('账号和房屋流程', () => {
   it('个人资料设置密码提交当前密码与两次新密码', async () => {
     respondWith({ 'GET /me': user(), 'GET /me/profile': {}, 'GET /approval/signature-template': {}, 'PUT /me/password': {} })
-    const { wrapper } = await mountPage(Account)
-    await click(wrapper, '设置密码', '.account-tab')
+    const { wrapper } = await mountPage(Account, { query: { tab: 'password' } })
     await input(wrapper, '当前密码（首次设置可留空）', 'test-old-1')
     await input(wrapper, '新密码（8~64 位，含字母和数字）', 'test-new-2')
     await input(wrapper, '再次输入新密码', 'test-new-2')

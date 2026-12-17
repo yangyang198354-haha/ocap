@@ -31,7 +31,7 @@ const ME = { profile: { id: 1, nickname: '张三', phone: '138****0000' }, ident
 describe('TC-E2E-203 小程序新增测试风格 D（AC-080-01/02）', () => {
   it('“我的”页列表由 3 变 4；选择 D 后 PUT /me/theme {theme:testd} 并应用 theme-testd；页面源码无该风格痕迹', async () => {
     respondWith({ 'GET /me': ME, 'GET /ledger/reports': { results: [] }, 'PUT /me/theme': (d) => ({ theme: d.theme }) })
-    const { wrapper } = await mountPage(Settings)
+    const { wrapper } = await mountPage(Settings, { query: { tab: 'style' } })
     expect(wrapper.findAll('.theme-option .theme-name').map((n) => n.text())).toEqual(['霓虹玻璃', '极光 Bento', '赛博终端', '测试风格 D'])
     await wrapper.find('[data-theme-key=testd]').trigger('click')
     await flushPromises()

@@ -4,16 +4,14 @@ from django.db.models import Prefetch, Q
 from django.http import HttpResponseRedirect
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.committee.effective import effective_q
 from apps.committee.models import Seat
-from apps.core.attachments import AttachmentService
 from apps.core.audit import AuditActor, AuditService
 from apps.core.config import SystemConfig
-from apps.core.errors import ApiError, RateLimited
+from apps.core.errors import ApiError
 from apps.core.masking import EMAIL_RE, PHONE_RE, mask_email, mask_phone
 from apps.core.models import Attachment
 from apps.core.permissions import IsAdmin, IsMember
@@ -351,24 +349,6 @@ class AdminThemePreferenceView(APIView):
         body = request.data if hasattr(request.data, "get") else {}
         admin = AccountService.set_admin_theme(request.user, body.get("theme"))
         return Response({"theme": admin.theme_key})
-
-
-class AvatarUploadView(APIView):
-    permission_classes = [IsMember]
-    parser_classes = [MultiPartParser, FormParser]
-
-    def post(self, request):
-        decision = RateLimiter.hit(f"upload:{request.user.id}", limit=60, window_seconds=3600)
-        if not decision.allowed:
-            raise RateLimited(decision.retry_after)
-        file = request.FILES.get("file")
-        if file is None:
-            raise ApiError("FILE_REQUIRED", "缺少文件")
-        ref = AttachmentService.store(file=file, purpose="AVATAR", owner=request.user)
-        request.user.avatar_attachment_id = ref.id
-        request.user.save(update_fields=["avatar_attachment_id"])
-        return Response({"id": str(ref.id), "name": ref.name, "size": ref.size,
-                         "content_type": ref.content_type}, status=status.HTTP_201_CREATED)
 
 
 class EmailVerifyView(APIView):

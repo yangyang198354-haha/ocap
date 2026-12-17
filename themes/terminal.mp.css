@@ -1,4 +1,18 @@
 /* 与登录页同源的 terminal 材质；页面内容区保持静态，避免装饰干扰阅读。 */
+.theme-terminal {
+  --profile-city: #c6ff3d;
+  --public-card: linear-gradient(155deg,#192014,#101110 67%);
+  --public-border: #c6ff3d40;
+  --public-avatar-shadow: 0 0 0 2px #c6ff3d;
+  --public-avatar-ring: #121411;
+  --public-radius: 12rpx;
+  --public-corner: 4rpx;
+  --public-signature: #f2f2f0;
+  --profile-badge: #263218;
+  --profile-sun: #c6ff3d;
+  --profile-sky: repeating-linear-gradient(0deg,rgba(168,211,92,.05) 0 1px,transparent 1px 4px),linear-gradient(120deg,#172015,#26321d,#10120e);
+  --profile-value-font: monospace;
+}
 .theme-terminal.theme-root { background: linear-gradient(180deg, #16200E55, transparent 380rpx), var(--bg); }
 .theme-terminal { --mp-button-primary-fill: var(--accent); --mp-button-primary-shadow: none; }
 .theme-terminal .card { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-rest); }

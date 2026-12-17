@@ -339,9 +339,9 @@ async function loadAccounts() {
 async function reloadInfo() {
   const token = getToken()
   try {
-    const data = await api.infoPosts({ page_size: 3 })
+    const data = await api.infoPosts({ page_size: 5 })
     if (getToken() !== token) return
-    infoPosts.value = rows(data).slice(0, 3).map(item => {
+    infoPosts.value = rows(data).slice(0, 5).map(item => {
       const cover = item.publication?.cover_thumbnail_url || item.publication?.cover_url
       return { ...item, cover: cover ? mediaUrl(cover) : '' }
     })

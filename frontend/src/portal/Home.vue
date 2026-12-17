@@ -271,7 +271,7 @@ const infoError = ref(false)
 const showResolutions = ref(false)
 async function reloadInfo() {
   try {
-    const data = await infoApi.list({ page_size: 3 })
+    const data = await infoApi.list({ page_size: 5 })
     infoPosts.value = data.results || data
     infoError.value = false
   } catch { infoError.value = true }

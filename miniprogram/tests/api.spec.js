@@ -1,6 +1,7 @@
 // TC-MP-001~：utils/api.js、utils/http.js 的路径与参数（真实 api.js/http.js，仅桩 uni.request / uni.uploadFile）
 import { describe, expect, it } from 'vitest'
 import { api, getToken, setToken } from '@/utils/api'
+import { mediaUrl } from '@/utils/http'
 import { respondWith, requests } from './helpers.js'
 
 const lastRequest = () => requests().at(-1)
@@ -99,6 +100,19 @@ describe('utils/http + api', () => {
     expect(uni.uploadFile.mock.calls[0][0]).toMatchObject({
       url: '/api/v1/attachments', filePath: '/tmp/a.png', name: 'file',
       formData: { purpose: 'INVOICE' }, header: { Authorization: 'Bearer tk' } })
+  })
+
+  it('TC-MP-009b mediaUrl：后端自带 /api/v1 或 /ocap/api/v1 的路径不重复拼接前缀', () => {
+    expect(mediaUrl('/api/v1/attachments/abc/download')).toBe('/api/v1/attachments/abc/download')
+    expect(mediaUrl('/api/v1/attachments/abc/download', 'https://ai-freeark.xin/ocap/api/v1'))
+      .toBe('https://ai-freeark.xin/ocap/api/v1/attachments/abc/download')
+    expect(mediaUrl('/ocap/api/v1/content/media/abc/cover?sig=x', 'https://ai-freeark.xin/ocap/api/v1'))
+      .toBe('https://ai-freeark.xin/ocap/api/v1/content/media/abc/cover?sig=x')
+    expect(mediaUrl('/ocap/api/v1/content/media/abc/cover?sig=x')).toBe('/ocap/api/v1/content/media/abc/cover?sig=x')
+    expect(mediaUrl('/content/media/1/cover?sig=x', 'https://ai-freeark.xin/ocap/api/v1'))
+      .toBe('https://ai-freeark.xin/ocap/api/v1/content/media/1/cover?sig=x')
+    expect(mediaUrl('https://cdn.example.com/a.png')).toBe('https://cdn.example.com/a.png')
+    expect(mediaUrl('')).toBe('')
   })
 
   it('TC-MP-010 失败响应：抛出带 code/message 的错误；401 清令牌并跳转登录页', async () => {

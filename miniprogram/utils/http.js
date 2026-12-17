@@ -6,10 +6,21 @@ let openingLogin = false
 
 export function apiUrl(path) { return `${BASE}${path}` }
 
-export function mediaUrl(path) {
+export function mediaUrl(path, base = BASE) {
   if (!path) return ''
   if (/^https?:\/\//i.test(path)) return path
-  return `${BASE.replace(/\/$/, '')}${path}`
+  const normalizedBase = String(base || '').replace(/\/$/, '')
+  // 后端相对地址可能带部署前缀与接口前缀（如 /ocap/api/v1/content/media/... 或 /api/v1/attachments/...），
+  // 而 BASE 已包含 origin + 部署前缀 + /api/v1，这里统一去掉/补齐前缀，避免拼出重复路径。
+  const API_ROOT = '/api/v1'
+  const match = /^(https?:\/\/[^/]+)?(.*)$/.exec(normalizedBase) || []
+  const origin = match[1] || ''
+  const basePath = (match[2] || '').replace(/\/$/, '')
+  const deployPrefix = basePath.endsWith(API_ROOT) ? basePath.slice(0, -API_ROOT.length) : basePath
+  if (deployPrefix && path.startsWith(`${deployPrefix}${API_ROOT}/`)) return `${origin}${path}`
+  if (/^\/[^/]+\/api\/v1\//.test(path)) return `${origin}${path}`
+  if (path.startsWith(`${API_ROOT}/`)) return `${origin}${deployPrefix}${path}`
+  return `${normalizedBase}${path}`
 }
 
 export function getToken() {

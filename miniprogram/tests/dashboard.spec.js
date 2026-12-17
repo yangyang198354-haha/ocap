@@ -64,6 +64,7 @@ describe('窄屏首页', () => {
 
   it('公告封面优先缩略图，两个决议来源按时间排序且同号记录独立跳转', async () => {
     await render()
+    expect(requests().find(r => r.path === '/info/posts').data).toEqual({ page_size: 5 })
     const story = wrapper.get('.home-info .story')
     expect(story.get('.story-cover').attributes('src')).toBe('/api/v1/thumb')
     expect(story.text()).toContain('业委会')
@@ -96,6 +97,18 @@ describe('窄屏首页', () => {
     expect(wrapper.findAll('.home-housing .property-row')).toHaveLength(3)
     expect(wrapper.get('.home-todo').text()).toContain('待办审批 · 15')
     expect(wrapper.findAll('.home-todo .story')).toHaveLength(3)
+  })
+
+  it('首页信息公开默认取 5 条并最多展示 5 条，封面路径含部署前缀时可正常显示', async () => {
+    const posts = Array.from({ length: 6 }, (_, i) => ({
+      id: i + 1, title: '公告' + (i + 1), published_at: '2026-11-18T12:00:00+08:00',
+      publication: { author: '业委会', cover_thumbnail_url: `/ocap/api/v1/content/media/m${i + 1}/cover?sig=s` }
+    }))
+    await render({ 'GET /info/posts': { results: posts } })
+    expect(requests().find(r => r.path === '/info/posts').data).toEqual({ page_size: 5 })
+    const stories = wrapper.findAll('.home-info .story')
+    expect(stories).toHaveLength(5)
+    expect(stories[0].get('.story-cover').attributes('src')).toBe('/ocap/api/v1/content/media/m1/cover?sig=s')
   })
 
   it('公告加载失败可单独重试，房屋内展示申请人且铃铛直达确认页签', async () => {

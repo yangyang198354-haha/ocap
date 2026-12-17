@@ -411,6 +411,60 @@ describe('首次微信登录后设置头像昵称（US-070）', () => {
     }
   })
 
+  it('头像选择：不支持的文件类型在前端拦截并 toast，不发上传请求', async () => {
+    respondWith({ 'GET /me': ME(['游客']), 'GET /me/profile': { nickname: '原昵称' } })
+    uni.chooseImage.mockImplementation(({ success }) => success({ tempFilePaths: ['/tmp/avatar.webp'] }))
+    const { wrapper } = await mountPage(ProfilePane)
+    await wrapper.findAll('button').find(button => button.text() === '从相册选择').trigger('click')
+    expect(uni.uploadFile).not.toHaveBeenCalled()
+    expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '头像仅支持 jpg/jpeg/png 图片' }))
+    expect(wrapper.find('image').exists()).toBe(false)
+  })
+
+  it('头像选择：超过 5 MB 的图片在前端拦截并 toast，不发上传请求', async () => {
+    respondWith({ 'GET /me': ME(['游客']), 'GET /me/profile': { nickname: '原昵称' } })
+    uni.getFileSystemManager = vi.fn(() => ({ getFileInfo: ({ success }) => success({ size: 6 * 1024 * 1024 }) }))
+    try {
+      uni.chooseImage.mockImplementation(({ success }) => success({ tempFilePaths: ['/tmp/big.png'] }))
+      const { wrapper } = await mountPage(ProfilePane)
+      await wrapper.findAll('button').find(button => button.text() === '从相册选择').trigger('click')
+      expect(uni.uploadFile).not.toHaveBeenCalled()
+      expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '头像不能超过 5 MB' }))
+    } finally {
+      delete uni.getFileSystemManager
+    }
+  })
+
+  it('头像选择：真实图片类型不被支持时（如 gif）前端拦截并 toast', async () => {
+    respondWith({ 'GET /me': ME(['游客']), 'GET /me/profile': { nickname: '原昵称' } })
+    uni.getImageInfo = vi.fn(({ success }) => success({ type: 'gif' }))
+    try {
+      uni.chooseImage.mockImplementation(({ success }) => success({ tempFilePaths: ['/tmp/fake.png'] }))
+      const { wrapper } = await mountPage(ProfilePane)
+      await wrapper.findAll('button').find(button => button.text() === '从相册选择').trigger('click')
+      expect(uni.uploadFile).not.toHaveBeenCalled()
+      expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '头像仅支持 jpg/jpeg/png 图片' }))
+    } finally {
+      delete uni.getImageInfo
+    }
+  })
+
+  it('刷新个人资料时正确下载并显示已保存头像（不重复 /api/v1 前缀）', async () => {
+    const me = { ...ME(['游客']), profile: { ...ME(['游客']).profile, avatar_url: '/api/v1/attachments/att-1/download' } }
+    respondWith({ 'GET /me': me, 'GET /me/profile': { nickname: '张三', avatar_url: me.profile.avatar_url } })
+    uni.downloadFile = vi.fn(({ success }) => success({ statusCode: 200, tempFilePath: 'wxfile://local-avatar.png' }))
+    try {
+      const { wrapper } = await mountPage(ProfilePane)
+      await flushPromises()
+      expect(uni.downloadFile).toHaveBeenCalledWith(expect.objectContaining({
+        url: '/api/v1/attachments/att-1/download', header: { Authorization: 'Bearer tok' }
+      }))
+      expect(wrapper.get('image').attributes('src')).toBe('wxfile://local-avatar.png')
+    } finally {
+      delete uni.downloadFile
+    }
+  })
+
   it('已登录用户可在个人资料中更换头像，再独立保存手输昵称', async () => {
     respondWith({
       'GET /me': ME(['游客']),

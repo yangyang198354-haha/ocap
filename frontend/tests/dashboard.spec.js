@@ -55,6 +55,7 @@ describe('新版主页', () => {
     const { wrapper } = await mountPage(Home)
     expect(wrapper.text()).toContain('当前身份：游客')
     expect(wrapper.get('.home-info img').attributes('src')).toBe('/thumb.png')
+    expect(http.get).toHaveBeenCalledWith('/info/posts', { params: { page_size: 5 } })
     expect(wrapper.get('.home-info a').attributes('href')).toBe('/info/21')
     expect(wrapper.get('.home-feed .card-link').attributes('href')).toBe('/info')
     expect(wrapper.find('.balance-trend').exists()).toBe(false)

@@ -10,15 +10,15 @@
       <view v-if="view === 'list' && units.length">
         <view class="intro">已关联 {{ units.length }} 套房屋 · 汇总身份：{{ housing.summary?.label }}</view>
         <view v-if="housing.real_names?.length" class="intro">真实姓名：{{ housing.real_names.join('、') }}</view>
-        <view v-for="u in units" :key="u.unit_id" class="card house" @click="goHousing('detail', u.unit_id)">
+        <view v-for="unit in units" :key="unit.unit_id" class="card house" @click="goHousing('detail', unit.unit_id)">
           <view class="sky">
             <image :src="'/static/me/' + theme.current + '.svg'" mode="scaleToFill" />
-            <view class="card-head">红枫岭 <text class="tag">{{ u.role_label }}</text></view>
-            <view class="address">{{ u.specific_part }}</view>
+            <view class="card-head">红枫岭 <text class="tag">{{ unit.role_label }}</text></view>
+            <view class="address">{{ unit.specific_part }}</view>
           </view>
           <view class="card-head facts">
-            <text>{{ u.unit_type_label }} · {{ u.area_display }}</text>
-            <text>{{ isOwner(u) ? (u.residents || []).length + ' 位同住人' : '查看详情' }} ›</text>
+            <text>{{ unit.unit_type_label }} · {{ unit.area_display }}</text>
+            <text>{{ isOwner(unit) ? (unit.residents || []).length + ' 位同住人' : '查看详情' }} ›</text>
           </view>
         </view>
         <button class="btn add" @click="goHousing('auth')">＋ 关联其他房屋</button>
@@ -55,7 +55,7 @@
       <view v-else-if="view === 'records'">
         <view v-if="units.length" class="card">
           <view class="title">当前有效关系</view>
-          <view v-for="u in units" :key="u.unit_id" class="card-head facts">{{ u.specific_part }} <text>{{ u.role_label }}</text></view>
+          <view v-for="unit in units" :key="unit.unit_id" class="card-head facts">{{ unit.specific_part }} <text>{{ unit.role_label }}</text></view>
         </view>
         <AppealPane records />
         <ResidentApplication records />

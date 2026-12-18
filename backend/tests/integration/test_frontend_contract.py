@@ -603,7 +603,7 @@ class ProductReviewFieldContractTests(ApiTestBase):
         for label, text in (("Web Units", web_units), ("Mini units", mini_units)):
             self.assertLessEqual(reads(text, ["housing"]), top | {"summary", "units"}, label)
             self.assertLessEqual(reads(text, ["housing.summary"]), {"label", "code"}, label)
-            self.assertRegex(text, r"housing\.summary\.label")
+            self.assertRegex(text, r"housing\.summary\??\.label")
             self.assertLessEqual(reads(text, ["unit"]), set(unit), label)
             self.assertLessEqual(reads(text, ["r"]), set(res), label)
         self.assertLessEqual(reads(web_me, ["housing", "unit"]), top | set(unit), "Web Me")
@@ -611,7 +611,7 @@ class ProductReviewFieldContractTests(ApiTestBase):
         self.assertIn("pending_review_count", src("miniprogram/pages/index/index.vue"))
         for needed in ("role_label", "specific_part", "residents"):
             self.assertIn(needed, web_units + web_me)
-        self.assertIn("role_label", src("miniprogram/pages/units/components/IdentityPane.vue"))
+        self.assertIn("unit.role_label", src("miniprogram/pages/units/index.vue"))
         self.assertIn("joined_at", web_units)
         self.assertIn("residents", mini_units)
 

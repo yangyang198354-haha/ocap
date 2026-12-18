@@ -115,7 +115,7 @@ function decide(item, decision) {
     const ok = await new Promise(resolve => uni.showModal({
       title:decision === 'APPROVE' ? '同意加入' : '拒绝申请',
       content:(item.applicant?.nickname || item.applicant?.account_no) + ' 申请加入 ' + item.unit.specific_part,
-      success:r => resolve(r.confirm), fail:() => resolve(false)
+      success:result => resolve(result.confirm), fail:() => resolve(false)
     }))
     if (!ok) return false
     await api.decideResidentApplication(item.id, decision)

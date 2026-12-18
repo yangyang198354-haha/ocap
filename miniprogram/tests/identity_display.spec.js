@@ -30,7 +30,7 @@ describe('小程序认证房屋（US-146 / US-148）', () => {
     const text = wrapper.text()
     expect(text).toContain('身份：产权业主')
     expect(text).toContain('共 2 套')
-    for (const detail of ['1栋1单元9层902号', '2栋1单元3层301号', '89.50 ㎡', '住宅', '公寓', '未登记']) expect(wrapper.get('.home-property').text()).toContain(detail)
+    for (const detail of ['1栋1单元9层902号', '共 2 套']) expect(wrapper.get('.home-property').text()).toContain(detail)
     const card = wrapper.get('.home-housing')
     await card.trigger('click')
     expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/units/index' })

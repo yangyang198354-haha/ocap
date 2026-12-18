@@ -13,24 +13,40 @@ const modules = import.meta.glob('../pages/**/*.vue')
 
 const ME = { profile: { id: 1, nickname: '林小枫', phone: '138****0000' }, identities: { labels: ['产权业主'], committee: { position: 'CHAIR' }, units: [{ unit_id: 1, role: 'OWNER', role_label: '产权业主', specific_part: '3 栋 2 单元 1206 室', unit_type_label: '住宅', area_display: '98.6 m²' }] } }
 const daily = Array.from({ length: 30 }, (_, i) => ({
-  date: '2026-11-' + String(i + 1).padStart(2, '0'), balance: (300000 + 1000 * i + Math.sin(i * 1.6) * 2000).toFixed(2)
+  date: new Date(Date.UTC(2026, 10, 19 + i)).toISOString().slice(0, 10), balance: (300000 + 1000 * i + Math.sin(i * 1.6) * 2000).toFixed(2)
 }))
 afterEach(() => vi.unstubAllGlobals())
 
 beforeEach(() => {
+  const deadline = new Date(Date.now() + 36000000).toISOString()
   uni.request.mockImplementation(({ url, success }) => {
     const p = url.replace(/^\/api\/v1/, '')
     if (p.startsWith('https://api.open-meteo.com/')) return success({ statusCode: 200, data: { current: { temperature_2m: 16, weather_code: 0 } } })
     if (p === '/ledger/accounts/summary') return success({ statusCode: 200, data: {
-      total_balance: '328560.82', accounts: [{ id: 11, name: '基本账户', balance: '328560.82' }],
+      total_balance: '328560.82', accounts: [
+        { id: 11, name: '基本账户', balance: '200000.00', recent_entries: [
+          { id: 31, occurred_on: '2026-12-12', amount: '2380.50', summary: '照明维修', direction: 'EXPENSE' }] },
+        { id: 12, name: '公共收益', balance: '98560.82', recent_entries: [
+          { id: 33, occurred_on: '2026-12-15', amount: '8640.00', summary: '公共收益入账', direction: 'INCOME' }] },
+        { id: 13, name: '备用金', balance: '30000.00' }
+      ],
       trend: { month_income: '28640.00', month_expense: '12380.50', daily }
     } })
+    if (p === '/polls') return success({ statusCode: 200, data: { results: [
+      { id: 1, title: '儿童活动区改造意见收集', status: 'OPEN', kind: 'SURVEY', can_respond: true,
+        responded: false, deadline }
+    ] } })
+    if (p === '/approval/tasks') return success({ statusCode: 200, data: { count: 3, results: [
+      { instance_id: 1, subject_title: '公共区域照明维修报销' }, { instance_id: 2, subject_title: '绿化养护备用金申请' }
+    ] } })
     if (p === '/info/posts') return success({ statusCode: 200, data: { count: 3, results:
-      ['地下车库照明改造施工通知', '红枫岭冬季绿化养护工作安排', '2026 年 11 月公共收益收支情况公示'].map((title, i) => ({
+      ['【重要】地下车库照明改造施工通知', '红枫岭冬季绿化养护工作安排', '2026 年 11 月公共收益收支情况公示'].map((title, i) => ({
         title, id: i + 1, published_at: '2026-12-11T12:04:00',
         publication: { author: '红枫岭业委会', cover_thumbnail_url: '/static/login/' + ['bento', 'neon', 'terminal'][i] + '-scene.jpg' }
       })) } })
-    if (p === '/me') return success({ statusCode: 200, data: ME })
+    if (p === '/me') return success({ statusCode: 200, data: {
+      ...ME, identities: { ...ME.identities, summary: { code: 'CHAIR', label: '业委会主任' } }
+    } })
     if (p === '/me/housing') return success({ statusCode: 200, data: { units: ME.identities.units, pending_review_count: 1 } })
     if (p === '/me/profile') return success({ statusCode: 200, data: { ...ME.profile, can_show_real_name: true } })
     if (p === '/me/theme') return success({ statusCode: 200, data: { theme: null } })

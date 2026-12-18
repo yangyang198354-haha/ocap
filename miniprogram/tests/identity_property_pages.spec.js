@@ -137,7 +137,7 @@ describe('首页（US-232 小程序部分）', () => {
     guest.wrapper.unmount()
     respondWith(table([OWNED], 2))
     const owner = await mountPage(Index)
-    const card = owner.wrapper.get('.home-property .home-review')
+    const card = owner.wrapper.get('.home-actions .home-review')
     expect(card.get('.count').text()).toBe('2')
     await card.trigger('click')
     expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/units/index?review=1' })

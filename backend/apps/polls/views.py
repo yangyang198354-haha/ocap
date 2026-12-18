@@ -2,6 +2,7 @@
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
@@ -33,7 +34,13 @@ class PollListCreateView(APIView):
 
     def get(self, request):
         PollService.close_due()
-        qs = Poll.objects.order_by("-created_at")
+        qs = Poll.objects.order_by("-created_at", "-id")
+        if request.query_params.get("home") == "1":
+            return Response(_home_polls(qs, request.user))
+        if request.query_params.get("kind") in dict(Poll.KINDS):
+            qs = qs.filter(kind=request.query_params["kind"])
+        if request.query_params.get("status") in dict(Poll.STATUSES):
+            qs = qs.filter(status=request.query_params["status"])
         return page_response(qs, request, PollSerializer)
 
     def post(self, request):
@@ -87,6 +94,33 @@ class PollListCreateView(APIView):
                             action="POLL_CREATED", object_type="poll", object_id=str(poll.id),
                             result="SUCCESS")
         return Response(poll_detail_view(poll), status=status.HTTP_201_CREATED)
+
+
+def _home_polls(qs, user):
+    """首页跨分页按截止时间选取待办。只返回本人参与标记，不传答案或统计。"""
+    fields = ("id", "title", "status", "kind", "deadline")
+    active = qs.filter(status="OPEN").annotate(
+        responded=Exists(PollResponse.objects.filter(poll_id=OuterRef("pk"), user=user)),
+        invited=Exists(Participant.objects.filter(poll_id=OuterRef("pk"), user=user)),
+    ).order_by("deadline", "id").values(*fields, "survey_scope", "responded", "invited")
+    eligibility = {}
+    items = []
+    for row in active:
+        residents = row.pop("survey_scope") == "OWNERS_AND_RESIDENTS"
+        invited = row.pop("invited")
+        if row["kind"] == "REP_VOTE":
+            if not invited:
+                continue
+            row["can_respond"] = True
+        else:
+            if residents not in eligibility:
+                eligibility[residents] = MembershipService.is_owner_or_resident_of_any(
+                    user.id, include_residents=residents)
+            row["can_respond"] = eligibility[residents]
+        items.append(row)
+    closed = qs.filter(status="CLOSED")
+    items.extend(closed.filter(kind="REP_VOTE").order_by("-deadline", "-id").values(*fields)[:3])
+    return {"results": items, "has_history": closed.filter(kind="SURVEY").exists()}
 
 
 class PollSerializer:

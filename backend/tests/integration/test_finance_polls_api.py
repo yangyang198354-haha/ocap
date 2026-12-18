@@ -10,7 +10,7 @@ from apps.approval.models import ApprovalInstance
 from apps.claims.models import Claim
 from apps.core.models import Attachment
 from apps.income.models import IncomeSheet
-from apps.polls.models import Poll
+from apps.polls.models import Participant, Poll
 from tests.support import ApiTestBase
 
 
@@ -358,6 +358,35 @@ class LedgerTests(ApiTestBase):
 
 
 class PollTests(ApiTestBase):
+    def test_home_rep_vote_requires_invitation_and_does_not_create_survey_history(self):
+        vote = Poll.objects.create(creator=self.chair, kind="REP_VOTE", title="表决",
+                                   deadline=timezone.now() + timedelta(days=1))
+        Participant.objects.create(user=self.member, poll=vote)
+        invited = self.api("get", "/polls?home=1", token=self.member_token).data
+        self.assertEqual([p["id"] for p in invited["results"]], [vote.id])
+        self.assertEqual(self.api("get", "/polls?home=1", token=self.chair_token).data["results"], [])
+        Poll.objects.filter(pk=vote.pk).update(status="CLOSED")
+        closed = self.api("get", "/polls?home=1", token=self.chair_token).data
+        self.assertFalse(closed["has_history"])
+        self.assertEqual(closed["results"][0]["status"], "CLOSED")
+
+    def test_home_participation_and_history_are_scoped(self):
+        first = self._create(deadline=timezone.now() + timedelta(hours=2)).data["id"]
+        second = self._create().data["id"]
+        question = Poll.objects.get(id=first).questions.get()
+        self.api("post", f"/polls/{first}/responses", {"answers": [
+            {"question_id": question.id, "value": "同意"}]}, token=self.member_token)
+        home = self.api("get", "/polls?home=1&page_size=1", token=self.member_token).data
+        self.assertFalse(home["has_history"])
+        self.assertEqual([(p["id"], p["can_respond"], p["responded"]) for p in home["results"]],
+                         [(first, True, True), (second, True, False)])
+        self.assertNotIn("my_response", home["results"][0])
+        self.assertFalse(self.api("get", "/polls?home=1", token=self.chair_token).data["results"][0]["responded"])
+        Poll.objects.filter(pk=first).update(deadline=timezone.now() - timedelta(minutes=1))
+        self.assertTrue(self.api("get", "/polls?home=1", token=self.member_token).data["has_history"])
+        history = self.api("get", "/polls?kind=SURVEY&status=CLOSED", token=self.member_token).data
+        self.assertEqual([p["id"] for p in history["results"]], [first])
+
     def setUp(self):
         super().setUp()
         self.chair, _, _ = self.make_owner()

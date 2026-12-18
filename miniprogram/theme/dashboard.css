@@ -39,20 +39,17 @@
 .theme-root--portal .card .settings-item.logout { border:0; color:var(--danger) }
 .theme-root--portal .portal-tabs .portal-tab { color:var(--muted); font-size:11px; border:0; padding:4px 0; min-height:55px; border-radius:var(--radius-btn); background:transparent }
 .theme-root--portal .portal-tabs .portal-tab.is-active { color:var(--accent-text); background:var(--glass) }
-.home-grid { padding-top:1px; min-width:0 }
-.dashboard-tools,.profile-link,.notice { display:flex; align-items:center }
-.dashboard-tools { margin:0 14px; height:56px; gap:12px }
+.home-grid { --weather-chip:#10172cdb; --weather-chip-text:#fff; --weather-chip-line:#ffffff38; padding-top:1px; min-width:0 }
+.dashboard-tools,.profile-link { display:flex; align-items:center }
+.dashboard-tools { margin:0 14px; height:46px; gap:12px }
 .dashboard-brand { display:flex; align-items:center; gap:4px; margin-right:auto; width:34vw; max-width:145px; min-width:0 }
 .dashboard-leaf { width:23%; height:34px }
 .dashboard-name { width:74%; height:26px }
-.profile-link,.notice { position:relative; justify-content:center; width:32px; height:32px }
+.profile-link { position:relative; justify-content:center; width:32px; height:32px }
 .profile-link { border-radius:50%; background:var(--dash-bg); box-shadow:var(--dash-shadow) }
 .avatar { width:26px; height:26px; border-radius:50% }
-.bell { width:13px; height:13px; border:1.5px solid currentColor; border-radius:10px 10px 2px 2px }
-.bell::after { content:""; position:absolute; bottom:5px; left:14px; width:5px; height:2px; background:currentColor }
-.notice::after { content:""; position:absolute; top:4px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--danger) }
 .theme-root .home-grid .card.home-hero {
-  position:relative; overflow:hidden; min-height:178px; margin:4px 14px 14px; padding:16px;
+  position:relative; overflow:hidden; min-height:135px; margin:2px 12px 12px; padding:12px 14px;
   display:flex; flex-direction:column; justify-content:center; gap:0;
   background:var(--sky); color:var(--text); box-sizing:border-box; border-radius:var(--dash-radius);
 }
@@ -90,20 +87,64 @@
 .story-author,.count { background:var(--welcome-tint); color:var(--accent-text); padding:2px 7px; border-radius:5px }
 .story-author { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .theme-root .home-grid .home-accounts .stat-value { display:block; font-size:26px; font-weight:700; color:var(--accent-text); overflow-wrap:anywhere }
-.home-grid .label,.home-grid .muted,.poll-progress,.home-countdown { color:var(--muted); font-size:13px }
-.home-grid .home-empty { padding:24px 0 }
-.account-toggle { color:var(--accent-text); padding:8px 0 0 }
-.home-grid .home-poll-title { padding:0; font-size:16px; font-weight:600 }
-.poll-progress { margin:12px 0 }
-.poll-track,.poll-value { border-radius:8px; height:9px; background:var(--line) }
-.poll-track { margin-top:4px }
-.poll-value { background:var(--accent-bg) }
-.home-countdown { display:flex; gap:5px; align-items:center; flex-wrap:wrap }
-.digit { font:600 16px var(--mono); color:var(--text) }
-.property-row { padding:9px 0; display:flex; flex-direction:column; gap:3px; font-weight:600 }
-.property-row .muted { font-weight:400 }
-.home-review { padding-top:14px; margin-top:4px; border-top:1px solid var(--line) }
-.review-heading { display:flex; align-items:center; gap:8px; font-weight:500; font-size:14px }
+.home-grid .label,.home-grid .muted { color:var(--muted); font-size:13px }
+.home-grid .home-empty { padding:8px 0 }
+.home-grid .card-head { margin-bottom:6px; min-height:28px }
+.home-grid .story { padding:10px 0; font-size:14px }
+.home-grid .story:last-child { padding-bottom:0 }
+.home-grid .story-cover { width:19vw; max-width:76px; height:53px }
+.home-grid .profile-link,.home-grid .avatar { width:36px; height:36px; flex:none }
+.theme-root .home-grid .home-hero .home-identity { width:fit-content; max-width:100%; padding:3px 8px; background:var(--welcome-tint); color:var(--accent-text); margin-top:0 }
+.theme-root.theme-root--portal .home-grid .card:not(.home-hero) { margin:12px; padding:14px }
+.theme-root.theme-root--portal .home-grid .card.home-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px }
+.action-head { font-size:14px; font-weight:650; flex:none }
+.action-links { display:flex; flex-wrap:wrap; justify-content:flex-end; column-gap:10px; color:var(--accent-text); font-size:12px; line-height:30px }
+.desk-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2px; margin:12px -9px 0 }
+.desk-item { display:flex; align-items:center; flex-direction:column; gap:6px; font-size:clamp(11px,3.4vw,14px); white-space:nowrap }
+.desk-tile { position:relative; display:flex; justify-content:center; align-items:center; width:44px; height:44px; border:1px solid; border-radius:var(--radius-sm); box-sizing:border-box }
+.desk-icon { width:24px; height:24px }
+.desk-approval { background:#8b75ff23; border-color:#997aff60 }
+.desk-income { background:#23bb9622; border-color:#23bb9660 }
+.desk-claim { background:#f0904222; border-color:#f0904260 }
+.desk-upload { background:#459aff22; border-color:#459aff60 }
+.theme-bento .desk-tile { border-color:transparent; border-radius:13px }
+.theme-neon .desk-tile { box-shadow:0 0 14px #69bcff18 }
+.theme-terminal .desk-tile { border-radius:3px }
+.desk-badge { display:inline-block; text-align:center; min-width:18px; padding:0 4px; box-sizing:border-box; border-radius:12px; background:#df432e; color:white; font:600 11px/18px Arial }
+.desk-tile .desk-badge { position:absolute; top:-6px; right:-6px }
+.theme-terminal .desk-badge { border-radius:3px; background:#ffb269; color:#141914 }
+.home-todo { border-top:1px solid var(--line); margin-top:14px; padding-top:7px }
+.home-todo .card-head,.account-toggle .card-head,.recent-heading { font-size:13px; font-weight:650 }
+.home-todo .card-head,.account-toggle .card-head { margin:0 }
+.home-grid .card-head .link { font-weight:400; line-height:30px }
+.home-grid .home-poll .btn { width:auto; min-height:34px; margin:0; padding:0 12px; font-size:13px; flex:none }
+.home-poll .link { flex:none; font-size:13px }
+.home-grid .home-poll .story { border-top:1px solid var(--line) }
+.home-accounts { --fund-b:#3974ce; --fund-c:#00836d; --income:#007c64; --expense:#b64b16 }
+.theme-neon .home-accounts { --fund-b:#b49dff; --fund-c:#59deb9; --income:#59deb9; --expense:#ffb379 }
+.theme-terminal .home-accounts { --fund-b:#72cee3; --fund-c:#d2a4ff; --income:#57e89d; --expense:#ffb568 }
+.theme-root .home-grid .home-accounts .stat-value { margin:3px 0 10px; font-size:28px; color:var(--text); font-variant-numeric:tabular-nums }
+.theme-root.theme-terminal .home-grid .home-accounts .stat-value { color:var(--accent); font-family:var(--mono) }
+.cashflow { display:flex; padding:10px; margin-bottom:10px; border-radius:var(--radius-sm); background:var(--welcome-tint); font-size:12px; color:var(--muted) }
+.cash-column { flex:1; min-width:0 }
+.cash-column + .cash-column { padding-left:12px; border-left:1px solid var(--line) }
+.story-priority { color:var(--expense-color); background:var(--welcome-tint); padding:2px 5px; margin-right:5px; font-size:11px; border-radius:4px }
+.money-in,.money-out { font:600 15px/1.6 Arial; font-variant-numeric:tabular-nums }
+.money-in { color:var(--income) }
+.money-out { color:var(--expense) }
+.home-poll .money-out { color:var(--expense-color); font:inherit }
+.fund-bar { display:flex; margin:5px 0 8px; height:10px; border-radius:6px; overflow:hidden }
+.fund-bar > view + view { box-shadow:inset 2px 0 var(--surface) }
+.theme-terminal .fund-bar { border-radius:0; -webkit-mask-image:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px) }
+.fund-0 { background:var(--accent) }
+.fund-1 { background:var(--fund-b) }
+.fund-2 { background:var(--fund-c) }
+.fund-labels { display:flex; justify-content:space-between; gap:5px; flex-wrap:wrap; font-size:12px; color:var(--muted) }
+.fund-dot { display:inline-block; width:7px; height:7px; margin-right:4px; border-radius:50% }
+.recent-heading { margin-top:14px; padding-bottom:6px; border-bottom:1px solid var(--line) }
+.home-grid .transaction { padding:8px 0 }
+.transaction .story-title { font-weight:400; font-size:13px }
+.transaction .money-in,.transaction .money-out { font-size:14px }
 @media (max-width:360px) {
   .theme-root.theme-root--portal .home-grid .card:not(.home-hero) { padding:13px }
   .home-feed .section-icon { display:none }

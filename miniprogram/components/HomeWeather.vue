@@ -1,6 +1,7 @@
 ﻿<template>
   <view class="home-weather" :class="{ 'weather-banner': nickname }">
     <view class="home-weather-capsule" role="group" aria-label="日期、农历与天气">
+      <view v-if="nickname" class="welcome-avatar"><slot name="avatar" /></view>
       <view class="home-calendar">
         <view class="home-calendar-main">
           <view v-if="nickname" class="calendar-icon" aria-hidden="true" />
@@ -28,8 +29,8 @@
         </view>
         <text v-else>{{ loading ? '正在获取天气' : '天气暂不可用' }}</text>
       </view>
+      <view class="weather-identity"><slot /></view>
     </view>
-    <slot />
     <view class="home-weather-panel">
       <view class="home-weather-details">
         <view class="home-weather-toggle" role="button" :aria-expanded="expanded" @click="expanded = !expanded">
@@ -217,4 +218,15 @@ onUnmounted(() => {
 .weather-banner .home-weather-panel { text-align:left; font-size:12px; color:inherit; max-width:75% }
 .weather-banner .home-weather-actions { justify-content:flex-start; flex-wrap:wrap }
 .weather-banner .home-weather-note { color:inherit }
+.weather-banner .home-weather-capsule { display:grid; grid-template-columns:36px minmax(0,1fr) auto; grid-template-rows:auto auto; gap:1px 8px }
+.welcome-avatar { grid-column:1; grid-row:1/3; align-self:center }
+.weather-banner .home-greeting { grid-column:2/4; grid-row:1; margin:0; max-width:100%; font-size:18px }
+.weather-banner .home-calendar { grid-column:2/4; grid-row:2; color:var(--muted) }
+.weather-banner .home-calendar-main { gap:6px }
+.weather-banner .home-weather-summary { grid-column:3; grid-row:3; margin-top:10px; background:var(--weather-chip); color:var(--weather-chip-text); padding:6px 8px; border:1px solid var(--weather-chip-line); border-radius:var(--radius-sm); font-size:12px }
+.weather-banner .home-weather-reading { flex-wrap:nowrap; gap:4px }
+.weather-banner .home-weather-location { display:none }
+.weather-banner .home-weather-unit { font-size:13px }
+.weather-banner .home-weather-panel { max-width:100%; font-size:11px; margin-top:3px }
+.weather-banner .weather-identity { grid-row:3; grid-column:1/3; margin-top:10px; align-self:center }
 </style>

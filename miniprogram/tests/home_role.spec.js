@@ -28,7 +28,7 @@ describe('小程序角色化首页', () => {
     expect(text).not.toContain('我的房屋')
     expect(text).not.toContain('待我处理')
     expect(text).not.toContain('待办审批')
-    expect(text).not.toContain('管理快捷')
+    expect(text).not.toContain('业委会工作台')
     expect(text).toContain('¥100.00')
     expect(text).not.toContain('公共账户')
     await wrapper.findAll('.feed-tab')[1].trigger('click')
@@ -38,35 +38,33 @@ describe('小程序角色化首页', () => {
     expect(requests().some((r) => r.path === '/approval/tasks')).toBe(false)
   })
 
-  it('TC-INT-602 业主代表：待我表决只含 OPEN REP_VOTE，展示参与状态且无参与率', async () => {
+  it('TC-INT-602 业主代表：待我表决只含 OPEN REP_VOTE，排除已参与且无参与率', async () => {
     respondWith({
       'GET /me': ME({ position: 'REPRESENTATIVE', units: [OWNER_UNIT], labels: ['业主代表'] }),
       'GET /me/housing': { pending_review_count: 0, units: [] },
       'GET /resolutions': { results: [] },
       'GET /polls': {
         results: [
-          { id: 21, title: '代表表决一', kind: 'REP_VOTE', status: 'OPEN', deadline: '2026-12-01' },
-          { id: 22, title: '代表表决二', kind: 'REP_VOTE', status: 'OPEN', deadline: '2026-12-02' },
+          { id: 21, title: '代表表决一', kind: 'REP_VOTE', status: 'OPEN', can_respond: true, responded: true },
+          { id: 22, title: '代表表决二', kind: 'REP_VOTE', status: 'OPEN', can_respond: true, responded: false },
           { id: 23, title: '普通调查', kind: 'SURVEY', status: 'OPEN' }
         ]
       },
-      'GET /polls/21': { id: 21, title: '代表表决一', can_respond: true, my_response: 'YES' },
-      'GET /polls/22': { id: 22, title: '代表表决二', can_respond: true, my_response: null },
       'GET /ledger/accounts/summary': { accounts: [], total_balance: '0.00' },
       'GET /info/posts': { results: [] }
     })
     const { wrapper } = await mountPage(Index)
     const text = wrapper.text()
-    expect(text).toContain('待我表决 · 2')
-    expect(text).toContain('已投票')
-    expect(text).toContain('未投票')
+    expect(text).toContain('待我表决 · 1')
+    expect(text).not.toContain('代表表决一')
+    expect(text).toContain('代表表决二')
     expect(text).not.toContain('参与率')
     const detailPaths = requests().map((r) => r.path).filter((p) => /^\/polls\/\d+$/.test(p))
-    expect(detailPaths.sort()).toEqual(['/polls/21', '/polls/22'])
+    expect(detailPaths).toEqual([])
     expect(text).not.toContain('普通调查 · 待我表决')
   })
 
-  it('TC-INT-603 委员兼户主：同住人确认嵌入房屋，审批和管理区排在其后', async () => {
+  it('TC-INT-603 委员兼户主：工作台合并审批，个人待办置于公告前', async () => {
     respondWith({
       'GET /me': ME({ position: 'MEMBER', units: [OWNER_UNIT], labels: ['户主', '业委会委员'] }),
       'GET /me/housing': { pending_review_count: 2, units: [] },
@@ -78,12 +76,21 @@ describe('小程序角色化首页', () => {
     })
     const { wrapper } = await mountPage(Index)
     const text = wrapper.text()
-    expect(text).toContain('待办审批 · 1')
-    expect(wrapper.get('.home-property .home-review .count').text()).toBe('2')
-    expect(text).toContain('管理快捷')
-    const order = ['信息公开', '财务公开', '意见收集', '我的房屋', '待办审批', '管理快捷']
+    expect(text).toContain('待我审批 · 1')
+    expect(wrapper.get('.home-actions .home-review .count').text()).toBe('2')
+    expect(text).toContain('业委会工作台')
+    const order = ['业委会工作台', '我的待办', '信息公开', '财务公开', '意见收集', '我的房屋']
     expect(order.map(label => cardIndex(wrapper, label))).toEqual([1, 2, 3, 4, 5, 6])
-    const reviewCards = wrapper.findAll('.card').filter((c) => c.text().includes('待我确认的同住人申请'))
+    const reviewCards = wrapper.findAll('.card').filter((c) => c.text().includes('同住人申请'))
     expect(reviewCards).toHaveLength(1)
+    const tools = wrapper.findAll('.desk-item')
+    expect(tools).toHaveLength(4)
+    for (const tool of tools) await tool.trigger('click')
+    expect(uni.navigateTo.mock.calls.slice(-4).map(([arg]) => arg.url)).toEqual([
+      '/pages/approvals/index', '/pages/finance/index', '/pages/claims/index', '/pages/finance/index?kind=history'
+    ])
+    await wrapper.get('.home-todo [role="button"]').trigger('click')
+    expect(wrapper.find('.home-todo .story').exists()).toBe(false)
+    expect(wrapper.get('.desk-badge').text()).toBe('1')
   })
 })

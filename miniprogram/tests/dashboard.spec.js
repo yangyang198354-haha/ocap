@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mountPage, requests, respondWith } from './helpers'
+import PollList from '../pages/polls/index.vue'
 import Home from '../pages/index/index.vue'
 import { useThemeStore } from '../store/theme'
 
@@ -58,7 +59,7 @@ describe('窄屏首页', () => {
       expect(wrapper.get('.dashboard-leaf').attributes('src')).toBe('/static/login/neon-maple.png')
       expect(wrapper.get('.dashboard-name').attributes('src')).toBe(item.key === 'bento' ? '/static/login/name-dark.png' : '/static/login/name-light.png')
       const banner = wrapper.get('.home-hero')
-      expect(banner.findAll('image,img').map(i => i.attributes('src'))).toEqual(['/static/login/' + item.key + '-scene.jpg'])
+      expect(banner.findAll('.welcome-scene').map(i => i.attributes('src'))).toEqual(['/static/login/' + item.key + '-scene.jpg'])
       expect(banner.get('.home-greeting').text()).toMatch(/(早上|中午|下午|晚上)好，林小枫/)
       const html = banner.html()
       expect(html.indexOf('home-calendar')).toBeLessThan(html.indexOf('home-greeting'))
@@ -69,7 +70,7 @@ describe('窄屏首页', () => {
 
   it('公告封面优先缩略图，两个决议来源按时间排序且同号记录独立跳转', async () => {
     await render()
-    expect(requests().find(r => r.path === '/info/posts').data).toEqual({ page_size: 5 })
+    expect(requests().find(r => r.path === '/info/posts').data).toEqual({ page_size: 3 })
     const story = wrapper.get('.home-info .story')
     expect(story.get('.story-cover').attributes('src')).toBe('/api/v1/thumb')
     expect(story.text()).toContain('业委会')
@@ -89,7 +90,7 @@ describe('窄屏首页', () => {
     expect(wrapper.get('.home-info').text()).toContain('公告')
   })
 
-  it('房屋和待办各预览前三条，合计和待办数量仍使用完整数据', async () => {
+  it('房屋预览一条、审批预览两条，合计和待办数量仍使用完整数据', async () => {
     const units = Array.from({ length: 5 }, (_, i) => ({ unit_id: i + 1, role: 'OWNER', specific_part: '房屋' + i }))
     const tasks = units.map(unit => ({ instance_id: unit.unit_id, scope: 'EXPENSE' }))
     await render({
@@ -99,48 +100,42 @@ describe('窄屏首页', () => {
     })
     expect(wrapper.get('.home-accounts .stat-value').text()).toBe('¥1,234,567.89')
     expect(wrapper.get('.home-housing').text()).toContain('共 5 套')
-    expect(wrapper.findAll('.home-housing .property-row')).toHaveLength(3)
-    expect(wrapper.get('.home-todo').text()).toContain('待办审批 · 15')
-    expect(wrapper.findAll('.home-todo .story')).toHaveLength(3)
+    expect(wrapper.findAll('.home-housing .property-row')).toHaveLength(1)
+    expect(wrapper.get('.home-todo').text()).toContain('待我审批 · 15')
+    expect(wrapper.findAll('.home-todo .story')).toHaveLength(2)
   })
 
-  it('首页信息公开默认取 5 条并最多展示 5 条，封面路径含部署前缀时可正常显示', async () => {
+  it('首页信息公开最多展示 3 条，封面路径含部署前缀时可正常显示', async () => {
     const posts = Array.from({ length: 6 }, (_, i) => ({
       id: i + 1, title: '公告' + (i + 1), published_at: '2026-11-18T12:00:00+08:00',
       publication: { author: '业委会', cover_thumbnail_url: `/ocap/api/v1/content/media/m${i + 1}/cover?sig=s` }
     }))
     await render({ 'GET /info/posts': { results: posts } })
-    expect(requests().find(r => r.path === '/info/posts').data).toEqual({ page_size: 5 })
+    expect(requests().find(r => r.path === '/info/posts').data).toEqual({ page_size: 3 })
     const stories = wrapper.findAll('.home-info .story')
-    expect(stories).toHaveLength(5)
+    expect(stories).toHaveLength(3)
     expect(stories[0].get('.story-cover').attributes('src')).toBe('/ocap/api/v1/content/media/m1/cover?sig=s')
   })
 
-  it('公告加载失败可单独重试，房屋内展示申请人且铃铛直达确认页签', async () => {
+  it('公告加载失败可单独重试，首页仅展示待办数量，直达确认页签', async () => {
     await render({ 'GET /info/posts': undefined })
     expect(wrapper.get('.home-info').text()).toContain('公告加载失败')
     respondWith(data)
     await wrapper.get('.home-info .link').trigger('click')
     await flushPromises()
     expect(wrapper.get('.home-info').text()).toContain('公告')
-    expect(wrapper.get('.home-property').text()).toContain('90 ㎡')
-    expect(wrapper.get('.home-property .home-review').text()).toContain('张三')
-    await wrapper.get('.notice').trigger('click')
+    expect(wrapper.get('.home-actions').text()).toContain('同住人申请')
+    expect(requests().some(r => r.path === '/resident-applications/to-review')).toBe(false)
+    await wrapper.get('.home-review').trigger('click')
     expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/units/index?review=1' })
   })
 
-  it('财务展示当月收支、7/30 天趋势和可展开的账户，点击查看当日余额和报表', async () => {
+  it('财务展示当月收支、账户占比及可展开的账户，点击查看报表', async () => {
     await render()
-    expect(requests().find(r => r.path === '/ledger/accounts/summary').data).toEqual({ status: 'ENABLED', recent: 0, trend: 1 })
+    expect(requests().find(r => r.path === '/ledger/accounts/summary').data).toEqual({ status: 'ENABLED', recent: 2, trend: 1 })
     expect(wrapper.get('.cashflow').text()).toContain('100.00')
-    expect(wrapper.findAll('.segment')).toHaveLength(29)
-    expect(wrapper.get('.plot').html()).not.toMatch(/NaN|Infinity/)
-    await wrapper.get('.period').trigger('click')
-    expect(wrapper.findAll('.segment')).toHaveLength(6)
-    await wrapper.get('.point-target').trigger('click')
-    expect(wrapper.get('.tooltip').text()).toContain('2026-11-24 · ¥90.00')
-    await wrapper.get('.period').trigger('click')
-    expect(wrapper.find('.tooltip').exists()).toBe(false)
+    expect(wrapper.find('.balance-trend').exists()).toBe(false)
+    expect(wrapper.get('.fund-labels').text()).toContain('100%')
     expect(wrapper.text()).not.toContain('2026123')
     await wrapper.get('.account-toggle').trigger('click')
     expect(wrapper.text()).toContain('2026123')
@@ -155,19 +150,57 @@ describe('窄屏首页', () => {
     expect(requests().some(r => ['/me/housing', '/approval/tasks', '/resident-applications/to-review'].includes(r.path))).toBe(false)
   })
 
-  it('按真实起止时间计算进度与倒计时，过期后只查看详情', async () => {
+  it('优先展示最早截止且本人可填的意见，截止后切换，全部结束时直达历史', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
     vi.setSystemTime(new Date('2026-12-15T08:00:00+08:00'))
-    await render({ 'GET /polls': { results: [{
-      id: 3, title: '问卷', status: 'OPEN', created_at: '2026-12-15T07:59:00+08:00', deadline: '2026-12-15T08:01:00+08:00'
-    }] } })
-    expect(wrapper.get('.poll-progress').text()).toContain('50%')
-    expect(wrapper.get('.home-countdown').text()).toContain('01分')
-    await vi.advanceTimersByTimeAsync(60000)
-    expect(wrapper.get('.poll-progress').text()).toContain('100%')
-    expect(wrapper.find('.home-countdown').exists()).toBe(false)
-    expect(wrapper.get('.home-poll button').text()).toContain('查看详情')
+    const survey = { kind: 'SURVEY', can_respond: true, status: 'OPEN', deadline: '2026-12-15T08:01:00+08:00' }
+    await render({ 'GET /polls': { results: [
+      { ...survey, id: 1, title: '已填写', responded: true },
+      { ...survey, id: 2, title: '第二个', deadline: '2026-12-15T08:02:00+08:00' },
+      { ...survey, id: 3, title: '问卷' }
+    ] } })
+    expect(wrapper.get('.home-poll').text()).toContain('不足 24 小时')
+    expect(wrapper.get('.home-poll').text()).toContain('问卷')
     await wrapper.get('.home-poll button').trigger('click')
     expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/polls/detail?id=3' })
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(wrapper.get('.home-poll').text()).toContain('第二个')
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(wrapper.get('.home-poll').text()).toContain('暂无进行中的意见收集')
+    await wrapper.get('.home-poll .link').trigger('click')
+    expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/polls/index?kind=SURVEY&status=CLOSED' })
+  })
+
+  it('历史入口在服务端按意见类型与状态筛选，切换页签重置页码', async () => {
+    respondWith(data)
+    wrapper = (await mountPage(PollList, { query: { kind: 'SURVEY', status: 'CLOSED' } })).wrapper
+    const last = () => requests().filter(r => r.path === '/polls').at(-1).data
+    expect(last()).toMatchObject({ kind: 'SURVEY', status: 'CLOSED', page: 1 })
+    await wrapper.findAll('.poll-filters .feed-tab')[1].trigger('click')
+    await flushPromises()
+    expect(last()).toMatchObject({ kind: 'SURVEY', status: 'OPEN', page: 1 })
+  })
+
+  it('无历史记录不显示历史入口，代表表决不混入意见收集', async () => {
+    await render()
+    expect(wrapper.get('.home-poll').text()).toContain('暂无进行中的意见收集')
+    expect(wrapper.find('.home-poll .link').exists()).toBe(false)
+  })
+
+  it('跨账户按发生日和流水编号倒序只显示两笔，静默月隐藏双零', async () => {
+    const entry = (id, summary) => ({ id, summary, occurred_on: '2026-11-28', amount: '12.00', direction: 'EXPENSE' })
+    await render({ 'GET /ledger/accounts/summary': {
+      total_balance: '100.00', trend: { month_income: '0.00', month_expense: '0.00' },
+      accounts: [
+        { id: 1, name: '基本户', balance: '70.00', recent_entries: [entry(2, '电梯'), entry(1, '更早')] },
+        { id: 2, name: '备用金', balance: '30.00', recent_entries: [entry(3, null)] }
+      ]
+    } })
+    expect(wrapper.get('.cashflow').text()).toContain('本月暂无收支，最近一笔交易发生于 2026-11-28')
+    expect(wrapper.get('.fund-labels').text()).toContain('70%')
+    const entries = wrapper.findAll('.transaction')
+    expect(entries).toHaveLength(2)
+    expect(entries[0].text()).toContain('备用金')
+    expect(entries[1].text()).toContain('电梯')
   })
 })

@@ -71,6 +71,7 @@ class CyberJourneyTests(ApiTestBase):
         with zipfile.ZipFile(content,'w') as archive:archive.writestr('word/document.xml',f'<w:document xmlns:w="urn:word"><w:t>{text}</w:t></w:document>')
         response=self.upload('/admin/cyber/documents',{'file':SimpleUploadedFile('fact.docx',content.getvalue())},{'title':title,'kind':kind,'source_date':'2026-12-01'},token=self.admin_token)
         self.assertEqual(response.status_code,202)
+        self.assertEqual(str(response.data['source_date']),timezone.localdate().isoformat())
         job=claim_job();self.assertEqual(job.kind,'INGEST');execute_job(job.pk)
         document=CyberDocument.objects.get(pk=response.data['id']);self.assertEqual(document.state,'READY')
         return document
@@ -124,7 +125,7 @@ class CyberJourneyTests(ApiTestBase):
         self.assertTrue({'community','case','legal'}<={t['expert'] for t in question.orchestration.get('tasks',[])})
         sources=next(e['data']['sources'] for e in events if e['type']=='sources');self.assertTrue(sources)
         self.assertTrue(all(source['locator'] and source['source_id'] for source in sources))
-        self.assertIn('2026-12-01',[source['source_date'] for source in sources])
+        self.assertIn(timezone.localdate().isoformat(),[source['source_date'] for source in sources])
         self.assertIn(None,[source['source_date'] for source in sources])
         self.assertIn('本人唯一记录',str(self.messages))
         self.risk(question)

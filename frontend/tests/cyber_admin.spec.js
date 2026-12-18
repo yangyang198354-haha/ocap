@@ -28,14 +28,15 @@ it('knowledge page loads only documents and exposes a separate navigation destin
   expect(menu.children.map(item => item.to)).toEqual(['/admin/cyber/knowledge', '/admin/cyber/audits', '/admin/cyber/provider-config'])
   expect(resolveActive(ADMIN_MENU, '/admin/cyber/audits').leaf.key).toBe('admin.cyber.audit')
 })
-it('upload infers a title and submits file, category and date, then resets fields', async () => {
+it('upload infers a title and submits file and category without a manual date, then resets fields', async () => {
   await ready(Knowledge)
+  expect(wrapper.find('[aria-label="资料日期"]').exists()).toBe(false)
+  expect(wrapper.text()).toContain('资料日期自动记录为上传当天')
   const file = new File(['%PDF-'], '公开通知.pdf', { type: 'application/pdf' })
   await choose(file); expect(wrapper.find('[aria-label="资料标题"]').element.value).toBe('公开通知')
-  await wrapper.find('[aria-label="资料日期"]').setValue('2026-12-02')
   await wrapper.find('form').trigger('submit'); await flushPromises()
   const form = api.upload.mock.calls[0][0]
-  expect(form.get('file').name).toBe('公开通知.pdf'); expect(form.get('title')).toBe('公开通知'); expect(form.get('source_date')).toBe('2026-12-02')
+  expect(form.get('file').name).toBe('公开通知.pdf'); expect(form.get('title')).toBe('公开通知'); expect(form.has('source_date')).toBe(false)
   expect(wrapper.find('[aria-label="资料标题"]').element.value).toBe(''); expect(api.documents).toHaveBeenCalledTimes(2)
 })
 it('validates required file and disallows non-PDF case materials before uploading', async () => {
@@ -47,7 +48,7 @@ it('edit preserves original file and passes the revision guard', async () => {
   await ready(Knowledge); await button('编辑资料').trigger('click')
   await wrapper.find('[aria-label="资料标题"]').setValue('修改标题'); await wrapper.find('form').trigger('submit'); await flushPromises()
   const [id, form] = api.update.mock.calls[0]
-  expect(id).toBe(3); expect(form.get('expected_revision')).toBe('2'); expect(form.has('file')).toBe(false); expect(form.get('title')).toBe('修改标题')
+  expect(id).toBe(3); expect(form.get('expected_revision')).toBe('2'); expect(form.has('file')).toBe(false); expect(form.get('title')).toBe('修改标题'); expect(form.has('source_date')).toBe(false)
   expect(api.upload).not.toHaveBeenCalled()
 })
 it('retains upload fields on failure and permits retry', async () => {

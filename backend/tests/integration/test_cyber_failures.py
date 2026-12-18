@@ -4,10 +4,12 @@ import os
 import tempfile
 import uuid
 import zipfile
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 from django.test import tag
 from django.db import DatabaseError
+from django.utils import timezone
 from apps.cyber.models import CyberDocument, CyberEvent, CyberJob, CyberQuestion
 from apps.cyber.jobs import ingest
 from apps.cyber.rag import search
@@ -92,17 +94,24 @@ class CyberFailureTests(ApiTestBase):
         with tempfile.TemporaryDirectory() as directory,patch.dict(os.environ,{'CYBER_PRIVATE_ROOT':directory}):
             denied=self.upload(path,{'file':upload('OLD')},{'title':'fact','kind':'GENERAL'},token=self.token)
             self.assertEqual(denied.status_code,403)
-            created=self.upload(path,{'file':upload('OLD')},{'title':'fact','kind':'GENERAL'},token=token)
+            created=self.upload(path,{'file':upload('OLD')},{'title':'fact','kind':'GENERAL','source_date':'2000-01-01'},token=token)
             self.assertEqual(created.status_code,202)
+            self.assertEqual(str(created.data['source_date']),timezone.localdate().isoformat())
             doc=CyberDocument.objects.get(pk=created.data['id']); ingest(doc.pk,1)
             self.assertEqual(search('OLD')[0].text,'OLD')
             target=path+f'/{doc.pk}'
             self.assertEqual(self.api('patch',target,{'expected_revision':999,'title':'bad'},token=token).status_code,409)
+            doc.source_date=date(2020,1,1); doc.save(update_fields=['source_date'])
             response=self.client_for(token).patch('/api/v1'+target,{'expected_revision':1,'file':upload('NEW')},format='multipart')
             self.assertEqual(response.status_code,202)
+            self.assertEqual(str(response.data['source_date']),timezone.localdate().isoformat())
             self.assertEqual(search('OLD'),[])
             ingest(doc.pk,2)
             self.assertEqual([hit.text for hit in search('NEW')],['NEW'])
+            doc.refresh_from_db(); doc.source_date=date(2020,1,1); doc.save(update_fields=['source_date'])
+            meta=self.api('patch',target,{'expected_revision':2,'title':'fact'},token=token)
+            self.assertEqual(meta.status_code,202)
+            self.assertEqual(str(meta.data['source_date']),'2020-01-01')
             self.assertEqual(self.api('delete',target,token=token).status_code,200)
             self.assertEqual(search('NEW'),[])
 

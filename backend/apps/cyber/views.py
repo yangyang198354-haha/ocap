@@ -86,14 +86,11 @@ class Documents(APIView):
 
     def post(self, request):
         from .models import CyberDocument
-        from datetime import date
         title, kind = request.data.get("title"), request.data.get("kind")
         if not isinstance(title, str) or not 1 <= len(title.strip()) <= 200 or kind not in ("GENERAL", "CASE", "LAW"):
             raise ApiError("DOCUMENT_INVALID", "标题或分类不合法")
-        try:
-            source_date = date.fromisoformat(request.data["source_date"]) if request.data.get("source_date") else None
-        except (ValueError, TypeError):
-            raise ApiError("DATE_INVALID", "资料日期不合法") from None
+        # 资料日期不再由上传者手填，统一记录上传当天（北京时间）
+        source_date = timezone.localdate()
         private_path = save_upload(request.FILES.get("file"), kind)
         try:
             with transaction.atomic():
@@ -111,7 +108,6 @@ class Documents(APIView):
 
     def patch(self, request, document_id):
         from .models import CyberDocument
-        from datetime import date
         with transaction.atomic():
             from .jobs import capacity_lock
             capacity_lock()
@@ -127,16 +123,14 @@ class Documents(APIView):
             title, kind = request.data.get("title", row.title), request.data.get("kind", row.kind)
             if not isinstance(title, str) or not 1 <= len(title.strip()) <= 200 or kind not in ("GENERAL", "CASE", "LAW"):
                 raise ApiError("DOCUMENT_INVALID", "标题或分类不合法")
-            try:
-                source_date = request.data.get("source_date", row.source_date)
-                if isinstance(source_date, str):
-                    source_date = date.fromisoformat(source_date) if source_date else None
-            except ValueError:
-                raise ApiError("DATE_INVALID", "资料日期不合法") from None
+            source_date = row.source_date
             old_path = row.private_path
             if CyberJob.objects.filter(state="QUEUED").count() >= MAX_QUEUED:
                 raise ApiError("CYBER_CAPACITY", "任务队列已满", 429)
             new_path = save_upload(request.FILES["file"], kind) if "file" in request.FILES else old_path
+            if "file" in request.FILES:
+                # 替换文件视为重新上传，资料日期更新为上传当天
+                source_date = timezone.localdate()
             self.pending_upload = new_path if new_path != old_path else None
             if kind == "CASE" and not new_path.lower().endswith(".pdf"):
                 raise ApiError("FILE_INVALID", "案件仅支持PDF")

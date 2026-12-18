@@ -16,8 +16,8 @@
         </label>
         <div class="knowledge-fields">
           <label>资料标题<input v-model="title" maxlength="200" required :disabled="saving" placeholder="填写便于检索的资料名称" aria-label="资料标题"></label>
-          <div class="cyber-field-row"><label>资料分类<select v-model="kind" :disabled="saving" aria-label="资料分类"><option v-for="(label, value) in kindLabels" :key="value" :value="value">{{ label }}</option></select></label><label>资料日期<input v-model="sourceDate" type="date" :disabled="saving" aria-label="资料日期"></label></div>
-          <p class="cyber-muted">上传后自动排队解析，状态变为“可检索”后可用于问答。</p>
+          <div class="cyber-field-row"><label>资料分类<select v-model="kind" :disabled="saving" aria-label="资料分类"><option v-for="(label, value) in kindLabels" :key="value" :value="value">{{ label }}</option></select></label></div>
+          <p class="cyber-muted">资料日期自动记录为上传当天，无需手动填写。上传后自动排队解析，状态变为“可检索”后可用于问答。</p>
           <div class="cyber-actions"><el-button type="primary" native-type="submit" :loading="saving" data-testid="save-document">{{ editing ? '保存修改' : '确认上传' }}</el-button><el-button v-if="editing || file" :disabled="saving" @click="reset">{{ editing ? '取消编辑' : '清空选择' }}</el-button></div>
         </div>
       </form>
@@ -43,7 +43,7 @@ import { cyberApi } from '@/shared/api'
 import PagerBar from '@/shared/PagerBar.vue'
 import { kindLabels, stateLabels, stateType } from './cyberAdmin'
 const documents = ref([]), count = ref(0), page = ref(1), pageSize = ref(20), loading = ref(false), saving = ref(false), deleting = ref(null)
-const title = ref(''), kind = ref('GENERAL'), sourceDate = ref(''), file = ref(null), fileInput = ref(null), editing = ref(null), dragging = ref(false), message = ref(''), error = ref('')
+const title = ref(''), kind = ref('GENERAL'), file = ref(null), fileInput = ref(null), editing = ref(null), dragging = ref(false), message = ref(''), error = ref('')
 let generation = 0
 onBeforeUnmount(() => generation++)
 const formatSize = size => size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`
@@ -57,8 +57,8 @@ function go(value) { page.value = value; load() }
 function changePageSize(value) { pageSize.value = value; page.value = 1; load() }
 function choose(value) { if (saving.value) return; file.value = value || null; if (!title.value && value) title.value = value.name.replace(/\.[^.]+$/, '').slice(0, 200) }
 function drop(event) { dragging.value = false; if (saving.value) return; if (event.dataTransfer.files.length > 1) { error.value = '请每次选择一份资料。'; return }; choose(event.dataTransfer.files[0]) }
-function reset() { editing.value = null; title.value = ''; kind.value = 'GENERAL'; sourceDate.value = ''; file.value = null; if (fileInput.value) fileInput.value.value = '' }
-function edit(row) { reset(); editing.value = row; title.value = row.title; kind.value = row.kind; sourceDate.value = row.source_date || ''; fileInput.value?.closest('section')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }) }
+function reset() { editing.value = null; title.value = ''; kind.value = 'GENERAL'; file.value = null; if (fileInput.value) fileInput.value.value = '' }
+function edit(row) { reset(); editing.value = row; title.value = row.title; kind.value = row.kind; fileInput.value?.closest('section')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }) }
 async function save() {
   if (saving.value) return
   error.value = ''; message.value = ''
@@ -67,7 +67,7 @@ async function save() {
   if (kind.value === 'CASE' && file.value && !/\.pdf$/i.test(file.value.name)) { error.value = '案件材料仅支持 PDF。'; return }
   saving.value = true
   try {
-    const data = new FormData(); data.append('title', title.value.trim()); data.append('kind', kind.value); data.append('source_date', sourceDate.value)
+    const data = new FormData(); data.append('title', title.value.trim()); data.append('kind', kind.value)
     if (file.value) data.append('file', file.value)
     if (editing.value) { data.append('expected_revision', editing.value.revision); await cyberApi.update(editing.value.id, data) } else { await cyberApi.upload(data); page.value = 1 }
     reset(); await load(); message.value = '已排队，等待解析索引。'

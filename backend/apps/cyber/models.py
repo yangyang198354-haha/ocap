@@ -15,6 +15,24 @@ class CyberCapacity(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
 
 
+class CyberFolder(models.Model):
+    """MOD-465: knowledge-base folder tree (adjacency list); NULL parent = root.
+
+    All writes must go through apps.cyber.kb_folders so sibling naming,
+    cycle and version checks stay serialized by capacity_lock().
+    """
+    name = models.CharField(max_length=200)
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
+    version = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["parent", "name"], name="cyber_folder_sibling_unique"),
+        ]
+
+
 class CyberDocument(models.Model):
     title = models.CharField(max_length=200)
     kind = models.CharField(max_length=16)
@@ -24,6 +42,8 @@ class CyberDocument(models.Model):
     source_date = models.DateField(null=True, blank=True)
     private_path = models.CharField(max_length=1000, blank=True)
     error_code = models.CharField(max_length=64, null=True, blank=True)
+    folder = models.ForeignKey(CyberFolder, null=True, blank=True, on_delete=models.PROTECT, related_name="documents")
+    version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -26,6 +26,9 @@
         <el-table-column label="结果" width="90">
           <template #default="{ row }">{{ textOf(AUDIT_RESULT_TEXT, row.result) }}</template>
         </el-table-column>
+        <el-table-column label="详情" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">{{ detailSummary(row.detail) }}</template>
+        </el-table-column>
       </el-table>
       <PagerBar :total="total" :page="page" :page-size="pageSize"
                 @change="go" @update:page-size="changePageSize" />
@@ -42,6 +45,7 @@ import { admin } from '@/shared/api'
 import { datetime, errorText } from '@/shared/format'
 import { textOf } from '@/shared/labels'
 import { AUDIT_ACTOR_TEXT, AUDIT_RESULT_TEXT } from '@/shared/adminText'
+import { detailSummary } from './cyberAdmin'
 
 // 分区由路由 props 决定（MOD-126 / IFC-324）：config 系统配置 / logs 审计日志
 const props = defineProps({ section: { type: String, default: 'config' } })

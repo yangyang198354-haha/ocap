@@ -1,12 +1,15 @@
 <template>
   <ThemeRoot>
-    <view v-if="styleOnly" class="account-list">
-      <view v-for="item in theme.list" :key="item.key" class="account-row theme-option"
+    <view v-if="styleOnly" class="styles">
+      <view v-for="item in theme.list" :key="item.key" class="theme-option"
             :class="{ 'is-selected': theme.current === item.key }" :data-theme-key="item.key"
             role="button" @click="pickTheme(item.key)">
-        <view class="theme-swatch"><view v-for="(c, i) in item.swatch" :key="i" class="swatch-tone" :style="{ background: c }" /></view>
-        <text class="theme-name">{{ item.name }}</text>
-        <text v-if="theme.current === item.key" class="account-value selected">当前使用 ✓</text>
+        <view class="preview" :style="{ background:item.tokens['--hero'] }">
+          <image class="sky" :src="'/static/me/' + item.key + '.svg'" mode="scaleToFill" />
+          <image class="sample" src="/static/me/avatar.svg" />
+          <view><view v-for="(c,i) in item.swatch" :key="i" class="stripe" :style="{ background:c }" /></view>
+        </view>
+        <view class="row"><text class="theme-name">{{ item.name }}</text><text v-if="theme.current === item.key" class="tag is-success">✓ 当前使用</text></view>
       </view>
     </view>
     <view v-else>
@@ -20,12 +23,10 @@
       </view>
       <view class="account-list">
         <view class="account-row" role="button" hover-class="account-pressed" @click="navigatePortal(STYLE_URL)">
-          <view class="account-icon" :style="icons.colors" />界面风格<text class="account-value current-style">{{ current.name }}</text><view class="account-arrow" />
+          <view class="account-icon" :style="icons.colors" />主题外观<text class="account-value current-style">{{ current.name }}</text><view class="account-arrow" />
         </view>
       </view>
-      <view class="account-list">
-        <button class="logout" :disabled="signingOut" @click="confirmLogout">退出登录</button>
-      </view>
+      <LogoutButton />
     </view>
   </ThemeRoot>
 </template>
@@ -36,16 +37,15 @@ import { onLoad } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import { useAccountTheme } from '@/utils/accountTheme'
 import { navigatePortal, STYLE_URL } from '@/utils/menu'
-import { api } from '@/utils/api'
-import { useAuthStore } from '@/store/auth'
+import LogoutButton from '@/components/LogoutButton.vue'
 
 const { theme, current, icons } = useAccountTheme()
-const auth = useAuthStore()
+
 const switching = ref(false)
 const styleOnly = ref(false)
 onLoad(query => {
   styleOnly.value = query?.tab === 'style'
-  if (styleOnly.value) uni.setNavigationBarTitle({ title: '界面风格' })
+  if (styleOnly.value) uni.setNavigationBarTitle({ title: '主题外观' })
 })
 
 async function pickTheme(key) {
@@ -60,31 +60,15 @@ async function pickTheme(key) {
   }
 }
 
-function confirmLogout() {
-  uni.showModal({
-    title: '退出登录', content: '确认退出当前账号？', confirmText: '退出',
-    success: result => { if (result.confirm) logout() }
-  })
-}
-
-const signingOut = ref(false)
-
-async function logout() {
-  if (signingOut.value) return
-  signingOut.value = true
-  try { await api.logout() }
-  catch { /* 退出本机登录状态不依赖网络。 */ }
-  finally {
-    auth.clear()
-    uni.reLaunch({ url: '/pages/login/index' })
-    signingOut.value = false
-  }
-}
 </script>
 
 <style scoped>
-.account-list .logout { width: 100%; color: var(--danger); background: transparent; border: 0; min-height: 108rpx; font-size: 30rpx; }
-.logout::after { border: 0; }
-.account-list .theme-option { flex-direction: row; gap: 20rpx; padding: 0; border: 0; border-radius: 0; background: transparent; }
-.account-row .selected { color: var(--accent-text); }
+.styles .theme-option { display:block; margin:24rpx; padding:20rpx; background:var(--surface); border:2px solid var(--line); }
+.styles .is-selected { border-color:var(--accent); }
+.preview { position:relative; display:flex; gap:24rpx; align-items:center; height:190rpx; margin-bottom:18rpx; padding:0 24rpx; border-radius:var(--radius-md); overflow:hidden; }
+.sky { position:absolute; inset:0; width:100%; height:100%; }
+.sample { position:relative; width:94rpx; height:94rpx; border-radius:50%; }
+.stripe { position:relative; height:12rpx; width:140rpx; border-radius:8rpx; margin:12rpx 0; }
+.stripe:last-child { width:96rpx; }
+.row { justify-content:space-between; }
 </style>

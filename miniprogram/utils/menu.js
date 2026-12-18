@@ -1,7 +1,7 @@
 export const MP_USER_TITLES = {
-  housing: '房屋信息',
-  verification: '身份核验',
-  residents: '同住信息',
+  housing: '我的房屋',
+  verification: '身份认证',
+  residents: '同住管理',
   privacy: '隐私保护'
 }
 
@@ -15,9 +15,9 @@ export const MP_HOUSING_TABS = [
 export const MP_USER_ENTRIES = [
   { key: 'profile', label: '个人资料', url: '/pages/account/index' },
   { key: 'housing', label: MP_USER_TITLES.housing, url: '/pages/units/index' },
-  { key: 'verification', label: MP_USER_TITLES.verification, url: '/pages/units/index?tab=appeal' },
-  { key: 'residents', label: MP_USER_TITLES.residents, url: '/pages/units/index?tab=applications' },
-  { key: 'system', label: '系统设置', url: '/pages/settings/index' },
+  { key: 'verification', label: MP_USER_TITLES.verification, url: '/pages/units/index?view=auth' },
+  { key: 'residents', label: MP_USER_TITLES.residents, url: '/pages/units/index?view=manage' },
+  { key: 'system', label: '主题外观', url: '/pages/settings/index?tab=style' },
   { key: 'privacy', label: MP_USER_TITLES.privacy, url: '/pages/privacy/index' }
 ]
 
@@ -66,3 +66,9 @@ export function navigatePortal(url) {
   if (MP_BOTTOM_TABS.some((tab) => tab.path === url)) return uni.switchTab({ url })
   return uni.navigateTo({ url })
 }
+
+export const isOwner = unit => ['HEAD', 'OWNER'].includes(unit?.role)
+export const housingUrl = (view, id) => '/pages/units/index' +
+  (view ? '?view=' + view + (id ? '&unit=' + encodeURIComponent(id) : '') : '')
+export const goHousing = (view, id) => uni.navigateTo({ url: housingUrl(view, id) })
+export const maskPhone = value => value ? value.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2') : '未绑定'

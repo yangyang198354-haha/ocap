@@ -37,55 +37,55 @@ const unitsTable = (housing) => ({
 })
 
 
-describe('小程序“我的房屋”三 Tab（US-304）', () => {
-  it('TC-E2E-1101 / AC-304-01：房屋信息独立入口默认显示身份面板', async () => {
-    respondWith(unitsTable(HOUSING([OWNED], 1)))
+describe('我的家独立入口', () => {
+  it('TC-E2E-1101 房屋卡片直达详情，不预载申请表单', async () => {
+    respondWith(unitsTable(HOUSING([OWNED])))
     const { wrapper } = await mountPage(Units)
     expect(wrapper.find('.housing-tab').exists()).toBe(false)
-    expect(wrapper.find('#certify').exists()).toBe(true)
-    expect(wrapper.text()).toContain('房屋信息')
+    expect(wrapper.find('input').exists()).toBe(false)
+    await wrapper.find('.house').trigger('click')
+    expect(uni.navigateTo).toHaveBeenCalledWith({url:'/pages/units/index?view=detail&unit=7'})
+    const detail = await mountPage(Units, { query:{ view:'detail',unit:'7' } })
+    expect(detail.wrapper.text()).toContain('89.50 ㎡')
+    expect(detail.wrapper.text()).toContain('同住管理')
   })
 
-  it('TC-E2E-1102 / AC-304-02：切到“身份核验”——含认证申请/我的申请子 Tab；切换子 Tab 后 mine 高亮', async () => {
-    respondWith(unitsTable(HOUSING([OWNED], 1)))
-    const { wrapper } = await mountPage(Units, { query: { tab: 'appeal' } })
-    expect(wrapper.find('#certify').exists()).toBe(false)
-    expect(uni.setNavigationBarTitle).toHaveBeenLastCalledWith({ title: '身份核验' })
-    const subTabs = wrapper.findAll('.sub-tab').filter((t) => ['认证申请', '我的申请'].includes(t.text()))
-    expect(subTabs.map((t) => t.text())).toEqual(['认证申请', '我的申请'])
-    await subTabs[1].trigger('click')
-    await flushPromises()
-    expect(wrapper.findAll('.sub-tab.is-active').map((t) => t.text())).toContain('我的申请')
-  })
-
-  it('TC-E2E-1103 / AC-304-03：产权业主身份面板含“待我确认”子 Tab，点击后显示审批行；非业主无该子 Tab 与卡片', async () => {
-    respondWith(unitsTable(HOUSING([OWNED], 1)))
-    const owner = await mountPage(Units)
-    const reviewTab = byText(owner.wrapper, '.sub-tab', '待我确认')
-    expect(reviewTab).toBeTruthy()
-    await reviewTab.trigger('click')
-    await flushPromises()
-    expect(owner.wrapper.find('#review').text()).toContain('王五')
-    owner.wrapper.unmount()
-    document.body.innerHTML = ''
-
+  it('TC-E2E-1102 身份认证分流业主、同住人及记录', async () => {
     respondWith(unitsTable(HOUSING([])))
-    const guest = await mountPage(Units)
-    expect(guest.wrapper.findAll('.sub-tab').some((t) => t.text().includes('待我确认'))).toBe(false)
-    expect(guest.wrapper.find('#review').exists()).toBe(false)
+    const { wrapper } = await mountPage(Units, { query:{ view:'auth' } })
+    for (const [label,view] of [['我是业主','owner'],['我是同住人','apply'],['认证记录','records']]) {
+      await byText(wrapper, '.card', label).trigger('click')
+      expect(uni.navigateTo).toHaveBeenLastCalledWith({url:'/pages/units/index?view='+view})
+    }
   })
 
-  it('TC-E2E-1104 / AC-304-04：切到“同住信息”——显示发起按钮与申请记录区', async () => {
-    respondWith(unitsTable(HOUSING([OWNED], 1)))
-    const { wrapper } = await mountPage(Units, { query: { tab: 'applications' } })
-    expect(uni.setNavigationBarTitle).toHaveBeenLastCalledWith({ title: '同住信息' })
-    expect(byText(wrapper, 'button', '申请成为同住人')).toBeTruthy()
-    await byText(wrapper, 'button', '申请记录').trigger('click')
-    expect(wrapper.text()).toContain('暂无同住人申请')
+  it('TC-E2E-1103 首页 review=1 直达待处理申请，游客不可见', async () => {
+    respondWith(unitsTable(HOUSING([OWNED],1)))
+    const owner = await mountPage(Units, { query:{review:'1'} })
+    expect(owner.wrapper.find('#review').text()).toContain('王五')
+    uni.showModal.mockImplementationOnce(({success}) => success({confirm:false}))
+    await byText(owner.wrapper,'button','拒绝').trigger('click')
+    expect(requests().some(r => r.method === 'POST')).toBe(false)
+    respondWith(unitsTable(HOUSING([])))
+    uni.request.mockClear()
+    const guest = await mountPage(Units, {query:{review:'1'}})
+    expect(guest.wrapper.find('#review').exists()).toBe(false)
+    expect(requests().some(r => r.path.includes('to-review'))).toBe(false)
+  })
+
+  it('TC-E2E-1104 同住管理切换房屋后按当前关系展示操作', async () => {
+    respondWith(unitsTable(HOUSING([OWNED, {...OWNED,unit_id:8,specific_part:'B房',role:'RESIDENT',role_label:'同住人'}])))
+    const {wrapper} = await mountPage(Units, {query:{view:'manage'}})
+    expect(wrapper.text()).toContain('同住成员')
+    await wrapper.find('picker').trigger('change',{detail:{value:1}})
+    expect(wrapper.text()).not.toContain('同住成员')
+    expect(wrapper.text()).toContain('退出该房屋')
+    await byText(wrapper,'.card','我的申请记录').trigger('click')
+    expect(uni.navigateTo).toHaveBeenCalledWith({url:'/pages/units/index?view=mine'})
   })
 })
 
-describe('小程序“我的”页入口与个人资料/系统设置页（US-305）', () => {
+describe('小程序“我的”页入口与个人资料/主题外观页（US-305）', () => {
   const meTable = {
     'GET /me': ME(),
     'GET /me/housing': HOUSING([]),
@@ -96,35 +96,38 @@ describe('小程序“我的”页入口与个人资料/系统设置页（US-305
   }
 
   it('TC-UNIT-1101 / AC-305-01、AC-305-02、AC-309-01：六项「我的」入口，个人资料含设置密码', () => {
-    expect(MP_USER_ENTRIES.map((i) => i.label)).toEqual(['个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护'])
-    expect(MP_USER_ENTRIES.map((i) => i.url)).toEqual(['/pages/account/index', '/pages/units/index', '/pages/units/index?tab=appeal', '/pages/units/index?tab=applications', '/pages/settings/index', '/pages/privacy/index'])
+    expect(MP_USER_ENTRIES.map((i) => i.label)).toEqual(['个人资料', '我的房屋', '身份认证', '同住管理', '主题外观', '隐私保护'])
+    expect(MP_USER_ENTRIES.map((i) => i.url)).toEqual(['/pages/account/index', '/pages/units/index', '/pages/units/index?view=auth', '/pages/units/index?view=manage', '/pages/settings/index?tab=style', '/pages/privacy/index'])
     expect(MP_ACCOUNT_TABS.map((t) => t.label)).toEqual(['个人资料', '绑定手机', '设置密码', '邮箱验证', '账号注销'])
-    expect(MP_HOUSING_TABS.map((t) => t.label)).toEqual(['房屋信息', '身份核验', '同住信息'])
+    expect(MP_HOUSING_TABS.map((t) => t.label)).toEqual(['我的房屋', '身份认证', '同住管理'])
   })
 
-  it('TC-E2E-1105 我的页房屋直达、设置入口和界面风格', async () => {
+  it('TC-E2E-1105 我的页房屋直达、设置入口和主题外观', async () => {
     respondWith(meTable)
     const { wrapper } = await mountPage(Me)
-    expect(wrapper.findAll('.shortcut').map(i => i.text())).toEqual(['房屋信息', '身份核验', '同住信息'])
+    expect(wrapper.findAll('.shortcut').map(i => i.find('text').text())).toEqual(['我的房屋', '身份认证', '同住管理'])
     for (const { label, url } of MP_USER_ENTRIES.slice(1, 4)) {
       await byText(wrapper, '.shortcut', label).trigger('click')
       expect(uni.navigateTo).toHaveBeenLastCalledWith({ url })
     }
-    await wrapper.get('.gear').trigger('click')
-    expect(uni.navigateTo).toHaveBeenLastCalledWith({ url: '/pages/settings/index' })
-    await byText(wrapper, '.profile-row', '界面风格').trigger('click')
+    expect(wrapper.find('.gear').exists()).toBe(false)
+    for (const [label,url] of [['隐私保护','/pages/privacy/index'],['账号与安全','/pages/account/index?tab=security']]) {
+      await byText(wrapper,'.profile-row',label).trigger('click')
+      expect(uni.navigateTo).toHaveBeenLastCalledWith({url})
+    }
+    await byText(wrapper, '.profile-row', '主题外观').trigger('click')
     expect(uni.navigateTo).toHaveBeenLastCalledWith({ url: '/pages/settings/index?tab=style' })
     const settings = await mountPage(Settings)
-    for (const [name, url] of [['隐私保护', '/pages/privacy/index'], ['账号与安全', '/pages/account/index?tab=security'], ['界面风格', '/pages/settings/index?tab=style']]) {
+    for (const [name, url] of [['隐私保护', '/pages/privacy/index'], ['账号与安全', '/pages/account/index?tab=security'], ['主题外观', '/pages/settings/index?tab=style']]) {
       await byText(settings.wrapper, '.account-row', name).trigger('click')
       expect(uni.navigateTo).toHaveBeenLastCalledWith({ url })
     }
   })
 
-  it('TC-E2E-1106 / AC-305-04：界面风格选择页渲染 3 个风格，点选调用主题保存', async () => {
+  it('TC-E2E-1106 / AC-305-04：主题外观选择页渲染 3 个风格，点选调用主题保存', async () => {
     respondWith(meTable)
     const { wrapper } = await mountPage(Settings, { query: { tab: 'style' } })
-    expect(uni.setNavigationBarTitle).toHaveBeenCalledWith({ title: '界面风格' })
+    expect(uni.setNavigationBarTitle).toHaveBeenCalledWith({ title: '主题外观' })
     expect(wrapper.findAll('.theme-option')).toHaveLength(3)
     const other = wrapper.findAll('.theme-option').find((o) => !o.classes('is-selected'))
     await other.trigger('click')

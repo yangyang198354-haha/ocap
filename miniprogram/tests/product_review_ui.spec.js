@@ -29,11 +29,13 @@ describe('小程序 我的房屋（同住人链路）', () => {
   it('TC-UNIT-551 同住申请只显示选房与本人实名，未填写实名时不会提交', async () => {
     respondWith({ ...base(), 'POST /resident-applications': { id: 9, status: 'PENDING' } })
     const { wrapper } = await mountPage(Units, { query: { tab: 'applications' } })
-    expect(wrapper.findAll('input, textarea').map(el => el.attributes('placeholder'))).toEqual(['本人实名'])
+    expect(wrapper.find('input').exists()).toBe(false)
     expect(wrapper.text()).not.toMatch(/专有部分 ?ID|内部编号/)
     expect(wrapper.findAllComponents(UnitPicker)).toHaveLength(1)
     wrapper.findComponent(UnitPicker).vm.$emit('update:modelValue', 42)
     await flushPromises()
+    await byText(wrapper, 'button', '下一步').trigger('click')
+    expect(wrapper.findAll('input').map(el => el.attributes('placeholder'))).toEqual(['本人实名'])
     await byText(wrapper, 'button', '申请成为同住人').trigger('click')
     expect(toasts()).toContain('请输入本人实名')
     expect(requests().some(r => r.method === 'POST')).toBe(false)
@@ -51,7 +53,8 @@ describe('小程序 我的房屋（同住人链路）', () => {
       'GET /resident-applications/mine': [{ id: 1, unit: { specific_part: 'B房' }, status: 'REJECTED', created_at: '2026-11-12T10:00:00+08:00', decided_at: '2026-11-12T11:15:00+08:00' }],
       'POST /resident-applications/4/decision': {}
     }))
-    const { wrapper } = await mountPage(Units)
+    const { wrapper } = await mountPage(Units, { query: { view: 'review' } })
+    uni.showModal.mockImplementationOnce(({success}) => success({confirm:true}))
     const text = wrapper.text()
     expect(text).toContain('小王 → A房')
     expect(text).toContain('2026-11-13 20:30')
@@ -61,8 +64,7 @@ describe('小程序 我的房屋（同住人链路）', () => {
     const post = requests().find((r) => r.path === '/resident-applications/4/decision')
     expect(post.data).toEqual({ decision: 'APPROVE' })
     wrapper.unmount()
-    const { wrapper: records } = await mountPage(Units, { query: { tab: 'applications' } })
-    await byText(records, 'button', '申请记录').trigger('click')
+    const { wrapper: records } = await mountPage(Units, { query: { view: 'mine' } })
     expect(records.text()).toContain('已拒绝')
     expect(records.text()).toContain('处理 2026-11-12 11:15')
   })
@@ -73,7 +75,7 @@ describe('小程序 我的房屋（同住人链路）', () => {
       'GET /me/housing': housing({ summary: { code: 'RESIDENT', label: '同住人' }, units: [resident] }),
       'POST /units/1/leave': {}
     }))
-    const { wrapper } = await mountPage(Units)
+    const { wrapper } = await mountPage(Units, { query: { view: 'manage' } })
     uni.showModal.mockImplementationOnce(({ success }) => success({ confirm: false }))
     await byText(wrapper, 'button', '退出').trigger('click')
     await flushPromises()
@@ -89,15 +91,13 @@ describe('小程序 我的房屋（同住人链路）', () => {
     respondWith(base({
       'GET /appeals/mine': [{ id: 3, unit: { specific_part: 'B房' }, status: 'REJECTED', submitted_at: '2026-11-10T08:00:00+08:00', decided_at: '2026-11-11T09:05:00+08:00', reject_reason: '材料不清，请重传' }]
     }))
-    let { wrapper } = await mountPage(Units, { query: { tab: 'appeal' } })
-    await byText(wrapper, '.sub-tab', '我的申请').trigger('click')
+    let { wrapper } = await mountPage(Units, { query: { view: 'records' } })
     expect(wrapper.text()).toContain('已驳回')
     expect(wrapper.text()).toContain('驳回原因：材料不清，请重传')
     expect(wrapper.text()).toContain('提交 2026-11-10 08:00')
     document.body.innerHTML = ''
     respondWith(base())
-    ;({ wrapper } = await mountPage(Units, { query: { tab: 'appeal' } }))
-    await byText(wrapper, '.sub-tab', '我的申请').trigger('click')
+    ;({ wrapper } = await mountPage(Units, { query: { view: 'records' } }))
     expect(wrapper.text()).toContain('暂无认证申请')
   })
 })
@@ -138,15 +138,15 @@ describe('小程序 首页 / 我的 / 决议', () => {
     expect(requests().some((r) => r.path === '/approval/tasks')).toBe(true)
   })
 
-  it('TC-UNIT-557 我的页合并资料与房屋入口，退出移入设置', async () => {
+  it('TC-UNIT-557 我的页合并资料与房屋入口，退出直接可见', async () => {
     respondWith({ ...indexTable(ME()), 'GET /me/profile': { nickname: '林小枫', signature: '你好' }, 'GET /approval/signature-template': {} })
     const { wrapper } = await mountPage(Me)
     expect(wrapper.get('.nickname').text()).toBe('林小枫')
     expect(wrapper.get('.bio-line').text()).toBe('你好')
     expect(wrapper.findAll('.shortcut')).toHaveLength(3)
-    expect(wrapper.text()).not.toContain('退出登录')
+    expect(wrapper.text()).toContain('退出登录')
     expect(wrapper.text()).not.toContain('账号注销')
-    expect(requests().map(r => r.path).sort()).toEqual(['/approval/signature-template', '/me', '/me/profile'])
+    expect(requests().map(r => r.path).sort()).toEqual(['/approval/signature-template', '/me', '/me/housing', '/me/profile'])
   })
 
   it('TC-UNIT-558 / AC-161-03：决议列表按页翻动，第二页替换当前列表并禁用下一页', async () => {

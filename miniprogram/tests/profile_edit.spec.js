@@ -40,6 +40,21 @@ describe('个人资料逐项编辑', () => {
     expect(uni.getStorageSync('ocap_token')).toBe('tok')
     expect(requests()).toHaveLength(0)
   })
+  it('个人名片遮住完整手机号，待处理数量可见，退出取消后仍保留会话', async () => {
+    setup({
+      'GET /me/profile':{ ...sample, phone:'13812345678' },
+      'GET /me/housing':{units:[{role:'OWNER'}],pending_review_count:2}
+    })
+    const { wrapper } = await mountPage(Me)
+    expect(wrapper.get('.phone').text()).toBe('138****5678')
+    expect(wrapper.text()).not.toContain('13812345678')
+    expect(wrapper.get('.pending').text()).toBe('2 条待处理')
+    uni.showModal.mockImplementationOnce(({success}) => success({confirm:false}))
+    await wrapper.get('.logout').trigger('click')
+    expect(uni.getStorageSync('ocap_token')).toBe('tok')
+    expect(requests().some(r => r.method === 'POST')).toBe(false)
+  })
+
   it('原个人资料入口切到我的，仅首次直接弹出资料编辑', async () => {
     setup()
     await mountPage(Account, { query: { tab: 'profile' } })
@@ -59,15 +74,16 @@ describe('个人资料逐项编辑', () => {
     identity('业委会委员', [{ role: 'OWNER' }, { role: 'HEAD' }, { role: 'RESIDENT' }])
     const { wrapper } = await mountPage(ProfilePane)
     expect(wrapper.get('.badge').text()).toBe('业委会委员')
-    expect(wrapper.get('.heading').text()).toContain('已认证 2 套')
+    expect(wrapper.findAll('.shortcut')[1].text()).toContain('已认证 2 套')
     identity('同住人', [{ role: 'RESIDENT' }])
     await wrapper.setProps({ revision: 2 })
     await flushPromises()
-    expect(wrapper.get('.heading').text()).toContain('已关联 1 套')
+    expect(wrapper.findAll('.shortcut')[1].text()).toContain('已关联')
+    expect(wrapper.findAll('.shortcut')[0].text()).toContain('1 套')
     identity('游客', [])
     await wrapper.setProps({ revision: 3 })
     await flushPromises()
-    await wrapper.get('.verify-link').trigger('click')
+    await wrapper.findAll('.shortcut')[0].trigger('click')
     expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/units/index' })
   })
 

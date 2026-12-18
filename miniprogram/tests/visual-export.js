@@ -16,6 +16,11 @@ export function exportVisual(page, key, html) {
   const shared = ['App.vue', 'components/ThemeRoot.vue', 'components/HomeWeather.vue', 'components/BalanceTrend.vue', 'components/PortalTabs.vue', 'components/RichBlocks.vue']
     .map(rel => styles(read(`miniprogram/${rel}`))).join('\n')
   let css = read('miniprogram/theme/generated/themes.scss') + read('shared/home-weather.css') + shared + read('miniprogram/theme/components.css') + read('miniprogram/theme/dashboard.css') + styles(read(`miniprogram/${page}.vue`))
+  if (page === 'pages/me/index') {
+    for (const rel of ['pages/account/panes/ProfilePane.vue', 'components/LogoutButton.vue', 'components/AvatarChooser.vue']) {
+      css += styles(read('miniprogram/' + rel))
+    }
+  }
   if (page === 'pages/login/index') css += read('miniprogram/pages/login/login-aligned.css')
   css = scale(css.replace(/@import[^;]+;/g, '')).replaceAll("/static/", '../../../miniprogram/static/')
   html = scale(html).replace(/<view\b/g, '<div').replaceAll('</view>', '</div>')

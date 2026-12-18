@@ -1,4 +1,4 @@
-﻿import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -55,7 +55,9 @@ describe('窄屏导航与主题契约', () => {
     const webTabs = [...source.matchAll(/label: '([^']+)', to: '[^']+', icon: '([^']+)'/g)].map(([, label, icon]) => ({ label, icon }))
     expect(MP_BOTTOM_TABS.map(({ label, icon }) => ({ label, icon }))).toEqual(webTabs)
     expect(config.tabBar.list.map(tab => [tab.text, '/' + tab.pagePath])).toEqual(MP_BOTTOM_TABS.map(tab => [tab.label, tab.path]))
-    expect(MP_USER_ENTRIES.map(item => item.label)).toEqual(PORTAL_USER_MENU.map(item => item.label))
+    // 个人中心在小程序按任务命名，底部导航继续与 Web 一致。
+    expect(MP_USER_ENTRIES.map(item => item.label)).toEqual(['个人资料','我的房屋','身份认证','同住管理','主题外观','隐私保护'])
+    expect(PORTAL_USER_MENU.map(item => item.label)).toContain('隐私保护')
     for (const tab of MP_BOTTOM_TABS) {
       expect(config.pages.some(page => '/' + page.path === tab.path)).toBe(true)
       for (const theme of THEMES) {
@@ -154,14 +156,40 @@ describe('账号和房屋流程', () => {
       'POST /resident-applications': {}
     })
     uni.showModal.mockImplementation(({ success }) => success({ confirm: true }))
-    const { wrapper } = await mountPage(Units, { query: { tab: 'applications' } })
-    await click(wrapper, '申请记录')
+    const { wrapper } = await mountPage(Units, { query: { view: 'mine' } })
     await click(wrapper, '撤回')
     await click(wrapper, '重新提交')
     expect(wrapper.get('[placeholder="本人实名"]').element.value).toBe('原姓名')
     await input(wrapper, '本人实名', ' 新姓名 ')
     await click(wrapper, '申请成为同住人')
     expect(request('POST', '/resident-applications').data).toEqual({ unit_id: 7, applicant_name: '新姓名', previous_application_id: 3 })
+  })
+
+  it('业主核验未通过后，带入原房号与姓名，证明仅在确认时上传', async () => {
+    uni.request.mockImplementation(({url, success}) => {
+      if (url.endsWith('/me')) return success({statusCode:200,data:{profile:{phone:'138****0011'}}})
+      if (url.endsWith('/certifications')) return success({statusCode:422,data:{code:'OWNER_NOT_MATCHED', message:'不应透出的清册详情'}})
+      success({statusCode:200,data:{options:[]}})
+    })
+    upload({id:85})
+    uni.chooseMessageFile = vi.fn(({success}) => success({tempFiles:[{path:'/tmp/demo.pdf',size:100}]}))
+    const {wrapper} = await mountPage(Units,{query:{view:'owner'}})
+    const picker = wrapper.getComponent(UnitPicker)
+    picker.vm.$emit('update:modelValue', 15)
+    picker.vm.$emit('change',{specific_part:'3栋2单元601室'})
+    await flushPromises()
+    await click(wrapper,'下一步')
+    await input(wrapper,'请输入本人姓名',' 陈林 ')
+    await click(wrapper,'提交核验')
+    expect(wrapper.text()).not.toContain('不应透出的清册详情')
+    await click(wrapper,'上传产权证明申请认证')
+    expect(wrapper.text()).toContain('3栋2单元601室')
+    expect(wrapper.findComponent(UnitPicker).exists()).toBe(false)
+    await click(wrapper,'选择产权证明')
+    expect(uni.uploadFile).not.toHaveBeenCalled()
+    await click(wrapper,'提交申请')
+    expect(request('POST','/appeals').data).toEqual({owner_name:'陈林',unit_id:15,proof_ids:[85]})
+    expect(wrapper.text()).toContain('等待管理员审核')
   })
 
   it('选择 PDF 证明时不预传，在提交时才上传并带附件编号', async () => {

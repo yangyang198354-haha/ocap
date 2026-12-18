@@ -400,7 +400,7 @@ describe('首次微信登录后设置头像昵称（US-070）', () => {
     await wrapper.get('.avatar-trigger').trigger('chooseavatar', { detail: { avatarUrl: '/tmp/avatar.webp' } })
     expect(uni.uploadFile).not.toHaveBeenCalled()
     expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '头像仅支持 jpg/jpeg/png 图片' }))
-    expect(wrapper.find('image').exists()).toBe(false)
+    expect(wrapper.get('.avatar-image').attributes('src')).toBe('/static/me/avatar.svg')
   })
 
   it('头像选择：超过 5 MB 的图片在前端拦截并 toast，不发上传请求', async () => {
@@ -439,7 +439,7 @@ describe('首次微信登录后设置头像昵称（US-070）', () => {
       expect(uni.downloadFile).toHaveBeenCalledWith(expect.objectContaining({
         url: '/api/v1/attachments/att-1/download', header: { Authorization: 'Bearer tok' }
       }))
-      expect(wrapper.get('image').attributes('src')).toBe('wxfile://local-avatar.png')
+      expect(wrapper.get('.avatar-image').attributes('src')).toBe('wxfile://local-avatar.png')
     } finally {
       delete uni.downloadFile
     }
@@ -455,7 +455,7 @@ describe('首次微信登录后设置头像昵称（US-070）', () => {
     const { wrapper } = await mountPage(ProfilePane)
     await wrapper.get('.avatar-trigger').trigger('chooseavatar', { detail: { avatarUrl: '/tmp/replacement.png' } })
     await flushPromises()
-    expect(wrapper.get('image').attributes('src')).toBe('/tmp/replacement.png')
+    expect(wrapper.get('.avatar-image').attributes('src')).toBe('/tmp/replacement.png')
     await wrapper.get('.edit-profile').trigger('click')
     await byText(wrapper, '.profile-row', '昵称').trigger('click')
     await wrapper.get('form').trigger('submit', { detail: { value: { nickname: '新昵称' } } })

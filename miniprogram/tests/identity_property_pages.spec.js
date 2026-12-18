@@ -32,45 +32,40 @@ describe('我的房屋页：房屋明细与待审批卡片（US-232、US-234、U
     const { wrapper } = await mountPage(Units)
     const text = wrapper.text()
     expect(text).toContain('汇总身份：产权业主')
-    const rows = wrapper.findAll('.list-item').filter((r) => r.text().includes('号'))
+    const rows = wrapper.findAll('.house').filter((r) => r.text().includes('号'))
     expect(text).toContain('1栋1单元9层902号')
     expect(text).toContain('住宅 · 89.50 ㎡')
     expect(text).toContain('2栋1单元3层301号')
     expect(text).toContain('公寓 · 未登记')
-    expect(text).toContain('合成同住人')
-    expect(byText(wrapper, 'button', '移除')).toBeTruthy()
-    expect(byText(wrapper, 'button', '退出')).toBeTruthy()
+    expect(text).not.toContain('合成同住人')
+    const owner = await mountPage(Units,{query:{view:'manage',unit:'107'}})
+    expect(owner.wrapper.text()).toContain('合成同住人')
+    await owner.wrapper.find('.member').trigger('click')
+    expect(byText(owner.wrapper,'button','移除')).toBeTruthy()
+    const resident = await mountPage(Units,{query:{view:'detail',unit:'108'}})
+    expect(byText(resident.wrapper,'button','退出')).toBeTruthy()
     expect(rows.length).toBeGreaterThanOrEqual(2)
     expect(text).not.toContain('户主')
     expect(text).not.toContain('暂无已认证房屋')
   })
 
-  it('TC-MP-902 / AC-242-03、AC-237-02、AC-237-03：无任何有效房屋——提醒"您还没有认证任何专有部分，请先认证产权"；有房屋则不显示提醒；"认证产权"按钮始终在', async () => {
+  it('TC-MP-902 无房屋直接选择身份，已有房屋可关联其他房屋', async () => {
     respondWith(base())
     const guest = await mountPage(Units)
     expect(guest.wrapper.text()).toContain('暂无已认证房屋')
-    expect(guest.wrapper.text()).toContain('您还没有认证任何专有部分，请先认证产权')
-    expect(guest.wrapper.findAll('button').some((b) => b.text() === '认证产权')).toBe(true)
-    guest.wrapper.unmount()
+    expect(guest.wrapper.text()).toContain('我是业主')
+    expect(guest.wrapper.text()).toContain('我是同住人')
     respondWith(base({ 'GET /me/housing': housing([RESIDENT]) }))
     const resident = await mountPage(Units)
-    expect(resident.wrapper.text()).not.toContain('您还没有认证任何专有部分')
-    const button = resident.wrapper.findAll('button').find((b) => b.text() === '认证产权')
-    expect(button).toBeTruthy()
-    uni.pageScrollTo = vi.fn()
-    try {
-      await button.trigger('click')
-      expect(uni.pageScrollTo).toHaveBeenCalledWith({ selector: '#certify' }) // AC-237-01：滚动到本页"认证产权"卡片
-    } finally {
-      delete uni.pageScrollTo
-    }
-    expect(resident.wrapper.find('#certify').exists()).toBe(true)
+    expect(resident.wrapper.text()).not.toContain('暂无已认证房屋')
+    await resident.wrapper.find('.add').trigger('click')
+    expect(uni.navigateTo).toHaveBeenCalledWith({url:'/pages/units/index?view=auth'})
   })
 
-  it('TC-MP-903 / AC-242-02、AC-234-04、AC-234-01、AC-234-03：游客与仅同住人无"待我审批"卡片；产权业主在页面底部看到并可通过', async () => {
+  it('TC-MP-903 / AC-242-02、AC-234-04、AC-234-01、AC-234-03：游客与仅同住人无"待我审批"卡片；产权业主可以确认同住申请', async () => {
     for (const units of [[], [RESIDENT]]) {
       respondWith(base({ 'GET /me/housing': housing(units) }))
-      const { wrapper } = await mountPage(Units)
+      const { wrapper } = await mountPage(Units, { query:{ view:'review' } })
       expect(wrapper.text()).not.toContain('待我确认的同住人申请')
       expect(wrapper.find('#review').exists()).toBe(false)
       wrapper.unmount()
@@ -81,7 +76,8 @@ describe('我的房屋页：房屋明细与待审批卡片（US-232、US-234、U
       'GET /resident-applications/to-review': () => pending,
       'POST /resident-applications/4/decision': () => { pending = []; return {} }
     }))
-    const { wrapper } = await mountPage(Units)
+    const { wrapper } = await mountPage(Units, { query:{ view:'review' } })
+    uni.showModal.mockImplementationOnce(({success})=>success({confirm:true}))
     expect(titles(wrapper)).toContain('待我确认的同住人申请')
     expect(wrapper.find('#review').text()).toContain('申请人甲 → 1栋1单元9层902号')
     await byText(wrapper.find('#review'), 'button', '通过').trigger('click')
@@ -92,17 +88,16 @@ describe('我的房屋页：房屋明细与待审批卡片（US-232、US-234、U
 })
 
 describe('认证产权卡片与同住人申请（US-236、US-238、US-242、US-243）', () => {
-  it('TC-MP-904 / AC-242-03、AC-236-02、AC-238-01：认证产权卡片使用本人姓名占位，房屋面板使用新标题', async () => {
+  it('TC-MP-904 仅业主选房后要求本人姓名', async () => {
     respondWith(base())
-    const { wrapper } = await mountPage(Units)
-    expect(titles(wrapper)).toEqual(expect.arrayContaining(['房屋信息', '认证产权']))
-    expect(titles(wrapper)).not.toContain('选择房屋')
-    expect(wrapper.findAll('input').map((i) => i.attributes('placeholder'))).toContain('请输入您本人的姓名（须与业主清册登记的姓名一致）')
-    expect(wrapper.findAll('input').map((i) => i.attributes('placeholder'))).not.toContain('请输入姓名')
-    const certifyCard = wrapper.find('#certify')
-    expect(byText(certifyCard, 'button', '申请成为同住人')).toBeUndefined()
+    const {wrapper} = await mountPage(Units,{query:{view:'owner'}})
+    expect(wrapper.find('input').exists()).toBe(false)
+    wrapper.findComponent(UnitPicker).vm.$emit('update:modelValue',7)
+    await flushPromises()
+    await wrapper.find('.dock button').trigger('click')
+    expect(wrapper.find('input').attributes('placeholder')).toBe('请输入本人姓名')
     expect(wrapper.text()).not.toContain('户主')
-    expect(byText(wrapper, 'button', '选择房屋')).toBeUndefined()
+    expect(wrapper.text()).not.toContain('申请成为同住人')
   })
 
   it('TC-MP-905 / AC-242-06、AC-243-01、AC-243-03：未选房号点"申请成为同住人"提示"请先选择房号"不发请求；选定后提交房屋和本人实名，提示并出现在申请列表', async () => {
@@ -112,11 +107,13 @@ describe('认证产权卡片与同住人申请（US-236、US-238、US-242、US-2
       'POST /resident-applications': () => { mine = [{ id: 9, unit: { specific_part: '2栋2单元3层301号' }, status: 'PENDING', created_at: '2026-11-17T10:00:00+08:00' }]; return { id: 9, status: 'PENDING' } }
     }))
     const { wrapper } = await mountPage(Units, { query: { tab: 'applications' } })
-    await byText(wrapper, 'button', '申请成为同住人').trigger('click')
+    await byText(wrapper, 'button', '下一步').trigger('click')
     await flushPromises()
     expect(toasts()).toContain('请先选择房号')
     expect(requests().filter((r) => r.path === '/resident-applications' && r.method === 'POST')).toHaveLength(0)
     wrapper.findComponent(UnitPicker).vm.$emit('update:modelValue', 42)
+    await flushPromises()
+    await byText(wrapper, 'button', '下一步').trigger('click')
     await wrapper.find('input[placeholder="本人实名"]').setValue(' 王五 ')
     await flushPromises()
     await byText(wrapper, 'button', '申请成为同住人').trigger('click')

@@ -31,6 +31,8 @@ beforeEach(() => {
         publication: { author: '红枫岭业委会', cover_thumbnail_url: '/static/login/' + ['bento', 'neon', 'terminal'][i] + '-scene.jpg' }
       })) } })
     if (p === '/me') return success({ statusCode: 200, data: ME })
+    if (p === '/me/housing') return success({ statusCode: 200, data: { units: ME.identities.units, pending_review_count: 1 } })
+    if (p === '/me/profile') return success({ statusCode: 200, data: { ...ME.profile, can_show_real_name: true } })
     if (p === '/me/theme') return success({ statusCode: 200, data: { theme: null } })
     if (/^\/(resolutions|polls)\/\d+$/.test(p)) return success({ statusCode: 200, data: { id: 1, title: '示例', status: 'OPEN', questions: [], options: [] } })
     return success({ statusCode: 200, data: { results: [], count: 0 } })

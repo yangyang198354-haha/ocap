@@ -89,8 +89,11 @@ describe('页面', () => {
       'GET /units/options': { options: [] },
       'DELETE /units/1/residents/9': {}
     })
-    const { wrapper } = await mountPage(Units)
-    const text = wrapper.text()
+    const { wrapper } = await mountPage(Units,{query:{view:'manage'}})
+    const list = await mountPage(Units)
+    const review = await mountPage(Units,{query:{view:'review'}})
+    await wrapper.find('.member').trigger('click')
+    const text = wrapper.text()+list.wrapper.text()+review.wrapper.text()
     expect(text).toContain('汇总身份：产权业主')
     expect(text).toContain('李四')
     expect(text).toContain('王五')
@@ -111,7 +114,8 @@ describe('页面', () => {
       'GET /units/options': { options: [] }
     })
     const { wrapper } = await mountPage(Units, { query: { tab: 'applications' } })
-    await byText(wrapper, 'button', '申请成为同住人').trigger('click')
+    await byText(wrapper, 'button', '下一步').trigger('click')
+    expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({title:'请先选择房号'}))
     expect(requests().some((r) => r.path === '/resident-applications' && r.method === 'POST')).toBe(false)
   })
 

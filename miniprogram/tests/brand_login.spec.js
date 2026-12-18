@@ -36,7 +36,7 @@ describe('pages.json 标题（US-208）', () => {
     expect(titleOf('pages/polls/index')).toBe('意见收集')
     expect(titleOf('pages/polls/detail')).toBe('意见收集详情')
     expect(titleOf('pages/claims/index')).toBe('报销与备用金')
-    expect(titleOf('pages/units/index')).toBe('房屋信息')
+    expect(titleOf('pages/units/index')).toBe('我的房屋')
     expect(titleOf('pages/privacy/index')).toBe('隐私保护')
     expect(titleOf('pages/me/index')).toBe('我的')
     expect(pagesJson.pages).toHaveLength(26)

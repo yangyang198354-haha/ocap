@@ -1,18 +1,16 @@
-<!-- MOD-179 / IFC-398：身份核验下的“认证申请”和“我的申请”页签。 -->
 <template>
   <view>
-    <view class="sub-tabs">
-      <view class="sub-tab" :class="{ 'is-active': subTab === 'appeal' }" @click="subTab = 'appeal'">认证申请</view>
-      <view class="sub-tab" :class="{ 'is-active': subTab === 'mine' }" @click="subTab = 'mine'">我的申请</view>
-    </view>
-
-    <view v-show="subTab === 'appeal'" class="card">
+    <view v-if="subTab === 'appeal'" class="card">
       <view class="title">认证申请</view>
       <view class="muted">姓名与手机号未能通过清册核对时，可选择房屋、填写产权人姓名并添加 1–5 份产权证明（JPG、PNG 或 PDF，单份不超过 10 MB）。点击“提交申请”后，材料将一并提交给管理员审核。</view>
-      <UnitPicker v-model="pickedUnitId" @change="onUnitPicked" />
+      <view v-if="prefillUnitId && !previousId">
+        <button class="btn btn--secondary mt-16" :disabled="saving" @click="emit('back')">返回核对</button>
+      </view>
+      <UnitPicker v-else-if="!pickedUnitId || !pickedLabel" v-model="pickedUnitId" @change="onUnitPicked" />
       <view v-if="pickedUnitId && pickedLabel" class="muted mt-16">已带入房屋：{{ pickedLabel }}</view>
+      <view v-if="pickedUnitId && pickedLabel && !prefillUnitId" class="link" @click="reselect">重新选择房屋 ›</view>
       <view v-if="previousId" class="muted mt-16">原申请房屋：{{ previousUnit }} · 重新提交自 #{{ previousId }}</view>
-      <input v-model="ownerName" class="field mt-16" maxlength="64" placeholder="产权人名字" />
+      <input v-model="ownerName" :disabled="saving" class="field mt-16" maxlength="64" placeholder="产权人名字" />
       <button class="btn btn--secondary mt-16" :disabled="saving" @click="chooseProof">选择产权证明</button>
       <view v-if="proofs.length" class="muted mt-16">已选 {{ proofs.length }} 份（最多 {{ MAX_PROOFS }} 份）</view>
       <view v-for="(file, index) in proofs" :key="file.path" class="list-item row">
@@ -22,9 +20,11 @@
       <button class="btn mt-16" :disabled="saving" @click="submitAppeal">提交申请</button>
     </view>
 
-    <view v-show="subTab === 'mine'" class="card">
-      <view class="title">我的申请</view>
-      <view v-if="!myAppeals.length" class="muted">暂无认证申请</view>
+    <view v-else-if="subTab === 'mine'" class="card">
+      <view class="title">产权证明审核</view>
+      <view v-if="recordState === 'error'" class="link" @click="loadMyAppeals">加载失败，点击重试</view>
+      <view v-else-if="recordState === 'loading'" class="muted">正在加载…</view>
+      <view v-else-if="!myAppeals.length" class="muted">暂无认证申请</view>
       <view v-for="item in myAppeals" :key="item.id" class="list-item">
         <text>{{ item.unit?.specific_part }}</text>
         <text class="muted" style="margin-left: 12rpx">{{ statusLabel('appeal', item.status) }}</text>
@@ -47,13 +47,14 @@ import { api } from '@/utils/api'
 import { formatDateTime, statusLabel } from '@/utils/labels'
 
 const props = defineProps({
+  records:Boolean,
   prefillName: { type: String, default: '' },
   prefillUnitId: { type: Number, default: null },
   prefillUnitLabel: { type: String, default: '' }
 })
-const emit = defineEmits(['submitted'])
+const emit = defineEmits(['submitted', 'back'])
 
-const subTab = ref('appeal')
+const subTab = ref(props.records ? 'mine' : 'appeal')
 const pickedUnitId = ref(props.prefillUnitId || null)
 const pickedLabel = ref(props.prefillUnitLabel || '')
 const ownerName = ref('')
@@ -61,6 +62,7 @@ const proofs = ref([])
 const previousId = ref(null)
 const previousUnit = ref('')
 const saving = ref(false)
+const recordState = ref('loading')
 const myAppeals = ref([])
 const MAX_PROOFS = 5
 
@@ -70,6 +72,11 @@ function toast(title) {
 
 const listOf = (data) => data?.results || data || []
 
+function reselect() {
+  if (saving.value) return
+  pickedUnitId.value = null
+  pickedLabel.value = ''
+}
 function onUnitPicked(payload) {
   pickedLabel.value = payload?.specific_part || payload?.label || ''
 }
@@ -79,10 +86,13 @@ watch(pickedUnitId, (value) => {
 })
 
 async function loadMyAppeals() {
+  recordState.value = 'loading'
+  myAppeals.value = []
   try {
     myAppeals.value = listOf(await api.myAppeals())
-  } catch (e) {
-    toast(e.message)
+    recordState.value = 'ready'
+  } catch {
+    recordState.value = 'error'
   }
 }
 
@@ -131,6 +141,7 @@ async function submitAppeal() {
     ownerName.value = ''
     previousId.value = null
     previousUnit.value = ''
+    if (props.prefillUnitId) { emit('submitted'); return }
     await loadMyAppeals()
     subTab.value = 'mine'
     emit('submitted')
@@ -176,14 +187,5 @@ watch(() => props.prefillName, (name) => {
   subTab.value = 'appeal'
 }, { immediate: true })
 
-onMounted(loadMyAppeals)
+onMounted(() => { if (props.records) loadMyAppeals() })
 </script>
-
-<style scoped>
-.sub-tabs { display: flex; gap: 8rpx; margin-bottom: 16rpx; }
-.sub-tab {
-  flex: 1; text-align: center; padding: 16rpx 0; font-size: 26rpx; color: var(--muted);
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md);
-}
-.sub-tab.is-active { color: var(--accent-text); font-weight: 650; border-color: currentColor; }
-</style>

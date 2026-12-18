@@ -1,65 +1,55 @@
 <template>
-  <view class="profile-page">
-    <view class="profile-hero">
-      <view class="gear" role="button" aria-label="设置" hover-class="pressed" @click="navigatePortal('/pages/settings/index')">
-        <view class="glyph" :style="icons.gear" />
-      </view>
-      <view class="sun" />
-      <view class="skyline" aria-hidden="true">
-        <view v-for="(height, index) in buildings" :key="index" class="building" :style="{height: height + '%'}" />
-      </view>
+  <view class="profile-page" :class="theme.current">
+    <view class="nameplate">
+      <image class="sky" :src="'/static/me/' + theme.current + '.svg'" mode="scaleToFill" />
       <view class="avatar-anchor">
-        <AvatarChooser :disabled="avatarBusy" @select="uploadAvatar">
+        <AvatarChooser portrait :disabled="avatarBusy" @select="uploadAvatar">
           <view class="portrait">
-            <image v-if="avatar" :src="avatar" class="avatar-image" mode="aspectFill" />
-            <text v-else>{{ initial }}</text>
+            <image class="avatar-image" mode="aspectFill" :src="avatar || '/static/me/avatar.svg'" />
             <view class="camera"><view class="camera-body" /></view>
           </view>
           <text v-if="uploading">正在上传头像</text>
         </AvatarChooser>
       </view>
+      <view class="who edit-profile" role="button" hover-class="pressed" @click="edit('profile')">
+        <view class="nickname">{{ profile.nickname || (loading ? '加载中…' : '未设置昵称') }}</view>
+        <view class="phone">{{ phone }}</view>
+        <view class="badges">
+          <text v-if="profile.can_show_real_name" class="tag is-success">✓ 已实名</text>
+          <text v-if="auth.me" class="badge tag">{{ auth.identitySummary.label }}</text>
+        </view>
+      </view>
+      <view v-if="profile.id" class="public-profile" role="button" hover-class="pressed" @click="openProfile">预览主页</view>
     </view>
-    <view class="identity">
-      <view class="person">
-        <text class="nickname">{{ profile.nickname || (loading ? '加载中…' : '未设置昵称') }}</text>
-        <view v-if="auth.me" class="badge">
-          <view v-if="auth.hasOwnerUnit" class="glyph" :style="icons.shield" />
-          {{ auth.identitySummary.label }}
-        </view>
-      </view>
-      <view class="bio-line">{{ profile.signature || '还没有填写个性签名' }}</view>
-      <view class="actions">
-        <view class="action edit-profile" role="button" hover-class="pressed" @click="edit('profile')">
-          <view class="glyph" :style="icons.edit" />编辑资料
-        </view>
-        <view v-if="profile.id" class="action public-profile" role="button" hover-class="pressed" @click="openProfile">
-          <view class="glyph" :style="icons.user" />预览主页
-        </view>
-      </view>
-    </view>
-    <view class="profile-group housing">
-      <view class="heading">
-        <text>我的房屋</text>
-        <text v-if="auth.hasOwnerUnit" class="note">已认证 {{ auth.ownerUnits.length }} 套</text>
-        <text v-else-if="auth.me?.identities?.units?.length" class="note">已关联 {{ auth.me.identities.units.length }} 套</text>
-        <text v-else-if="auth.me" class="verify-link" role="button" @click="navigatePortal('/pages/units/index')">去认证 ›</text>
-      </view>
-      <view class="shortcuts">
-        <view v-for="item in MP_HOUSING_ENTRIES" :key="item.key" class="shortcut" role="button"
-              hover-class="pressed" @click="navigatePortal(item.url)">
-          <view class="tile" :class="item.key"><view class="glyph" :style="icons[item.key]" /></view>
-          <text>{{ item.label }}</text>
-        </view>
-      </view>
-    </view>
+    <view v-if="profile.signature" class="bio-line">{{ profile.signature }}</view>
+    <view class="heading">我的家</view>
     <view class="profile-group">
+      <view v-for="item in housingRows" :key="item.key" class="profile-row shortcut" role="button" hover-class="pressed" @click="navigatePortal(item.url)">
+        <image class="tile" :class="item.key" :src="item.src" />
+        <text>{{ item.label }}</text>
+        <text class="summary" :class="{ pending:item.alert }">{{ item.value }}</text>
+        <view class="chevron" />
+      </view>
+    </view>
+    <view class="heading">账号与偏好</view>
+    <view class="profile-group">
+      <view class="profile-row" role="button" hover-class="pressed" @click="edit('profile')">
+        <image class="tile" :src="'/static/me/' + theme.current + '-user.svg'" />个人资料<view class="chevron" />
+      </view>
+      <view class="profile-row" role="button" hover-class="pressed" @click="navigatePortal('/pages/account/index?tab=security')">
+        <view class="glyph" :style="icons.lock" />账号与安全<view class="chevron" />
+      </view>
       <view class="profile-row" role="button" hover-class="pressed" @click="navigatePortal('/pages/account/index?tab=signature')">
         <view class="glyph" :style="icons.pen" />审批手写签字<text class="summary">{{ signatureStatus }}</text><view class="chevron" />
       </view>
       <view class="profile-row" role="button" hover-class="pressed" @click="navigatePortal(STYLE_URL)">
-        <view class="glyph" :style="icons.colors" />界面风格<text class="summary current-style">{{ current.name }}</text><view class="chevron" />
+        <image class="tile" :src="'/static/me/' + theme.current + '-paint.svg'" />主题外观<text class="summary current-style">{{ current.name }}</text><view class="chevron" />
+      </view>
+      <view class="profile-row" role="button" hover-class="pressed" @click="navigatePortal('/pages/privacy/index')">
+        <image class="tile verification" :src="'/static/me/' + theme.current + '-lock.svg'" />隐私保护<view class="chevron" />
       </view>
     </view>
+    <LogoutButton />
 
     <ProfileSheet v-if="active === 'profile'" title="编辑资料" confirm done-only :busy="saving" @close="close" @confirm="close">
       <view class="profile-group">
@@ -99,7 +89,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { api } from '@/utils/api'
 import { getToken, mediaUrl } from '@/utils/http'
-import { MP_HOUSING_ENTRIES, navigatePortal, STYLE_URL } from '@/utils/menu'
+import LogoutButton from '@/components/LogoutButton.vue'
+import { isOwner, maskPhone, MP_HOUSING_ENTRIES, navigatePortal, STYLE_URL } from '@/utils/menu'
 import { useAuthStore } from '@/store/auth'
 import { useAccountTheme } from '@/utils/accountTheme'
 import RealNameControl from '@/components/RealNameControl.vue'
@@ -108,7 +99,7 @@ import BirthdayPicker from './BirthdayPicker.vue'
 import ProfileSheet from './ProfileSheet.vue'
 
 const props = defineProps({ revision: Number, editRequested: Boolean })
-const { current, icons } = useAccountTheme()
+const { theme, current, icons } = useAccountTheme()
 const auth = useAuthStore()
 const profile = reactive({ nickname: '', phone: '', email: '', gender: 0, birthday: '', signature: '' })
 const genders = ['未知', '男', '女']
@@ -123,11 +114,27 @@ const loading = ref(true)
 const busy = computed(() => loading.value || uploading.value || saving.value)
 const avatarBusy = computed(() => uploading.value || saving.value || (loading.value && !profile.id))
 const signatureStatus = ref('')
-const initial = computed(() => Array.from(profile.nickname || '我')[0])
+const housing = ref(null)
+const phone = computed(() => maskPhone(profile.phone))
+const housingRows = computed(() => {
+  const units = housing.value?.units || auth.me?.identities?.units || []
+  const owned = units.filter(isOwner)
+  const pending = housing.value?.pending_review_count || 0
+  const people = owned.reduce((total, u) => total + (u.residents?.length || 0), 0)
+  const values = [
+    units.length ? units.length + ' 套' : '去关联',
+    owned.length ? '已认证 ' + owned.length + ' 套' : units.length ? '已关联' : '去认证',
+    pending ? pending + ' 条待处理' : !housing.value ? '查看' : owned.length ? people + ' 位同住人' : units.length ? '我的同住关系' : '申请加入'
+  ]
+  return MP_HOUSING_ENTRIES.map((item, i) => ({
+    ...item, value:values[i], alert:i === 2 && pending > 0,
+    src:'/static/me/' + theme.current + '-' + ['home','verify','people'][i] + '.svg'
+  }))
+})
 const active = ref('')
 const draft = ref('')
 const textEdit = computed(() => ['nickname', 'signature'].includes(active.value))
-const buildings = [58, 76, 48, 85, 59, 38, 43, 32, 40, 29, 36, 44, 52, 71, 56, 80, 64, 48]
+
 let loadVersion = 0
 async function load() {
   const version = ++loadVersion
@@ -229,24 +236,20 @@ watch(() => props.revision, () => {
   // 从微信原生界面返回时保留未提交的编辑状态。
   if (active.value || uploading.value || saving.value) return
   load()
+  const revision = props.revision
+  api.housing().catch(() => null).then(data => {
+    if (revision === props.revision) housing.value = data
+  })
   api.signatureTemplate().then(data => { signatureStatus.value = data?.version ? '已设置' : '未设置' })
     .catch(() => { signatureStatus.value = '查看' })
 }, { immediate: true })
 </script>
 
 <style scoped>
-.profile-page { padding-bottom: 4rpx; }
-.profile-hero { position: relative; display: flex; justify-content: center; align-items: center; height: 254rpx; background: var(--profile-sky,var(--hero)); }
-.sun { position: absolute; right: 16%; top: 12%; width: 72rpx; height: 72rpx; border-radius: 50%; background: var(--profile-sun,var(--accent-2)); opacity: .9; }
-.skyline { position: absolute; inset: 36rpx 0 0; display: flex; align-items: flex-end; overflow: hidden; }
-.building { flex: 1; margin: 0 2rpx; background: var(--profile-city,var(--accent)); opacity: .25; position: relative; }
-.building::before { content: ""; position: absolute; top: -10rpx; left: 20%; width: 60%; height: 10rpx; background: inherit; }
-.building::after { content: ""; position: absolute; inset: 10rpx 4rpx; background: radial-gradient(ellipse at center,var(--bg) 32%,transparent 34%) 0 0 / 10rpx 16rpx; }
-.profile-hero::after { content: ""; position: absolute; inset: 46% 0 0; background: linear-gradient(transparent,var(--bg)); }
 .avatar-anchor { position: relative; z-index: 1; text-align: center; font-size: 26rpx; color: var(--accent-text); font-weight: 600; }
-.portrait { position: relative; width: 170rpx; height: 170rpx; margin: 0 auto; line-height: 170rpx; border-radius: 50%; background: var(--overlay); border: 6rpx solid var(--overlay); box-shadow: var(--shadow); font-size: 64rpx; }
+.portrait { position: relative; width: 112rpx; height: 112rpx; margin: 0 auto; line-height: 112rpx; border-radius: 50%; background: var(--overlay); border: 6rpx solid var(--overlay); box-shadow: var(--shadow); font-size: 64rpx; }
 .avatar-image { display: block; width: 100%; height: 100%; border-radius: 50%; }
-.camera { position: absolute; bottom: -4rpx; right: -8rpx; display: flex; align-items: center; justify-content: center; width: 50rpx; height: 50rpx; border-radius: 50%; background: var(--accent-text); border: 4rpx solid var(--overlay); color: var(--on-accent); }
+.camera { position: absolute; bottom: -4rpx; right: -8rpx; display: flex; align-items: center; justify-content: center; width: 42rpx; height: 42rpx; border-radius: 50%; background: var(--accent-text); border: 4rpx solid var(--overlay); color: var(--on-accent); }
 .camera-body { width: 25rpx; height: 18rpx; border: 3rpx solid currentColor; border-radius: 5rpx; position: relative; }
 .camera-body::before { content: ""; position: absolute; width: 10rpx; height: 4rpx; left: 7rpx; top: -7rpx; background: currentColor; }
 .camera-body::after { content: ""; display: block; width: 8rpx; height: 8rpx; border: 2rpx solid currentColor; margin: 3rpx auto; border-radius: 50%; }
@@ -268,27 +271,25 @@ watch(() => props.revision, () => {
 .edit-box { box-sizing: border-box; background: var(--bg); color: var(--text); width: 100%; height: 100rpx; border-radius: var(--radius-md); padding: 20rpx 24rpx; font-size: 30rpx; }
 .bio { height: 240rpx; }
 .counter { margin-top: 14rpx; text-align: right; }
-.gear { position: absolute; top: 6rpx; right: 14rpx; width: 88rpx; height: 88rpx; z-index: 2; display: flex; align-items: center; justify-content: center; }
-.gear .glyph { width: 44rpx; height: 44rpx; margin: 0; }
-.identity { text-align: center; margin: 0 36rpx 40rpx; }
-.person, .badge, .actions, .action, .heading, .shortcuts, .shortcut, .tile { display: flex; align-items: center; justify-content: center; }
-.nickname, .bio-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nickname { font-size: 44rpx; font-weight: 700; min-width: 0; }
-.badge { flex: none; margin-left: 16rpx; font-size: 22rpx; color: var(--accent-text); font-weight: 600; border-radius: var(--profile-action-radius,var(--radius-btn)); padding: 5rpx 16rpx; background: var(--profile-badge,var(--glass)); }
-.badge .glyph { width: 26rpx; height: 26rpx; margin-right: 6rpx; }
-.bio-line { color: var(--muted); font-size: 26rpx; margin: 6rpx auto 26rpx; }
-.actions { gap: 24rpx; }
-.action { height: 80rpx; padding: 0 38rpx; border-radius: var(--profile-action-radius,var(--radius-btn)); font-size: 28rpx; background: var(--surface); border: 1px solid var(--line); }
-.action .glyph { width: 32rpx; height: 32rpx; margin-right: 12rpx; }
-.edit-profile { background: var(--profile-action,var(--accent-bg)); color: var(--profile-action-text,var(--on-accent)); font-weight: 600; border-color: transparent; }
-.edit-profile .glyph { filter: var(--profile-edit-icon,none); }
-.profile-group.housing { padding: 28rpx 20rpx 30rpx; }
-.heading { justify-content: space-between; padding: 0 10rpx 26rpx; font-size: 32rpx; font-weight: 600; }
-.heading .note { font-weight: 400; }
-.verify-link { font-size: 26rpx; color: var(--accent-text); }
-.shortcut { flex: 1; flex-direction: column; gap: 12rpx; font-size: 26rpx; }
-.tile { width: 90rpx; height: 90rpx; border-radius: var(--radius-md); background: var(--profile-badge,var(--glass)); }
-.tile.verification { background: var(--success-bg); }
-.tile.residents { background: var(--warning-bg); }
-.tile .glyph { width: 50rpx; height: 50rpx; margin: 0; }
+.nameplate { display:flex; align-items:center; gap:24rpx; background:var(--profile-sky,var(--hero)); position:relative; isolation:isolate; padding:32rpx; min-height:226rpx; box-sizing:border-box; }
+.sky { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
+.who { min-width:0; flex:1; position:relative; }
+.nickname { max-width:270rpx; font-size:40rpx; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.phone { font-size:27rpx; margin:6rpx 0 14rpx; }
+.badges { display:flex; gap:10rpx; flex-wrap:wrap; }
+.tag { padding:6rpx 12rpx; background:var(--surface); color:var(--accent-text); }
+.tag.is-success { background:var(--success-bg); color:var(--success); }
+.heading { margin:32rpx 34rpx 16rpx; font-size:30rpx; font-weight:650; }
+.terminal .heading::before { content:"// "; color:var(--accent); }
+.profile-page { padding:20rpx 0 40rpx; }
+.nameplate { margin:0 28rpx; border-radius:var(--profile-radius,var(--radius-lg)); border:1px solid var(--line); overflow:hidden; }
+.bio-line { margin:14rpx 36rpx; font-size:26rpx; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.public-profile { position:absolute; top:12rpx; right:14rpx; font-size:24rpx; padding:10rpx 12rpx; border-radius:var(--radius-md); background:var(--surface); color:var(--accent-text); }
+.tile, .profile-row .glyph { box-sizing:content-box; width:40rpx; height:40rpx; padding:10rpx; margin-right:20rpx; flex:none; border-radius:var(--radius-sm); background-color:var(--glass); background-repeat:no-repeat; background-size:40rpx 40rpx; background-position:center; }
+.verification { background-color:var(--success-bg); }
+.residents,.summary.pending { background-color:var(--warning-bg); }
+.summary.pending { color:var(--warning); border-radius:var(--radius-md); padding:4rpx 12rpx; }
+.terminal .nameplate { border-color:var(--accent); }
+.terminal .tile { background:transparent; }
+.neon .profile-group { box-shadow:var(--inset-highlight); }
 </style>

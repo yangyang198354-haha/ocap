@@ -1,5 +1,5 @@
 <template>
-  <button class="avatar-trigger" open-type="chooseAvatar" :disabled="disabled"
+  <button class="avatar-trigger" :class="{ 'is-portrait': portrait }" open-type="chooseAvatar" :disabled="disabled"
           aria-label="更换头像" @chooseavatar="select($event.detail?.avatarUrl)">
     <slot>
       <image v-if="src" :src="src" class="avatar-preview" mode="aspectFill" />
@@ -9,7 +9,7 @@
 </template>
 
 <script setup>
-const props = defineProps({ src: String, disabled: Boolean })
+const props = defineProps({ src: String, disabled: Boolean, portrait: Boolean })
 const emit = defineEmits(['select'])
 
 // 与后端 ATTACHMENT SPECS.AVATAR 保持一致：仅 jpg/jpeg/png，单文件不超过 5 MB
@@ -70,6 +70,7 @@ function select(path) {
 
 <style scoped>
 .avatar-trigger { display: flex; flex-direction: column; align-items: center; justify-content: center; background: transparent; color: var(--accent-text); min-height: 88rpx; padding: 0; border: 0; border-radius: 0; overflow: visible; line-height: 1.5; }
+.avatar-trigger.is-portrait { background: transparent; padding: 0; border: 0; border-radius: 0; }
 .avatar-trigger::after { border: 0; }
 .avatar-preview { display: block; width: 64px; height: 64px; border-radius: 50%; margin-bottom: 12px; }
 </style>

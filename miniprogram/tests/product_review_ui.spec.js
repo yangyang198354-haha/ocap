@@ -28,16 +28,13 @@ describe('小程序 我的房屋（同住人链路）', () => {
 
   it('TC-UNIT-551 / AC-243-01、AC-242-06（旧 AC-150-04）：逐级选房，"同住人申请"发起区没有文本输入框；选定后申请只提交 {unit_id} 并提示"申请已提交，等待产权业主审批"', async () => {
     respondWith({ ...base(), 'POST /resident-applications': { id: 9, status: 'PENDING' } })
-    const { wrapper } = await mountPage(Units)
-    // ocap_owner_auth_v2：认证须输入姓名、申诉须输入产权人名字，仅此两个文本框；仍无专有部分编号输入
-    // 改写：旧占位 ['请输入姓名','产权人名字'] → 新 ['请输入您本人的姓名（…）','产权人名字']（AC-238-01）；
-    // 页面现有 2 个 UnitPicker：第 1 个属"认证产权"，第 2 个属"同住人申请"发起区，申请用第 2 个
-    expect(wrapper.findAll('input, textarea').map((el) => el.attributes('placeholder')))
-      .toEqual(['请输入您本人的姓名（须与业主清册登记的姓名一致）', '产权人名字'])
+    const { wrapper } = await mountPage(Units,{query:{view:'apply'}})
+    expect(wrapper.findAll('input, textarea')).toHaveLength(0)
     expect(wrapper.text()).not.toMatch(/专有部分 ?ID|内部编号/)
-    expect(wrapper.findAllComponents(UnitPicker)).toHaveLength(3)
-    wrapper.findAllComponents(UnitPicker)[2].vm.$emit('update:modelValue', 42)
+    expect(wrapper.findAllComponents(UnitPicker)).toHaveLength(1)
+    wrapper.findComponent(UnitPicker).vm.$emit('update:modelValue', 42)
     await flushPromises()
+    await byText(wrapper,'button','下一步').trigger('click')
     await byText(wrapper, 'button', '申请成为同住人').trigger('click')
     await flushPromises()
     const post = requests().find((r) => r.method === 'POST' && r.path === '/resident-applications')
@@ -51,8 +48,10 @@ describe('小程序 我的房屋（同住人链路）', () => {
       'GET /resident-applications/mine': [{ id: 1, unit: { specific_part: 'B房' }, status: 'REJECTED', created_at: '2026-11-12T10:00:00+08:00', decided_at: '2026-11-12T11:15:00+08:00' }],
       'POST /resident-applications/4/decision': {}
     }))
-    const { wrapper } = await mountPage(Units)
-    const text = wrapper.text()
+    const { wrapper } = await mountPage(Units, { query:{ view:'review' } })
+    const mine = await mountPage(Units, { query:{ view:'mine' } })
+    const text = wrapper.text()+mine.wrapper.text()
+    uni.showModal.mockImplementationOnce(({success})=>success({confirm:true}))
     expect(text).toContain('小王 → A房')
     expect(text).toContain('2026-11-13 20:30')
     expect(text).toContain('已拒绝')
@@ -70,7 +69,7 @@ describe('小程序 我的房屋（同住人链路）', () => {
       'GET /me/housing': housing({ summary: { code: 'RESIDENT', label: '同住人' }, units: [resident] }),
       'POST /units/1/leave': {}
     }))
-    const { wrapper } = await mountPage(Units)
+    const { wrapper } = await mountPage(Units, { query:{ view:'manage' } })
     uni.showModal.mockImplementationOnce(({ success }) => success({ confirm: false }))
     await byText(wrapper, 'button', '退出').trigger('click')
     await flushPromises()
@@ -86,13 +85,13 @@ describe('小程序 我的房屋（同住人链路）', () => {
     respondWith(base({
       'GET /appeals/mine': [{ id: 3, unit: { specific_part: 'B房' }, status: 'REJECTED', submitted_at: '2026-11-10T08:00:00+08:00', decided_at: '2026-11-11T09:05:00+08:00', reject_reason: '材料不清，请重传' }]
     }))
-    let { wrapper } = await mountPage(Units)
+    let { wrapper } = await mountPage(Units, { query:{ view:'records' } })
     expect(wrapper.text()).toContain('已驳回')
     expect(wrapper.text()).toContain('驳回原因：材料不清，请重传')
     expect(wrapper.text()).toContain('提交 2026-11-10 08:00')
     document.body.innerHTML = ''
     respondWith(base())
-    ;({ wrapper } = await mountPage(Units))
+    ;({ wrapper } = await mountPage(Units, { query:{ view:'records' } }))
     expect(wrapper.text()).toContain('暂无申诉')
     expect(wrapper.text()).toContain('暂无同住人申请')
   })
@@ -142,9 +141,10 @@ describe('小程序 首页 / 我的 / 决议', () => {
       'GET /ledger/reports': { count: 0, results: [] }
     })
     const { wrapper } = await mountPage(Me)
+    await byText(wrapper,'button','财务报表').trigger('click')
     const text = wrapper.text()
-    expect(text).toContain('1栋1单元3层301号（户主）')
-    expect(text).toContain('B房（同住人）')
+    expect(text).toContain('2 套')
+    expect(text).not.toMatch(/301号|B房/)
     expect(text).toContain('暂无已生成报表')
     expect(text).not.toMatch(/HEAD|RESIDENT/)
   })

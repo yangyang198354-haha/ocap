@@ -16,7 +16,7 @@
     {
       "path": "pages/privacy/index",
       "style": {
-        "navigationBarTitleText": "隐私保护指引"
+        "navigationBarTitleText": "隐私保护"
       }
     },
     {
@@ -88,7 +88,7 @@
     {
       "path": "pages/settings/index",
       "style": {
-        "navigationBarTitleText": "系统设置"
+        "navigationBarTitleText": "主题外观"
       }
     },
     {

@@ -1,189 +1,146 @@
-<!-- MOD-179 / IFC-398：小程序“我的身份与房屋”面板；内含“身份与房屋/待我审批”子 Tab（ADR-169） -->
 <template>
-  <view>
-    <view v-if="subTabs.length > 1" class="sub-tabs">
-      <view
-        v-for="st in subTabs"
-        :key="st.key"
-        class="sub-tab"
-        :class="{ 'is-active': subTab === st.key }"
-        @click="subTab = st.key"
-      >
-        {{ st.label }}<text v-if="st.count">（{{ st.count }}）</text>
+  <view class="wizard">
+    <view class="steps">
+      <text :class="{ active:stage === 'select' }">① 选择房屋</text> ›
+      <text :class="{ active:stage === 'check' || stage === 'proof' }">② {{ resident ? '确认申请' : '核验身份' }}</text> ›
+      <text :class="{ active:stage === 'done' }">③ 办理结果</text>
+    </view>
+    <view v-show="stage === 'select'" class="card">
+      <view class="title">红枫岭 · 选择房屋</view>
+      <UnitPicker v-model="picked" @change="choose" />
+    </view>
+    <view v-if="stage !== 'select'" class="card">
+      <view class="muted">红枫岭</view>
+      <view class="title mt-16">{{ address }}</view>
+      <view v-if="stage !== 'done'" class="link" @click="backToSelect">重新选择 ›</view>
+    </view>
+    <view v-if="stage === 'check'" class="card">
+      <view v-if="resident">
+        <view class="title">申请成为同住人</view>
+        <view class="muted">申请将交由该房屋的产权业主审核，通过后即可关联房屋。</view>
+      </view>
+      <view v-else>
+        <view class="title">本人姓名</view>
+        <input v-model="name" class="field" maxlength="64" placeholder="请输入本人姓名" />
+        <view class="muted mt-16">绑定手机 · {{ phone }}</view>
+        <view class="muted mt-16">请填写业主清册登记的姓名。没有手机号或登记信息不一致时，可以提交产权证明。</view>
+        <button class="btn btn--secondary mt-16" :disabled="busy" @click="toProof">提交证明材料</button>
       </view>
     </view>
-
-    <view v-show="subTab === 'identity'">
-      <view class="card">
-        <view class="title">身份与房屋</view>
-        <view class="muted">汇总身份：{{ housing.summary.label }}</view>
-        <view v-if="!housing.units.length" class="muted">暂无已认证房屋</view>
-        <view v-if="!housing.units.length" class="muted">您还没有认证任何专有部分，请先认证产权</view>
-        <view v-for="unit in housing.units" :key="unit.unit_id" class="list-item">
-          <view class="row">
-            <text>{{ unit.specific_part }}</text>
-            <text class="muted" style="margin-left: 12rpx">{{ unit.unit_type_label }} · {{ unit.area_display }}</text>
-            <text class="muted" style="margin-left: 12rpx">{{ unit.role_label }}</text>
-            <button v-if="unit.role === 'RESIDENT'" class="btn btn--compact btn--danger" style="margin-left: 12rpx" @click="leave(unit)">退出</button>
-          </view>
-          <view v-if="isOwner(unit)">
-            <view class="muted">同住人：{{ unit.residents.length ? '' : '暂无' }}</view>
-            <view v-for="r in unit.residents" :key="r.user_id" class="row" style="margin-top: 8rpx">
-              <text>{{ r.nickname || r.account_no }}（{{ r.account_no }}）</text>
-              <button class="btn btn--compact btn--danger" style="margin-left: 12rpx" @click="removeResident(unit, r)">移除</button>
-            </view>
-          </view>
+    <view v-else-if="stage === 'proof'" class="card">
+      <view class="title">{{ mismatch ? '自动核验未通过' : '提交证明材料' }}</view>
+      <view class="muted">请填写产权人姓名并上传 1 至 5 张产权证明图片，由管理员审核。</view>
+      <input v-model="name" class="field mt-16" maxlength="64" placeholder="产权人名字" />
+      <view class="row mt-16">
+        <view v-for="(proof,i) in proofs" :key="proof.id">
+          <image class="thumb" mode="aspectFill" :src="proof.path" />
+          <button class="btn btn--secondary btn--compact" :disabled="busy" @click="proofs.splice(i,1)">移除</button>
         </view>
-        <button class="btn" style="margin-top: 16rpx" @click="goCertify">认证产权</button>
       </view>
-
-      <view class="card" id="certify">
-        <view class="title">认证产权</view>
-        <UnitPicker v-model="pickedUnitId" />
-        <input v-model="certifyName" class="field mt-16" maxlength="64" placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）" />
-        <button class="btn" style="margin-top: 20rpx" @click="certify">认证</button>
-        <view class="muted">您本人的姓名与当前手机号和清册登记的同一位业主一致时可立即认证；不一致或没有手机号时，请在下方输入产权人名字并上传产权证明提交申诉。如需申请成为同住人，请使用"同住人申请"。</view>
-      </view>
+      <button class="btn btn--secondary mt-16" :disabled="busy" @click="upload">{{ proofs.length ? '已上传 ' + proofs.length + ' 张，继续添加' : '上传产权证明' }}</button>
+      <button class="btn btn--secondary mt-16" :disabled="busy" @click="stage = 'check'">重新核对</button>
     </view>
-
-    <view v-if="ownsAnyUnit" v-show="subTab === 'review'" id="review" class="card">
-      <view class="title">待我审批的同住人申请<text v-if="toReview.length" class="muted">（{{ toReview.length }}）</text></view>
-      <view v-if="!toReview.length" class="muted">暂无待审批的同住人申请</view>
-      <view v-for="item in toReview" :key="item.id" class="list-item">
-        <text>{{ item.applicant?.nickname || item.applicant?.account_no }} → {{ item.unit?.specific_part }}</text>
-        <text class="muted" style="margin-left: 12rpx">{{ formatDateTime(item.created_at) }}</text>
-        <view class="row" style="margin-top: 8rpx">
-          <button class="btn btn--compact" @click="decideResident(item.id, 'APPROVE')">通过</button>
-          <button class="btn btn--compact btn--danger" @click="decideResident(item.id, 'REJECT')">拒绝</button>
-        </view>
-      </view>
+    <view v-else-if="stage === 'done'" class="card">
+      <view class="title">{{ result }}</view>
+      <view class="muted">{{ success ? '已关联该房屋' : '提交成功，可在认证记录中查看进度。' }}</view>
+    </view>
+    <view class="dock">
+      <button class="btn" :disabled="busy" @click="next">{{ action }}</button>
     </view>
   </view>
 </template>
-
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
-import UnitPicker from '@/components/UnitPicker.vue'
+import { computed, ref, onMounted } from 'vue'
 import { api } from '@/utils/api'
-import { confirmDanger } from '@/utils/confirm'
-import { ROLE_LABELS, formatDateTime } from '@/utils/labels'
+import UnitPicker from '@/components/UnitPicker.vue'
 import { useAuthStore } from '@/store/auth'
-
-const props = defineProps({
-  housing: { type: Object, required: true },
-  ownsAnyUnit: { type: Boolean, default: false },
-  initialReview: { type: Boolean, default: false }
-})
-const emit = defineEmits(['refresh', 'appeal'])
-
+import { ROLE_LABELS } from '@/utils/labels'
+import { maskPhone, housingUrl } from '@/utils/menu'
+const props = defineProps({ resident:Boolean })
 const auth = useAuthStore()
-const pickedUnitId = ref(null)
-const certifyName = ref('')
-const toReview = ref([])
-const subTab = ref('identity')
-
-const isOwner = (unit) => unit.role === 'HEAD' || unit.role === 'OWNER'
-const subTabs = computed(() => {
-  const tabs = [{ key: 'identity', label: '身份与房屋' }]
-  if (props.ownsAnyUnit) tabs.push({ key: 'review', label: '待我审批', count: toReview.value.length })
-  return tabs
-})
-
-function toast(title) {
-  uni.showToast({ title, icon: 'none' })
+const phone = computed(() => maskPhone(auth.me?.profile?.phone))
+const stage = ref('select')
+const picked = ref(null)
+const address = ref('')
+const name = ref('')
+const proofs = ref([])
+const mismatch = ref(false)
+const busy = ref(false)
+const success = ref(false)
+const result = ref('')
+const action = computed(() => ({
+  select:'下一步', check:props.resident ? '申请成为同住人' : '提交核验',
+  proof:'提交审核', done:success.value ? '查看我的房屋' : '查看认证记录'
+})[stage.value])
+const toast = title => uni.showToast({ title, icon:'none' })
+onMounted(() => { if (!auth.me) auth.fetchMe().catch(() => null) })
+function choose(room) { address.value = room.specific_part }
+function backToSelect() {
+  if (busy.value) return
+  stage.value = 'select'
+  mismatch.value = false
+  proofs.value = []
 }
-
-const listOf = (data) => data?.results || data || []
-
-function goCertify() {
-  subTab.value = 'identity'
-  uni.pageScrollTo?.({ selector: '#certify' })
-}
-
-async function loadReview() {
-  if (!props.ownsAnyUnit) return
-  try {
-    toReview.value = listOf(await api.residentApplicationsToReview())
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
-async function certify() {
-  if (!pickedUnitId.value) return toast('请先选择房号')
-  const name = certifyName.value.trim()
-  if (!name) return toast('请输入姓名')
-  try {
-    const result = await api.certify(pickedUnitId.value, name)
-    toast(`认证成功，身份：${ROLE_LABELS[result.role] || result.role}`)
-    await auth.fetchMe()
-    emit('refresh')
-  } catch (e) {
-    if (e?.code === 'OWNER_NOT_MATCHED') {
-      // 保留姓名并进入“我的认证与申述”的申诉 Tab，提示不含任何清册信息
-      toast('姓名与手机号未能通过核对，请上传产权证明提交申诉')
-      emit('appeal', name)
-      return
+function toProof() { stage.value = 'proof' }
+function upload() {
+  const count = 5 - proofs.value.length
+  if (!count) return toast('最多上传 5 张产权证明')
+  if (busy.value) return
+  busy.value = true
+  uni.chooseImage({
+    count,
+    fail:() => { busy.value = false },
+    success:async ({ tempFilePaths }) => {
+      try {
+        for (const path of tempFilePaths.slice(0, count)) {
+          const { id } = await api.upload(path, 'APPEAL_PROOF')
+          proofs.value.push({ id, path })
+        }
+      } catch (e) { toast(e.message) }
+      finally { busy.value = false }
     }
-    toast(e.message)
-  }
+  })
 }
-
-async function decideResident(id, decision) {
+async function next() {
+  if (busy.value) return
+  if (stage.value === 'done') return uni.redirectTo({ url:housingUrl(success.value ? '' : 'records') })
+  if (!picked.value) return toast('请先选择房号')
+  if (stage.value === 'select') { stage.value = 'check'; return }
+  const owner = name.value.trim()
+  const proof = stage.value === 'proof'
+  if (!props.resident && !owner) return toast(proof ? '请输入产权人名字' : '请输入姓名')
+  if (proof && !proofs.value.length) return toast('请先上传产权证明')
+  busy.value = true
   try {
-    await api.decideResidentApplication(id, decision)
-    toast('已处理')
-    await loadReview()
-    emit('refresh')
+    if (props.resident) {
+      await api.createResidentApplication({ unit_id:picked.value })
+      result.value = '申请已提交，等待产权业主审批'
+    } else if (proof) {
+      await api.createAppeal({ unit_id:picked.value, owner_name:owner, proof_ids:proofs.value.map(p => p.id) })
+      result.value = '已提交证明，等待人工审核'
+      proofs.value = []
+    } else {
+      const data = await api.certify(picked.value, owner)
+      success.value = true
+      result.value = '认证成功，身份：' + (ROLE_LABELS[data.role] || data.role)
+      await auth.fetchMe().catch(() => null)
+    }
+    stage.value = 'done'
+    toast(result.value)
   } catch (e) {
-    toast(e.message)
-  }
+    if (e.code === 'OWNER_NOT_MATCHED') {
+      mismatch.value = true
+      name.value = owner
+      toProof()
+      toast('姓名与手机号未能通过核对，请上传产权证明提交申诉')
+    } else toast(e.message)
+  } finally { busy.value = false }
 }
-
-async function removeResident(unit, resident) {
-  if (!(await confirmDanger('removeResident', { name: resident.nickname || resident.account_no }))) return
-  try {
-    await api.removeResident(unit.unit_id, resident.user_id)
-    toast('已移除')
-    emit('refresh')
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
-async function leave(unit) {
-  if (!(await confirmDanger('leaveUnit', { name: unit.specific_part }))) return
-  try {
-    await api.leaveUnit(unit.unit_id)
-    toast('已退出')
-    await auth.fetchMe()
-    emit('refresh')
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
-function applyInitialReview() {
-  if (props.initialReview && props.ownsAnyUnit) subTab.value = 'review'
-  else if (!props.ownsAnyUnit && subTab.value === 'review') subTab.value = 'identity'
-}
-
-watch(() => props.initialReview, applyInitialReview)
-watch(() => props.ownsAnyUnit, (owns) => {
-  applyInitialReview()
-  if (owns) loadReview()
-})
-onMounted(async () => {
-  await loadReview()
-  applyInitialReview()
-})
 </script>
-
 <style scoped>
-.sub-tabs { display: flex; gap: 8rpx; margin-bottom: 16rpx; }
-.sub-tab {
-  flex: 1; text-align: center; padding: 16rpx 0; font-size: 26rpx; color: var(--muted);
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md);
-}
-.sub-tab.is-active { color: var(--accent-text); font-weight: 650; border-color: currentColor; }
+.steps { display:flex; justify-content:space-around; margin:28rpx 12rpx; font-size:26rpx; color:var(--muted); }
+.active,.link { color:var(--accent-text); font-weight:650; }
+.thumb { display:block; width:136rpx; height:136rpx; border-radius:var(--radius-sm); margin-bottom:8rpx; }
+.wizard { padding-bottom:calc(160rpx + env(safe-area-inset-bottom)); }
+.dock { position:fixed; bottom:0; left:0; right:0; padding:20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--line); }
 </style>

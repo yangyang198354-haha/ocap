@@ -48,6 +48,7 @@ describe('TC-E2E-202 小程序 14 页 × 三套风格逐页走查（AC-083-01/04
         if (nonSwatch.length) bad.push(`${page} ${key}: 内联颜色 ${nonSwatch.join('|')}`)
         const clone = wrapper.element.cloneNode(true)
         clone.querySelectorAll('.theme-option').forEach((n) => n.remove())
+        clone.querySelectorAll('.settings-item .paint').forEach(icon => icon.parentElement.querySelector('.summary').remove())
         texts[page][key] = clone.textContent.replace(/\s+/g, ' ').trim()
         wrapper.unmount()
       }

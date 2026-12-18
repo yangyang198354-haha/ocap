@@ -124,6 +124,7 @@ describe('TC-INT-203 系统设置页风格选择（AC-074-01、AC-077-01/04、AC
     uni.setStorageSync('ocap_theme', 'terminal')
     respondWith(base)
     const { wrapper } = await mountPage(Me)
+    uni.showModal.mockImplementationOnce(({success}) => success({confirm:true}))
     await wrapper.findAll('button').find((b) => b.text().includes('退出登录')).trigger('click')
     expect(uni.getStorageSync('ocap_token')).toBeFalsy()
     expect(uni.getStorageSync('ocap_theme')).toBe('terminal')

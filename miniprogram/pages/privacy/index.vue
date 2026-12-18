@@ -2,7 +2,7 @@
   <ThemeRoot>
     <view class="page-head">
       <view class="page-eyebrow">PRIVACY</view>
-      <view class="page-title">隐私保护指引</view>
+      <view class="page-title">隐私保护</view>
       <view class="page-desc">赛博@红枫岭 · 版本 {{ PRIVACY_VERSION }}</view>
     </view>
     <view v-for="section in PRIVACY_SECTIONS" :key="section.title" class="card">

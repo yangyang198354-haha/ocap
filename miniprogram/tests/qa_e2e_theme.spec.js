@@ -66,6 +66,7 @@ describe('TC-E2E-201 小程序旅程', () => {
     expect(wrapper.find('.theme-root').classes()).toContain('theme-neon')
     // 退出登录后登录页仍是 A（本设备记忆）
     ;({ wrapper } = await mountPage(Me, { token: 'TA' }))
+    uni.showModal.mockImplementationOnce(({success}) => success({confirm:true}))
     await wrapper.findAll('button').find((b) => b.text().includes('退出登录')).trigger('click')
     freshApp()
     ;({ wrapper } = await mountPage(Login, { token: '' }))

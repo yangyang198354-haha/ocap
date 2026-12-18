@@ -89,8 +89,12 @@ describe('页面', () => {
       'GET /units/options': { options: [] },
       'DELETE /units/1/residents/9': {}
     })
-    const { wrapper } = await mountPage(Units)
-    const text = wrapper.text()
+    const { wrapper } = await mountPage(Units,{query:{view:'manage'}})
+    const list = await mountPage(Units)
+    const records = await mountPage(Units,{query:{view:'records'}})
+    const review = await mountPage(Units,{query:{view:'review'}})
+    await wrapper.find('.member').trigger('click')
+    const text = wrapper.text()+list.wrapper.text()+records.wrapper.text()+review.wrapper.text()
     expect(text).toContain('汇总身份：产权业主')
     expect(text).toContain('李四')
     expect(text).toContain('王五')
@@ -115,7 +119,8 @@ describe('页面', () => {
     })
     const { wrapper } = await mountPage(Units)
     expect(wrapper.text()).toContain('暂无已认证房屋')
-    await byText(wrapper, 'button', '申请成为同住人').trigger('click')
+    const apply = await mountPage(Units, { query:{ view:'apply' } })
+    await byText(apply.wrapper, 'button', '下一步').trigger('click')
     expect(requests().some((r) => r.path === '/resident-applications' && r.method === 'POST')).toBe(false)
   })
 
@@ -146,6 +151,7 @@ describe('页面', () => {
     respondWith({ ...routes, 'GET /me': ME() })
     let { wrapper } = await mountPage(Me)
     expect(byText(wrapper, 'button', '报销 / 备用金')).toBeUndefined()
+    await byText(wrapper,'button','财务报表').trigger('click')
     await byText(wrapper, '.list-item', '2026 年度').trigger('click')
     expect(uni.navigateTo.mock.calls[0][0].url).toBe('/pages/reports/detail?id=5')
     document.body.innerHTML = ''

@@ -1,4 +1,4 @@
-// ocap_navigation_ia GROUP_D（MOD-179/180/181/182）：小程序“我的房屋”三 Tab、“我的”页分组、邮箱验证与账号注销。
+// ocap_navigation_ia GROUP_D（MOD-179/180/181/182）：小程序“我的房屋”独立流程、“我的”页分组、邮箱验证与账号注销。
 // 层级：integration（真实页面/组件 + 真实 api.js/http.js/store，仅 mock uni.request）；E2E 级多步旅程以替代口径计数。
 import { describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
@@ -9,7 +9,7 @@ import Account from '../pages/account/index.vue'
 import Settings from '../pages/settings/index.vue'
 import Email from '../pages/email/index.vue'
 import Cancel from '../pages/cancel/index.vue'
-import { MP_HOUSING_TABS, MP_USER_ENTRIES, MP_ACCOUNT_TABS } from '../utils/menu.js'
+import { MP_USER_ENTRIES } from '../utils/menu.js'
 
 const OWNED = {
   unit_id: 7, specific_part: 'A房', role: 'HEAD', role_label: '产权业主',
@@ -36,60 +36,55 @@ const unitsTable = (housing) => ({
   'GET /me': ME()
 })
 
-const tabEls = (wrapper) => wrapper.findAll('.housing-tab')
-const paneDisplay = (wrapper, comp) => wrapper.findComponent(comp).element.style.display
-
-describe('小程序“我的房屋”三 Tab（US-304）', () => {
-  it('TC-E2E-1101 / AC-304-01：顶部依次三个 Tab（身份与房屋/认证与申诉/同住人申请），默认身份面板可见', async () => {
-    respondWith(unitsTable(HOUSING([OWNED], 1)))
+describe('我的家独立入口', () => {
+  it('TC-E2E-1101 房屋卡片直达详情，不预载申请表单', async () => {
+    respondWith(unitsTable(HOUSING([OWNED])))
     const { wrapper } = await mountPage(Units)
-    expect(tabEls(wrapper).map((t) => t.text())).toEqual(['身份与房屋', '认证与申诉', '同住人申请'])
-    expect(wrapper.find('.housing-tab.is-active').text()).toBe('身份与房屋')
-    expect(wrapper.text()).toContain('身份与房屋')
+    expect(wrapper.find('.housing-tab').exists()).toBe(false)
+    expect(wrapper.find('input').exists()).toBe(false)
+    await wrapper.find('.house').trigger('click')
+    expect(uni.navigateTo).toHaveBeenCalledWith({url:'/pages/units/index?view=detail&unit=7'})
+    const detail = await mountPage(Units, { query:{ view:'detail',unit:'7' } })
+    expect(detail.wrapper.text()).toContain('89.50 ㎡')
+    expect(detail.wrapper.text()).toContain('同住管理')
   })
 
-  it('TC-E2E-1102 / AC-304-02：切到“认证与申诉”——含认证申诉/我的申诉子 Tab；切换子 Tab 后 mine 高亮', async () => {
-    respondWith(unitsTable(HOUSING([OWNED], 1)))
-    const { wrapper } = await mountPage(Units)
-    await byText(wrapper, '.housing-tab', '认证与申诉').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('.housing-tab.is-active').text()).toBe('认证与申诉')
-    const subTabs = wrapper.findAll('.sub-tab').filter((t) => ['认证申诉', '我的申诉'].includes(t.text()))
-    expect(subTabs.map((t) => t.text())).toEqual(['认证申诉', '我的申诉'])
-    await subTabs[1].trigger('click')
-    await flushPromises()
-    expect(wrapper.findAll('.sub-tab.is-active').map((t) => t.text())).toContain('我的申诉')
-  })
-
-  it('TC-E2E-1103 / AC-304-03：产权业主身份面板含“待我审批”子 Tab，点击后显示审批行；非业主无该子 Tab 与卡片', async () => {
-    respondWith(unitsTable(HOUSING([OWNED], 1)))
-    const owner = await mountPage(Units)
-    const reviewTab = byText(owner.wrapper, '.sub-tab', '待我审批')
-    expect(reviewTab).toBeTruthy()
-    await reviewTab.trigger('click')
-    await flushPromises()
-    expect(owner.wrapper.find('#review').text()).toContain('王五')
-    owner.wrapper.unmount()
-    document.body.innerHTML = ''
-
+  it('TC-E2E-1102 身份认证分流业主、同住人及记录', async () => {
     respondWith(unitsTable(HOUSING([])))
-    const guest = await mountPage(Units)
-    expect(guest.wrapper.findAll('.sub-tab').some((t) => t.text().includes('待我审批'))).toBe(false)
-    expect(guest.wrapper.find('#review').exists()).toBe(false)
+    const { wrapper } = await mountPage(Units, { query:{ view:'auth' } })
+    for (const [label,view] of [['我是业主','owner'],['我是同住人','apply'],['认证记录','records']]) {
+      await byText(wrapper, '.card', label).trigger('click')
+      expect(uni.navigateTo).toHaveBeenLastCalledWith({url:'/pages/units/index?view='+view})
+    }
   })
 
-  it('TC-E2E-1104 / AC-304-04：切到“同住人申请”——显示发起按钮与申请记录区', async () => {
-    respondWith(unitsTable(HOUSING([OWNED], 1)))
-    const { wrapper } = await mountPage(Units)
-    await byText(wrapper, '.housing-tab', '同住人申请').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('.housing-tab.is-active').text()).toBe('同住人申请')
-    expect(byText(wrapper, 'button', '申请成为同住人')).toBeTruthy()
-    expect(wrapper.text()).toContain('暂无同住人申请')
+  it('TC-E2E-1103 首页 review=1 直达待处理申请，游客不可见', async () => {
+    respondWith(unitsTable(HOUSING([OWNED],1)))
+    const owner = await mountPage(Units, { query:{review:'1'} })
+    expect(owner.wrapper.find('#review').text()).toContain('王五')
+    uni.showModal.mockImplementationOnce(({success}) => success({confirm:false}))
+    await byText(owner.wrapper,'button','拒绝').trigger('click')
+    expect(requests().some(r => r.method === 'POST')).toBe(false)
+    respondWith(unitsTable(HOUSING([])))
+    uni.request.mockClear()
+    const guest = await mountPage(Units, {query:{review:'1'}})
+    expect(guest.wrapper.find('#review').exists()).toBe(false)
+    expect(requests().some(r => r.path.includes('to-review'))).toBe(false)
+  })
+
+  it('TC-E2E-1104 同住管理切换房屋后按当前关系展示操作', async () => {
+    respondWith(unitsTable(HOUSING([OWNED, {...OWNED,unit_id:8,specific_part:'B房',role:'RESIDENT',role_label:'同住人'}])))
+    const {wrapper} = await mountPage(Units, {query:{view:'manage'}})
+    expect(wrapper.text()).toContain('同住成员')
+    await wrapper.find('picker').trigger('change',{detail:{value:1}})
+    expect(wrapper.text()).not.toContain('同住成员')
+    expect(wrapper.text()).toContain('退出该房屋')
+    await byText(wrapper,'.card','我的申请记录').trigger('click')
+    expect(uni.navigateTo).toHaveBeenCalledWith({url:'/pages/units/index?view=mine'})
   })
 })
 
-describe('小程序“我的”页入口与个人资料/系统设置页（US-305）', () => {
+describe('小程序“我的”页入口与个人资料/主题外观页（US-305）', () => {
   const meTable = {
     'GET /me': ME(),
     'GET /me/housing': HOUSING([]),
@@ -99,23 +94,34 @@ describe('小程序“我的”页入口与个人资料/系统设置页（US-305
     'PUT /me/theme': { theme: 'bento' }
   }
 
-  it('TC-UNIT-1101 / AC-305-01、AC-305-02、AC-309-01：入口常量为“个人资料/系统设置”，账号功能为个人资料页 4 个 Tab，无“设置密码”', () => {
-    expect(MP_USER_ENTRIES.map((i) => i.label)).toEqual(['个人资料', '系统设置', '隐私保护指引'])
-    expect(MP_USER_ENTRIES.map((i) => i.url)).toEqual(['/pages/account/index', '/pages/settings/index', '/pages/privacy/index'])
-    expect(MP_ACCOUNT_TABS.map((t) => t.label)).toEqual(['个人资料', '绑定手机', '邮箱验证', '账号注销'])
-    expect(MP_ACCOUNT_TABS.map((t) => t.label)).not.toContain('设置密码')
-    expect(MP_HOUSING_TABS.map((t) => t.label)).toEqual(['身份与房屋', '认证与申诉', '同住人申请'])
+  it('TC-UNIT-1101 / AC-305-01、AC-305-02、AC-309-01：账号与偏好三个入口', () => {
+    expect(MP_USER_ENTRIES.map(i => i.label)).toEqual(['个人资料','主题外观','隐私保护'])
   })
 
-  it('TC-E2E-1105 / AC-305-01、AC-305-02、AC-305-03：“我的”页仅两个入口，绑定手机/邮箱验证/账号注销不再直接列出，跳转目标正确', async () => {
+  it('名片隐藏完整手机号，取消退出保留会话', async () => {
+    respondWith({...meTable,'GET /me':ME(['游客'],'13812345678')})
+    const { wrapper } = await mountPage(Me)
+    expect(wrapper.text()).toContain('138****5678')
+    expect(wrapper.text()).not.toContain('13812345678')
+    uni.showModal.mockImplementationOnce(({success}) => success({confirm:false}))
+    await wrapper.find('.logout').trigger('click')
+    expect(uni.getStorageSync('ocap_token')).toBe('tok')
+    expect(uni.reLaunch).not.toHaveBeenCalled()
+    expect(requests().some(r => r.method === 'POST')).toBe(false)
+  })
+
+  it('TC-E2E-1105 / AC-305-01、AC-305-02、AC-305-03：“我的”页分组展示，绑定手机/邮箱验证/账号注销不再直接列出，跳转目标正确', async () => {
     respondWith(meTable)
     const { wrapper } = await mountPage(Me)
     const settingLabels = wrapper.findAll('.settings-item').map((i) => i.find('text').text())
-    expect(settingLabels).toEqual(['赛博', '个人资料', '系统设置', '隐私保护指引'])
+    expect(settingLabels).toEqual(['我的房屋', '身份认证', '同住管理', '个人资料', '主题外观', '隐私保护'])
     for (const [label, url] of [
+      ['我的房屋','/pages/units/index'],
+      ['身份认证','/pages/units/index?view=auth'],
+      ['同住管理','/pages/units/index?view=manage'],
       ['个人资料', '/pages/account/index'],
-      ['系统设置', '/pages/settings/index'],
-      ['隐私保护指引', '/pages/privacy/index']
+      ['主题外观', '/pages/settings/index'],
+      ['隐私保护', '/pages/privacy/index']
     ]) {
       uni.navigateTo.mockClear()
       await byText(wrapper, '.settings-item', label).trigger('click')
@@ -125,10 +131,10 @@ describe('小程序“我的”页入口与个人资料/系统设置页（US-305
     expect(wrapper.findAll('.settings-item').some((i) => i.text().includes('绑定手机'))).toBe(false)
   })
 
-  it('TC-E2E-1106 / AC-305-04：系统设置页内“界面风格”Tab 渲染 3 个风格，点选调用主题保存', async () => {
+  it('TC-E2E-1106 / AC-305-04：主题外观页 渲染 3 个风格，点选调用主题保存', async () => {
     respondWith(meTable)
     const { wrapper } = await mountPage(Settings)
-    expect(wrapper.findAll('.settings-tab').map((t) => t.text())).toEqual(['界面风格'])
+    expect(wrapper.findAll('.settings-tab').map((t) => t.text())).toEqual([])
     expect(wrapper.findAll('.theme-option')).toHaveLength(3)
     const other = wrapper.findAll('.theme-option').find((o) => !o.classes('is-selected'))
     await other.trigger('click')
@@ -136,22 +142,19 @@ describe('小程序“我的”页入口与个人资料/系统设置页（US-305
     expect(requests().some((r) => r.method === 'PUT' && r.path === '/me/theme')).toBe(true)
   })
 
-  it('TC-E2E-1109 / AC-305-01：个人资料页 4 个 Tab，依次显示个人资料/绑定手机/邮箱验证/账号注销功能块', async () => {
-    respondWith(meTable)
+  it('TC-E2E-1109 / AC-305-01：个人资料按行编辑并进入安全设置', async () => {
+    respondWith({...meTable,'PATCH /me/profile':{id:1,nickname:'小林'}})
     const { wrapper } = await mountPage(Account)
-    expect(wrapper.findAll('.account-tab').map((t) => t.text())).toEqual(['个人资料', '绑定手机', '邮箱验证', '账号注销'])
-    expect(wrapper.find('.account-tab.is-active').text()).toBe('个人资料')
-    expect(wrapper.find('input[placeholder="昵称"]').exists()).toBe(true)
-    await byText(wrapper, '.account-tab', '绑定手机').trigger('click')
+    expect(wrapper.find('.account-tab').exists()).toBe(false)
+    await byText(wrapper,'.entry','昵称').trigger('click')
+    await wrapper.find('input').setValue(' 小林 ')
+    await byText(wrapper,'button','保存').trigger('click')
     await flushPromises()
-    expect(wrapper.find('.account-tab.is-active').text()).toBe('绑定手机')
-    expect(wrapper.text()).toContain('需要原手机号与新手机号各自的验证码')
-    await byText(wrapper, '.account-tab', '邮箱验证').trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).toContain('当前邮箱')
-    await byText(wrapper, '.account-tab', '账号注销').trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).toContain('确认注销')
+    expect(requests().find(r=>r.method==='PATCH').data).toEqual({nickname:'小林'})
+    for(const [label,path] of [['绑定手机','phone'],['邮箱验证','email'],['注销账号','cancel']]) {
+      await byText(wrapper,'.entry,.cancel',label).trigger('click')
+      expect(uni.navigateTo).toHaveBeenLastCalledWith({url:'/pages/'+path+'/index'})
+    }
   })
 })
 

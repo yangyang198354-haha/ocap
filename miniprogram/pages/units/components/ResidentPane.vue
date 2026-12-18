@@ -1,57 +1,133 @@
-<!-- MOD-179 / IFC-398：小程序“我的同住人申请”面板；发起申请 + 申请记录（ADR-169） -->
 <template>
   <view>
-    <view class="card">
-      <view class="title">同住人申请</view>
-      <view class="muted">申请成为同住人无需输入姓名，同住人须先有产权业主，由产权业主审批。</view>
-      <UnitPicker v-model="applyUnitId" />
-      <button style="margin-top: 16rpx" @click="applyResident">申请成为同住人</button>
-      <view v-if="!myApplications.length" class="muted">暂无同住人申请</view>
-      <view v-for="item in myApplications" :key="item.id" class="list-item">
-        <text>{{ item.unit?.specific_part }}</text>
-        <text class="muted" style="margin-left: 12rpx">{{ statusLabel('application', item.status) }}</text>
-        <view class="muted">提交 {{ formatDateTime(item.created_at) }}<text v-if="item.decided_at"> · 处理 {{ formatDateTime(item.decided_at) }}</text></view>
+    <view v-if="review">
+      <view v-if="owns" id="review" class="card">
+        <view class="title">待我审批的同住人申请</view>
+        <view v-if="failed" @click="load">加载失败，点击重试</view>
+        <view v-else-if="!pending" class="muted">加载中…</view>
+        <view v-else-if="!pending.length" class="muted">暂无待审批的同住人申请</view>
+        <view v-for="item in pending" :key="item.id" class="list-item">
+          <view>{{ item.applicant?.nickname || item.applicant?.account_no }} → {{ item.unit?.specific_part }}</view>
+          <view class="muted mt-16">{{ formatDateTime(item.created_at) }}</view>
+          <view class="row mt-16">
+            <button class="btn btn--secondary" :disabled="busy" @click="decide(item,'REJECT')">拒绝</button>
+            <button class="btn" :disabled="busy" @click="decide(item,'APPROVE')">通过</button>
+          </view>
+        </view>
+      </view>
+      <view v-else class="card">暂无可审批的房屋</view>
+    </view>
+    <view v-else>
+      <view v-if="!detail">
+        <view v-if="owns" class="card card-head" @click="goHousing('review')">
+          待处理申请 <text class="tag is-warning">{{ housing.pending_review_count || 0 }} 条 ›</text>
+        </view>
+        <picker v-if="current" :range="housing.units" range-key="specific_part" :value="index" @change="switchUnit">
+          <view class="card card-head">{{ current.specific_part }} <text>{{ current.role_label }} ▾</text></view>
+        </picker>
+        <view v-else class="card muted">暂无同住关系，您可以申请加入房屋。</view>
+        <view v-if="isOwner(current)" class="card">
+          <view class="title">同住成员 · {{ members.length }}</view>
+          <view v-if="!members.length" class="muted">暂无同住成员</view>
+          <view v-for="r in members" :key="r.user_id" class="member card-head" @click="memberId = memberId === r.user_id ? null : r.user_id">
+            {{ r.nickname || r.account_no }} <text>{{ memberId === r.user_id ? '收起' : '详情 ›' }}</text>
+          </view>
+          <view v-if="member" class="list-item">
+            <view class="title">{{ member.nickname || member.account_no }}</view>
+            <view v-if="member.joined_at" class="muted">加入时间 {{ formatDateTime(member.joined_at) }}</view>
+            <button class="btn btn--danger mt-16" :disabled="busy" @click="remove">移除同住人</button>
+          </view>
+        </view>
+      </view>
+      <view v-if="current?.role === 'RESIDENT'" class="card">
+        <view class="card-head">我的同住关系 <text class="tag is-success">已关联</text></view>
+        <button class="btn btn--danger mt-16" :disabled="busy" @click="leave">退出该房屋</button>
+      </view>
+      <view v-if="!detail">
+        <view class="card card-head" @click="goHousing('mine')">我的申请记录 <text>›</text></view>
+        <button class="btn join" @click="goHousing('apply')">＋ {{ current ? '申请加入其他房屋' : '申请加入房屋' }}</button>
       </view>
     </view>
   </view>
 </template>
-
 <script setup>
-import { onMounted, ref } from 'vue'
-import UnitPicker from '@/components/UnitPicker.vue'
+import { ref, computed, watch } from 'vue'
+import { useAuthStore } from '@/store/auth'
 import { api } from '@/utils/api'
-import { formatDateTime, statusLabel } from '@/utils/labels'
-
+import { confirmDanger } from '@/utils/confirm'
+import { formatDateTime } from '@/utils/labels'
+import { goHousing, isOwner } from '@/utils/menu'
+const props = defineProps({ housing:Object, selected:Object, review:Boolean, detail:Boolean })
 const emit = defineEmits(['refresh'])
-
-const applyUnitId = ref(null)
-const myApplications = ref([])
-
-function toast(title) {
-  uni.showToast({ title, icon: 'none' })
+const auth = useAuthStore()
+const busy = ref(false)
+const pending = ref(null)
+const failed = ref(false)
+const owns = computed(() => props.housing.units.some(isOwner))
+const unitId = ref(props.selected?.unit_id)
+const memberId = ref(null)
+const index = computed(() => Math.max(0, props.housing.units.findIndex(u => u.unit_id === unitId.value)))
+const current = computed(() => props.housing.units[index.value])
+const members = computed(() => current.value?.residents || [])
+const member = computed(() => members.value.find(r => r.user_id === memberId.value))
+const toast = title => uni.showToast({ title, icon:'none' })
+function switchUnit(e) {
+  unitId.value = props.housing.units[Number(e.detail.value)].unit_id
+  memberId.value = null
 }
-
-const listOf = (data) => data?.results || data || []
-
-async function loadMyApplications() {
+async function load() {
+  if (!props.review || !owns.value) return
+  failed.value = false
   try {
-    myApplications.value = listOf(await api.myResidentApplications())
-  } catch (e) {
-    toast(e.message)
-  }
+    const data = await api.residentApplicationsToReview()
+    pending.value = data.results || data
+  } catch { failed.value = true }
 }
-
-async function applyResident() {
-  if (!applyUnitId.value) return toast('请先选择房号')
+watch(() => props.housing, load, { immediate:true })
+async function run(task) {
+  if (busy.value) return
+  busy.value = true
   try {
-    await api.createResidentApplication({ unit_id: applyUnitId.value })
-    toast('申请已提交，等待产权业主审批')
-    await loadMyApplications()
+    if (await task() === false) return
+    memberId.value = null
+    toast('已处理')
     emit('refresh')
-  } catch (e) {
-    toast(e.message)
-  }
+  } catch (e) { toast(e.message) }
+  finally { busy.value = false }
 }
-
-onMounted(loadMyApplications)
+function decide(item, decision) {
+  run(async () => {
+    const ok = await new Promise(resolve => uni.showModal({
+      title:decision === 'APPROVE' ? '同意加入' : '拒绝申请',
+      content:(item.applicant?.nickname || item.applicant?.account_no) + ' 申请加入 ' + item.unit.specific_part,
+      success:r => resolve(r.confirm), fail:() => resolve(false)
+    }))
+    if (!ok) return false
+    await api.decideResidentApplication(item.id, decision)
+    pending.value = pending.value.filter(p => p.id !== item.id)
+  })
+}
+function remove() {
+  const unit = current.value
+  const person = member.value
+  run(async () => {
+    if (!await confirmDanger('removeResident', { name:unit.specific_part + ' · ' + (person.nickname || person.account_no) })) return false
+    await api.removeResident(unit.unit_id, person.user_id)
+  })
+}
+function leave() {
+  const unit = current.value
+  run(async () => {
+    if (!await confirmDanger('leaveUnit', { name:unit.specific_part })) return false
+    await api.leaveUnit(unit.unit_id)
+    await auth.fetchMe().catch(() => null)
+    if (props.detail) uni.navigateBack({ delta:1 })
+  })
+}
 </script>
+<style scoped>
+.member { min-height:96rpx; border-top:1px solid var(--line); }
+.member text { font-size:26rpx; color:var(--accent-text); }
+.join { margin:24rpx; }
+.row .btn { flex:1; }
+</style>

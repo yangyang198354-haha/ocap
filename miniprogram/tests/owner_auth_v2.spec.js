@@ -27,25 +27,51 @@ const base = (over = {}) => ({
   'GET /me': ME, 'GET /me/housing': HOUSING, 'GET /resident-applications/to-review': [],
   'GET /resident-applications/mine': [], 'GET /appeals/mine': [], 'GET /units/options': { options: [] }, ...over
 })
-// 改写（ocap_identity_property GR-C-001-a，AC-238-01、AC-242-03）：姓名框占位由"请输入姓名"改为"请输入您本人的姓名（…）"；
-// 页面新增"认证产权"按钮，旧用例的 byText('button','认证') 会先命中它，故认证按钮改按"文本恰为认证"精确查找
-const NAME_PLACEHOLDER = '请输入您本人的姓名（须与业主清册登记的姓名一致）'
-const certifyButton = (wrapper) => wrapper.findAll('button').find((b) => b.text() === '认证')
+const NAME_PLACEHOLDER = '请输入本人姓名'
+const certifyButton = wrapper => wrapper.find('.dock button')
 const inputs = (wrapper) => ({
   name: wrapper.findAll('input').find((i) => i.attributes('placeholder') === NAME_PLACEHOLDER),
   owner: wrapper.findAll('input').find((i) => i.attributes('placeholder') === '产权人名字')
 })
 const certifyPosts = () => requests().filter((r) => r.method === 'POST' && r.path === '/certifications')
-// MOD-179（ocap_navigation_ia）：页面拆为三个面板，UnitPicker 顺序为 认证产权(0) / 认证申诉(1) / 同住人申请(2)
-const pickUnit = async (wrapper, id = 7, index = 0) => {
-  wrapper.findAllComponents(UnitPicker)[index].vm.$emit('update:modelValue', id)
+const pickUnit = async (wrapper, id = 7, proof = false) => {
+  const picker = wrapper.findComponent(UnitPicker)
+  picker.vm.$emit('update:modelValue', id)
+  picker.vm.$emit('change', { specific_part:'1栋 · 301' })
   await flushPromises()
+  await certifyButton(wrapper).trigger('click')
+  if (proof) await byText(wrapper,'button','提交证明材料').trigger('click')
+  expect(wrapper.text()).toContain('1栋 · 301')
 }
 
 describe('小程序 我的房屋：姓名核对与申诉', () => {
+  it('核验失败转材料审核，无需重新选房或填写姓名，提交仍指向原房屋', async () => {
+    respond(base({
+      'POST /certifications':[422,{code:'OWNER_NOT_MATCHED'}],
+      'POST /appeals':{id:6,status:'PENDING'}
+    }))
+    uni.chooseImage.mockImplementation(({success}) => success({tempFilePaths:['/tmp/proof.png']}))
+    uni.uploadFile.mockImplementation(({success}) => success({statusCode:201,data:JSON.stringify({id:'proof'})}))
+    const { wrapper } = await mountPage(Units, { query:{view:'owner'} })
+    await pickUnit(wrapper, 51)
+    await inputs(wrapper).name.setValue(' 李明 ')
+    await certifyButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('1栋 · 301')
+    expect(inputs(wrapper).owner.element.value).toBe('李明')
+    await byText(wrapper,'button','上传产权证明').trigger('click')
+    await flushPromises()
+    await byText(wrapper,'button','提交审核').trigger('click')
+    await flushPromises()
+    expect(requests().find(r => r.path === '/appeals').data).toEqual({
+      unit_id:51, owner_name:'李明', proof_ids:['proof']
+    })
+    expect(wrapper.text()).toContain('等待人工审核')
+  })
+
   it('TC-MP-504 / AC-200-02：未选房号提示"请先选择房号"；姓名为空/纯空格提示"请输入姓名"；都不发认证请求', async () => {
     respond(base())
-    const { wrapper } = await mountPage(Units)
+    const { wrapper } = await mountPage(Units, { query:{ view:'owner' } })
     await certifyButton(wrapper).trigger('click')
     await flushPromises()
     expect(toasts()).toContain('请先选择房号')
@@ -59,7 +85,7 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
 
   it('TC-MP-505 / AC-200-01：姓名去首尾空格，POST /certifications {unit_id, name}；成功提示中文身份', async () => {
     respond(base({ 'POST /certifications': { unit_id: 7, role: 'HEAD' } }))
-    const { wrapper } = await mountPage(Units)
+    const { wrapper } = await mountPage(Units, { query:{ view:'owner' } })
     await pickUnit(wrapper, 7)
     await inputs(wrapper).name.setValue('  张三 ')
     await certifyButton(wrapper).trigger('click')
@@ -70,7 +96,7 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
 
   it('TC-MP-506 / AC-201-01/02、AC-199-04：OWNER_NOT_MATCHED → 提示转申诉，姓名带入"产权人名字"，不显示服务端文案里的清册信息', async () => {
     respond(base({ 'POST /certifications': [422, { code: 'OWNER_NOT_MATCHED', message: '清册该户业主为李某某 138****0001', details: { appeal_available: true } }] }))
-    const { wrapper } = await mountPage(Units)
+    const { wrapper } = await mountPage(Units, { query:{ view:'owner' } })
     await pickUnit(wrapper, 7)
     await inputs(wrapper).name.setValue('张三')
     await certifyButton(wrapper).trigger('click')
@@ -83,13 +109,13 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
 
   it('TC-MP-507 / AC-199-02、AC-201-04：申诉——产权人名字为空提示"请输入产权人名字"；有名字无资料提示"请先上传产权证明"；都不发 POST /appeals', async () => {
     respond(base())
-    const { wrapper } = await mountPage(Units)
+    const { wrapper } = await mountPage(Units, { query:{ view:'owner' } })
     await pickUnit(wrapper, 7, 1)
-    await byText(wrapper, 'button', '提交申诉').trigger('click')
+    await byText(wrapper, 'button', '提交审核').trigger('click')
     await flushPromises()
     expect(toasts()).toContain('请输入产权人名字')
     await inputs(wrapper).owner.setValue('王五')
-    await byText(wrapper, 'button', '提交申诉').trigger('click')
+    await byText(wrapper, 'button', '提交审核').trigger('click')
     await flushPromises()
     expect(toasts()).toContain('请先上传产权证明')
     expect(requests().filter((r) => r.path === '/appeals')).toHaveLength(0)
@@ -99,7 +125,7 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
     respond(base({ 'POST /appeals': { id: 3, status: 'PENDING' } }))
     let n = 0
     uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: JSON.stringify({ id: `att-${++n}` }) }))
-    const { wrapper } = await mountPage(Units)
+    const { wrapper } = await mountPage(Units, { query:{ view:'owner' } })
     await pickUnit(wrapper, 7, 1)
     uni.chooseImage.mockImplementation(({ success, count }) => success({ tempFilePaths: Array.from({ length: Math.min(count, 2) }, (_, i) => `/tmp/${i}.png`) }))
     await byText(wrapper, 'button', '上传产权证明').trigger('click')
@@ -119,22 +145,41 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
     expect(uni.chooseImage).not.toHaveBeenCalled()
     expect(toasts()).toContain('最多上传 5 张产权证明')
     await inputs(wrapper).owner.setValue(' 王五 ')
-    await byText(wrapper, 'button', '提交申诉').trigger('click')
+    await byText(wrapper, 'button', '提交审核').trigger('click')
     await flushPromises()
     const post = requests().find((r) => r.method === 'POST' && r.path === '/appeals')
     expect(post.data).toEqual({ unit_id: 7, owner_name: '王五', proof_ids: ['att-1', 'att-2', 'att-3', 'att-4', 'att-5'] })
-    expect(toasts()).toContain('申诉已提交')
+    expect(toasts()).toContain('已提交证明，等待人工审核')
   })
 
   it('TC-MP-509 / IFC-314：提示文案不再要求先绑定手机号；无手机号也可输入产权人名字申诉', async () => {
     respond(base())
-    const { wrapper } = await mountPage(Units)
-    expect(wrapper.text()).toContain('没有手机号时，请在下方输入产权人名字并上传产权证明提交申诉')
+    const { wrapper } = await mountPage(Units, { query:{ view:'owner' } })
+    await pickUnit(wrapper)
+    expect(wrapper.text()).toContain('没有手机号或登记信息不一致时，可以提交产权证明')
     expect(wrapper.text()).not.toMatch(/请先绑定手机号/)
   })
 })
 
 describe('小程序 UnitPicker：商铺第二级显示名', () => {
+  it('楼栋切换后忽略前一次慢响应，提交前显示完整房屋位置', async () => {
+    let stale
+    uni.request.mockImplementation(({data,success}) => {
+      if (data.building === '1栋') { stale = success; return }
+      const body = data.building
+        ? {level:'room',options:[{value:'302',unit_id:302}]}
+        : {level:'building',options:[{value:'1栋'},{value:'2栋'}]}
+      success({statusCode:200,data:body})
+    })
+    const { wrapper } = await mountPage(UnitPicker)
+    await wrapper.find('picker').trigger('change',{detail:{value:0}})
+    await wrapper.find('picker').trigger('change',{detail:{value:1}})
+    stale({statusCode:200,data:{level:'room',options:[{value:'101',unit_id:101}]}})
+    await flushPromises()
+    await wrapper.findAll('picker').at(-1).trigger('change',{detail:{value:0}})
+    expect(wrapper.emitted('change')[0][0]).toMatchObject({unit_id:302,specific_part:'楼栋 2栋 · 房号 302'})
+  })
+
   const optionsFor = (params) => {
     const key = [params.building, params.unit_no].filter((v) => v !== undefined).join('|')
     return {

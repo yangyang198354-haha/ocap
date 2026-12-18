@@ -1,24 +1,11 @@
-// MOD-181 / IFC-400：小程序菜单文案与分组的唯一来源（与 Web C-363 逐字一致）。
-export const MP_HOUSING_TABS = [
-  { key: 'identity', label: '身份与房屋' },
-  { key: 'appeal', label: '认证与申诉' },
-  { key: 'applications', label: '同住人申请' }
-]
-
-// 账号、系统设置及随时可读的隐私保护指引。
 export const MP_USER_ENTRIES = [
-  { key: 'profile', label: '个人资料', url: '/pages/account/index' },
-  { key: 'system', label: '系统设置', url: '/pages/settings/index' },
-  { key: 'privacy', label: '隐私保护指引', url: '/pages/privacy/index' }
+  { key: 'user', label: '个人资料', url: '/pages/account/index' },
+  { key: 'paint', label: '主题外观', url: '/pages/settings/index' },
+  { key: 'lock', label: '隐私保护', url: '/pages/privacy/index' }
 ]
 
-export const MP_ACCOUNT_TABS = [
-  { key: 'profile', label: '个人资料' },
-  { key: 'phone', label: '绑定手机' },
-  { key: 'email', label: '邮箱验证' },
-  { key: 'cancel', label: '账号注销' }
-]
-
-export const MP_SETTINGS_TABS = [
-  { key: 'style', label: '界面风格' }
-]
+export const isOwner = unit => ['HEAD', 'OWNER'].includes(unit?.role)
+export const housingUrl = (view, id) => '/pages/units/index' +
+  (view ? '?view=' + view + (id ? '&unit=' + encodeURIComponent(id) : '') : '')
+export const goHousing = (view, id) => uni.navigateTo({ url: housingUrl(view, id) })
+export const maskPhone = value => value ? value.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2') : '未绑定'

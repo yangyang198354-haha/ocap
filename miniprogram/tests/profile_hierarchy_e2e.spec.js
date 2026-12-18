@@ -22,7 +22,7 @@ describe('critical path（替代）：小程序“我的”页实名降级与恢
     })
     const failed = await mountPage(Me)
     expect(failed.wrapper.find('.real-name').exists()).toBe(false)
-    expect(failed.wrapper.text()).not.toContain('已实名认证')
+    expect(failed.wrapper.text()).not.toContain('已实名')
 
     respondWith({
       'GET /me': ME(['产权业主'], [UNIT_A]),
@@ -32,9 +32,10 @@ describe('critical path（替代）：小程序“我的”页实名降级与恢
     })
     const recovered = await mountPage(Me)
     const text = recovered.wrapper.text()
-    expect(text.indexOf('张三')).toBeLessThan(text.indexOf('杨扬'))
-    expect(text.indexOf('杨扬')).toBeLessThan(text.indexOf('产权业主'))
-    const badge = recovered.wrapper.findAll('.tag').find((t) => t.text().includes('已实名认证'))
+    expect(text).toContain('张三')
+    expect(text).not.toContain('杨扬')
+    expect(text.indexOf('已实名')).toBeLessThan(text.indexOf('产权业主'))
+    const badge = recovered.wrapper.findAll('.tag').find((t) => t.text().includes('已实名'))
     expect(badge).toBeTruthy()
   })
 })

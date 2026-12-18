@@ -53,7 +53,7 @@ describe('TC-E2E-920 微信用户绑定手机号 → 引导 → 确认', () => {
     const { wrapper } = await mountPage(Units)
     expect(wrapper.find('#registry-match').exists()).toBe(true)
     expect(wrapper.findAll('.title')[0].text()).toBe('发现您名下的专有部分') // 置顶
-    expect(wrapper.text()).toContain('您还没有认证任何专有部分，请先认证产权')
+    expect(wrapper.text()).toContain('暂无已认证房屋')
     expect(wrapper.find('#registry-match').findAll('.list-item')).toHaveLength(10)
     expect(wrapper.find('#registry-match').text()).toContain('展开更多（还有 2 套）')
     await wrapper.find('#registry-match').findAll('.link').find((e) => e.text().includes('展开更多')).trigger('click')
@@ -72,7 +72,7 @@ describe('TC-E2E-920 微信用户绑定手机号 → 引导 → 确认', () => {
     expect(wrapper.text()).toContain('汇总身份：产权业主')
     expect(wrapper.text()).toContain('车库B-1')
     expect(wrapper.text()).toContain('车位 · 10.00 ㎡')
-    expect(wrapper.find('#review').exists()).toBe(true) // 产权业主：底部待审批卡片
+    expect(wrapper.findAll('.house')).toHaveLength(10)
   })
 })
 
@@ -86,7 +86,7 @@ describe('TC-E2E-921 选择"不是"后不再弹出', () => {
     expect(S.dismissed).toBe(1)
     expect(S.owned).toHaveLength(0)
     expect(first.wrapper.find('#registry-match').exists()).toBe(false)
-    expect(first.wrapper.text()).toContain('您还没有认证任何专有部分，请先认证产权')
+    expect(first.wrapper.text()).toContain('暂无已认证房屋')
     first.wrapper.unmount()
     const again = await mountPage(Units)
     expect(again.wrapper.find('#registry-match').exists()).toBe(false)

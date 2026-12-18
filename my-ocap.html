@@ -1,0 +1,245 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>红枫岭 · 我的 | OCAP 交互样板</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#fff,#e7ebf4 85%);color:#232839;font:15px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;min-height:100dvh}
+button,input,select{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}button:active{opacity:.7}button:focus-visible{outline:2px solid var(--accent,#7055db);outline-offset:-2px}button:disabled{opacity:.45;cursor:default}svg{display:block;flex:none}
+header,main,footer{margin:auto;max-width:1220px;padding:0 22px}header,.flex,.nav,.status,.line,.tag,.action,.seg,.between,.avatar,.ico,.pill,.foot,.mini,.tabs{display:flex;align-items:center}header,.between,.status{justify-content:space-between}header{min-height:88px;gap:14px;flex-wrap:wrap}.brand{font-weight:750;font-size:20px;gap:12px;letter-spacing:.4px}.mark,.ico,.avatar,.tag,.action,.pill,.foot,.mini{justify-content:center}.mark{display:grid;place-items:center;background:#6650cd;color:white;width:38px;height:38px;border-radius:12px}.controls,.flex{gap:10px}.seg{background:#e5e8f1;padding:4px;border-radius:12px;color:#59617a}.seg button,.reset{padding:7px 15px;font-size:14px;border-radius:9px}.seg .chosen{background:white;color:#4737a9;box-shadow:0 2px 5px #13193612;font-weight:bold}.reset{gap:5px}.tabs{gap:18px}.tabs button{font-size:14px;color:#59617a;padding:6px 0}.tabs .chosen{color:#5135bb;font-weight:700;border-bottom:2px solid}
+main{display:flex;justify-content:center;gap:24px}.device{flex:1;min-width:0;max-width:390px}.caption{text-align:center;padding:0 0 12px;color:#535c75;font-weight:600;font-size:14px}.dot{width:9px;height:9px;display:inline-block;background:var(--accent);border-radius:50%;margin-right:8px}
+.phone{isolation:isolate;position:relative;display:flex;flex-direction:column;background:var(--bg);color:var(--text);height:clamp(660px,calc(100dvh - 190px),822px);border:6px solid #242633;border-radius:40px;overflow:hidden;box-shadow:0 18px 38px -15px #22294456,0 0 0 1px #ffffffa8 inset}
+.status{height:34px;flex:none;padding:3px 23px 0;font:bold 14px Arial}.nav{position:relative;justify-content:center;height:45px;flex:none;font-weight:650;font-size:17px}.back{position:absolute;left:4px;display:grid;place-items:center;width:46px;height:44px}.capsule{position:absolute;right:12px;display:flex;align-items:center;justify-content:space-evenly;width:78px;height:30px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:18px;font:bold 14px Arial;letter-spacing:2px}.capsule i{width:1px;height:15px;background:currentColor;opacity:.22}.capsule b{border:2px solid;width:15px;height:15px;border-radius:50%;display:grid;place-items:center}.capsule b:before{content:"";background:currentColor;width:5px;height:5px;border-radius:50%}
+.body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 16px 18px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.foot{height:20px;flex:none}.foot:before{content:"";background:currentColor;opacity:.8;width:110px;height:4px;border-radius:10px}
+.card,.hero,.mini{background:var(--surface);border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--edge,transparent);box-shadow:0 4px 20px #34365506;width:100%}.hero{background:var(--hero);position:relative;display:flex;align-items:center;gap:13px;padding:17px;text-align:left;min-height:124px;isolation:isolate}.scape{position:absolute;right:0;bottom:0;height:100%;width:100%;z-index:-1;pointer-events:none}.avatar{width:62px;height:62px;border:3px solid #fff9;background:#fbdfbc;border-radius:50%;overflow:hidden;flex:none}.name{font-size:21px;font-weight:700;letter-spacing:.4px;overflow-wrap:anywhere}.hero .arr{position:absolute;right:12px;top:16px}.muted,small,p{color:var(--muted);font-size:13px}.hero .muted{font:14px/1.8 Arial;color:inherit;opacity:.8}.tag{display:inline-flex;gap:4px;background:color-mix(in srgb,var(--accent) 11%,var(--surface));color:var(--accent);padding:3px 8px;font-weight:550;font-size:12px;border-radius:12px}.ok{color:var(--success);background:var(--success-bg)}.warn{color:var(--warning);background:var(--warning-bg)}.tags{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+h2{font-size:15px;margin:21px 4px 9px;font-weight:650}h3{margin:0 0 6px;font-size:18px}p{margin:6px 0;line-height:1.75} .line{position:relative;width:100%;min-height:57px;padding:10px 14px;text-align:left;gap:11px;font-size:15px;font-weight:500}.line+.line:before{content:"";position:absolute;top:0;right:14px;left:55px;height:1px;background:var(--line);opacity:.58}.ico{display:flex;color:var(--ink,var(--accent));background:color-mix(in srgb,currentColor 10%,transparent);width:32px;height:32px;border-radius:10px;flex:none}.push{margin-left:auto;max-width:55%;overflow-wrap:anywhere}.arr{color:var(--muted);opacity:.7}.line .arr{margin-left:-6px}.line small{display:block;margin-top:3px;font-weight:400}
+.action,.logout,.link{width:100%;min-height:46px;gap:7px;font-weight:600;border-radius:var(--radius-md)}.logout{margin-top:22px;background:var(--surface);color:var(--danger);border-radius:var(--radius-lg);border:1px solid var(--edge,transparent)}.action{background:var(--accent);color:var(--on-accent)}.secondary{background:var(--surface);color:var(--accent);border:1px solid var(--line)}.danger{background:var(--danger);color:white}.link{color:var(--accent)}.pad{padding:17px}.stack{display:grid;gap:13px}.center{text-align:center}.center>.ico{margin:8px auto 16px;width:56px;height:56px;border-radius:50%}.center>.ico svg{width:28px;height:28px}.bar{display:flex;gap:10px;padding:10px 16px;border-top:1px solid var(--line);background:var(--bg)}.bar>*{flex:1}.accent{color:var(--accent)}.space{margin-top:16px}.house{display:block;text-align:left;min-height:0}.house h3{margin:10px 0 16px}.house .between:last-child{border-top:1px solid var(--line);padding-top:12px;font-size:13px}.house+.house{background:var(--surface)}
+.neon{--edge:#91dcff30}.neon .phone{background:radial-gradient(ellipse at 10% 8%,#123359,transparent 55%),radial-gradient(ellipse at 100% 75%,#211842,transparent 60%),var(--bg)}.neon .card,.neon .logout{background:#142440c9;box-shadow:inset 0 1px #ffffff0c}.neon .ico{filter:drop-shadow(0 0 6px #63dbff42)}.neon .hero{border-color:#62dcff60}.neon .action:not(.secondary,.danger){background:linear-gradient(100deg,#63e9ff,#afa1ff)}
+.terminal{--edge:var(--line)}.terminal .phone{background:linear-gradient(#a4ff4805 1px,transparent 1px),linear-gradient(90deg,#a4ff4805 1px,transparent 1px),var(--bg);background-size:20px 20px}.terminal .hero{border-color:#94bb4f}.terminal .tag,.terminal .ico{border-radius:3px}.terminal .ico{background:transparent;color:var(--accent)}.terminal h2:before{content:"// ";color:var(--accent);font-family:monospace}.terminal .muted,.terminal .status{font-family:Consolas,monospace}.terminal .avatar{border-color:var(--accent)}.terminal .danger{color:black}
+.mask{position:absolute;inset:0;background:#08091b80;display:flex;align-items:end;z-index:3}.sheet{background:var(--overlay);padding:12px 18px 24px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;width:100%;max-height:88%;overflow:auto}.sheet:before{content:"";display:block;margin:0 auto 15px;height:4px;width:40px;border-radius:6px;background:var(--line)}.sheet .flex>*{flex:1}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.grid button{min-height:45px;background:var(--bg);border-radius:var(--radius-sm)}.grid button.selected,.mini.selected{outline:2px solid var(--accent);outline-offset:-2px;color:var(--accent)}input,select{display:block;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-sm);padding:11px;margin:6px 0 12px;font-size:16px}option{background:var(--surface)}.mini{display:block;padding:12px;text-align:left;color:var(--text);background:var(--bg);border:1px solid var(--line)}.mini .hero{min-height:66px;margin-bottom:10px}.mini .hero i{height:31px;width:31px;border-radius:50%;background:var(--accent)}.mini .hero b{width:33%;height:7px;border-radius:3px;background:var(--accent);opacity:.6}.proof{width:76px;height:80px;border:1px dashed var(--accent);border-radius:8px;background:var(--bg);color:var(--accent)}.tip{position:absolute;bottom:16%;padding:10px 14px;border-radius:12px;background:#222634;color:white;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;z-index:5}
+footer{text-align:center;color:#687089;font-size:13px;padding:20px 12px}.mobile{display:none}
+@media(max-height:920px){.body{padding-top:4px}.hero{min-height:110px;padding:14px}.line{min-height:51px;padding-block:9px}h2{margin:15px 4px 7px}.logout{margin-top:16px}.nav{height:40px}}
+@media(max-width:1110px){header{justify-content:center;padding:12px}.brand{font-size:16px}.tabs{gap:10px}main{gap:12px;padding:0 10px}.body{padding-inline:12px}.hero{gap:9px;padding:13px}.avatar{width:52px;height:52px}}
+@media(max-width:980px){.all{display:none}.mobile{display:flex}.device{width:100%}.caption{display:none}}
+@media(max-width:600px){.brand,.tabs,footer,.status,.capsule,.foot{display:none}header{min-height:0;height:54px;padding:5px;gap:5px}.seg button,.reset{padding:7px 9px;font-size:12px}.reset{font-size:0;gap:0}main{padding:0}.device{max-width:none}.phone{height:calc(100dvh - 54px);border:0;border-radius:0;box-shadow:none;padding-bottom:env(safe-area-inset-bottom)}.nav{height:46px}.body{padding:5px 15px 20px}.line{min-height:55px}.controls{gap:4px}.hero{min-height:116px}.avatar{width:56px;height:56px}}
+@media(max-width:360px){.line{padding-inline:9px;gap:7px}.seg button{padding:6px}.hero{padding:10px}.name{font-size:18px}.tags{gap:3px}.tag{padding-inline:5px}}
+.house .scape{bottom:45px;height:calc(100% - 45px)}
+.house .between:last-child{background:var(--surface);margin:0 -18px -18px;padding:13px 18px 19px}
+.house .tag{background:var(--surface)}
+.sheet .grid .flex{justify-content:center}
+.hero .name{max-width:8em}
+.terminal .house .between:last-child{border-color:var(--line)}
+@media(max-width:360px){.house .between:last-child{padding-inline:18px}.house h3{font-size:17px}}
+</style></head><body><header></header><main></main><footer>点击任一屏即可同步体验 · 使用虚构资料，切换身份会重置演示进度 · 不会提交真实申请</footer>
+<script>
+const themes={"bento":{"name":"极光 Bento","tokens":{"--bg":"#F4F4FA","--surface":"#FFFFFF","--overlay":"#FFFFFF","--text":"#282C3D","--muted":"#626B81","--line":"#DCD9EA","--accent":"#6547C7","--accent-2":"#9C83D2","--accent-text":"#6547C7","--on-accent":"#FFFFFF","--accent-bg":"#6547C7","--success":"#047857","--warning":"#B45309","--danger":"#BE123C","--success-bg":"#E7F6EF","--warning-bg":"#FEF3E2","--danger-bg":"#FDE8EC","--hero":"linear-gradient(135deg, #F0E9FF, #EAF5FA)","--on-hero":"#282C3D","--radius-sm":"10px","--radius-md":"14px","--radius-lg":"20px","--radius-btn":"10px","--shadow":"0 1px 2px rgba(17,18,26,.04), 0 12px 32px -12px rgba(49,46,129,.14)","--font":"\"MiSans\", \"HarmonyOS Sans SC\", \"PingFang SC\", system-ui, -apple-system, \"Microsoft YaHei\", sans-serif","--mono":"\"SF Mono\", \"JetBrains Mono\", ui-monospace, Menlo, Consolas, monospace","--glass":"#F2EFF8","--glass-low-end":"#FFFFFF","--blur":"none","--decor":"1","--border-strong":"#C5BFD9","--surface-tint":"#F5F2FB","--shadow-rest":"0 8px 28px -18px #514A6E38","--shadow-hover":"0 10px 30px -14px #514A6E44","--inset-highlight":"inset 0 1px 0 rgba(255,255,255,.8)","--motion-base":"220ms","--motion-ease":"cubic-bezier(.2,.7,.2,1)"}},"neon":{"name":"霓虹玻璃","tokens":{"--bg":"#0A1023","--surface":"#101C32","--overlay":"#142039","--text":"#F0F5FF","--muted":"#B0BFD6","--line":"#36435E","--accent":"#6DE1FF","--accent-2":"#AD76FF","--accent-text":"#6DE1FF","--on-accent":"#081225","--accent-bg":"#6DE1FF","--success":"#34D399","--warning":"#FBBF24","--danger":"#FB7185","--success-bg":"#10302B","--warning-bg":"#33290F","--danger-bg":"#3A1823","--hero":"linear-gradient(135deg, #142C45, #1D2040)","--on-hero":"#F0F5FF","--radius-sm":"8px","--radius-md":"12px","--radius-lg":"18px","--radius-btn":"9px","--shadow":"0 0 0 1px rgba(255,255,255,.10)","--font":"\"HarmonyOS Sans SC\", \"MiSans\", \"PingFang SC\", system-ui, -apple-system, \"Microsoft YaHei\", sans-serif","--mono":"\"JetBrains Mono\", \"SF Mono\", ui-monospace, Menlo, Consolas, monospace","--glass":"#192B43","--glass-low-end":"#101C32","--blur":"blur(16px)","--decor":"1","--border-strong":"#526886","--surface-tint":"#182940","--shadow-rest":"inset 0 1px 0 #B6EAFF12, 0 14px 34px -20px #020819CC","--shadow-hover":"0 0 20px -10px #6DE1FF66","--inset-highlight":"inset 0 1px 0 rgba(255,255,255,.12)","--motion-base":"220ms","--motion-ease":"cubic-bezier(.2,.7,.2,1)"}},"terminal":{"name":"赛博终端","tokens":{"--bg":"#0B0E0B","--surface":"#121810","--overlay":"#192014","--text":"#EDF4DC","--muted":"#B0BA9E","--line":"#3A482C","--accent":"#D5FF63","--accent-2":"#EDFFAC","--accent-text":"#D5FF63","--on-accent":"#0B0E0B","--accent-bg":"#D5FF63","--success":"#C6FF3D","--warning":"#FFC53D","--danger":"#FF5A5A","--success-bg":"#1B2410","--warning-bg":"#2B2208","--danger-bg":"#2E1111","--hero":"linear-gradient(145deg, #1D2816, #121810)","--on-hero":"#EDF4DC","--radius-sm":"3px","--radius-md":"3px","--radius-lg":"3px","--radius-btn":"3px","--shadow":"none","--font":"\"HarmonyOS Sans SC\", \"PingFang SC\", system-ui, -apple-system, \"Microsoft YaHei\", sans-serif","--mono":"\"JetBrains Mono\", \"SF Mono\", ui-monospace, Menlo, Consolas, monospace","--glass":"#202B18","--glass-low-end":"#121810","--blur":"none","--decor":"1","--border-strong":"#596B3E","--surface-tint":"#1C2515","--shadow-rest":"none","--shadow-hover":"0 0 0 1px #D5FF63","--inset-highlight":"none","--motion-base":"160ms","--motion-ease":"cubic-bezier(.2,.8,.2,1)"}}},privacy=[{"title":"一、账号与登录","text":"赛博@红枫岭为社区用户提供身份认证、信息公开、议事和财务协同服务。使用微信登录时，服务端通过微信登录凭证获取 OpenID，以及微信返回的 UnionID（如有），用于识别账号。手机号验证码或密码登录用于验证账号身份；密码以哈希形式保存。"},{"title":"二、您主动提供的信息","text":"您可按需填写昵称、头像、性别、生日、邮箱和签名。办理房屋及业主身份认证时，您提交的姓名、手机号、房屋信息和证明材料用于身份核验。参与申诉、审批、报销、投票、评论等业务时，系统保存您提交的内容与处理记录，并按对应业务权限展示。请勿在公开内容中填写不必要的个人信息。"},{"title":"三、设备权限与第三方服务","text":"选择头像或上传证明、图片、附件时，可能需要使用微信提供的选图、相机或文件能力，具体权限以微信提示为准。微信登录、短信验证码和邮件验证码分别通过对应服务提供方完成。拒绝可选权限不会代替您开启该权限，可能影响相应功能。"},{"title":"四、登录状态与本地存储","text":"小程序在本机保存登录令牌及界面风格等设置。勾选“记住我”后，登录会话最长有效 15 天；期满、退出登录、密码重置或账号状态变化等情况可能需要重新登录。未勾选时使用普通会话。系统记录本次同意的指引版本与时间，并记录必要的访问及安全审计信息。请避免在共用设备上选择记住我。"},{"title":"五、查看、更正与注销","text":"您可在“我的 → 个人资料”中查看和修改个人资料、绑定手机或验证邮箱，并通过账号注销入口申请注销。需要找回密码时，可在 Web 登录页通过注册邮箱或已验证邮箱办理。退出登录会清除本机的登录状态。业务记录及审计记录按系统业务和安全管理需要处理。"},{"title":"六、指引更新与隐私反馈","text":"您可随时从“我的 → 隐私保护”再次阅读本指引。指引版本更新后，后续登录须确认当前版本。如需了解社区运营方的个人信息处理安排，或提出访问、更正、删除等隐私相关请求，请联系本社区运营管理员。"}]
+const paths={
+home:'M3 10 12 3l9 7v10H3z M9 20v-7h6v7',
+verify:'M12 2 21 6v6q-1 7-9 10-8-3-9-10V6z M8 12l3 3 5-6',
+people:'M15 21v-2a6 5 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M16 4q6 3 0 7 M17 15q5 1 4 6',
+user:'M17 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0M3 21q1-7 9-7t9 7',
+paint:'M14 3 12 5 10 3 7 2 2 6l3 5 2-1v11h10V10l2 1 3-5-5-4z',
+lock:'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3 M12 14v3',
+right:'m9 5 7 7-7 7',back:'m15 5-7 7 7 7',reset:'M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7',
+add:'M5 12h14M12 5v14',tick:'m4 12 5 5L20 6',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 6v6l4 2',
+doc:'M5 2h10l4 4v16H5zM9 10h6M9 14h6M9 18h4',alert:'M12 6v8M12 18v.2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0'}
+const icon=(n,w=20)=>'<svg aria-hidden="true" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[n]+'"/></svg>'
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const bear=(v=0)=>`<span class="avatar"><svg viewBox="0 0 64 64" width="100%"><rect width="64" height="64" fill="${['#ffda9e','#b6e0ec','#dfccf8'][v]}"/><g fill="${['#ad6542','#6c7b95','#a06e90'][v]}"><circle cx="14" cy="19" r="10"/><circle cx="50" cy="19" r="10"/><path d="M5 64Q6 48 32 48T59 64"/></g><ellipse fill="#fff3df" cx="32" cy="33" rx="25" ry="22"/><g fill="#412e32"><circle cx="21" cy="31" r="2.5"/><circle cx="43" cy="31" r="2.5"/><ellipse cx="32" cy="36" rx="4" ry="3"/></g><path d="M32 38v3m-5 0q2 4 5 0 3 4 5 0" stroke="#412e32" stroke-width="1.7" fill="none"/><path stroke="#efaa94" stroke-width="4" stroke-linecap="round" d="M15 38h4m26 0h4"/></svg></span>`
+function art(k){
+ const [a,b,c,d,sun]=({bento:['#b9c7ff','#9699eb','#7168c2','#fff','#ffba72'],neon:['#495287','#7065ce','#312b69','#76f6ff','#ffa2ce'],terminal:['#384d22','#749532','#263c1b','#d5ff63','#dcff83']})[k]
+ return `<svg class="scape" viewBox="0 0 320 120" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+ <circle cx="265" cy="49" r="30" opacity=".12" fill="${sun}"/><circle cx="265" cy="49" r="18" fill="${sun}"/>
+ <path d="M134 120Q212 56 249 70T330 45V120" fill="${a}" opacity=".48"/>
+ <path d="M180 120L315 45 351 90V120" fill="${a}"/>
+ ${[[195,88,14],[218,69,20],[241,84,16],[279,46,22],[305,70,17]].map(([x,y,w],i)=>`<g transform="translate(${x} ${y})"><path d="M0 80V0l${w} -5 9 5v80" fill="${b}"/><path d="M${w} -5l9 5v80h-9" fill="${c}"/><path d="M3 -1v-5l${w-6} -4v5" fill="${b}"/>${Array.from({length:Math.floor((119-y)/6)},(_,r)=>`<path d="M3 ${5+r*6}l${w-6} -3" stroke="${d}" stroke-width="2" stroke-dasharray="3 2" opacity="${(i+r)%3?.7:.24}"/>`).join('')}</g>`).join('')}
+ <path d="M140 120Q190 97 218 107T320 89v31" fill="${a}"/><path d="M182 120Q230 102 260 110T320 104v16" fill="${c}" opacity=".72"/>
+ <path d="M212 37q5 0 7 4 3-6 9-6m-26 11q4 0 5 3 2-4 6-4" stroke="${b}" stroke-width="1.5" fill="none"/></svg>`
+}
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
+const roles=['产权业主','同住人','游客'],room='3栋2单元1203室',second='8栋1单元602室',match='6栋1单元502室'
+let role=0,mode='all',theme='bento',stack,modal,units,requests,historyRows,profile,unit,draft,selected,proof,member,field,choice,kind,answer,addr,avatar,editing,timer,step
+const owner=()=>units.some(x=>x.owner),identity=()=>roles[owner()?0:units.length?1:2],page=()=>stack.at(-1)
+function init(r=role){
+ role=r;profile={昵称:'胖子熊',性别:'未设置',生日:'未设置',个性签名:'未设置',手机号:'138 **** 5678',邮箱:'未绑定'}
+ avatar=0;stack=['我的'];modal='';units=r===2?[]:[{name:room,owner:r===0,area:'108.56',people:r?[]:['张**','李**']}]
+ if(!r)units.push({name:second,owner:true,area:'89.20',people:['周**']})
+ requests=r?[]:[{name:'林小满',address:room}]
+ historyRows=units.map(x=>({name:x.name,type:x.owner?'业主认证':'同住申请',status:'已通过'}))
+ unit=units[0];render()
+}
+const btn=(a,t,c='')=>`<button type="button" class="${c}" data-a="${a}">${t}</button>`
+const arrow='<span class="arr">'+icon('right',16)+'</span>'
+const tag=(t,c='')=>`<span class="tag ${c}">${t}</span>`
+const ico=(n,k)=>`<span class="ico" style="--ink:${k==='terminal'?'var(--accent)':({bento:{verify:'#087e72',people:'#c3661b',user:'#4073d9',lock:'#148377'},neon:{people:'#ffbe86',verify:'#52dfbe',paint:'#cca9ff'}}[k]?.[n]||'var(--accent)')}">${icon(n)}</span>`
+const line=(n,t,v,a,k,sub='')=>{
+ let body=(n?ico(n,k):'')+'<span>'+t+(sub?'<small>'+sub+'</small>':'')+'</span><span class="push muted">'+v+'</span>'
+ return a?btn(a,body+arrow,'line'):'<div class="line">'+body+'</div>'
+}
+const card=(s,p='')=>'<div class="card '+p+'">'+s+'</div>', group=(t,s)=>'<h2>'+t+'</h2>'+card(s)
+const primary=(a,t,c='')=>btn(a,t,'action '+c),link=(a,t)=>btn(a,t,'link'),title=t=>'<h3>'+t+'</h3>'
+const state=(n,t,desc)=>card(ico(n)+title(t)+'<p>'+desc+'</p>','center pad')
+const fields=(t,v='',placeholder='',type='text')=>`<label>${t}<input type="${type}" maxlength="40" value="${esc(v)}" placeholder="${placeholder}" autocomplete="off"></label>`
+const pendingFor=x=>historyRows.some(y=>y.name===x&&y.status.includes('等待'))
+const current=()=>units.find(x=>x.name===addr)
+const narrow=matchMedia('(max-width:980px)')
+function contents(k){
+ const T=themes[k],row=(n,t,v,a,sub)=>line(n,t,v,a,k,sub)
+ const authenticated=owner(),count=requests.length,waiting=historyRows.filter(x=>x.status.includes('等待')).length
+ const status=authenticated?'已认证':units.length?'已关联':waiting?'审核中':'去认证'
+ const persona=btn('go:个人资料',art(k)+bear(avatar)+`<div><div class="name">${esc(profile.昵称)}</div><div class="muted">${profile.手机号}</div><div class="tags">${authenticated?tag(icon('verify',13)+'已实名','ok'):''}${tag(identity())}</div></div>`+arrow,'hero')
+ const info=(name,desc)=>card('<small>'+desc+'</small>'+title(name),'pad')
+ const chooser=()=>row('home',unit?.name||'请选择房屋','','switch')
+ const records=(apps=false)=>historyRows.filter(x=>!apps||x.type==='同住申请').map(x=>card(`<div class="between"><b>${x.name}</b>${tag(x.status,x.status==='已通过'?'ok':'warn')}</div><p>${x.type} · ${x.date||'此前提交'}</p>`,'pad')).join('')||state('doc','暂无记录','提交申请后，可以在这里查看进度。')
+ const flow=n=>`<div class="between">${['选择房屋',kind==='业主'?'核验身份':'确认申请','查看结果'].map((t,i)=>tag((i+1)+' '+t,i<n?'ok':'')+(i<2?icon('right',14):'')).join('')}</div>`
+ const houseActions=row('verify','我是业主','','start:业主','核验本人名下的房屋')+row('people','我是同住人','','start:同住人','提交申请，由产权业主确认')
+ let body='',bar=''
+ switch(page()){
+ case '我的':
+ body=persona+group('我的家',row('home','我的房屋',units.length?units.length+' 套':'去关联','go:我的房屋')+row('verify','身份认证',status,'go:身份认证')+row('people','同住管理',count?tag(count+' 条待处理','warn'):authenticated?units.reduce((s,u)=>s+u.people.length,0)+' 位同住人':units.length?'我的同住关系':'申请加入','manage'))+
+ group('账号与偏好',row('user','个人资料','','go:个人资料')+row('paint','主题外观',T.name,'go:主题外观')+row('lock','隐私保护','','go:隐私保护'))+btn('ask:退出登录','退出登录','logout')
+ break
+ case '我的房屋':
+ body=units.length?'<p>已关联 '+units.length+' 套房屋</p>'+units.map((u,i)=>btn('unit:'+i,art(k)+'<div class="between"><b>红枫岭</b>'+tag(u.owner?'产权业主':'同住人')+'</div>'+title(u.name)+'<div class="between"><span>住宅　'+u.area+' ㎡</span><span class="flex">'+(u.owner?u.people.length+' 位同住人':'详情')+arrow+'</span></div>','hero house')).join(''):state('home','还没有关联房屋','请选择您与房屋的关系。')+card(houseActions)+link('go:认证记录','查看申请记录')
+ if(units.length)bar=primary('go:身份认证',icon('add')+'关联其他房屋')
+ break
+ case '房屋详情':
+ body=info(unit.name,'红枫岭')+card(row('','房屋类型','住宅')+row('','建筑面积',unit.area+' ㎡')+row('','我的身份',unit.owner?'产权业主':'同住人'))+
+ (unit.owner?card(row('people','同住成员',unit.people.length+' 人','go:同住管理')+row('clock','待处理申请',requests.filter(x=>x.address===unit.name).length+' 条','go:待处理申请')):btn('ask:退出该房屋','退出该房屋','logout'))
+ break
+ case '身份认证':
+ body=state('verify',authenticated?'已认证产权业主':units.length?'已关联同住房屋':'请选择您的身份',units.length?'已关联 '+units.length+' 套房屋，可继续添加其他房屋。':'业主和同住人使用不同的认证方式。')+card(houseActions)+card(row('doc','认证记录',waiting?waiting+' 条审核中':'','go:认证记录'))
+ break
+ case '认证记录':case '我的申请记录':body=records(page()==='我的申请记录');break
+ case '确认名下房屋':
+ body=state('home','发现匹配的房屋','演示手机号与以下房屋登记信息相符，请确认您是该房屋的产权人。')+info(match,'红枫岭')+link('manual','不是我的房屋，手动选择')
+ bar=primary('confirmMatch','是我的房屋，确认认证');break
+ case '选择房屋':
+ body=flow(0)+info(kind==='业主'?'认证本人房屋':'申请成为同住人','红枫岭')+card(row('home',addr||'选择楼栋、单元和房号','','picker'))+'<p>演示楼栋仅提供部分房号。</p>'
+ bar=primary('next','下一步');break
+ case '核验身份':
+ body=flow(1)+info(addr,'红枫岭')+card(fields('本人姓名',draft,'请输入示例姓名')+'<small>已绑定手机号</small>'+title(profile.手机号)+'<p>样板中填写“陈晓”可通过核验，其他姓名可体验补交证明。请勿填写真实资料。</p>','pad')
+ bar=primary('verify','提交核验');break
+ case '提交证明材料':
+ body=state('alert','自动核验未通过','姓名与手机号未能通过核对。请核对信息，或补充产权证明供人工审核。')+card(row('','房屋',addr)+row('','产权人',esc(draft)))+card('<b>产权证明</b><p>点按添加或移除示例材料，最多 5 张。无需上传真实图片。</p><div class="flex" style="flex-wrap:wrap">'+Array.from({length:proof},(_,i)=>btn('removeProof','样例 '+(i+1)+' ×','proof')).join('')+(proof<5?btn('proof','＋ 添加','proof'):'')+'</div>','pad')
+ bar=primary('back','重新核对','secondary')+primary('submitProof','提交审核');break
+ case '确认申请':
+ body=flow(1)+info(addr,'红枫岭')+card(row('','申请人',esc(profile.昵称))+row('','申请身份','同住人'))+'<p>申请将交由该房屋的产权业主审核，通过后即可关联房屋。</p>'
+ bar=primary('apply','提交申请');break
+ case '办理结果':
+ body=flow(2)+state(answer==='已通过'?'verify':'clock',answer==='已通过'?'认证成功':answer,addr+'<br>'+(answer==='已通过'?'您已成为该房屋的产权业主。':'已提交，可在认证记录中查看进度。'))+link('home','返回我的')
+ bar=primary(answer==='已通过'?'houses':'records',answer==='已通过'?'查看我的房屋':'查看认证记录');break
+ case '同住管理':
+ body=(count?card(row('clock','待处理申请',tag(count+' 条','warn'),'reviewAll')):'')+
+ (!units.length?state('people','暂无同住关系','已入住的家人可申请成为同住人。'):card(chooser())+(unit.owner?card('<div class="pad"><b>同住成员 · '+unit.people.length+'</b></div>'+(unit.people.map((m,i)=>row('user',m,'','member:'+i)).join('')||'<p class="center pad">暂无同住成员</p>')):card(row('','我的身份','同住人')+row('','当前状态',tag('已关联','ok'))+btn('ask:退出该房屋','退出该房屋','link')))+card(row('doc','我的申请记录','','go:我的申请记录')))
+ bar=primary('start:同住人',icon('add')+(units.length?'申请加入其他房屋':'申请加入房屋'));break
+ case '待处理申请':
+ body=requests.map((q,i)=>stack.at(-2)==='房屋详情'&&q.address!==unit.name?'':card(title(q.name)+'<p>申请加入红枫岭 '+q.address+'<br>今天 09:16 · 申请成为同住人</p><div class="flex space">'+primary('reject:'+i,'拒绝','secondary')+primary('accept:'+i,'同意加入')+'</div>','pad')).join('')||state('tick','没有待处理申请','新的同住申请会显示在这里。');break
+ case '成员详情':
+ body=state('user',unit.people[member],unit.name+' · 同住人')+btn('ask:移除同住人','移除同住人','logout');break
+ case '个人资料':
+ body=card(row('','头像',bear(avatar),'avatar')+Object.keys(profile).slice(0,4).map(f=>row('',f,esc(profile[f]),'edit:'+f)).join(''))+group('账号与安全',row('','手机号',profile.手机号,'edit:手机号')+row('','邮箱',esc(profile.邮箱),'edit:邮箱')+row('','实名信息',authenticated?'已实名':'未实名','go:身份认证'))+btn('ask:注销账号','注销账号','logout');break
+ case '主题外观':
+ body=Object.entries(themes).map(([key,x])=>btn('appearance:'+key,`<div class="hero">${art(key)}<i></i><b></b></div><div class="between">${x.name}${key===k?icon('tick'):''}</div>`,'mini '+key+(key===k?' selected':''))).join('')+'<p>点选后进入单屏预览，返回「我的」即可查看效果。</p>';break
+ case '隐私保护':body=card(privacy.map(x=>'<h2>'+x.title+'</h2><p>'+x.text+'</p>').join(''),'pad');break
+ default:body=state('tick',page(),'此操作仅影响本次样板演示。')+primary('reset','重新体验')
+ }
+ return '<div class="body"><div class="'+(page()==='我的'?'':'stack')+'">'+body+'</div></div>'+(bar?'<div class="bar">'+bar+'</div>':'')
+}
+const styles=document.createElement('style')
+styles.textContent=Object.entries(themes).map(([k,t])=>'.'+k+'{'+Object.entries(t.tokens).map(([p,v])=>p+':'+v).join(';')+'}').join('')
+document.head.append(styles)
+const opts=[[1,3,6,8],[1,2],[5,6,12],[1,2,3]],labels=['栋','单元','层','室']
+function sheet(){
+ if(!modal)return ''
+ let content='',end=link('close','取消')
+ if(modal==='选择房屋'){
+ let text=choice.map((x,i)=>btn('level:'+i,x+labels[i],'tag')).join('')
+ content='<div class="flex">'+text+'</div><p>请选择'+['楼栋','单元','楼层','房号'][step]+'</p><div class="grid">'+opts[step].map(x=>btn('pick:'+x,(step===3?choice[2]+'0'+x:x)+labels[step])).join('')+'</div>'
+ }else if(modal==='切换房屋')content=units.map((u,i)=>btn('switchTo:'+i,u.name+' · '+(u.owner?'业主':'同住人'),'line')).join('')
+ else if(modal==='选择头像')content='<div class="grid">'+[0,1,2].map(i=>btn('avatarTo:'+i,bear(i),'flex')).join('')+'</div>'
+ else if(modal==='修改资料'){
+ content=field==='性别'?'<select>'+['未设置','男','女'].map(x=>'<option '+(profile[field]===x?'selected':'')+'>'+x+'</option>').join('')+'</select>':fields(field,editing,'请填写模拟资料',field==='生日'?'date':field==='邮箱'?'email':field==='手机号'?'tel':'text')
+ if(['手机号','邮箱'].includes(field))content+='<p>仅演示验证过程，不发送短信或邮件。</p>'+fields('模拟验证码','','输入 123456')
+ end+=primary('save','保存')
+ }else{
+ const q=requests[selected]
+ content='<p>'+({'退出登录':'退出后需要重新登录。','注销账号':'注销将影响账号访问及已有身份。本样板仅模拟提交申请。','退出该房屋':'退出 '+unit?.name+' 后，需要重新申请加入。','移除同住人':'将 '+unit?.people[member]+' 从 '+unit?.name+' 移除后，对方将失去该房屋的同住身份。','同意加入':q?.name+' 将成为 '+q?.address+' 的同住人。','拒绝申请':'将拒绝 '+q?.name+' 加入 '+q?.address+' 的申请。'})[modal]+'</p>'
+ end+=primary('sure','确认'+modal,modal==='同意加入'?'':'danger')
+ }
+ return '<div class="mask"><div class="sheet" role="dialog" aria-label="'+modal+'">'+title(modal)+content+'<div class="flex space">'+end+'</div></div></div>'
+}
+function render(){
+ const one=mode!=='all'||narrow.matches
+ const keys=one?[theme]:Object.keys(themes)
+ const tabs=Object.entries(themes).map(([key,x])=>btn('theme:'+key,x.name,one&&theme===key?'chosen':'')).join('')
+ $('header').innerHTML='<div class="brand flex"><span class="mark">'+icon('home',23)+'</span>红枫岭 · 我的</div><div class="tabs">'+btn('theme:all','三屏对比','all '+(!one?'chosen':''))+tabs+'</div><div class="controls flex"><div class="seg">'+roles.map((r,i)=>btn('role:'+i,r,role===i?'chosen':'')).join('')+'</div>'+btn('reset',icon('reset',17)+'重置','reset flex').replace('<button','<button aria-label="重置"')+'</div><div class="mobile">'+btn('go:主题外观',themes[theme].name+' ▾','tag '+theme)+'</div>'
+ $('main').innerHTML=keys.map(k=>`<section class="device ${k}"><div class="caption"><span class="dot"></span>${themes[k].name}</div><div class="phone">
+ <div class="status">9:41<svg width="66" height="14" viewBox="0 0 66 14" fill="currentColor"><path d="M0 12V9h3v3zm5 0V6h3v6zm5 0V4h3v8zm5 0V1h3v11zM22 5q8-8 16 0l-2 2q-6-6-12 0zm4 4q4-5 8 0l-4 4z"/><rect x="43" y="2" width="20" height="10" rx="3" stroke="currentColor" fill="none"/><rect x="45" y="4" width="16" height="6" rx="1"/><path d="M65 5v4" stroke="currentColor"/></svg></div>
+ <div class="nav">${stack.length>1?btn('back',icon('back',22),'back').replace('<button','<button aria-label="返回"'):''}${page()}<span class="capsule">•••<i></i><b></b></span></div>
+ ${contents(k)}<div class="foot"></div>${sheet()}</div></section>`).join('')
+}
+function go(t){modal='';stack.push(t);render()}
+function tip(t){clearTimeout(timer);all('.tip').forEach(x=>x.remove());all('.phone').forEach(p=>p.insertAdjacentHTML('beforeend','<div role="status" class="tip">'+t+'</div>'));timer=setTimeout(()=>all('.tip').forEach(x=>x.remove()),2200)}
+function finish(status,type){
+ answer=status
+ historyRows.unshift({name:addr,type,status,date:'刚刚'})
+ if(status==='已通过'){unit={name:addr,owner:true,area:'96.00',people:[]};units.push(unit)}
+ stack=['我的'];go('办理结果')
+}
+function act(a){
+ const [cmd,x]=a.split(':'),i=Number(x)
+ switch(cmd){
+ case 'reset':return init()
+ case 'role':return init(i)
+ case 'theme':case 'appearance':mode=x;if(x!=='all')theme=x;break
+ case 'go':if(page()===x)return;return go(x)
+ case 'home':stack=['我的'];break
+ case 'records':case 'houses':stack=['我的'];return go(cmd==='records'?'认证记录':'我的房屋')
+ case 'back':if(modal)modal='';else if(stack.length>1)stack.pop();break
+ case 'ask':modal=x;break
+ case 'close':modal='';break
+ case 'unit':unit=units[i];return go('房屋详情')
+ case 'manage':unit=units[0];return go('同住管理')
+ case 'member':member=i;return go('成员详情')
+ case 'reviewAll':return go('待处理申请')
+ case 'switch':modal='切换房屋';break
+ case 'switchTo':unit=units[i];modal='';break
+ case 'accept':case 'reject':selected=i;modal=cmd==='accept'?'同意加入':'拒绝申请';break
+ case 'sure':{
+ const action=modal;modal=''
+ if(['退出登录','注销账号'].includes(action)){stack=[action==='退出登录'?'已退出登录':'已模拟提交注销申请'];break}
+ if(action==='退出该房屋'){units=units.filter(u=>u!==unit);unit=units[0];stack=['我的','我的房屋']}
+ else if(action==='移除同住人'){unit.people.splice(member,1);stack.pop()}
+ else{const q=requests.splice(selected,1)[0];if(action==='同意加入')units.find(u=>u.name===q.address).people.push(q.name)}
+ render();return tip('已处理')}
+ case 'start':kind=x;addr='';draft='';proof=0;return go(kind==='业主'&&!units.some(u=>u.name===match)&&!pendingFor(match)?'确认名下房屋':'选择房屋')
+ case 'manual':return go('选择房屋')
+ case 'confirmMatch':addr=match;return finish('已通过','业主认证')
+ case 'picker':step=0;choice=[];modal='选择房屋';break
+ case 'level':step=i;choice.length=i;break
+ case 'pick':choice.push(i);if(++step===4){addr=choice[0]+'栋'+choice[1]+'单元'+choice[2]+'0'+choice[3]+'室';modal=''}break
+ case 'next':if(!addr)return tip('请先选择房屋');if(current())return tip('已关联此房屋，请选择其他房屋');if(pendingFor(addr))return tip('该房屋已有申请，请等待审核');return go(kind==='业主'?'核验身份':'确认申请')
+ case 'verify':if(!draft.trim())return tip('请填写姓名');draft=draft.trim();return draft==='陈晓'?finish('已通过','业主认证'):go('提交证明材料')
+ case 'proof':proof++;break
+ case 'removeProof':proof--;break
+ case 'submitProof':if(!proof)return tip('请先添加示例材料');return finish('等待人工审核','产权证明核验')
+ case 'apply':return finish('等待业主确认','同住申请')
+ case 'avatar':modal='选择头像';break
+ case 'avatarTo':avatar=i;modal='';break
+ case 'edit':field=x;editing=['未设置','未绑定'].includes(profile[x])||x==='手机号'?'':profile[x];modal='修改资料';break
+ case 'save':{
+ let [input,code]=all('.sheet')[0].querySelectorAll('input,select'),v=input.value.trim()
+ if(!v||!input.checkValidity())return tip('请检查填写内容')
+ if(field==='手机号'&&!/^1\d{10}$/.test(v))return tip('请输入 11 位示例手机号')
+ if(code&&code.value!=='123456')return tip('请输入模拟验证码 123456')
+ profile[field]=field==='手机号'?v.slice(0,3)+' **** '+v.slice(-4):v.slice(0,field==='昵称'?12:40)
+ modal='';render();return tip('已保存')}
+ }
+ render()
+}
+document.addEventListener('click',e=>{const target=e.target.closest('[data-a]');if(target)act(target.dataset.a);else if(e.target.classList.contains('mask'))act('close')})
+document.addEventListener('input',e=>{if(!e.target.matches('input,select'))return
+ if(page()==='核验身份')draft=e.target.value
+ const inputs='input,select',idx=[...e.target.closest('.phone').querySelectorAll(inputs)].indexOf(e.target)
+ all('.phone').forEach(p=>{let el=p.querySelectorAll(inputs)[idx];if(el!==e.target)el.value=e.target.value})
+})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')act('back')})
+narrow.addEventListener('change',render);init()
+</script></body></html>

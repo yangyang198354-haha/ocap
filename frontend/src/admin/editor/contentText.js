@@ -74,6 +74,28 @@ export function blockPosition(blockIndex, blockType, doc) {
   return `第 ${blockIndex + 1} 个块${label ? `（${label}）` : ''}`
 }
 
+export const SEARCH_STATE_TEXT = {
+  NO_IMAGES: '纯文字', PENDING: '待识别图片文字', PARTIAL: '部分图片识别失败',
+  COMPLETE: '已建立检索索引', FAILED: '图片文字识别失败'
+}
+
+export const SEARCH_REASON_TEXT = {
+  BODY_TEXT_LOW: '正文文字较少，赛博可能难以理解内容',
+  IMAGE_HEAVY: '正文文字少且图片文字不足，赛博可能检索不到关键信息',
+  OCR_PENDING: '图片文字待识别，发布后自动处理',
+  OCR_FAILED: '部分图片文字识别失败，赛博无法读取这些图片',
+  NO_SEARCHABLE_TEXT: '没有可供赛博检索的文字'
+}
+
+export function searchStateType(value) {
+  return { COMPLETE: 'success', PENDING: 'warning', PARTIAL: 'warning', FAILED: 'danger' }[value] || 'info'
+}
+
+export function searchabilityNote(row) {
+  const reasons = row?.reasons || []
+  return reasons.map((reason) => SEARCH_REASON_TEXT[reason] || reason).join('；')
+}
+
 /** 保存响应的 warnings → 一行提示（最多列前 3 条位置 + 总数）；无警告返回空串。 */
 export function warningsMessage(warnings, total, doc) {
   const count = total || (warnings ? warnings.length : 0)

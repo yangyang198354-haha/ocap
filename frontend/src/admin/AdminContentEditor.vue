@@ -65,6 +65,20 @@
           </div>
         </details>
         <details class="side-panel" open>
+          <summary>赛博检索</summary>
+          <div class="side-content">
+            <div class="row">
+              <el-tag :type="searchStateType(searchability?.state)">{{ SEARCH_STATE_TEXT[searchability?.state] || '待检查' }}</el-tag>
+              <el-button link :disabled="!ready || saving || publishing" @click="refreshSearchability">刷新</el-button>
+            </div>
+            <p class="muted">
+              已保存正文 {{ searchability?.body_chars || 0 }} 字 · 图片 {{ searchability?.image_count || 0 }} 张（已识别 {{ searchability?.ocr_ready || 0 }}，待识别 {{ searchability?.ocr_pending || 0 }}，失败 {{ searchability?.ocr_failed || 0 }}） · 图片文字 {{ searchability?.ocr_chars || 0 }} 字
+            </p>
+            <el-alert v-for="reason in searchability?.reasons || []" :key="reason"
+                      :title="searchabilityNote({ reasons: [reason] })" type="warning" :closable="false" />
+          </div>
+        </details>
+        <details class="side-panel" open>
           <summary>AI 助手</summary>
           <div class="side-content">
             <label class="control-label">生成模型</label>
@@ -215,7 +229,8 @@ import CoverCropper from './editor/CoverCropper.vue'
 import CoverImage from '@/shared/CoverImage.vue'
 import ContentPreviewBlocks from './editor/ContentPreviewBlocks.vue'
 import {
-  featureText, invalidDocMessage, platformText, pushErrorText, pushStatusText, warningsMessage
+  featureText, invalidDocMessage, platformText, pushErrorText, pushStatusText,
+  searchabilityNote, searchStateType, SEARCH_STATE_TEXT, warningsMessage
 } from './editor/contentText.js'
 import { downloadBlob } from './registryImport.js'
 
@@ -260,6 +275,7 @@ const hasRevision = ref(false)
 const updatedAt = ref('')
 const publishedAt = ref('')
 const publishing = ref(false)
+const searchability = ref(null)
 const syncing = ref(false)
 const syncJob = ref(false)
 const syncVersion = ref('')
@@ -301,6 +317,16 @@ function applyPost(post) {
   updatedAt.value = post.updated_at || updatedAt.value
   publishedAt.value = post.published_at || publishedAt.value
   confirmed.value = Boolean(post.text_confirmed)
+  searchability.value = post.searchability || searchability.value
+}
+
+async function refreshSearchability() {
+  try {
+    const post = await admin.contentPost(postId)
+    searchability.value = post.searchability || null
+  } catch (err) {
+    ElMessage.error(err?.message || '可检索性检查刷新失败')
+  }
 }
 
 async function load() {
@@ -373,6 +399,11 @@ async function publish() {
     } catch { return }
     const post = await admin.publishContentPost(postId, updatedAt.value || undefined)
     if (post) applyPost(post)
+    if (post?.searchability?.state === 'PENDING') {
+      ElMessage.info('图片文字待识别，可刷新查看进度')
+    } else if (searchabilityNote(post?.searchability)) {
+      ElMessage.warning(searchabilityNote(post?.searchability))
+    }
     ElMessage.success('已发布到 OCAP')
   } catch (err) {
     if (err?.code === 'POST_INCOMPLETE') {

@@ -329,6 +329,23 @@ async function mountPage() {
 }
 const postCalls = (suffix) => adminHttp.post.mock.calls.filter(([url]) => url.endsWith(suffix))
 
+it('赛博检索面板刷新已保存文章的图片状态，保留本地编辑内容', async () => {
+  const post = { ...POST, searchability: { state: 'PENDING', image_count: 2, ocr_pending: 2, reasons: ['OCR_PENDING'] } }
+  wireHttp({ post })
+  const wrapper = await mountPage()
+  expect(wrapper.text()).toContain('待识别图片文字')
+  await wrapper.get('#post-author').setValue('本地编辑')
+  post.searchability = { state: 'PARTIAL', image_count: 2, ocr_ready: 1, ocr_failed: 1, reasons: ['OCR_FAILED'] }
+  const panel = wrapper.findAll('details').find(el => el.text().includes('赛博检索'))
+  await panel.get('button').trigger('click')
+  await flushPromises()
+  expect(panel.text()).toContain('部分图片识别失败')
+  expect(panel.text()).toContain('已识别 1')
+  expect(wrapper.get('#post-author').element.value).toBe('本地编辑')
+  expect(adminHttp.patch).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
 it('文章设置保存作者与封面；发布城市自动识别且不可手填', async () => {
   wireHttp()
   const get = adminHttp.get.getMockImplementation()

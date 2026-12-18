@@ -2,6 +2,7 @@
 from .media import sign_media_url
 from .models import ContentPost, MediaItem
 from .posts import PostService
+from .search_index import SearchIndexService
 
 
 def post_out(post: ContentPost, *, include_doc: bool = False) -> dict:
@@ -17,6 +18,7 @@ def post_out(post: ContentPost, *, include_doc: bool = False) -> dict:
         editable = PostService.editable(post)
         data.update(editable)
         data["media_urls"] = PostService.media_url_map(editable["doc"])
+        data["searchability"] = SearchIndexService.searchability(post, editable["doc"])
         cover = editable["publication"].get("cover_media_id")
         if cover:
             data["media_urls"][cover] = sign_media_url(cover)

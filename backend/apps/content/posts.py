@@ -1,5 +1,6 @@
 """MOD-045：信息公开内容服务（IFC-175）。"""
 import hashlib
+import logging
 import uuid
 from typing import Mapping
 
@@ -18,6 +19,9 @@ from .richtext import (
     DocValidationError, extract_media_ids, render_html, render_pages, render_text, validate_doc_ex,
 )
 from .styles import StyleService
+from .search_index import SearchIndexService
+
+logger = logging.getLogger(__name__)
 
 # "新建内容"的默认占位标题；发布时视为标题缺失（AC-105-03，ADR-063 第 9 条）。前端从同一值创建
 UNTITLED_PLACEHOLDER = "未命名内容"
@@ -189,6 +193,13 @@ class PostService:
             MediaItem.objects.filter(id=media_id, state="CANDIDATE").update(state="SAVED")
 
     @staticmethod
+    def _schedule_index(post, admin):
+        try:
+            SearchIndexService.schedule(post, admin_id=admin.id, admin_label=admin.username)
+        except Exception:
+            logger.exception("content search index schedule failed post=%s", post.pk)
+
+    @staticmethod
     @transaction.atomic
     def publish(post_id: int, admin, *, expected_updated_at=None, location=None) -> ContentPost:
         post = PostService.get(post_id, lock=True)
@@ -201,6 +212,7 @@ class PostService:
         post.publication["location"] = previous_location
         _validate_publishable(post.title, post.doc)
         if is_update and not post.revision:
+            PostService._schedule_index(post, admin)
             return post
         post.publication["location"] = location or "未知"
         post.style_key = _validate_style_key(post.style_key)
@@ -210,6 +222,7 @@ class PostService:
         post.updated_by_admin_id = getattr(admin, "id", 0)
         post.save()
         PostService._sync_media(post)
+        PostService._schedule_index(post, admin)
         AuditService.record(actor=_actor(admin), action="CONTENT_POST_UPDATED" if is_update else "CONTENT_POST_PUBLISHED",
                             object_type="content_post", object_id=str(post.id),
                             result="SUCCESS", detail={"title": post.title})

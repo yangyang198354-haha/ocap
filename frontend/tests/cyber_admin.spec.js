@@ -4,16 +4,18 @@ import ElementPlus, { ElMessageBox } from 'element-plus'
 import Knowledge from '../src/admin/Cyber.vue'
 import Audits from '../src/admin/CyberAudit.vue'
 import { ADMIN_MENU, resolveActive } from '../src/layout/menus'
-const api = vi.hoisted(() => ({ documents: vi.fn(), upload: vi.fn(), update: vi.fn(), remove: vi.fn(), audits: vi.fn(), review: vi.fn() }))
+const api = vi.hoisted(() => ({ documents: vi.fn(), upload: vi.fn(), update: vi.fn(), remove: vi.fn(), folders: vi.fn(), createFolder: vi.fn(), updateFolder: vi.fn(), deleteFolder: vi.fn(), renameDocument: vi.fn(), moveDocument: vi.fn(), audits: vi.fn(), review: vi.fn() }))
 vi.mock('../src/shared/api', () => ({ cyberApi: api }))
 let wrapper
-const documentRow = { id: 3, title: '案件材料', revision: 2, kind: 'CASE', state: 'READY', source_date: '2026-12-01' }
+const documentRow = { id: 3, title: '案件材料', revision: 2, version: 1, kind: 'CASE', state: 'READY', source_date: '2026-12-01', folder_id: null, folder_name: null }
 const auditRow = { id: 'session-1', user_id: 8, question: '请查询案件进展', state: 'COMPLETE', delivery_state: 'ATTEMPTED_COMPLETE', sent_events: [{ type: 'delta', payload: { text: '已发送回答' } }, { type: 'sources', payload: { text: '非回答事件' } }], risk: { state: 'SUSPECTED', type: '诱导表述', evidence: '提问片段', reason: '需要复核', review_note: '原说明' }, expires_at: '2027-06-01T00:00:00Z' }
 beforeEach(() => {
   vi.clearAllMocks()
   api.documents.mockResolvedValue({ results: [{ ...documentRow }], count: 1 })
   api.audits.mockResolvedValue({ results: [structuredClone(auditRow)], count: 1 })
+  api.folders.mockResolvedValue({ folders: [], root_document_count: 1 })
   api.upload.mockResolvedValue({}); api.update.mockResolvedValue({}); api.remove.mockResolvedValue({}); api.review.mockResolvedValue({})
+  api.createFolder.mockResolvedValue({ id: 1, name: '文件夹', parent_id: null, version: 1 }); api.updateFolder.mockResolvedValue({}); api.deleteFolder.mockResolvedValue({}); api.renameDocument.mockResolvedValue({}); api.moveDocument.mockResolvedValue({})
 })
 afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks(); document.body.innerHTML = '' })
 async function ready(component) { wrapper = mount(component, { global: { plugins: [ElementPlus] }, attachTo: document.body }); await flushPromises() }
@@ -39,10 +41,12 @@ it('upload infers a title and submits file and category without a manual date, t
   expect(form.get('file').name).toBe('公开通知.pdf'); expect(form.get('title')).toBe('公开通知'); expect(form.has('source_date')).toBe(false)
   expect(wrapper.find('[aria-label="资料标题"]').element.value).toBe(''); expect(api.documents).toHaveBeenCalledTimes(2)
 })
-it('validates required file and disallows non-PDF case materials before uploading', async () => {
+it('validates required file and allows only PDF or Word for case materials before uploading', async () => {
   await ready(Knowledge); await wrapper.find('form').trigger('submit'); expect(api.upload).not.toHaveBeenCalled()
   await choose(new File(['image'], '案件.png')); await wrapper.find('select').setValue('CASE')
-  await wrapper.find('form').trigger('submit'); expect(wrapper.find('[role=alert]').text()).toContain('案件材料仅支持 PDF'); expect(api.upload).not.toHaveBeenCalled()
+  await wrapper.find('form').trigger('submit'); expect(wrapper.find('[role=alert]').text()).toContain('案件材料仅支持 PDF、Word（DOCX）'); expect(api.upload).not.toHaveBeenCalled()
+  await choose(new File(['PK'], '案件.docx')); await wrapper.find('form').trigger('submit'); await flushPromises()
+  expect(api.upload).toHaveBeenCalledTimes(1); expect(api.upload.mock.calls[0][0].get('kind')).toBe('CASE'); expect(api.upload.mock.calls[0][0].get('file').name).toBe('案件.docx')
 })
 it('edit preserves original file and passes the revision guard', async () => {
   await ready(Knowledge); await button('编辑资料').trigger('click')
@@ -60,7 +64,7 @@ it('retains upload fields on failure and permits retry', async () => {
 it('deletion requires confirmation and reloads only after confirmation', async () => {
   const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValueOnce('cancel').mockResolvedValueOnce('confirm')
   await ready(Knowledge); await button('删除').trigger('click'); await flushPromises(); expect(api.remove).not.toHaveBeenCalled()
-  await button('删除').trigger('click'); await flushPromises(); expect(confirm).toHaveBeenCalledTimes(2); expect(api.remove).toHaveBeenCalledWith(3)
+  await button('删除').trigger('click'); await flushPromises(); expect(confirm).toHaveBeenCalledTimes(2); expect(api.remove).toHaveBeenCalledWith(3, { expected_version: 1 })
 })
 it('audit page displays a table and filters without loading knowledge documents', async () => {
   await ready(Audits); expect(api.documents).not.toHaveBeenCalled(); expect(wrapper.find('.el-table').exists()).toBe(true)

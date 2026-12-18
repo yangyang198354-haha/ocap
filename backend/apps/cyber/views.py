@@ -16,6 +16,7 @@ from apps.core.permissions import IsMember, IsAdmin
 from .conf import NOTICE, NOTICE_VERSION, MAX_QUEUED
 from .models import CyberEvent, CyberJob, CyberQuestion, CyberRisk, CyberSession
 from .permissions import require_eligible, eligible
+from . import kb_folders
 
 
 def page_args(request):
@@ -29,7 +30,13 @@ def page_args(request):
 
 
 def document_out(row):
-    return {key: getattr(row, key) for key in ("id", "revision", "title", "kind", "state", "error_code", "source_date")}
+    data = {key: getattr(row, key) for key in ("id", "revision", "title", "kind", "state", "error_code", "source_date")}
+    data.update({
+        "version": row.version,
+        "folder_id": row.folder_id,
+        "folder_name": row.folder.name if row.folder_id and row.folder else None,
+    })
+    return data
 
 
 def save_upload(upload, kind):
@@ -44,8 +51,8 @@ def save_upload(upload, kind):
     upload.seek(0)
     suffix = Path(upload.name).suffix.lower()
     valid = (suffix == ".pdf" and prefix.startswith(b"%PDF-")) or (suffix == ".docx" and prefix.startswith(b"PK")) or (suffix == ".png" and prefix.startswith(b"\x89PNG\r\n\x1a\n")) or (suffix in (".jpg", ".jpeg") and prefix.startswith(b"\xff\xd8\xff"))
-    if not valid or kind == "CASE" and suffix != ".pdf":
-        raise ApiError("FILE_INVALID", "文件格式不合法；案件仅支持PDF")
+    if not valid or (kind == "CASE" and suffix not in (".pdf", ".docx")):
+        raise ApiError("FILE_INVALID", "文件格式不合法；案件仅支持PDF、Word")
     root = Path(os.environ.get("CYBER_PRIVATE_ROOT", str(settings.BASE_DIR / "var" / "cyber-private")))
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     target = root / (str(uuid.uuid4()) + suffix)
@@ -75,13 +82,29 @@ class Documents(APIView):
 
     def get(self, request, document_id=None):
         from .models import CyberDocument
-        rows = CyberDocument.objects.order_by("-pk")
+        rows = CyberDocument.objects.select_related("folder").order_by("-pk")
         if document_id:
             row = rows.filter(pk=document_id).first()
             if row is None:
                 raise NotFound()
             return Response(document_out(row))
         page, size = page_args(request)
+        rows = rows.exclude(state="DELETED")
+        folder_raw = request.query_params.get("folder_id")
+        if folder_raw is not None:
+            if folder_raw == "root":
+                rows = rows.filter(folder__isnull=True)
+            else:
+                folder_id = kb_folders.parse_folder_id(folder_raw)
+                kb_folders.require_folder(folder_id)
+                rows = rows.filter(folder_id=folder_id)
+        keyword_raw = request.query_params.get("q")
+        if keyword_raw is not None:
+            if len(keyword_raw.strip()) > 200:
+                raise ApiError("INVALID_QUERY", "搜索关键字过长")
+            keyword = keyword_raw.strip()
+            if keyword:
+                rows = rows.filter(title__icontains=keyword)
         return Response({"count": rows.count(), "results": [document_out(row) for row in rows[(page - 1) * size:page * size]], "page": page, "page_size": size})
 
     def post(self, request):
@@ -89,6 +112,7 @@ class Documents(APIView):
         title, kind = request.data.get("title"), request.data.get("kind")
         if not isinstance(title, str) or not 1 <= len(title.strip()) <= 200 or kind not in ("GENERAL", "CASE", "LAW"):
             raise ApiError("DOCUMENT_INVALID", "标题或分类不合法")
+        folder_id = kb_folders.resolve_folder_ref(request.data.get("folder_id"))
         # 资料日期不再由上传者手填，统一记录上传当天（北京时间）
         source_date = timezone.localdate()
         private_path = save_upload(request.FILES.get("file"), kind)
@@ -96,10 +120,14 @@ class Documents(APIView):
             with transaction.atomic():
                 from .jobs import capacity_lock
                 capacity_lock()
+                folder = kb_folders.require_folder(folder_id) if folder_id is not None else None
                 if CyberJob.objects.filter(state="QUEUED").count() >= MAX_QUEUED:
                     raise ApiError("CYBER_CAPACITY", "任务队列已满", 429)
-                row = CyberDocument.objects.create(title=title.strip(), kind=kind, source_date=source_date, private_path=private_path)
+                row = CyberDocument.objects.create(title=title.strip(), kind=kind, source_date=source_date,
+                                                   private_path=private_path, folder=folder)
                 CyberJob.objects.create(kind="INGEST", object_id=str(row.pk), revision=row.revision)
+                kb_folders.record_kb_audit(request.user, "CYBER_DOCUMENT_UPLOADED", "cyber_document", row.pk,
+                                           {"title": row.title, "kind": kind, "folder_id": folder_id})
         except Exception:
             from pathlib import Path
             Path(private_path).unlink(missing_ok=True)
@@ -123,6 +151,9 @@ class Documents(APIView):
             title, kind = request.data.get("title", row.title), request.data.get("kind", row.kind)
             if not isinstance(title, str) or not 1 <= len(title.strip()) <= 200 or kind not in ("GENERAL", "CASE", "LAW"):
                 raise ApiError("DOCUMENT_INVALID", "标题或分类不合法")
+            if "folder_id" in request.data:
+                target_folder_id = kb_folders.resolve_folder_ref(request.data.get("folder_id"))
+                row.folder = kb_folders.require_folder(target_folder_id) if target_folder_id is not None else None
             source_date = row.source_date
             old_path = row.private_path
             if CyberJob.objects.filter(state="QUEUED").count() >= MAX_QUEUED:
@@ -132,13 +163,17 @@ class Documents(APIView):
                 # 替换文件视为重新上传，资料日期更新为上传当天
                 source_date = timezone.localdate()
             self.pending_upload = new_path if new_path != old_path else None
-            if kind == "CASE" and not new_path.lower().endswith(".pdf"):
-                raise ApiError("FILE_INVALID", "案件仅支持PDF")
+            if kind == "CASE" and not new_path.lower().endswith((".pdf", ".docx")):
+                raise ApiError("FILE_INVALID", "案件仅支持PDF、Word")
             row.title, row.kind, row.source_date, row.private_path = title.strip(), kind, source_date, new_path
             row.revision += 1
+            row.version += 1
             row.active, row.state, row.error_code = False, "QUEUED", None
             row.save()
             CyberJob.objects.create(kind="INGEST", object_id=str(row.pk), revision=row.revision)
+            kb_folders.record_kb_audit(request.user, "CYBER_DOCUMENT_UPDATED", "cyber_document", row.pk,
+                                       {"title": row.title, "kind": kind, "folder_id": row.folder_id,
+                                        "file_replaced": "file" in request.FILES})
             if old_path != new_path:
                 from pathlib import Path
                 transaction.on_commit(lambda: Path(old_path).unlink(missing_ok=True))
@@ -148,14 +183,22 @@ class Documents(APIView):
     def delete(self, request, document_id):
         from .models import CyberDocument
         from pathlib import Path
+        expected_raw = request.query_params.get("expected_version")
+        expected_version = kb_folders.parse_expected_version(expected_raw) if expected_raw is not None else None
         with transaction.atomic():
             row = CyberDocument.objects.select_for_update().filter(pk=document_id).first()
             if not row:
                 raise NotFound()
+            if expected_version is not None and (row.version != expected_version or row.state == "DELETED"):
+                raise ApiError("REVISION_CONFLICT", kb_folders.VERSION_CONFLICT_MESSAGE, 409)
             row.active, row.state = False, "DELETE_PENDING"
             row.revision += 1
+            row.version += 1
+            row.folder = None
             row.save()
             row.chunks.all().delete()
+            kb_folders.record_kb_audit(request.user, "CYBER_DOCUMENT_DELETED", "cyber_document", row.pk,
+                                       {"title": row.title})
         try:
             if row.private_path:
                 Path(row.private_path).unlink(missing_ok=True)
@@ -164,6 +207,66 @@ class Documents(APIView):
         except OSError:
             raise ApiError("DELETE_PENDING", "资料已撤销，文件删除待重试", 503) from None
         return Response({"state": "DELETED"})
+
+
+class Folders(APIView):
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        return Response(kb_folders.folder_tree())
+
+    def post(self, request):
+        if not isinstance(request.data, dict):
+            raise ApiError("FOLDER_INVALID", "请求体须为对象")
+        folder = kb_folders.create_folder(request.data.get("name"), request.data.get("parent_id"),
+                                          admin=request.user)
+        return Response(kb_folders.folder_payload(folder), status=201)
+
+
+class FolderDetail(APIView):
+    permission_classes = [IsAdmin]
+
+    def patch(self, request, folder_id):
+        data = request.data
+        if not isinstance(data, dict):
+            raise ApiError("FOLDER_INVALID", "请求体须为对象")
+        changes = {}
+        if "name" in data:
+            changes["name"] = data.get("name")
+        if "parent_id" in data:
+            changes["parent_id"] = data.get("parent_id")
+        folder = kb_folders.update_folder(folder_id, expected_version=data.get("expected_version"),
+                                          admin=request.user, **changes)
+        return Response(kb_folders.folder_payload(folder))
+
+    def delete(self, request, folder_id):
+        kb_folders.delete_folder(folder_id, expected_version=request.query_params.get("expected_version"),
+                                 admin=request.user)
+        return Response({"id": folder_id, "state": "DELETED"})
+
+
+class DocumentRename(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request, document_id):
+        data = request.data if isinstance(request.data, dict) else {}
+        row = kb_folders.rename_document(document_id, data.get("title"), data.get("expected_version"),
+                                         admin=request.user)
+        return Response(document_out(row))
+
+
+class DocumentMove(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request, document_id):
+        data = request.data
+        if not isinstance(data, dict):
+            raise ApiError("FOLDER_INVALID", "请求体须为对象")
+        if "folder_id" not in data:
+            raise ApiError("FOLDER_INVALID", "请提供合法的目标文件夹")
+        row = kb_folders.move_document(document_id, data.get("folder_id"), data.get("expected_version"),
+                                       admin=request.user)
+        return Response(document_out(row))
 
 
 class Capabilities(APIView):

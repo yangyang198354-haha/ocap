@@ -118,7 +118,7 @@ class CyberBoundaryTests(ApiTestBase):
                 calls += [('post', p) for p in re.findall(r"apiUrl\('([^']*cyber/transcriptions)'\)", source)]
             self.assertTrue(calls, relative)
             for method, route in calls:
-                replacement = '1' if '/documents/' in route else str(uuid.uuid4())
+                replacement = '1' if '/documents/' in route or '/folders/' in route else str(uuid.uuid4())
                 route = re.sub(r'\$\{[^}]+\}', replacement, route)
                 view = resolve('/api/v1' + route).func.view_class
                 self.assertTrue(hasattr(view, method), (relative, route, method))

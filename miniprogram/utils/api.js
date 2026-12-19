@@ -15,6 +15,9 @@ export const cyberTranscribe = (filePath, noticeVersion) => new Promise((resolve
 
 export const api = {
   cyberCreateSession: () => http.post('/cyber/sessions', {}),
+  cyberSessions: (page, q = '') => http.get('/cyber/sessions', { page, page_size: 30, q }),
+  cyberRename: (id, title) => http.put(`/cyber/sessions/${id}`, { title }),
+  cyberRemove: id => http.delete(`/cyber/sessions/${id}`),
   cyberSession: (id, params) => http.get(`/cyber/sessions/${id}`, params),
   cyberCapabilities: () => http.get('/cyber/capabilities'),
   cyberAsk: data => http.post('/cyber/questions', data),

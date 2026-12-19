@@ -1,5 +1,9 @@
 /* 与登录页同源的 bento 材质；页面内容区保持静态，避免装饰干扰阅读。 */
 .theme-bento {
+  --cyber-bg: radial-gradient(ellipse at 100% 42%,#f3dffc,transparent 65%),linear-gradient(140deg,#d9f5ff,#eff0ff 52%,#f5edf4);
+  --cyber-glow: #8e76ff52;
+  --cyber-core: linear-gradient(140deg,#ffffff90,#90caff33);
+  --cyber-scrim: #03091d77;
   --profile-city: #736dce;
   --public-card: #fff;
   --public-border: #ffffff99;

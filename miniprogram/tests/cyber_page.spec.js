@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import Cyber from '../pages/cyber/index.vue'
 import { runLifecycle } from './stubs/uni-app'
 const boundary = vi.hoisted(() => ({ cyberCapabilities: vi.fn(), cyberAsk: vi.fn(), cyberCancel: vi.fn(), transcribe: vi.fn() }))
 vi.mock('../utils/api', () => ({ api: boundary, cyberTranscribe: boundary.transcribe }))
 let wrapper
-beforeEach(() => { vi.clearAllMocks(); boundary.cyberCapabilities.mockResolvedValue({ eligible: true, notice_version: '2026-12-04' }) })
+beforeEach(() => { setActivePinia(createPinia()); vi.clearAllMocks(); boundary.cyberCapabilities.mockResolvedValue({ eligible: true, notice_version: '2026-12-04' }) })
 afterEach(() => { wrapper?.unmount() })
 async function ready() {
   wrapper=mount(Cyber,{global:{stubs:{ThemeRoot:{template:'<div><slot /></div>'}}}})
@@ -112,11 +113,13 @@ it('loads preceding turns in order and keeps the current page anchor', async () 
   let measurements = 0
   const originalSelector = uni.createSelectorQuery
   const originalScroll = uni.pageScrollTo
-  uni.createSelectorQuery = () => ({
-    select: () => ({ boundingClientRect() {} }),
-    selectViewport: () => ({ scrollOffset() {} }),
-    exec: callback => callback([{ top: measurements++ ? 65 : 15 }, { scrollTop: 10 }]),
-  })
+  uni.createSelectorQuery = () => {
+    let anchor = false
+    return {
+      select: id => ({ boundingClientRect() { anchor = id.startsWith('#cyber-turn-') }, scrollOffset() {} }),
+      exec(callback) { callback(anchor ? [{ top: measurements++ ? 65 : 15 }, { scrollTop: 10 }] : [{height:400}]) },
+    }
+  }
   uni.pageScrollTo = vi.fn()
   try {
     await ready()
@@ -126,7 +129,8 @@ it('loads preceding turns in order and keeps the current page anchor', async () 
     expect(wrapper.text().indexOf('较早答复')).toBeLessThan(wrapper.text().indexOf('最新答复'))
     expect(wrapper.text().match(/最新答复/g)).toHaveLength(1)
     expect(wrapper.text()).not.toContain('加载更早消息')
-    expect(uni.pageScrollTo).toHaveBeenCalledWith({ scrollTop: 60, duration: 0 })
+    expect(wrapper.find('#chat-scroll').attributes('scroll-top')).toBe('60')
+    expect(uni.pageScrollTo).not.toHaveBeenCalled()
   } finally {
     uni.createSelectorQuery = originalSelector
     uni.pageScrollTo = originalScroll

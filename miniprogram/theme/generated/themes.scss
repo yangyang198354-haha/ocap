@@ -43,6 +43,12 @@ page {
 /* themes/neon.mp.css */
 /* 与登录页同源的 neon 材质；页面内容区保持静态，避免装饰干扰阅读。 */
 .theme-neon {
+  --cyber-bg: radial-gradient(ellipse at 0 15%,#173e63,transparent 56%),radial-gradient(ellipse at 100% 80%,#321e50,transparent 55%),#0c1327;
+  --cyber-panel: linear-gradient(125deg,#1b3052ec,#1a203df2);
+  --cyber-bubble: linear-gradient(125deg,#195176,#2c3c81);
+  --cyber-glow: #3eecff47;
+  --cyber-core: linear-gradient(140deg,#ffffff50,#90caff33);
+  --cyber-scrim: #03091d77;
   --profile-city: #7ceeff;
   --public-card: linear-gradient(160deg,#323065ed,#171731f5 60%,#121626);
   --public-border: #b5afff50;
@@ -95,6 +101,10 @@ page {
 /* themes/bento.mp.css */
 /* 与登录页同源的 bento 材质；页面内容区保持静态，避免装饰干扰阅读。 */
 .theme-bento {
+  --cyber-bg: radial-gradient(ellipse at 100% 42%,#f3dffc,transparent 65%),linear-gradient(140deg,#d9f5ff,#eff0ff 52%,#f5edf4);
+  --cyber-glow: #8e76ff52;
+  --cyber-core: linear-gradient(140deg,#ffffff90,#90caff33);
+  --cyber-scrim: #03091d77;
   --profile-city: #736dce;
   --public-card: #fff;
   --public-border: #ffffff99;
@@ -141,6 +151,11 @@ page {
 /* themes/terminal.mp.css */
 /* 与登录页同源的 terminal 材质；页面内容区保持静态，避免装饰干扰阅读。 */
 .theme-terminal {
+  --cyber-bg: linear-gradient(#c6f76108 1px,transparent 1px),linear-gradient(90deg,#c6f76108 1px,transparent 1px),#090e0b;
+  --cyber-bubble: #283515;
+  --cyber-glow: #adff2533;
+  --cyber-core: #adff2518;
+  --cyber-scrim: #03091d77;
   --profile-city: #c6ff3d;
   --public-card: linear-gradient(155deg,#192014,#101110 67%);
   --public-border: #c6ff3d40;

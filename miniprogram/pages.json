@@ -21,7 +21,9 @@
     {
       "path": "pages/cyber/index",
       "style": {
-        "navigationBarTitleText": "赛博"
+        "navigationBarTitleText": "赛博",
+        "navigationStyle": "custom",
+        "disableScroll": true
       }
     },
     {

@@ -1,259 +1,676 @@
 <template>
-  <ThemeRoot><view class="chat">
-    <view class="page-head row">
-      <view><view class="page-title">和赛博聊聊</view><view class="page-desc">你的小区知识助手</view></view>
-      <button class="btn btn--compact btn--secondary" aria-label="展开对话列表" @click="showSessions = !showSessions">本页会话</button>
-    </view>
-    <view v-if="showSessions" class="card">
-      <view class="title">对话空间</view>
-      <button class="btn btn--compact" :disabled="busy || recording || !capability.eligible" @click="newSession">开启新对话</button>
-      <button v-for="session in sessions" :key="session.id" class="btn btn--compact btn--secondary mt-16"
-        :disabled="busy || recording" @click="openSession(session.id)">{{ session.title || '新对话' }}</button>
-    </view>
-    <view class="card conversation">
-    <view v-if="!capability.eligible" class="muted">绑定手机号并完成有效业主或同住人认证后，即可向赛博提问。</view>
-    <view v-if="!history.length && !activeTurn" class="chat-welcome">
-      <view class="muted">你好，红枫岭的邻居</view>
-      <view class="title">关于小区，问问赛博</view>
-      <view class="muted">从小区的前世今生，到信息公开与物业事务。把你关心的问题交给我，我们一起找答案。</view>
-    </view>
-    <button v-if="before" :disabled="loadingOlder" @click="loadOlder">{{ loadingOlder ? '正在加载…' : '加载更早消息' }}</button>
-    <view v-if="historyError">{{ historyError }}</view>
-    <view v-for="turn in history" :id="'cyber-turn-' + turn.id" :key="turn.id" class="list-item"><view class="chat-question">{{ turn.question }}</view><text selectable>{{ turn.text }}</text><view>{{ turn.unavailable ? '资料已失效' : turn.status || outcomes[turn.outcome] || turnStates[turn.state] }}</view>
-      <button @click="turn.processOpen = !turn.processOpen">处理过程</button><view v-if="turn.processOpen"><view v-for="step in turn.process?.events || []" :key="step.key">{{ step.title }} · {{ step.elapsed_ms }} ms</view><view v-if="!turn.process?.available">历史记录缺少过程详情</view><text selectable>诊断编号：{{ turn.id }}</text></view>
-      <view v-for="(source,index) in turn.sources || []" :key="index">来源 {{ source.source_id }} · {{ source.locator }} {{ source.article || '' }}{{ source.images && source.images.length ? ' OCR' : '' }} · {{ source.source_date || '时间未知' }}</view>
-      <view class="row mt-16">
-        <button v-if="turn.text" class="btn btn--compact btn--secondary" @click="copy(turn.text)">复制回答</button>
-        <button class="btn btn--compact btn--secondary" @click="copy(String(turn.id))">复制诊断编号</button>
-        <button class="btn btn--compact btn--secondary" :disabled="busy" @click="edit(turn.question)">重新编辑</button>
+  <ThemeRoot :hide-tabs="keyboard || !!sheet">
+    <view class="cyber" :class="'skin-'+theme.current" :style="layout">
+      <view class="nav" :style="navStyle">
+        <button class="cy-btn icon-button" aria-label="历史对话" :disabled="locked || !allowed" @click="showHistory"><view class="menu-icon" /></button>
+        <button class="cy-btn icon-button" aria-label="新对话" :disabled="locked || !allowed" @click="newSession"><view class="new-icon" /></button>
+        <view class="nav-title">赛博</view>
+      </view>
+      <scroll-view id="chat-scroll" class="conversation" scroll-y :scroll-top="scrollTop" :scroll-into-view="target"
+        @scroll="onScroll" @scrolltolower="following = true" :lower-threshold="55">
+        <view v-if="!allowed || !messages.length" class="welcome">
+          <view class="intro">
+            <view class="core" aria-hidden="true">
+              <view class="halo" /><view class="orbit" /><view class="orbit orbit-two" /><view class="ring" />
+              <image :src="maple" mode="aspectFit" />
+            </view>
+            <view v-if="checking" class="muted">正在确认使用权限…</view>
+            <view v-else-if="!allowed" class="gate box">
+              <view class="headline">{{ gate[0] }}</view><view class="desc">{{ gate[1] }}</view>
+              <button class="cy-btn primary" @click="authorize">{{ gate[2] }}</button>
+              <button class="cy-btn link" @click="browse">浏览公开资料</button>
+            </view>
+            <template v-else>
+              <view class="headline">你好，我是<text class="accent">赛博</text></view>
+              <view class="desc">红枫岭的社区智能体，帮你查资料、理收支</view>
+            </template>
+          </view>
+          <view v-if="allowed" class="box queries">
+            <view class="between"><view class="heading"><text class="accent">✦　</text>猜你想问</view>
+              <button class="cy-btn link" @click="batch=(batch+1)%recommendations.length">↻ 换一批</button></view>
+            <button v-for="(item,i) in recommendations[batch]" :key="item" class="cy-btn query" :disabled="locked" @click="ask(item)">
+              <text class="tile" :class="'tile-'+i">{{ marks[i] }}</text><text class="grow">{{ item }}</text><text class="muted">›</text>
+            </button>
+          </view>
+        </view>
+        <view v-else class="thread">
+          <button v-if="before" class="cy-btn link older" :disabled="loadingOlder" @click="loadOlder">{{ loadingOlder ? '正在加载…' : '加载更早消息' }}</button>
+          <view v-for="(turn,i) in messages" :key="turn.id" :id="'cyber-turn-'+turn.id">
+            <CyberTurn :turn="turn" :working="busy && i===messages.length-1" :latest="i===messages.length-1"
+              :draft="i===messages.length-1 ? draft : ''" :locked="locked" :maple="maple"
+              @source="viewSource" @ask="ask" @edit="edit" />
+          </view>
+        </view>
+        <view id="chat-end" />
+      </scroll-view>
+      <view v-if="allowed" class="dock">
+        <button v-if="!following && messages.length" class="cy-btn latest" @click="jump">↓ 回到最新</button>
+        <view v-if="error" class="error">{{ error }}</view>
+        <view v-if="!messages.length && !keyboard" class="topics">
+          <button v-for="(item,i) in topics" :key="item.name" class="cy-btn pill" @click="showTopic(i)"><text class="accent">{{ topicIcons[i] }} </text>{{ item.name }}</button>
+        </view>
+        <view class="composer">
+          <button class="cy-btn icon-button" aria-label="语音输入" :disabled="locked" @click="record"><view class="mic" /><text class="sr">语音输入</text></button>
+          <textarea v-if="!sheet" id="question" v-model="question" class="input" auto-height :maxlength="2000"
+            :focus="focused" :adjust-position="false" :show-confirm-bar="false" confirm-type="send"
+            placeholder="有什么想问我的？" placeholder-class="muted" @confirm="send" @focus="focusInput" @blur="blurInput" @keyboardheightchange="keyboardChanged" />
+          <view v-else class="input muted">有什么想问我的？</view>
+          <button v-if="busy" class="cy-btn icon-button send" aria-label="停止回答" @click="cancel"><view class="stop" /><text class="sr">停止回答</text></button>
+          <button v-else class="cy-btn icon-button send" aria-label="发送" :disabled="locked || !question.trim()" @click="send"><view class="arrow" /><text class="sr">发送</text></button>
+        </view>
+        <view class="disclaimer">{{ transcribing ? '正在转写，完成后请确认' : 'AI 回答请结合原始资料核实' }}</view>
+      </view>
+      <view v-if="sheet" class="mask" @click="closeSheet">
+        <view class="sheet" :class="{drawer:sheet==='history'}" @click.stop>
+          <view class="between"><view class="heading">{{ sheetTitle }}</view><button class="cy-btn icon-button" aria-label="关闭" @click="closeSheet">×</button></view>
+          <template v-if="sheet==='history'">
+            <button class="cy-btn primary" @click="newSession">＋ 新对话</button>
+            <input v-model="search" class="field" type="text" placeholder="搜索历史对话" :maxlength="50" />
+            <scroll-view class="history-list" scroll-y @scrolltolower="loadSessions">
+              <view v-for="group in groups" :key="group.name">
+                <view class="group-label">{{ group.name }}</view>
+                <view v-for="row in group.rows" :key="row.id" class="between history-row" :class="{active:row.id===sessionId}">
+                  <button class="cy-btn grow" @click="openSession(row.id)">{{ row.title || '新对话' }}</button>
+                  <button class="cy-btn icon-button" aria-label="管理对话" @click="manage(row)">•••</button>
+                </view>
+              </view>
+              <view v-if="!groups.length && !listLoading" class="desc">{{ search ? '未找到匹配的对话' : '还没有对话' }}</view>
+              <button v-if="hasMore" class="cy-btn link" :disabled="listLoading" @click="loadSessions">{{ listLoading ? '正在加载…' : '加载更多对话' }}</button>
+            </scroll-view>
+          </template>
+          <template v-else-if="sheet==='options'">
+            <view class="desc">{{ selected.title }}</view>
+            <view class="actions"><button class="cy-btn" @click="sheet='remove'">删除对话</button><button class="cy-btn primary" @click="sheet='rename'">重命名</button></view>
+          </template>
+          <template v-else-if="sheet==='rename' || sheet==='remove'">
+            <input v-if="sheet==='rename'" v-model="name" class="field" :maxlength="50" placeholder="输入对话名称" />
+            <view v-else class="desc">将「{{ selected.title }}」从你的历史对话中移除，移除后无法恢复。</view>
+            <view class="actions"><button class="cy-btn" :disabled="saving" @click="sheet='history'">取消</button>
+              <button class="cy-btn primary" :disabled="saving || (sheet==='rename' && !name.trim())" @click="saveSession">{{ sheet==='rename'?'保存':'确认删除' }}</button></view>
+          </template>
+          <template v-else-if="sheet==='topic'">
+            <button v-for="q in topic.questions" :key="q" class="cy-btn query between" @click="ask(q)">{{ q }}<text>↗</text></button>
+          </template>
+          <template v-else-if="sheet==='voice'">
+            <view class="clock">00:{{ seconds < 10 ? '0' : '' }}{{ seconds }}</view>
+            <view class="wave"><view v-for="i in 31" :key="i" :style="{animationDelay: -(i * 37 % 145)/100 + 's'}" /></view>
+            <view class="voice-desc">正在聆听，最长 60 秒<view class="desc">完成后可编辑转写内容，再确认发送</view></view>
+            <view class="actions"><button class="cy-btn" @click="closeSheet">取消</button><button class="cy-btn primary" @click="finishVoice">完成</button></view>
+          </template>
+          <template v-else-if="sheet==='source'">
+            <view class="heading">{{ sourceName(source) }}</view>
+            <view class="desc">{{ source.source_date || '时间未知' }}　{{ source.article || '' }} {{ source.locator || '' }}</view>
+            <view v-if="source.images?.length" class="error">扫描件文字由 OCR 识别，请对照原件核实。</view>
+            <scroll-view v-if="reportId(source)" scroll-y class="report-detail">
+              <ReportContent :report-id="reportId(source)" />
+            </scroll-view>
+            <button v-else-if="sourceUrl" class="cy-btn primary" @click="openSource">查看原文</button>
+            <view v-else class="muted">此资料暂未提供可直接打开的原文。</view>
+          </template>
+          <view v-if="sheetError" class="error">{{ sheetError }}</view>
+        </view>
       </view>
     </view>
-    <view v-if="activeTurn" class="chat-question">{{ activeTurn.question }}</view><view>{{ state }}</view>
-    <view v-if="draft" class="muted">草稿生成中，复核后可能调整</view>
-    <text :selectable="!draft">{{ draft || answer }}</text>
-    <view v-if="activeTurn?.process"><button @click="activeTurn.processOpen = !(activeTurn.processOpen ?? busy)">处理过程</button><view v-if="activeTurn.processOpen ?? (busy || activeTurn.state === 'FAILED')"><view v-for="step in activeTurn.process.events" :key="step.key">{{ step.title }} · {{ step.elapsed_ms }} ms</view><text selectable>诊断编号：{{ activeTurn.id }}</text></view></view>
-    <view v-for="(source,index) in sources" :key="index">来源 {{ source.source_id }} · {{ source.locator }} {{ source.article || '' }}{{ source.images && source.images.length ? ' OCR' : '' }} · {{ source.source_date || '时间未知' }}</view>
-    <view v-if="activeTurn && !busy" class="row mt-16">
-      <button v-if="answer" class="btn btn--compact btn--secondary" @click="copy(answer)">复制回答</button>
-      <button class="btn btn--compact btn--secondary" @click="copy(String(activeTurn.id))">复制诊断编号</button>
-      <button class="btn btn--compact btn--secondary" @click="edit(activeTurn.question)">重新编辑</button>
-    </view>
-    </view>
-    <view class="card composer">
-      <textarea id="question" v-model="question" :maxlength="2000" class="field" placeholder="向赛博提问…" />
-      <view class="row mt-16">
-        <button class="btn btn--compact btn--secondary" :disabled="busy || !capability.eligible" @click="record">{{ recording ? '停止录音并提问' : '语音输入' }}</button>
-        <button v-if="busy" class="btn btn--compact btn--danger" @click="cancel">停止回答</button>
-        <button v-else class="btn btn--compact" :disabled="!capability.eligible || !question.trim()" @click="send">发送</button>
-      </view>
-      <view class="muted mt-16">{{ recording ? '正在录音，最长 60 秒' : '回答请结合原始资料核实' }}</view>
-    </view>
-  </view></ThemeRoot>
+  </ThemeRoot>
 </template>
+
 <script setup>
-import { ref, nextTick, onBeforeUnmount } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
+import { onShow, onHide } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
+import CyberTurn from './CyberTurn.vue'
+import ReportContent from '../reports/ReportContent.vue'
+import { useThemeStore } from '@/store/theme'
 import { api, cyberTranscribe } from '@/utils/api'
 import { streamAnswer } from '@/utils/cyberStream'
-import {createProcessState,reduceProcess,restoreProcess} from '@/utils/cyberProcess'
-const capability = ref({}), question = ref(''), answer = ref(''), state = ref(''), busy = ref(false), recording = ref(false), sources = ref([]), history = ref([])
-const activeTurn = ref(null)
-const draft = ref('')
-const before = ref(null), loadingOlder = ref(false), historyError = ref('')
-const showSessions = ref(false)
-const sessions = ref([])
-let sessionId = null
-const outcomes = { ANSWERED: '已完成', NO_EVIDENCE: '证据不足', PARTIAL_FAILURE: '部分失败', CLARIFY: '需要补充信息', REJECTED: '回答不可用' }
-const turnStates = { QUEUED: '等待处理', RUNNING: '处理中', COMPLETE: '已完成', CANCELLED: '已停止，回答未完成', FAILED: '回答未完成', DISCONNECTED: '连接中断' }
-const stages = { route: '识别查询目的', plan: '安排查询任务', retrieve: '查询证据', expert: '生成专家答复', fuse: '汇总证据', review: '审核答复' }
-const cacheKey = () => capability.value.user_id ? `ocap_cyber_current:${capability.value.user_id}` : null
-function remember(request, cursor = 0) {
+import { createProcessState, reduceProcess, restoreProcess } from '@/utils/cyberProcess'
+import { topics, recommendations, gates, sessionGroups, sourcePath, reportId, sourceName } from '@/utils/cyberPresentation'
+
+const theme = useThemeStore()
+const maple = computed(() => '/static/login/' + theme.current + '-maple.png')
+const marks = ['▤','¥','◷'], topicIcons = ['◷','¥','⚖']
+const info = uni.getWindowInfo?.() || uni.getSystemInfoSync?.() || {}
+const capsule = uni.getMenuButtonBoundingClientRect?.()
+const top = capsule?.top || (info.statusBarHeight || 20) + 5
+const navHeight = top + (capsule?.height || 32) + 6
+const navStyle = { paddingTop: top + 'px', height: navHeight + 'px' }
+const keyboard = ref(0), focused = ref(false)
+const layout = computed(() => ({ bottom: keyboard.value ? keyboard.value+'px' : 'calc(64px + env(safe-area-inset-bottom))' }))
+const batch = ref(0), topic = ref(topics[0]), source = ref({}), sheet = ref(''), sheetError = ref('')
+const sourceUrl = computed(() => sourcePath(source.value))
+const titles = { history:'历史对话', options:'管理对话', rename:'重命名对话', remove:'删除这段对话？', voice:'语音输入', source:'参考资料' }
+const sheetTitle = computed(() => sheet.value==='topic' ? topic.value.name : titles[sheet.value])
+const capability = ref({}), checking = ref(true), error = ref('')
+const allowed = computed(() => !checking.value && capability.value.eligible)
+const gate = computed(() => gates[capability.value.gate] || gates.CERTIFY)
+const busy = ref(false), restoring = ref(false), recording = ref(false), transcribing = ref(false)
+const locked = computed(() => busy.value || restoring.value || recording.value || transcribing.value)
+const question = ref(''), draft = ref(''), messages = ref([]), sessionId = ref(null)
+const before = ref(null), loadingOlder = ref(false), following = ref(true), scrollTop = ref(0), target = ref('')
+const sessions = ref([]), selected = ref({}), name = ref(''), search = ref('')
+const listLoading = ref(false), hasMore = ref(false), saving = ref(false)
+const groups = computed(() => sessionGroups(sessions.value, search.value))
+let searchTimer
+let current, leaving = false, epoch = 0, page = 0, listVersion = 0, scrollHeight = 0, position = 0
+let recorder, voiceGeneration = 0, voiceRun, clock, scrollTimer
+const seconds = ref(0)
+const cacheKey = () => capability.value.user_id ? 'ocap_cyber_current:' + capability.value.user_id : null
+
+function focusInput(e) { keyboard.value = e.detail?.height || 0 }
+function blurInput() { focused.value = false; keyboard.value = 0 }
+function keyboardChanged(e) {
+  keyboard.value = e.detail.height || 0
+  if (following.value) jump()
+}
+function onScroll(e) {
+  const detail = e.detail
+  position = detail.scrollTop
+  scrollHeight = detail.scrollHeight
+  if (viewportHeight) following.value = scrollHeight - position - viewportHeight < 65
+}
+let viewportHeight = 0
+watch(keyboard, () => measure())
+async function measure() {
+  await nextTick()
+  if (!uni.createSelectorQuery) return
+  const query = uni.createSelectorQuery()
+  query.select('#chat-scroll').boundingClientRect()
+  query.exec(([rect]) => { viewportHeight = rect?.height || 0 })
+}
+async function jump() {
+  following.value = true
+  target.value = ''
+  await nextTick()
+  target.value = 'chat-end'
+}
+function follow() {
+  if (!following.value || scrollTimer) return
+  scrollTimer = setTimeout(() => {
+    scrollTimer = null
+    if (!leaving && following.value) jump()
+  }, 100)
+}
+function remember() {
   const key = cacheKey()
-  if (!key || !sessionId) return
-  uni.setStorageSync(key, { session: sessionId, question: request?.id || null, cursor })
-  const entry = sessions.value.find(row => row.id === sessionId)
-  const title = request?.turn?.question || activeTurn.value?.question
-  if (!entry || (!entry.title && title)) {
-    sessions.value = [{ id: sessionId, title: title?.slice(0, 40) || '' }, ...sessions.value.filter(row => row.id !== sessionId)].slice(0, 20)
-    uni.setStorageSync(key + ':sessions', sessions.value)
-  }
+  if (!key) return
+  if (sessionId.value) uni.setStorageSync(key, { session:sessionId.value })
+  else uni.removeStorageSync(key)
 }
-function archiveTurn() {
-  if (!activeTurn.value) return
-  const turn = { ...activeTurn.value, text: answer.value, sources: sources.value.map(source => ({ ...source })), status: state.value }
-  const index = history.value.findIndex(item => item.id === turn.id)
-  if (index < 0) history.value.push(turn)
-  else history.value[index] = turn
-  activeTurn.value = null
+function clearThread() {
+  messages.value = []
+  before.value = sessionId.value = null
+  question.value = draft.value = error.value = ''
+  following.value = true
+  batch.value = 0
 }
-async function newSession() { if (busy.value || recording.value) return; busy.value = true; try { const row = await api.cyberCreateSession(); sessionId = row.id; before.value = null; historyError.value = ''; history.value = []; activeTurn.value = null; question.value = ''; answer.value = ''; sources.value = []; state.value = ''; remember(null) } catch (error) { state.value = error.message } finally { busy.value = false } }
-function measureTurn(id) {
-  if (!id || !uni.createSelectorQuery) return Promise.resolve(null)
+function newSession() {
+  if (locked.value) return
+  closeSheet()
+  clearThread()
+  remember()
+  measure()
+}
+const restored = data => [...data.messages].reverse().map(t => ({ ...t, process:restoreProcess(t.process,t.id) }))
+async function anchor(id) {
+  if (!id || !uni.createSelectorQuery) return null
   return new Promise(resolve => {
-    const query = uni.createSelectorQuery()
-    query.select('#cyber-turn-' + id).boundingClientRect()
-    query.selectViewport().scrollOffset()
-    query.exec(([rect, viewport]) => resolve(rect && viewport ? { top: rect.top, scrollTop: viewport.scrollTop } : null))
+    const q = uni.createSelectorQuery()
+    q.select('#cyber-turn-'+id).boundingClientRect()
+    q.select('#chat-scroll').scrollOffset()
+    q.exec(([rect,viewport]) => resolve(rect && viewport ? { top:rect.top, scrollTop:viewport.scrollTop } : null))
   })
 }
 async function loadOlder() {
   if (!before.value || loadingOlder.value) return
-  const session = sessionId
+  const id = sessionId.value, version = epoch
   loadingOlder.value = true
-  historyError.value = ''
+  error.value = ''
   try {
-    const data = await api.cyberSession(session, { before: before.value })
-    if (leaving || sessionId !== session) return
-    const existing = new Set(history.value.map(turn => turn.id))
-    existing.add(activeTurn.value?.id)
-    const anchorId = history.value[0]?.id
-    const anchor = await measureTurn(anchorId)
-    if (leaving || sessionId !== session) return
-    history.value.unshift(...[...data.messages].reverse().filter(turn => !existing.has(turn.id)).map(turn=>({...turn,process:restoreProcess(turn.process,turn.id)})))
+    const data = await api.cyberSession(id, { before: before.value })
+    const first = messages.value[0]?.id
+    const at = await anchor(first)
+    if (version !== epoch || id !== sessionId.value) return
+    const existing = new Set(messages.value.map(t => t.id))
+    following.value = false
+    target.value = ''
+    scrollTop.value = at?.scrollTop ?? position
+    messages.value.unshift(...restored(data).filter(t => !existing.has(t.id)))
     before.value = data.next_before || null
     await nextTick()
-    if (anchor) {
-      const position = await measureTurn(anchorId)
-      if (position && !leaving && sessionId === session) {
-        uni.pageScrollTo({ scrollTop: position.scrollTop + position.top - anchor.top, duration: 0 })
-      }
-    }
-  } catch (error) {
-    if (!leaving && sessionId === session) historyError.value = error.message || '无法加载更早消息'
-  } finally {
-    loadingOlder.value = false
-  }
+    const after = await anchor(first)
+    if (at && after && version === epoch && id === sessionId.value) scrollTop.value = after.scrollTop + after.top - at.top
+  } catch (e) {
+    if (version === epoch && id === sessionId.value) error.value = e.message || '无法加载更早消息'
+  } finally { loadingOlder.value = false }
 }
-async function restore(selected) {
-  const key = cacheKey()
-  if (!key) return
-  for (const stored of uni.getStorageInfoSync?.().keys || []) {
-    if (stored.startsWith('ocap_cyber_current:') && stored !== key && stored !== key + ':sessions') uni.removeStorageSync(stored)
-  }
-  sessions.value = uni.getStorageSync(key + ':sessions') || []
-  const saved = selected ? { session: selected } : uni.getStorageSync(key)
-  if (!saved?.session) return
+async function openSession(id) {
+  if (locked.value) return
+  closeSheet()
+  if (id === sessionId.value) return
+  const version = epoch
+  restoring.value = true
   try {
-    const data = await api.cyberSession(saved.session)
-    if (leaving) return
-    sessionId = data.id
-    if (selected) remember(null)
+    const data = await api.cyberSession(id)
+    if (version !== epoch) return
+    clearThread()
+    sessionId.value = data.id
+    messages.value = restored(data)
     before.value = data.next_before || null
-    const turns = [...data.messages].reverse().map(turn=>({...turn,process:restoreProcess(turn.process,turn.id)}))
-    const running = turns.find(turn => ['QUEUED', 'RUNNING'].includes(turn.state))
-    history.value = turns.filter(turn => turn !== running)
-    activeTurn.value = null; answer.value = ''; sources.value = []; state.value = ''
-    if (running) {
-      activeTurn.value = { ...running }
-      answer.value = running.text || ''; sources.value = running.sources || []; busy.value = true
-      const request = { cancelled: false, id: running.id, stream: null, turn: activeTurn.value }; current = request
-      try { await receive(request, running.last_seq || 0) } catch (error) { if (!request.cancelled && current === request) { request.turn.state = 'FAILED'; state.value = `未完成：${error.message}` } } finally { if (current === request) { busy.value = false; current = null } }
-    }
-  } catch (error) {
-    if ([404, 410].includes(error.status)) {
-      sessions.value = sessions.value.filter(row => row.id !== saved.session)
-      uni.setStorageSync(key + ':sessions', sessions.value)
-      if (!selected || selected === sessionId) uni.removeStorageSync(key)
-    }
-    state.value = error.message
-  }
+    remember()
+    measure()
+    jump()
+    const last = messages.value[messages.value.length-1]
+    if (last && ['QUEUED','RUNNING'].includes(last.state)) run(last, true)
+  } catch (e) {
+    if (version !== epoch) return
+    if ([404,410].includes(e.status) && cacheKey() && !sessionId.value) uni.removeStorageSync(cacheKey())
+    error.value = e.message || '打开对话失败'
+  } finally { if (version === epoch) restoring.value = false }
 }
-function openSession(id) {
-  if (busy.value || recording.value || id === sessionId) return
-  showSessions.value = false
-  return restore(id)
-}
-function copy(value) {
-  uni.setClipboardData({ data: value })
-}
-function edit(value) {
-  question.value = value || ''
-  uni.pageScrollTo?.({ selector: '#question', duration: 180 })
-}
-async function receive(request, after = 0) {
-  request.turn.process ||= createProcessState(request.id)
-  request.stream = streamAnswer(request.id, event => {
-    if (leaving || request.cancelled || current !== request) return
-    remember(request, event.seq)
-    request.turn.process=reduceProcess(request.turn.process,event)
-    if (event.type === 'progress') { request.turn.state = 'RUNNING'; state.value = stages[event.data.stage] || '处理中' }
-    if (event.type === 'draft') draft.value += event.data.text
-    if (event.type === 'delta' || event.type === 'revision') {
-      draft.value = ''
-      answer.value = event.type === 'revision' ? event.data.text : answer.value + event.data.text
-    }
-    if (event.type === 'sources') sources.value = event.data.sources
-    if (event.type === 'error') { request.turn.state = event.data.state || 'FAILED'; answer.value = ''; sources.value = []; request.turn.outcome = 'REJECTED' }
-    if (event.type === 'done') { request.turn.state = event.data.state || 'COMPLETE'; request.turn.outcome = event.data.outcome || null; state.value = outcomes[event.data.outcome] || '已完成'; request.id = null; remember(null, event.seq) }
-  }, undefined, after)
+
+async function refresh() {
+  const version = ++epoch
+  const previous = capability.value.user_id
+  checking.value = true
   try {
-    await request.stream.promise
-  } finally {
-    if (current === request) draft.value = ''
+    const result = await api.cyberCapabilities()
+    if (version !== epoch) return
+    if (!result.eligible || previous !== result.user_id) {
+      detach()
+      clearThread()
+      sessions.value = []
+    }
+    capability.value = result
+    checking.value = false
+    if (!result.eligible) return
+    const key = cacheKey()
+    for (const k of uni.getStorageInfoSync?.().keys || []) {
+      if (k.startsWith('ocap_cyber_current:') && k !== key) uni.removeStorageSync(k)
+    }
+    const stored = key && uni.getStorageSync(key)
+    if (!messages.value.length && stored?.session) await openSession(stored.session)
+    measure()
+  } catch (e) {
+    if (version !== epoch) return
+    detach()
+    clearThread()
+    capability.value = { gate:e.status === 401 ? 'EXPIRED' : 'ERROR' }
+    checking.value = false
   }
 }
-let current, recorder, leaving = false, voiceGeneration = 0, voiceRun
+function authorize() {
+  if (!gate.value[3]) return refresh()
+  const url = gate.value[3]
+  if (capability.value.gate === 'EXPIRED') uni.reLaunch({ url })
+  else uni.navigateTo({ url })
+}
+function browse() { uni.switchTab({ url:'/pages/info/index' }) }
+function showTopic(index) { topic.value = topics[index]; sheet.value = 'topic' }
+function viewSource(row) { source.value = row; sheet.value = 'source' }
+function openSource() {
+  const url = sourceUrl.value
+  if (url) { closeSheet(); uni.navigateTo({ url }) }
+}
+function closeSheet() {
+  if (saving.value) return
+  if (sheet.value === 'voice') stopVoice()
+  sheet.value = sheetError.value = ''
+}
+function showHistory() {
+  if (!allowed.value || locked.value) return
+  sheet.value = 'history'
+  search.value = ''
+  reloadList()
+}
+watch(search, () => {
+  clearTimeout(searchTimer)
+  if (sheet.value !== 'history') return
+  listVersion++
+  searchTimer = setTimeout(() => { if (sheet.value === 'history') reloadList() },250)
+})
+function reloadList() {
+  sessions.value = []
+  page = 0
+  listVersion++
+  listLoading.value = false
+  hasMore.value = true
+  loadSessions()
+}
+async function loadSessions() {
+  if (listLoading.value || !hasMore.value) return
+  listLoading.value = true
+  sheetError.value = ''
+  const version = listVersion
+  try {
+    const result = await api.cyberSessions(page + 1, search.value.trim())
+    if (version !== listVersion) return
+    const seen = new Set(sessions.value.map(row => row.id))
+    sessions.value.push(...result.items.filter(row => !seen.has(row.id)))
+    page++
+    hasMore.value = result.has_more
+  } catch (e) {
+    if (version === listVersion) sheetError.value = e.message || '无法加载对话'
+  } finally { if (version === listVersion) listLoading.value = false }
+}
+function manage(row) {
+  selected.value = row
+  name.value = row.title
+  sheet.value = 'options'
+}
+async function saveSession() {
+  if (saving.value) return
+  const id = selected.value.id, version = epoch
+  saving.value = true
+  sheetError.value = ''
+  try {
+    if (sheet.value === 'rename') await api.cyberRename(id,name.value.trim())
+    else {
+      await api.cyberRemove(id)
+      if (version === epoch && sessionId.value === id) { clearThread(); remember() }
+    }
+    if (version === epoch) showHistory()
+  } catch (e) {
+    if (version === epoch) sheetError.value = e.message || '操作失败，请重试'
+  } finally { saving.value = false }
+}
+
+const stages = { route:'识别查询目的', plan:'安排查询任务', retrieve:'查询证据', expert:'生成专家答复', fuse:'汇总证据', review:'审核答复' }
 function requestId() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.floor(Math.random() * 16); return (c === 'x' ? r : (r & 3) | 8).toString(16) }) }
-onLoad(async () => { try { const result = await api.cyberCapabilities(); if (!leaving) { capability.value = result; if (result.eligible) await restore() } } catch (error) { if (!leaving) state.value = error.message } })
-async function send() {
-  if (leaving) return
-  if (!question.value.trim() || busy.value || !capability.value.eligible) { state.value = '请输入问题'; return }
-  const prompt = question.value.trim(), clientId = requestId()
-  question.value = ''
-  archiveTurn()
-  activeTurn.value = { id: clientId, question: prompt, state: 'QUEUED', outcome: null }
-  busy.value = true; answer.value = ''; sources.value = []; state.value = '回答中'
-  voiceGeneration++
-  if (recording.value) { recorder?.stop(); recording.value = false }
-  const request = { cancelled: false, id: null, stream: null, turn: activeTurn.value }
+function edit(text) {
+  question.value = text
+  focused.value = true
+}
+function ask(prompt) {
+  if (locked.value) return
+  closeSheet()
+  question.value = prompt
+  send()
+}
+function send() {
+  if (leaving || locked.value || !allowed.value || !question.value.trim()) return
+  const prompt = question.value.trim()
+  if (prompt.length > 2000) { error.value = '请将问题缩短到 2000 字以内'; return }
+  question.value = draft.value = error.value = ''
+  messages.value.push({ id:requestId(), question:prompt, state:'QUEUED', text:'', sources:[] })
+  run(messages.value[messages.value.length-1], false)
+}
+
+async function run(turn, resume) {
+  const request = { id:resume ? turn.id : null, turn, stream:null, cancelled:false }
   current = request
+  busy.value = true
+  jump()
+  measure()
   try {
-    const result = await api.cyberAsk({ question: prompt, session_id: sessionId || undefined, notice_version: capability.value.notice_version, client_request_id: clientId }); request.id = result.id
-    request.turn.id = result.id
-    if (leaving || request.cancelled || current !== request) { try { await api.cyberCancel(request.id) } catch {} return }
-    sessionId = result.session_id || sessionId; remember(request)
-    await receive(request)
-  } catch (error) { if (!leaving && !request.cancelled && current === request) { request.turn.state = 'FAILED'; state.value = `未完成：${error.message}` } } finally { if (current === request) { busy.value = false; current = null } }
+    if (!resume) {
+      const result = await api.cyberAsk({ question:turn.question, session_id:sessionId.value || undefined,
+        notice_version:capability.value.notice_version, client_request_id:turn.id })
+      request.id = result.id
+      if (request.cancelled) { turn.id = result.id; await api.cyberCancel(result.id); return }
+      if (current !== request || leaving) return
+      turn.id = result.id
+      sessionId.value = result.session_id || sessionId.value
+      remember()
+    }
+    turn.process ||= createProcessState(turn.id)
+    request.stream = streamAnswer(turn.id, event => {
+      if (leaving || current !== request) return
+      const data = event.data
+      if (event.type === 'process') {
+        turn.process = reduceProcess(turn.process,event)
+        if (data.status === 'RUNNING' && data.stage) turn.stage = stages[data.stage] || '处理中'
+      }
+      if (event.type === 'progress') { turn.state = 'RUNNING'; turn.stage = stages[data.stage] || '处理中' }
+      if (event.type === 'draft') draft.value += data.text
+      if (event.type === 'delta' || event.type === 'revision') {
+        draft.value = ''
+        turn.text = event.type === 'revision' ? data.text : turn.text + data.text
+      }
+      if (event.type === 'sources') turn.sources = data.sources
+      if (event.type === 'error') {
+        turn.state = data.state || 'FAILED'
+        turn.text = draft.value = ''
+        turn.sources = []
+        turn.outcome = 'REJECTED'
+      }
+      if (event.type === 'done') {
+        turn.state = data.state || 'COMPLETE'
+        turn.outcome = data.outcome
+        if (turn.outcome === 'REJECTED') { turn.text = ''; turn.sources = [] }
+      }
+      follow()
+    }, undefined, turn.last_seq || 0)
+    await request.stream.promise
+  } catch (e) {
+    if (current !== request || leaving) return
+    turn.state = 'FAILED'
+    turn.error = e.message || '本次查询未完成，请稍后重试'
+    if (e.status === 403 && e.code === 'CYBER_INELIGIBLE') refresh()
+    if (e.status === 404) { sessionId.value = null; remember() }
+  } finally {
+    if (current === request) {
+      busy.value = false
+      current = null
+      draft.value = ''
+      follow()
+    }
+  }
+}
+
+function detach() {
+  const request = current
+  current = null
+  busy.value = restoring.value = false
+  draft.value = ''
+  request?.stream?.abort()
 }
 async function cancel() {
   const request = current
   if (!request) return
-  request.cancelled = true; request.stream?.abort(); current = null; draft.value = ''
-  if (request.turn.state !== 'COMPLETE') request.turn.state = 'CANCELLED'
-  if(request.turn.process)request.turn.process={...request.turn.process,terminal:true,events:request.turn.process.events.map(row=>['RUNNING','WAITING','PENDING'].includes(row.status)?{...row,status:'CANCELLED',title:row.title.replace(/进行中|等待前序任务|待执行/g,'已停止')}:row)}
-  if (!leaving) { busy.value = false; state.value = '已停止，回答未完成' }
-  if (request.id) { try { await api.cyberCancel(request.id) } catch {} }
+  request.cancelled = true
+  detach()
+  const turn = request.turn
+  if (turn.state !== 'COMPLETE') turn.state = 'CANCELLED'
+  if (turn.process) turn.process = { ...turn.process, terminal:true, events:turn.process.events.map(row =>
+    ['RUNNING','WAITING','PENDING'].includes(row.status) ? { ...row, status:'CANCELLED', title:row.title.replace(/进行中|等待前序任务|待执行/g,'已停止') } : row) }
+  if (request.id) {
+    try { await api.cyberCancel(request.id) }
+    catch { if (!leaving) turn.error = '已停止接收，未能确认服务端停止状态' }
+  }
+}
+
+function stopVoice() {
+  voiceGeneration++
+  clearInterval(clock)
+  transcribing.value = false
+  if (recording.value) {
+    recording.value = false
+    recorder?.stop()
+  }
+}
+function finishVoice() {
+  if (!recording.value) return
+  clearInterval(clock)
+  sheet.value = ''
+  recording.value = false
+  transcribing.value = true
+  recorder.stop()
+}
+function voiceError(e) {
+  const run = voiceRun
+  voiceRun = null
+  if (!run || leaving || run.generation !== voiceGeneration) return
+  clearInterval(clock)
+  recording.value = transcribing.value = false
+  sheet.value = ''
+  error.value = '录音失败，请检查麦克风权限。' + (e.errMsg || e.message || '')
+}
+async function voiceStopped(result) {
+  const run = voiceRun
+  voiceRun = null
+  const valid = () => !leaving && run && run.generation === voiceGeneration
+  if (!valid()) return
+  clearInterval(clock)
+  recording.value = false
+  sheet.value = ''
+  transcribing.value = true
+  try {
+    const output = await cyberTranscribe(result.tempFilePath, capability.value.notice_version)
+    if (!valid()) return
+    const value = output.text?.trim()
+    if (!value) { error.value = '没有听清，请再说一次'; return }
+    const combined = [question.value.trim(),value].filter(Boolean).join(' ')
+    if (combined.length > 2000) error.value = '转写内容超过字数上限，仅保留前 2000 字，请检查后发送'
+    edit(combined.slice(0,2000))
+  } catch (e) {
+    if (valid()) error.value = '语音失败，' + e.message
+  } finally { if (valid()) transcribing.value = false }
 }
 function record() {
-  if (leaving) return
+  if (leaving || locked.value || !allowed.value) return
+  if (voiceRun) { error.value = '录音正在结束，请稍后重试'; return }
+  error.value = ''
+  voiceRun = { generation: ++voiceGeneration }
   try {
     if (!recorder) {
       recorder = uni.getRecorderManager()
-      recorder.onError(error => { if (!leaving) { recording.value = false; state.value = `录音失败：${error.errMsg}` } })
-      recorder.onStop(async result => {
-        const run = voiceRun
-        const valid = () => !leaving && run && run.generation === voiceGeneration
-        if (!leaving) recording.value = false
-        if (!valid()) return
-        try {
-          const output = await cyberTranscribe(result.tempFilePath, capability.value.notice_version)
-          if (!valid()) return
-          question.value = output.text; await send()
-        } catch (error) { if (valid()) state.value = `语音失败：${error.message}` }
-      })
+      recorder.onError(voiceError)
+      recorder.onStop(voiceStopped)
     }
-    if (recording.value) recorder.stop()
-    else { voiceRun = { generation: ++voiceGeneration }; recorder.start({ duration: 59000, format: 'mp3' }); recording.value = true }
-  } catch (error) { state.value = `录音失败：${error.message}` }
+    sheet.value = 'voice'
+    seconds.value = 0
+    recording.value = true
+    clock = setInterval(() => { seconds.value++ },1000)
+    recorder.start({ duration:59000, format:'mp3' })
+  } catch (e) { voiceError(e) }
 }
-onBeforeUnmount(() => { leaving = true; voiceGeneration++; cancel(); if (recording.value) recorder?.stop() })
+onShow(refresh)
+onHide(() => {
+  checking.value = true
+  ++epoch
+  ++listVersion
+  stopVoice()
+  sheet.value = ''
+  restoring.value = false
+  blurInput()
+})
+onBeforeUnmount(() => {
+  leaving = true
+  ++epoch
+  ++listVersion
+  clearTimeout(scrollTimer)
+  clearTimeout(searchTimer)
+  stopVoice()
+  recorder?.offStop?.(voiceStopped)
+  recorder?.offError?.(voiceError)
+  cancel()
+})
 </script>
-
 <style scoped>
-.chat .page-head { justify-content: space-between; }
-.chat-welcome { text-align: center; padding: 28px 8px; }
-.chat-question { margin: 12px 0; padding: 10px 12px; background: var(--glass); border-radius: var(--radius-md); white-space: pre-wrap; }
-.conversation text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.composer .field { width: 100%; height: auto; min-height: 60px; }
+.cyber {
+  --panel:var(--cyber-panel,var(--public-card,var(--surface))); --edge:var(--public-border,var(--line)); --round:20px; --small:13px; --pill:24px;
+  --bubble:var(--cyber-bubble,var(--accent)); --bubble-text:var(--on-accent); --glow:var(--cyber-glow,var(--accent));
+  position:fixed; top:0; left:0; right:0; display:flex; flex-direction:column; background:var(--cyber-bg,var(--bg));
+  font-size:14px; line-height:1.55; color:var(--text); overflow:hidden;
+}
+.skin-neon { --bubble-text:var(--text); }
+.skin-terminal { background-size:24px 24px; --round:5px; --small:4px; --pill:5px; --bubble-text:var(--accent); }
+.cy-btn { display:block; min-height:0; background:transparent; font-size:inherit; line-height:1.5; color:inherit; padding:0; margin:0; border-radius:0; border:0; }
+.cy-btn::after { border:0; }
+.cy-btn[disabled] { opacity:.48; color:var(--muted); background:transparent; }
+.nav,.icon-button,.between,.topics,.query,.actions,.composer,.wave { display:flex; align-items:center; }
+.between { justify-content:space-between; }
+.nav { padding-left:10px; box-sizing:border-box; flex:none; padding-bottom:6px; }
+.nav-title { position:absolute; pointer-events:none; left:50%; transform:translateX(-50%); font-size:17px; font-weight:650; }
+.icon-button { justify-content:center; width:38px; height:38px; flex:none; border-radius:var(--pill); }
+.menu-icon { width:19px; height:12px; border-top:2px solid; border-bottom:2px solid; }
+.menu-icon::after { content:''; display:block; width:14px; height:2px; background:currentColor; margin-top:5px; }
+.new-icon { width:15px; height:15px; border:2px solid; border-radius:5px; position:relative; clip-path:polygon(0 0,55% 0,55% 30%,100% 30%,100% 100%,0 100%); }
+.nav .cy-btn:nth-child(2)::before { content:''; height:15px; width:3px; border-radius:2px; background:currentColor; transform:translate(4px,-5px) rotate(45deg); position:absolute; }
+.conversation,.history-list { flex:1; height:0; min-height:0; }
+.thread { padding:0 16px; }
+#chat-end { height:1px; }
+.older { margin:auto; }
+.muted,.desc,.disclaimer,.group-label { color:var(--muted); }
+.accent,.link { color:var(--accent-text); }
+.link { font-size:13px; padding:10px 0; }
+.welcome { min-height:100%; display:flex; flex-direction:column; justify-content:center; padding:10px 16px 16px; box-sizing:border-box; gap:3.7vh; }
+.intro,.voice-desc,.clock { text-align:center; }
+.core { width:min(21vh,48vw); height:min(21vh,48vw); position:relative; display:flex; align-items:center; justify-content:center; color:var(--accent); margin:0 auto 10px; }
+.core image { width:60%; height:60%; animation:float 5s ease-in-out infinite; }
+.halo,.orbit,.ring { position:absolute; border-radius:50%; border:1px solid; }
+.halo { inset:12%; background:var(--cyber-core); box-shadow:0 0 50px var(--glow),inset 0 -6px 18px var(--glow); opacity:.62; }
+.orbit { width:145%; height:39%; transform:rotate(-16deg); opacity:.65; box-shadow:0 0 10px var(--glow); }
+.orbit-two { width:131%; height:45%; transform:rotate(19deg); color:var(--accent-2); }
+.orbit::before,.orbit::after { content:''; position:absolute; background:currentColor; box-shadow:0 0 8px currentColor; border-radius:50%; width:6px; height:6px; left:9%; top:18%; }
+.orbit::after { width:4px; height:4px; left:91%; top:72%; }
+.ring { inset:4%; border-style:dashed; opacity:.45; animation:spin 48s linear infinite; }
+.skin-terminal .orbit { border-style:dashed; }
+.skin-terminal .ring { inset:1%; border-width:5px; border-style:dotted; }
+.skin-terminal .headline::after { content:'_'; color:var(--accent); }
+.skin-neon .accent { text-shadow:0 0 16px var(--glow); }
+@keyframes spin { to { transform:rotate(360deg) } }
+@keyframes float { 50% { transform:translateY(-5%) scale(1.04) } }
+.headline { font-size:25px; font-weight:700; }
+.desc { margin-top:6px; font-size:14px; }
+.box { border-radius:var(--round); background:var(--panel); border:1px solid var(--edge); box-shadow:var(--shadow); }
+.queries { padding:2px 15px; }
+.heading { font-size:16px; font-weight:650; }
+.query { justify-content:flex-start; width:100%; min-height:clamp(45px,6.35vh,56px); text-align:left; border-top:1px solid var(--line); gap:10px; }
+.grow,.input { flex:1; min-width:0; }
+.tile { width:30px; height:30px; line-height:30px; text-align:center; border-radius:var(--small); font-weight:600; background:var(--glass); color:var(--accent-text); }
+.tile-1 { background:var(--success-bg); color:var(--success); }
+.tile-2 { background:var(--warning-bg); color:var(--warning); }
+.gate { padding:18px; }
+.gate .primary { margin:16px 0 4px; }
+.dock { position:relative; padding:6px 13px 0; }
+.topics { justify-content:center; gap:8px; margin-bottom:10px; }
+.pill,.latest { font-size:13px; padding:7px 11px; border-radius:var(--pill); border:1px solid var(--edge); background:var(--panel); }
+.latest { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); background:var(--overlay); color:var(--accent-text); box-shadow:var(--shadow); }
+.composer { gap:6px; background:var(--overlay); border:1px solid var(--edge); padding:6px; border-radius:var(--pill); align-items:flex-end; box-shadow:var(--shadow); }
+.input { font-size:15px; line-height:22px; min-height:22px; max-height:88px; padding:8px 0; }
+.icon-button.send,.primary { background:var(--accent); color:var(--on-accent); }
+.icon-button.send[disabled] { background:var(--glass); color:var(--muted); }
+.disclaimer { font-size:11px; text-align:center; padding:6px 0 8px; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.arrow { width:2px; height:16px; background:currentColor; }
+.arrow::before { content:''; display:block; width:10px; height:10px; border-left:2px solid; border-top:2px solid; transform:translate(-5px,1px) rotate(45deg); }
+.stop { width:13px; height:13px; background:currentColor; border-radius:2px; }
+.mic { width:6px; height:11px; border:2px solid; border-radius:6px; transform:translateY(-3px); }
+.mic::before { content:''; display:block; width:14px; height:9px; border:2px solid; border-radius:0 0 12px 12px; border-top:0; transform:translate(-6px,6px); }
+.mic::after { content:''; display:block; height:4px; width:2px; background:currentColor; transform:translate(2px,5px); }
+.mask { position:fixed; top:0; bottom:0; left:0; right:0; background:var(--cyber-scrim); z-index:30; display:flex; align-items:flex-end; }
+.sheet { box-sizing:border-box; width:100%; max-height:85vh; overflow:auto; padding:12px 18px calc(20px + env(safe-area-inset-bottom)); border-radius:var(--round) var(--round) 0 0; background:var(--overlay); overflow-wrap:anywhere; }
+.sheet>.between { margin-bottom:12px; }
+.report-detail { height:52vh; }
+.sheet .desc { margin-bottom:18px; }
+.primary,.actions .cy-btn { padding:12px; border-radius:var(--small); font-weight:600; }
+.actions { gap:10px; }
+.actions button { flex:1; }
+.actions .cy-btn:first-child { background:var(--glass); }
+.drawer { height:100%; max-height:100%; width:85%; display:flex; flex-direction:column; padding-top:calc(45px + env(safe-area-inset-top)); border-radius:0 var(--round) var(--round) 0; animation:slide .2s ease-out; }
+@keyframes slide { from { transform:translateX(-90%) } }
+.field { width:100%; box-sizing:border-box; font-size:14px; padding:12px; margin:12px 0; border-radius:var(--small); background:var(--glass); border:1px solid var(--line); }
+.group-label { font-size:12px; margin-top:12px; }
+.history-row { border-radius:var(--small); padding:0 6px; }
+.history-row.active { background:var(--glass); color:var(--accent-text); }
+.history-row .grow { text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:11px 0; }
+.error { padding:10px; background:var(--warning-bg); color:var(--warning); margin:6px 0; border-radius:var(--small); font-size:13px; }
+.clock { font-size:24px; font-weight:650; font-variant-numeric:tabular-nums; }
+.wave { justify-content:center; height:82px; gap:4px; }
+.wave view { width:3px; height:58px; background:var(--accent); animation:wave .9s infinite alternate ease-in-out; }
+@keyframes wave { from { transform:scaleY(.09) } to { transform:scaleY(.95) } }
+@media (max-height:750px) {
+  .welcome { gap:14px; padding-block:6px; }
+  .core { width:17vh; height:17vh; margin-bottom:6px; }
+  .headline { font-size:22px; }
+  .desc { font-size:13px; margin-top:2px; }
+  .query { min-height:43px; }
+}
+@media (max-width:350px) {
+  .pill { padding:6px; font-size:12px; }
+  .welcome,.thread,.queries { padding-left:10px; padding-right:10px; }
+  .query { font-size:13px; gap:6px; }
+}
+@media (prefers-reduced-motion:reduce) { .core image,.ring,.wave view,.drawer { animation:none; } }
 </style>

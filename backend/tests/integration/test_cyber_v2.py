@@ -12,6 +12,39 @@ from apps.cyber.skills import query_skill
 from apps.cyber.jobs import claim_job
 @tag('integration')
 class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
+    def test_session_gate_follows_current_membership(self):
+        from apps.residency.models import ResidentApplication
+        def capability():
+            return self.api('get', '/cyber/capabilities', token=self.token).data
+        self.assertTrue(capability()['eligible'])
+        self.membership.ended_at = timezone.now()
+        self.membership.save(update_fields=['ended_at'])
+        self.assertEqual(capability()['gate'], 'CERTIFY')
+        ResidentApplication.objects.create(applicant=self.user, unit=self.membership.unit)
+        self.assertEqual(capability()['gate'], 'RESIDENT_PENDING')
+        self.assertEqual(self.api('get', '/cyber/sessions', token=self.token).status_code, 403)
+        self.user.phone = None
+        self.user.save(update_fields=['phone'])
+        self.assertEqual(capability()['gate'], 'PHONE')
+
+    def test_session_list_actions_are_member_scoped_and_preserve_audit(self):
+        q = self.ask('近期公告')
+        url = f'/cyber/sessions/{q.session_id}'
+        other, token = self.make_resident(self.membership.unit)
+        self.assertEqual(self.api('get', '/cyber/sessions', token=token).data['items'], [])
+        self.assertEqual(self.api('put', url, {'title': '其他住户'}, token=token).status_code, 404)
+        self.assertEqual(self.api('delete', url, token=token).status_code, 404)
+        self.assertEqual(self.api('get', '/cyber/sessions', token=self.token).data['items'][0]['title'], '近期公告')
+        self.assertEqual(self.api('put', url, {'title': ' '}, token=self.token).status_code, 400)
+        self.assertEqual(self.api('put', url, {'title': ' 新标题 '}, token=self.token).status_code, 200)
+        self.assertEqual(self.api('get', '/cyber/sessions', token=self.token).data['items'][0]['title'], '新标题')
+        self.assertEqual(self.api('get', '/cyber/sessions?q=公告', token=self.token).data['items'], [])
+        self.assertEqual(len(self.api('get', '/cyber/sessions?q=标题', token=self.token).data['items']), 1)
+        self.assertEqual(self.api('delete', url, token=self.token).status_code, 204)
+        self.assertEqual(self.api('get', url, token=self.token).status_code, 404)
+        self.assertEqual(self.api('get', '/cyber/sessions', token=self.token).data['items'], [])
+        self.assertTrue(CyberQuestion.objects.filter(pk=q.pk).exists())
+
     # Do not duplicate inherited regression journeys in this layer.
     test_tc_e2e_001_question_experts_sources_audit_review_retention=None
     test_tc_e2e_002_no_evidence_partial_provider_failure=None

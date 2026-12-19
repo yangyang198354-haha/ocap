@@ -273,7 +273,18 @@ class Capabilities(APIView):
     permission_classes = [IsMember]
 
     def get(self, request):
-        return Response({'user_id': request.user.pk, "eligible": eligible(request.user), "notice_version": NOTICE_VERSION, "notice": NOTICE,
+        allowed = eligible(request.user)
+        gate = None
+        if not allowed:
+            if not request.user.phone:
+                gate = 'PHONE'
+            elif request.user.appeals.filter(status='PENDING').exists():
+                gate = 'OWNER_PENDING'
+            elif request.user.resident_applications.filter(status='PENDING').exists():
+                gate = 'RESIDENT_PENDING'
+            else:
+                gate = 'CERTIFY'
+        return Response({'user_id': request.user.pk, 'gate': gate, "eligible": allowed, "notice_version": NOTICE_VERSION, "notice": NOTICE,
                          "limits": {"question_chars": 2000, "audio_bytes": 10 * 1024 * 1024, "audio_seconds": 60, "audio_formats": ["wav", "mp3"]}})
 
 
@@ -313,11 +324,48 @@ class Sessions(APIView):
         row = CyberSession.objects.create(user=request.user)
         return Response({'id': str(row.pk)}, status=201)
 
-    def get(self, request, session_id):
+    def _owned(self, request, session_id):
         require_eligible(request.user)
-        session = CyberSession.objects.filter(pk=session_id, user=request.user).first()
+        session = CyberSession.objects.filter(pk=session_id, user=request.user, hidden=False).first()
         if not session:
             raise NotFound()
+        return session
+
+    def put(self, request, session_id=None):
+        session = self._owned(request, session_id)
+        data = request.data
+        title = data.get('title') if isinstance(data, dict) else None
+        if not isinstance(title, str) or set(data) != {'title'} or not 1 <= len(title.strip()) <= 50:
+            raise ApiError('INVALID_TITLE', '对话名称须为 1–50 字')
+        session.title = title.strip()
+        session.save(update_fields=['title'])
+        return Response({'id': str(session.pk), 'title': session.title})
+
+    def delete(self, request, session_id=None):
+        session = self._owned(request, session_id)
+        # Remove from the member's history without cascading into audit and risk records.
+        CyberSession.objects.filter(pk=session.pk).update(hidden=True, title='')
+        return Response(status=204)
+
+    def get(self, request, session_id=None):
+        if session_id is None:
+            from django.db.models import OuterRef, Subquery, Q
+            from django.db.models.functions import Substr
+            require_eligible(request.user)
+            page, size = page_args(request)
+            turns = CyberQuestion.objects.filter(user=request.user, session_id=OuterRef('pk'))
+            rows = CyberSession.objects.filter(user=request.user, hidden=False).annotate(
+                latest=Subquery(turns.order_by('-created_at').values('created_at')[:1]),
+                first_prompt=Substr(Subquery(turns.order_by('created_at', 'id').values('question')[:1]), 1, 40),
+            ).filter(latest__isnull=False).order_by('-latest', '-id')
+            search = request.query_params.get('q', '').strip()[:50]
+            if search:
+                rows = rows.filter(Q(title__icontains=search) | Q(title='', first_prompt__icontains=search))
+            items = list(rows[(page - 1) * size:page * size + 1])
+            return Response({'items': [{'id': str(row.pk), 'title': row.title or row.first_prompt,
+                                        'updated_at': row.latest.isoformat()} for row in items[:size]],
+                             'has_more': len(items) > size})
+        session = self._owned(request, session_id)
         try:
             if set(request.query_params) - {'limit', 'before'}:
                 raise ValueError()
@@ -378,7 +426,7 @@ class Questions(APIView):
                 raise ApiError("CYBER_CAPACITY", "任务队列已满，请稍后重试", 429)
             if data.get('session_id'):
                 try:
-                    session = CyberSession.objects.filter(pk=UUID(str(data['session_id'])), user=request.user).first()
+                    session = CyberSession.objects.filter(pk=UUID(str(data['session_id'])), user=request.user, hidden=False).first()
                 except (ValueError, TypeError):
                     raise ApiError('INVALID_SESSION', '会话编号不合法') from None
                 if not session:

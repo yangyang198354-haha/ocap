@@ -1,5 +1,11 @@
 /* 与登录页同源的 neon 材质；页面内容区保持静态，避免装饰干扰阅读。 */
 .theme-neon {
+  --cyber-bg: radial-gradient(ellipse at 0 15%,#173e63,transparent 56%),radial-gradient(ellipse at 100% 80%,#321e50,transparent 55%),#0c1327;
+  --cyber-panel: linear-gradient(125deg,#1b3052ec,#1a203df2);
+  --cyber-bubble: linear-gradient(125deg,#195176,#2c3c81);
+  --cyber-glow: #3eecff47;
+  --cyber-core: linear-gradient(140deg,#ffffff50,#90caff33);
+  --cyber-scrim: #03091d77;
   --profile-city: #7ceeff;
   --public-card: linear-gradient(160deg,#323065ed,#171731f5 60%,#121626);
   --public-border: #b5afff50;

@@ -1,5 +1,10 @@
 /* 与登录页同源的 terminal 材质；页面内容区保持静态，避免装饰干扰阅读。 */
 .theme-terminal {
+  --cyber-bg: linear-gradient(#c6f76108 1px,transparent 1px),linear-gradient(90deg,#c6f76108 1px,transparent 1px),#090e0b;
+  --cyber-bubble: #283515;
+  --cyber-glow: #adff2533;
+  --cyber-core: #adff2518;
+  --cyber-scrim: #03091d77;
   --profile-city: #c6ff3d;
   --public-card: linear-gradient(155deg,#192014,#101110 67%);
   --public-border: #c6ff3d40;

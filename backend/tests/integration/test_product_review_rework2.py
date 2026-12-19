@@ -59,7 +59,7 @@ class IncomeCanVoidContractTests(ApiTestBase):
         """TC-INT-544 / US-178（AC-178-02）、US-060（AC-060-10）：前端 Income.vue 读取的 item.can_void 与后端
         GET /admin/income/sheets 列表项一致——列表项每一行都有布尔 can_void（已生效 + 原审批人 true，其余 false）；
         页面读取的全部 item.* 字段都在后端列表项中；作废调用 POST /admin/income/sheets/{id}/void 可解析到支持 POST 的路由；
-        小程序不使用 can_void（C-44：小程序不补收入表）。"""
+        小程序收入详情也根据生效状态和原审批人权限显示作废操作。"""
         page = src("frontend/src/portal/Income.vue")
         # 前端一侧：作废按钮同时依赖 status 与 can_void
         self.assertRegex(page, r"v-if=\"item\.status === 'EFFECTIVE' && item\.can_void\"")
@@ -85,10 +85,8 @@ class IncomeCanVoidContractTests(ApiTestBase):
                 self.assertGreaterEqual(set(r), used - {"can_void"} | {"can_void"}, "页面读取了后端列表项没有的字段")
             self.assertIs(rows[eff]["can_void"], expected)
             self.assertIs(rows[pending]["can_void"], False)
-        # 小程序没有收入表页，也不读取 can_void
-        for path in (REPO / "miniprogram").rglob("*.vue"):
-            self.assertNotIn("can_void", path.read_text(encoding="utf-8"), str(path))
-        self.assertNotIn("can_void", src("miniprogram/utils/api.js"))
+        mini = src("miniprogram/pages/finance/index.vue")
+        self.assertRegex(mini, r"r\.status\s*===\s*'EFFECTIVE'\s*&&\s*r\.can_void")
 
 
 class AdminTextContractTests(ApiTestBase):

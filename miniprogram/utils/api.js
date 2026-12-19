@@ -104,14 +104,18 @@ export const api = {
   signatureTemplate: () => http.get('/approval/signature-template'),
   saveSignatureTemplate: (drawing, expectedVersion) => http.put('/approval/signature-template', { drawing, expected_version: expectedVersion }),
   deleteSignatureTemplate: (expectedVersion) => http.delete('/approval/signature-template', { expected_version: expectedVersion }),
-  instance: (instanceId) => http.get(`/approval/instances/${instanceId}`),
+  instance: (instanceId, params) => http.get(`/approval/instances/${instanceId}`, params),
   reports: (params) => http.get('/ledger/reports', params),
   report: (id, accountId) => http.get(`/ledger/reports/${id}`, accountId ? { account_id: accountId } : undefined),
   generateReport: (data) => http.post('/ledger/reports/generate', data),
   incomeSheets: (params) => http.get('/admin/income/sheets', params),
   incomeSheet: (id) => http.get(`/admin/income/sheets/${id}`),
   createIncomeSheet: (data) => http.post('/admin/income/sheets', data),
-  importIncomeSheet: (file, accountId) => uploadForm('/admin/income/sheets/import', file, { account_id: accountId }),
+  updateIncomeSheet: (id, data) => http.put(`/admin/income/sheets/${id}`, data),
+  previewIncome: (file, accountId, fileName) => uploadForm('/admin/income/sheets/preview', file, { account_id: accountId, ...(fileName ? { file_name: fileName } : {}) }),
+  previewHistory: (file, accountId, fileName) => uploadForm('/admin/ledger/historical-expenses/preview', file, { account_id: accountId, ...(fileName ? { file_name: fileName } : {}) }),
+  importIncomeSheet: (file, accountId, previewId, fileName) => uploadForm('/admin/income/sheets/import', file,
+    { account_id: accountId, ...(fileName ? { file_name: fileName } : {}), ...(previewId ? { preview_id: previewId } : {}) }),
   changeIncomeSheet: (id, action, data = {}) => ({
     submit: () => http.post(`/admin/income/sheets/${id}/submit`, data),
     resubmit: () => http.post(`/admin/income/sheets/${id}/resubmit`, data),
@@ -121,8 +125,8 @@ export const api = {
   }[action]()),
   historicalExpenses: (params) => http.get('/admin/ledger/historical-expenses/batches', params),
   historicalExpense: (id) => http.get(`/admin/ledger/historical-expenses/batches/${id}`),
-  importHistoricalExpenses: (file, accountId, flowId) =>
-    uploadForm('/admin/ledger/historical-expenses/import', file, { account_id: accountId, approval_flow_id: flowId }),
+  importHistoricalExpenses: (file, accountId, flowId, previewId, fileName) =>
+    uploadForm('/admin/ledger/historical-expenses/import', file, { account_id: accountId, ...(fileName ? { file_name: fileName } : {}), approval_flow_id: flowId, ...(previewId ? { preview_id: previewId } : {}) }),
   changeHistoricalExpense: (id, action, data = {}) => ({
     withdraw: () => http.post(`/admin/ledger/historical-expenses/batches/${id}/withdraw`, data),
     void: () => http.post(`/admin/ledger/historical-expenses/batches/${id}/void`, data)

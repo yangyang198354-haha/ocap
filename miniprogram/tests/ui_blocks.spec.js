@@ -82,18 +82,18 @@ describe('报销类型卡片', () => {
       'POST /claims/advances': { id: 2 }
     })
     const { wrapper } = await mountPage(Claims)
-    const cards = wrapper.findAll('.type-card')
+    const cards = wrapper.findAll('.wb-grid .wb-card')
     expect(cards).toHaveLength(2)
     await cards[1].trigger('click')
     expect(wrapper.vm.typeIndex).toBe(1)
-    expect(wrapper.findAll('.type-card')[1].classes()).toContain('is-selected')
+    expect(wrapper.get('[placeholder=预计用途]').exists()).toBe(true)
     wrapper.vm.pickFlow({ detail: { value: 0 } })
-    Object.assign(wrapper.vm, { amount: '1000.00', reason: '活动', expectedUsage: '小区活动', expectedSettleOn: '2026-12-01' })
+    Object.assign(wrapper.vm, { amount: '1000.00', reason: '活动', expectedUsage: '小区活动', expectedSettleOn: wrapper.vm.tomorrow })
     await wrapper.vm.create()
     await flushPromises()
     expect(requests().find((r) => r.path === '/claims/advances').data).toEqual({
       amount: '1000.00', reason: '活动', expected_usage: '小区活动',
-      expected_settle_on: '2026-12-01', approval_flow_id: 7, account_id: 5
+      expected_settle_on: wrapper.vm.tomorrow, approval_flow_id: 7, account_id: 5
     })
   })
 })

@@ -36,8 +36,26 @@ beforeEach(() => {
       { id: 1, title: '儿童活动区改造意见收集', status: 'OPEN', kind: 'SURVEY', can_respond: true,
         responded: false, deadline }
     ] } })
-    if (p === '/approval/tasks') return success({ statusCode: 200, data: { count: 3, results: [
-      { instance_id: 1, subject_title: '公共区域照明维修报销' }, { instance_id: 2, subject_title: '绿化养护备用金申请' }
+    const sample = { account_id: 11, account_name: '基本账户', created_at: '2026-12-17T15:20:00' }
+    if (p === '/claims') {
+      const claims = [
+        { ...sample, id: 1, type: 'ADVANCE', reason: '冬季便民活动采购', expected_settle_on: '2026-12-25', amount: '1000.00', status: 'APPROVED' },
+        { ...sample, id: 2, type: 'REIMBURSEMENT', reason: '单元门闭门器维修', amount: '368.00', status: 'PENDING' }
+      ]
+      return success({ statusCode: 200, data: { results: claims.filter(c => !data.type || c.type === data.type && c.status === data.status) } })
+    }
+    if (p === '/admin/ledger/historical-expenses/batches') return success({ statusCode: 200, data: { results: [
+      { ...sample, id: 3, file_name: '公共区域维修支出.xlsx', imported_by_label: '陈委员',
+        status: 'PENDING', total_amount: '2650.00', imported_rows: 12, skipped_rows: 2, failed_rows: 1 }
+    ] } })
+    if (p === '/admin/income/sheets') return success({ statusCode: 200, data: {
+      summary: { amount: '8600.00', pending: 1, drafts: 0 },
+      results: [{ ...sample, id: 1, title: '停车场收入', total_amount: '8600.00', source: 'IMPORT', status: 'EFFECTIVE' },
+        { ...sample, id: 2, title: '快递柜租金', total_amount: '3800.00', status: 'PENDING' }]
+    } })
+    if (p === '/approval/tasks') return success({ statusCode: 200, data: { count: 2, results: [
+      { ...sample, instance_id: 1, subject_title: '公共区域照明维修报销', subject_type: 'claim', claim_type: 'REIMBURSEMENT', step_name: '财务复核', step_order: 2, step_count: 3, submitter_label: '张委员', submitted_at: sample.created_at, amount: '1280.00' },
+      { ...sample, instance_id: 2, subject_title: '绿化养护备用金申请', subject_type: 'claim', claim_type: 'ADVANCE', step_name: '初审', step_order: 1, step_count: 2, submitter_label: '陈委员', submitted_at: sample.created_at, amount: '2000.00' }
     ] } })
     if (p === '/info/posts' && data?.discovery) return success({ statusCode: 200, data: {
       categories: ['通知公告', '小区事务', '业委会动态', '财务公示', '政策法规', '社区生活'], count: 4, next_cursor: null,
@@ -73,38 +91,52 @@ beforeEach(() => {
 })
 
 describe('TC-E2E-202 小程序注册页面 × 三套风格逐页走查（AC-083-01/04 自动化部分）', () => {
-  it('pages.json 的注册页面都套 ThemeRoot：theme-<key> 类、CSS 变量、文本与风格无关、无内联颜色', async () => {
-    const pages = pagesJson.pages.map((p) => p.path)
+  it.each(['bento', 'neon', 'terminal'])('历史支出共用收入路由，独立展示导入记录和入口 · %s', async key => {
+    const page = 'pages/finance/index'
+    vi.stubGlobal('getCurrentPages', () => [{ route: page }])
+    uni.setStorageSync('ocap_theme', key)
+    const { wrapper } = await mountPage((await modules['../pages/finance/index.vue']()).default, { query: { kind: 'history' } })
+    expect(wrapper.find('.theme-root').classes()).toContain('theme-' + key)
+    expect(wrapper.text()).toContain('选择文件导入')
+    expect(wrapper.text()).toContain('公共区域维修支出.xlsx')
+    expect(wrapper.text()).not.toContain('新增收入')
+    exportVisual(page, key, wrapper.html(), 'history')
+    wrapper.unmount()
+  })
+
+  const pages = pagesJson.pages.map(p => p.path)
+  it('pages.json 注册了 26 个页面', () => {
     expect(pages).toHaveLength(26)
+  })
+
+  it.each(pages)('%s 三主题的类名、CSS 变量、文本和内联颜色', async page => {
     const bad = []
     const texts = {}
-    for (const page of pages) {
-      vi.stubGlobal('getCurrentPages', () => [{ route: page }])
-      const mod = modules[`../${page}.vue`]
-      expect(mod, page).toBeTruthy()
-      const component = (await mod()).default
-      texts[page] = {}
-      for (const key of ['neon', 'bento', 'terminal']) {
-        uni.setStorageSync('ocap_theme', key)
-        const { wrapper } = await mountPage(component, { query: { id: '1' } })
-        const root = wrapper.find('.theme-root')
-        expect(wrapper.find('.portal-tabs').exists(), page).toBe(!['pages/account/user', 'pages/info/detail'].includes(page) && !root.classes().includes('theme-root--auth'))
-        if (!root.exists() || !root.classes().includes(`theme-${key}`)) bad.push(`${page} ${key}: 缺少 theme-${key}`)
-        else if (!root.attributes('style')?.includes('--bg:')) bad.push(`${page} ${key}: 未注入 CSS 变量`)
-        const html = wrapper.html()
-        exportVisual(page, key, html)
-        const inline = [...html.matchAll(/style="([^"]*)"/g)].map((m) => m[1]).filter((s) => /#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(s) && !s.startsWith('--bg:'))
-        // 风格选择器色块（系统设置页；旧版在“我的”页）是数据驱动的内联背景，豁免
-        const nonSwatch = page.includes('/me/') || page.includes('/settings/') ? [] : inline
-        if (nonSwatch.length) bad.push(`${page} ${key}: 内联颜色 ${nonSwatch.join('|')}`)
-        const clone = wrapper.element.cloneNode(true)
-        clone.querySelectorAll('.theme-option, .current-style').forEach((n) => n.remove())
-        texts[page][key] = clone.textContent.replace(/\s+/g, ' ').trim()
-        wrapper.unmount()
-      }
+    vi.stubGlobal('getCurrentPages', () => [{ route: page }])
+    const mod = modules[`../${page}.vue`]
+    expect(mod, page).toBeTruthy()
+    const component = (await mod()).default
+    for (const key of ['neon', 'bento', 'terminal']) {
+      uni.setStorageSync('ocap_theme', key)
+      const { wrapper } = await mountPage(component, { query: { id: '1' } })
+      const root = wrapper.find('.theme-root')
+      expect(wrapper.find('.portal-tabs').exists(), page).toBe(!['pages/account/user', 'pages/info/detail', 'pages/approvals/detail'].includes(page) && !root.classes().includes('theme-root--auth'))
+      if (!root.exists() || !root.classes().includes(`theme-${key}`)) bad.push(`${page} ${key}: 缺少 theme-${key}`)
+      else if (!root.attributes('style')?.includes('--bg:')) bad.push(`${page} ${key}: 未注入 CSS 变量`)
+      const html = wrapper.html()
+      exportVisual(page, key, html)
+      const inline = [...html.matchAll(/style="([^"]*)"/g)].map((m) => m[1]).filter((s) => /#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(s) && !s.startsWith('--bg:'))
+      // 风格选择器色块（系统设置页；旧版在“我的”页）是数据驱动的内联背景，豁免
+      const nonSwatch = page.includes('/me/') || page.includes('/settings/') ? [] : inline
+      if (nonSwatch.length) bad.push(`${page} ${key}: 内联颜色 ${nonSwatch.join('|')}`)
+      const clone = wrapper.element.cloneNode(true)
+      clone.querySelectorAll('.theme-option, .current-style').forEach((n) => n.remove())
+      texts[key] = clone.textContent.replace(/\s+/g, ' ').trim()
+      wrapper.unmount()
     }
     expect(bad).toEqual([])
-    expect(pages.filter((p) => new Set(Object.values(texts[p])).size !== 1)).toEqual(['pages/login/index'])
-    expect(pages.filter((p) => texts[p].bento.length === 0)).toEqual([])
+    expect(texts.bento.length).toBeGreaterThan(0)
+    const sameText = new Set(Object.values(texts)).size === 1
+    expect(sameText).toBe(page !== 'pages/login/index')
   })
 })

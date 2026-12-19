@@ -1,4 +1,6 @@
 """台账视图（IFC-110~112、IFC-409~414）。"""
+from ntpath import basename
+
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
@@ -323,6 +325,7 @@ class HistoricalExpenseTemplateView(APIView):
 
 
 class HistoricalExpenseImportView(APIView):
+    preview = False
     permission_classes = [IsIncomeMember]
     parser_classes = [MultiPartParser, FormParser]
 
@@ -331,7 +334,16 @@ class HistoricalExpenseImportView(APIView):
         if upload is None:
             raise ApiError("FILE_REQUIRED", "缺少文件")
         data = request.data or {}
+        if self.preview and data.get("account_id") in (None, ""):
+            raise ApiError("INVALID_VALUE", "预检请选择账户")
         account = AccountService.resolve_account(data.get("account_id"))
+        name = basename(str(data.get("file_name") or upload.name or "historical_expense"))
+        if self.preview:
+            from apps.core.import_preview import import_preview
+
+            raw = upload.read()
+            _, valid, errors = historical.inspect_batch(name, raw, account)
+            return Response(import_preview(raw, account, [vars(row) for row in valid], errors))
         flow_id = data.get("approval_flow_id")
         if flow_id in (None, ""):
             raise ApiError("INVALID_VALUE", "请选择审批流程")
@@ -340,8 +352,8 @@ class HistoricalExpenseImportView(APIView):
         except (TypeError, ValueError):
             raise ApiError("INVALID_VALUE", "审批流程不合法") from None
         batch, errors, total_rows = historical.create_pending_batch(
-            file_name=upload.name or "historical_expense", raw=upload.read(), user=request.user,
-            account=account, flow_id=flow_id)
+            file_name=name, raw=upload.read(), user=request.user,
+            account=account, flow_id=flow_id, preview_id=data.get("preview_id"))
         payload = {"batch": _batch_view(batch) if batch else None, "errors": errors[:100],
                    "total_rows": total_rows}
         return Response(payload, status=status.HTTP_201_CREATED if batch else status.HTTP_200_OK)
@@ -354,6 +366,8 @@ class HistoricalExpenseBatchListView(APIView):
         qs = (HistoricalExpenseBatch.objects.select_related("imported_by", "account")
               .annotate(posted_rows=Count("rows", filter=Q(rows__status="IMPORTED")))
               .order_by("-created_at", "-id"))
+        if request.query_params.get("account_id"):
+            qs = qs.filter(account=AccountService.resolve_account(request.query_params["account_id"]))
         return page_response(qs, request, HistoricalExpenseBatchSerializer)
 
 

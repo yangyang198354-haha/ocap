@@ -1,372 +1,287 @@
 <template>
-  <ThemeRoot>
-  <view>
-    <view class="card">
-      <view class="row">
-        <view class="title">报销与备用金</view>
-        <button v-if="canCreate" class="btn btn--compact" @click="openCreate">新建申请</button>
-        <button v-if="canCreate" class="btn btn--compact btn--secondary" @click="settlementOpen = true">备用金核销</button>
-      </view>
-      <view class="muted">报销凭发票；备用金为预借现金，办完后核销，实际支出再凭票报销；核销按差额调整支出，多退少补。</view>
-    </view>
-    <view v-if="!canCreate" class="card">
-      <view class="muted">需要业委会成员身份：仅现任业委会成员可发起报销与备用金。</view>
-    </view>
-    <PortalDialog v-if="canCreate" :open="createOpen" label="新建申请" @close="createOpen = false">
-    <view class="card">
-      <view class="title">新建申请</view>
-      <view v-if="originId" class="muted">重新发起自 #{{ originId }}（原申请已结束，本申请独立审批）</view>
-      <view class="type-cards">
-        <view v-for="(label, i) in typeLabels" :key="label" class="type-card" :class="{ 'is-selected': typeIndex === i }" @click="pickType({ detail: { value: i } })">
-          <view class="type-card-title">{{ label }}</view>
-          <view class="muted">{{ typeHints[i] }}</view>
+  <ThemeRoot :hide-tabs="mode !== 'list'">
+    <view class="wb" :class="{'wb-form':mode !== 'list'}">
+      <template v-if="mode === 'list'">
+        <view v-if="!canCreate && auth.me" class="wb-card wb-note">需要业委会成员身份才能发起报销与备用金申请。</view>
+        <template v-if="canCreate">
+          <view v-if="advances.length" class="wb-hero">
+            <image class="wb-art" :src="'/static/dashboard/'+theme.current+'-wallet.svg'" mode="aspectFit" />
+            <view>我的待核销备用金</view>
+            <view class="wb-total">{{ advanceTotal }}</view>
+            <view class="wb-note">{{ advances.length }} 笔待核销 · 最近到期 {{ advances[0].expected_settle_on || '未设置' }}</view>
+            <view class="wb-link" role="button" @click="startSettle(advances[0])">去核销 ›</view>
+          </view>
+          <view v-if="advanceError" class="wb-alert" @click="loadOptions">待核销数据加载失败 · 重试</view>
+          <view class="wb-grid">
+            <view v-for="(choice,i) in choices" :key="choice.title" class="wb-card" role="button" @click="openCreate(i)">
+              <view class="wb-pair"><image class="wb-icon" :src="'/static/dashboard/'+choice.icon+'.svg'" /><text>›</text></view>
+              <view class="wb-title">{{ choice.title }}</view><view class="wb-note">{{ choice.note }}</view>
+            </view>
+          </view>
+        </template>
+        <view class="wb-pair"><text class="wb-title">我的申请</text><text v-if="canCreate" class="wb-link" @click="goApprovals">审批中心 ›</text></view>
+        <view class="wb-chips"><button v-for="(label,key) in filters" :key="key" class="wb-chip" :class="{active:kind===key}" @click="filter(key)">{{ label }}</button></view>
+        <view v-for="item in items" :key="item.id" class="wb-card">
+          <view role="button" @click="openDetail(item)">
+            <view class="wb-pair"><text class="wb-title">{{ item.reason || filters[item.type] }}</text><text class="wb-tag" :class="isDue(item)?'due':item.status">{{ state(item) }}</text></view>
+            <view class="wb-pair"><text class="wb-num">{{ displayAmount(item) }}</text><text class="wb-note">{{ item.account_name || '默认账户' }} ›</text></view>
+            <view class="wb-note">{{ formatDateTime(item.created_at) }} · {{ filters[item.type] }}</view>
+          </view>
+          <view v-if="isDue(item) && canCreate" class="wb-tail">
+            <text style="color:var(--warning)">{{ item.expected_settle_on }} 前核销</text>
+            <button class="wb-button small main" @click="startSettle(item)">去核销</button>
+          </view>
         </view>
-      </view>
-      <picker :range="accountLabels" @change="pickAccount">
-        <view class="muted">入账账户：{{ accountLabels[accountIndex] || '请选择' }}</view>
-      </picker>
-      <picker :range="flowLabels" @change="pickFlow">
-        <view class="muted">审批流程：{{ flowLabels[flowIndex] || '请选择' }}</view>
-      </picker>
-      <view class="money-input mt-16">
-        <text class="money-cur">¥</text>
-        <input v-model="amount" placeholder="0.00" class="money-field" />
-      </view>
-      <view class="muted">最多两位小数<text v-if="limits"> · 单笔上限 ¥{{ limits.claim_amount_max }}</text></view>
-      <textarea v-model="reason" placeholder="事由（1~500 字）" class="field mt-16" style="width: 100%" />
-      <view class="muted field-count">{{ reason.length }} / 500</view>
-      <view class="claim-steps">
-        <view class="muted">审批流程：提交申请 → {{ flowLabels[flowIndex] || '审批' }}（不可审批本人提交的申请） → 审批结果</view>
-      </view>
-      <template v-if="typeIndex === 0">
-        <picker mode="date" :value="occurredOn" @change="(e) => (occurredOn = e.detail.value)">
-          <view class="muted">费用发生日期：{{ occurredOn || '请选择' }}</view>
-        </picker>
-        <button style="margin-top: 16rpx" @click="chooseInvoice">上传发票（已选 {{ invoiceIds.length }} 个附件）</button>
+        <view v-if="error" class="wb-empty" @click="load()">{{ error }} · 重试</view>
+        <view v-else-if="loading" class="wb-empty">正在加载…</view>
+        <button v-else-if="hasMore" class="wb-button" @click="load(true)">加载更多</button>
+        <view v-else class="wb-empty">{{ items.length ? '共 '+total+' 条' : '暂无申请' }}</view>
+      </template>
+      <template v-else-if="mode === 'detail' && current">
+        <view class="wb-card">
+          <view class="wb-pair"><text class="wb-title">{{ filters[current.type] }}</text><text class="wb-tag" :class="current.status">{{ state(current) }}</text></view>
+          <view class="wb-total">{{ displayAmount(current) }}</view>
+          <view class="wb-label">事由</view>{{ current.reason }}
+          <view class="wb-label">入账账户</view>{{ current.account_name || '默认账户' }}
+          <view v-if="current.expected_usage">用途 · {{ current.expected_usage }}</view>
+          <view v-if="current.occurred_on">费用发生日期 · {{ current.occurred_on }}</view>
+          <view v-if="current.expected_settle_on">预计核销 · {{ current.expected_settle_on }}</view>
+          <view class="wb-note">{{ formatDateTime(current.created_at) }}</view>
+          <view v-if="current.origin_id" class="wb-note">重新发起自 #{{ current.origin_id }}</view>
+          <view v-if="current.reopened_by_id" class="wb-note">已由 #{{ current.reopened_by_id }} 重新发起</view>
+          <WorkFiles :files="current.attachments" readonly />
+          <view v-if="current.approval_instance_id" class="wb-link" @click="openApproval">审批过程 ›</view>
+        </view>
+        <view class="wb-dock">
+          <button class="wb-button" @click="back">返回列表</button>
+          <button v-if="current.status==='PENDING'" class="wb-button" :disabled="busy" @click="withdraw">更多</button>
+          <button v-if="canCreate && isDue(current)" class="wb-button main" @click="startSettle(current)">去核销</button>
+          <button v-else-if="canCreate && current.status==='REJECTED' && current.type!=='SETTLEMENT' && !current.reopened_by_id" class="wb-button main" @click="reissue">重新发起</button>
+        </view>
       </template>
       <template v-else>
-        <input v-model="expectedUsage" placeholder="预计用途" class="field mt-16" />
-        <picker mode="date" :value="expectedSettleOn" @change="(e) => (expectedSettleOn = e.detail.value)">
-          <view class="muted">预计核销日期：{{ expectedSettleOn || '请选择（须晚于今日）' }}</view>
-        </picker>
+        <template v-if="mode === 'settle'">
+          <view class="wb-card">
+            <view class="wb-title">{{ current.reason }}</view>
+            <view class="wb-note">{{ current.account_name || '默认账户' }} · 原预借账户</view>
+            <view class="wb-tail">预借金额 <text>{{ cash(current.amount) }}</text></view>
+            <view class="wb-pair">实际费用 <text>{{ cash((selectedTotal / 100).toFixed(2)) }}</text></view>
+            <view class="wb-info">{{ diffText }}</view>
+          </view>
+          <view class="wb-pair"><text class="wb-title">关联报销单</text>已选 {{ settle.reimbursementIds.length }} 笔</view>
+          <view class="wb-card">
+            <checkbox-group @change="selectReceipts">
+              <label v-for="r in eligible" :key="r.id" class="wb-pair">
+                <view><checkbox :value="String(r.id)" :checked="settle.reimbursementIds.includes(r.id)" />{{ r.reason }}</view>
+                <text>{{ cash(r.amount) }}</text>
+              </label>
+            </checkbox-group>
+            <view v-if="!eligible.length" class="wb-note">暂无同账户、已通过且未核销的报销单，请先凭票报销。</view>
+            <view v-if="eligible.length < reimbursements.length" class="wb-note">另有 {{ reimbursements.length-eligible.length }} 笔属于其他账户，不可关联。</view>
+          </view>
+          <view class="wb-card"><text class="wb-label">核销说明</text><textarea v-model="settle.reason" class="wb-field" auto-height maxlength="500" placeholder="请填写实际支出情况" /></view>
+        </template>
+        <template v-else>
+          <view class="wb-card">
+            <view v-if="originId" class="wb-note">重新发起自 #{{ originId }}，请核对账户并重新上传凭证。</view>
+            <text class="wb-label">{{ typeIndex ? '预借' : '报销' }}金额（元）</text>
+            <input v-model="amount" class="wb-money" type="digit" placeholder="0.00" />
+            <view v-if="limits" class="wb-note">单笔上限 {{ cash(limits.claim_amount_max) }}</view>
+            <picker :range="accountLabels" :value="accountIndex" @change="pickAccount"><view class="wb-field">入账账户：{{ accountLabels[accountIndex] || '请选择' }} ›</view></picker>
+            <picker v-if="!typeIndex" mode="date" :end="today" :value="occurredOn" @change="occurredOn=$event.detail.value"><view class="wb-field">费用发生日期 · {{ occurredOn || '请选择' }} ›</view></picker>
+            <textarea v-model="reason" class="wb-field" auto-height maxlength="500" placeholder="请填写事由" />
+            <template v-if="typeIndex">
+              <input v-model="expectedUsage" class="wb-field" maxlength="200" placeholder="预计用途" />
+              <picker mode="date" :start="tomorrow" :value="expectedSettleOn" @change="expectedSettleOn=$event.detail.value"><view class="wb-field">预计核销日期 · {{ expectedSettleOn || '请选择' }} ›</view></picker>
+            </template>
+            <template v-else>
+              <text class="wb-label">发票与凭证（必填）</text>
+              <WorkFiles purpose="INVOICE" :files="files" :disabled="busy" @busy="busy=$event" @add="files.push($event)" @remove="files.splice($event,1)" />
+            </template>
+          </view>
+        </template>
+        <view class="wb-card">
+          <picker :range="flowLabels" :value="flowIndex" @change="pickFlow"><view class="wb-field">审批流程 · {{ flowLabels[flowIndex] || '请选择' }} ›</view></picker>
+          <view class="wb-note">{{ flows.length ? '由其他委员审批，审批通过后入账。' : '暂无可用的支出审批流程' }}</view>
+        </view>
+        <view class="wb-dock">
+          <button class="wb-button" :disabled="busy" @click="cancel">取消</button>
+          <button class="wb-button main" :disabled="busy" @click="mode==='settle' ? submitSettle() : create()">{{ mode==='settle'?'提交核销审批':'提交审批' }}</button>
+        </view>
       </template>
-      <view class="row mt-16">
-        <button class="btn btn--compact btn--secondary" @click="createOpen = false">取消</button>
-        <button class="btn btn--compact" @click="create">提交</button>
-      </view>
     </view>
-    </PortalDialog>
-    <PortalDialog v-if="canCreate" :open="settlementOpen" label="备用金核销" @close="settlementOpen = false">
-    <view class="card">
-      <view class="title">备用金核销</view>
-      <picker :range="advanceLabels" @change="(e) => (settle.advanceIndex = Number(e.detail.value))">
-        <view class="muted">备用金：{{ advanceLabels[settle.advanceIndex] || '请选择已通过且未核销的备用金' }}</view>
-      </picker>
-      <view class="muted" style="margin-top: 12rpx">关联凭票报销单（已通过、未核销）：</view>
-      <checkbox-group @change="(e) => (settle.reimbursementIds = e.detail.value.map(Number))">
-        <label v-for="r in reimbursements" :key="r.id" style="display: block; padding: 8rpx 0">
-          <checkbox :value="String(r.id)" />
-          <text>#{{ r.id }} ¥{{ r.amount }} {{ r.reason }}</text>
-        </label>
-      </checkbox-group>
-      <view class="muted" style="margin-top: 12rpx">差额：{{ diffText }}</view>
-      <input v-model="settle.reason" placeholder="核销说明" class="field mt-16" />
-      <picker class="mt-16" :range="flowLabels" @change="pickFlow">
-        <view class="field">审批流程：{{ flowLabels[flowIndex] || '请选择' }}</view>
-      </picker>
-      <view class="row mt-16">
-        <button class="btn btn--compact btn--secondary" @click="settlementOpen = false">取消</button>
-        <button class="btn btn--compact" @click="submitSettle">提交核销</button>
-      </view>
-    </view>
-    </PortalDialog>
-    <view class="card">
-      <view class="row">
-        <button class="btn btn--compact" :class="{ 'btn--secondary': scope !== 'mine' }" @click="changeScope('mine')">我提交的</button>
-        <button class="btn btn--compact" :class="{ 'btn--secondary': scope !== 'todo' }" @click="changeScope('todo')">待我审批</button>
-      </view>
-      <view v-if="!items.length" class="muted">暂无申请</view>
-      <view v-for="item in items" :key="item.id" class="list-item">
-        <text>{{ label(item.type) }} ¥{{ item.amount }}</text>
-        <StatusTag class="muted-gap" :status="item.status" />
-        <button class="btn btn--compact" @click="openApproval(item)">审批过程</button>
-        <button v-if="scope === 'mine' && item.status === 'PENDING'" class="btn btn--compact btn--danger" style="margin-left: 12rpx" @click="withdraw(item.id)">撤回</button>
-        <button v-if="scope === 'mine' && item.status === 'REJECTED' && item.type !== 'SETTLEMENT' && canCreate" class="btn btn--compact" @click="reissue(item)">重新发起</button>
-        <view v-if="item.origin_id" class="muted">重新发起自 #{{ item.origin_id }}</view>
-        <view v-if="item.reopened_by_id" class="muted">已由 #{{ item.reopened_by_id }} 重新发起</view>
-      </view>
-      <button v-if="hasMore" style="margin-top: 16rpx" @click="more">加载更多</button>
-      <view v-else-if="items.length" class="muted">没有更多了，共 {{ total }} 条</view>
-    </view>
-    <ApprovalDialog :target="approval" @close="approval = null" />
-  </view>
   </ThemeRoot>
 </template>
-
 <script setup>
 import ThemeRoot from '@/components/ThemeRoot.vue'
-import StatusTag from '@/components/StatusTag.vue'
-import PortalDialog from '@/components/PortalDialog.vue'
-import ApprovalDialog from '@/components/ApprovalDialog.vue'
+import WorkFiles from '@/components/WorkFiles.vue'
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { api } from '@/utils/api'
-import { usePaging } from '@/utils/paging'
+import { formatDateTime } from '@/utils/labels'
 import { useAuthStore } from '@/store/auth'
+import { useThemeStore } from '@/store/theme'
+import { cash, cents, toast, localDate, statusText, useWorkList } from '@/utils/workbench'
 
-const typeLabels = ['报销', '备用金预借']
-async function openApproval(item) {
-  try {
-    const detail = await api.claim(item.id)
-    if (!detail.approval_instance_id) { uni.showToast({ title: '尚无审批过程', icon: 'none' }); return }
-    approval.value = { id: detail.approval_instance_id }
-  } catch (e) { uni.showToast({ title: e.message, icon: 'none' }) }
-}
-const typeHints = ['已垫付费用，凭票报销', '先借后用，事后核销']
-const typeIndex = ref(0)
-const flows = ref([])
-const flowIndex = ref(-1)
-const accounts = ref([])
-const accountIndex = ref(-1)
-const amount = ref('')
-const reason = ref('')
-const occurredOn = ref('')
-const expectedUsage = ref('')
-const expectedSettleOn = ref('')
-const invoiceIds = ref([])
-const approval = ref(null)
-const createOpen = ref(false)
-const settlementOpen = ref(false)
-const originId = ref(null)
-const scope = ref('mine')
-const auth = useAuthStore()
-// 我的申请：“加载更多”并显示总数（REQ-FUNC-152）
-const { items, total, hasMore, loadMore, reset } = usePaging({
-  fetch: (params) => api.claims({ scope: scope.value, ...params })
-})
-const limits = ref(null)
+const theme = useThemeStore(), auth = useAuthStore()
+const choices = [{ title: '我要报销', note: '已垫付，凭票报销', icon: 'approval' }, { title: '预借备用金', note: '先借款，事后核销', icon: 'claim' }]
+const filters = { all: '全部', REIMBURSEMENT: '报销', ADVANCE: '备用金', SETTLEMENT: '核销' }
+const today = localDate(), tomorrow = localDate(1)
+const mode = ref('list'), current = ref(null), busy = ref(false), kind = ref('all')
+const typeIndex = ref(0), flows = ref([]), flowIndex = ref(-1), accounts = ref([]), accountIndex = ref(-1)
+const amount = ref(''), reason = ref(''), occurredOn = ref(''), expectedUsage = ref(''), expectedSettleOn = ref('')
+const files = ref([]), originId = ref(null), limits = ref(null)
+const advances = ref([]), reimbursements = ref([]), advanceError = ref(false)
+const settle = reactive({ reimbursementIds: [], reason: '' })
 const canCreate = computed(() => auth.isCommittee)
-const advances = ref([])
-const reimbursements = ref([])
-const settle = reactive({ advanceIndex: -1, reimbursementIds: [], reason: '' })
+const flowLabels = computed(() => flows.value.map(x => x.name))
+const accountLabels = computed(() => accounts.value.map(a => a.name + (a.is_default ? '（默认）' : '')))
+const defaultId = computed(() => accounts.value.find(a => a.is_default)?.id)
+const advanceTotal = computed(() => cash((advances.value.reduce((n,r) => n+cents(r.amount),0)/100).toFixed(2)))
+const eligible = computed(() => reimbursements.value.filter(r => (r.account_id || defaultId.value) === (current.value?.account_id || defaultId.value)))
+const selected = computed(() => eligible.value.filter(r => settle.reimbursementIds.includes(r.id)))
+const selectedTotal = computed(() => selected.value.reduce((sum,r) => sum+cents(r.amount),0))
+const diffText = computed(() => selected.value.length ? direction(selectedTotal.value-cents(current.value.amount)) : '请选择关联报销单')
+const { items, total, hasMore, loading, error, load } = useWorkList(params =>
+  api.claims({ scope: 'mine', ...params, ...(kind.value === 'all' ? {} : { type: kind.value }) }))
 
-const label = (t) => ({ REIMBURSEMENT: '报销', ADVANCE: '备用金', SETTLEMENT: '核销' }[t] || t)
-const flowLabels = computed(() => flows.value.map((f) => f.name))
-const accountLabels = computed(() =>
-  accounts.value.map((a) => (a.is_default ? `${a.name}（默认）` : a.name)))
-const advanceLabels = computed(() => advances.value.map((a) => `#${a.id} ¥${a.amount} ${a.reason}`))
-
-// 金额为后端返回的两位小数字符串，这里按分（整数）计算，仅用于展示
-const cents = (v) => Math.round(Number(v) * 100)
-const diffText = computed(() => {
-  const advance = advances.value[settle.advanceIndex]
-  if (!advance || !settle.reimbursementIds.length) return '-'
-  const total = reimbursements.value
-    .filter((r) => settle.reimbursementIds.includes(r.id))
-    .reduce((sum, r) => sum + cents(r.amount), 0)
-  const diff = total - cents(advance.amount)
-  const text = (Math.abs(diff) / 100).toFixed(2)
-  if (diff < 0) return `多退 ¥${text}`
-  if (diff > 0) return `少补 ¥${text}`
-  return '刚好核销'
-})
-
-function toast(title) {
-  uni.showToast({ title, icon: 'none' })
+function direction(diff) {
+  return diff ? (diff < 0 ? '应退回 ' : '应补付 ') + cash((Math.abs(diff)/100).toFixed(2)) : '已平账，无需补退'
 }
-
-function pickType(e) {
-  typeIndex.value = Number(e.detail.value)
+const displayAmount = r => r.type === 'SETTLEMENT' ? direction(cents(r.amount)) : cash(r.amount)
+const isDue = r => r.type === 'ADVANCE' && r.status === 'APPROVED' && !r.settlement_id
+const state = r => isDue(r) ? '待核销' : r.settlement_id ? '已关联核销' : statusText[r.status] || r.status
+function filter(value) { kind.value = value; return load() }
+function pickAccount(e) { accountIndex.value = Number(e.detail.value) }
+function pickFlow(e) { flowIndex.value = Number(e.detail.value) }
+function goApprovals() { uni.navigateTo({ url: '/pages/approvals/index' }) }
+function openApproval() { uni.navigateTo({ url: '/pages/approvals/detail?readonly=1&id=' + current.value.approval_instance_id }) }
+function show(value, title) {
+  mode.value = value
+  uni.setNavigationBarTitle({ title })
+  uni.pageScrollTo?.({ scrollTop: 0, duration: 0 })
 }
-
-function pickFlow(e) {
-  flowIndex.value = Number(e.detail.value)
-}
-
-function pickAccount(e) {
-  accountIndex.value = Number(e.detail.value)
-}
-
-async function load() {
-  try {
-    if (!auth.me) await auth.fetchMe()
-  } catch (e) {
-    /* 未登录由 http 统一跳转 */
-  }
-  try {
-    limits.value = await api.limits()
-  } catch (e) {
-    limits.value = null
-  }
-  try {
-    await reset()
-    if (!canCreate.value) return
-    const adv = await api.claims({ scope: 'mine', type: 'ADVANCE', status: 'APPROVED', page_size: 100 })
-    advances.value = (adv.results || []).filter((a) => !a.settlement_id)
-    const reimb = await api.claims({ scope: 'mine', type: 'REIMBURSEMENT', status: 'APPROVED', page_size: 100 })
-    reimbursements.value = (reimb.results || []).filter((r) => !r.settlement_id)
-  } catch (e) {
-    items.value = []
-  }
-  try {
-    // 审批流程选项仅业委会成员可取；非成员后端返回 403，此时不能提交申请
-    const list = await api.flows('EXPENSE')
-    flows.value = list.results || list || []
-  } catch (e) {
-    flows.value = []
-  }
-  try {
-    const data = await api.accounts({ status: 'ENABLED', recent: 0 })
-    accounts.value = data?.accounts || []
-    if (accountIndex.value < 0) {
-      const index = accounts.value.findIndex((a) => a.is_default)
-      accountIndex.value = index >= 0 ? index : (accounts.value.length ? 0 : -1)
-    }
-  } catch (e) {
-    accounts.value = []
-    accountIndex.value = -1
-  }
-}
-
-async function more() {
-  try {
-    await loadMore()
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
-function chooseInvoice() {
-  if (uni.chooseMessageFile) {
-    uni.chooseMessageFile({
-      count: 1, type: 'file', extension: ['jpg', 'jpeg', 'png', 'pdf'],
-      success: ({ tempFiles }) => uploadInvoice(tempFiles[0]?.path)
-    })
-    return
-  }
-  uni.chooseImage({
-    count: 1,
-    success: ({ tempFilePaths }) => uploadInvoice(tempFilePaths[0])
-  })
-}
-
-async function uploadInvoice(path) {
-  if (!path) return
-  try {
-    const uploaded = await api.upload(path, 'INVOICE')
-    invoiceIds.value.push(uploaded.id)
-    toast('已上传')
-  } catch (error) {
-    toast(error.message)
-  }
-}
-
-async function changeScope(value) {
-  if (scope.value === value) return
-  scope.value = value
-  try { await reset() } catch (error) { toast(error.message) }
-}
-
-function openCreate() {
+function resetForm() {
+  files.value = []
+  amount.value = reason.value = expectedUsage.value = expectedSettleOn.value = occurredOn.value = ''
   originId.value = null
-  typeIndex.value = 0
-  amount.value = reason.value = occurredOn.value = expectedUsage.value = expectedSettleOn.value = ''
-  invoiceIds.value = []
-  createOpen.value = true
+  flowIndex.value = flows.value.length === 1 ? 0 : -1
+  settle.reimbursementIds = []
+  settle.reason = ''
 }
-
-async function reissue(item) {
+function back() {
+  resetForm()
+  current.value = null
+  show('list', '报销与备用金')
+}
+function cancel() {
+  if (!amount.value && !reason.value && !files.value.length && !settle.reason && !settle.reimbursementIds.length && !expectedUsage.value && !expectedSettleOn.value) return back()
+  uni.showModal({ title: '放弃当前填写？', content: '未提交的内容将清空，原单不受影响。', confirmText: '放弃填写', cancelText: '继续填写', success: r => { if (r.confirm) back() } })
+}
+async function openDetail(item) {
   try {
-    const detail = await api.claim(item.id)
-    originId.value = item.id
-    typeIndex.value = item.type === 'ADVANCE' ? 1 : 0
-    amount.value = detail.amount
-    reason.value = detail.reason || ''
-    occurredOn.value = detail.occurred_on || ''
-    expectedUsage.value = detail.expected_usage || ''
-    expectedSettleOn.value = detail.expected_settle_on || ''
-    invoiceIds.value = []
-    const index = accounts.value.findIndex(account => account.id === detail.account_id)
-    if (index >= 0) accountIndex.value = index
-    createOpen.value = true
-  } catch (error) {
-    toast(error.message)
+    current.value = await api.claim(item.id)
+    show('detail','申请详情')
+  } catch (e) { toast(e.message) }
+}
+function openCreate(index) {
+  resetForm()
+  typeIndex.value = index
+  accountIndex.value = accounts.value.findIndex(a => a.is_default)
+  if (accountIndex.value < 0 && accounts.value.length === 1) accountIndex.value = 0
+  show('create', choices[index].title)
+}
+function reissue() {
+  const row = current.value
+  openCreate(row.type === 'ADVANCE' ? 1 : 0)
+  originId.value = row.id
+  amount.value = row.amount
+  reason.value = row.reason || ''
+  occurredOn.value = row.occurred_on || ''
+  expectedUsage.value = row.expected_usage || ''
+  expectedSettleOn.value = row.expected_settle_on || ''
+  if (row.account_id) accountIndex.value = accounts.value.findIndex(a => a.id === row.account_id)
+}
+function startSettle(row) {
+  if (advanceError.value) return toast('请先重新加载待核销数据')
+  resetForm()
+  current.value = row
+  show('settle','备用金核销')
+}
+async function unsettled(type) {
+  const rows = []
+  for (let page=1; ; page++) {
+    const res = await api.claims({ scope: 'mine', type, status: 'APPROVED', unsettled: 1, page_size: 100, page })
+    rows.push(...res.results || [])
+    if (!res.results?.length || rows.length >= (res.count ?? 0)) return rows.filter(r => !r.settlement_id)
   }
 }
-
-function chosenFlowId() {
-  const flow = flows.value[flowIndex.value]
-  if (!flow) toast('请选择审批流程')
-  return flow?.id
-}
-
-function chosenAccountId() {
-  const account = accounts.value[accountIndex.value]
-  if (!account) toast('请选择入账账户')
-  return account?.id
-}
-
-async function create() {
-  const flowId = chosenFlowId()
-  if (!flowId) return
-  const accountId = chosenAccountId()
-  if (!accountId) return
+async function loadOptions() {
+  advanceError.value = false
   try {
-    if (typeIndex.value === 0) {
-      await api.createReimbursement({
-        amount: amount.value, reason: reason.value, occurred_on: occurredOn.value,
-        invoice_ids: invoiceIds.value, approval_flow_id: flowId, account_id: accountId,
-        ...(originId.value ? { origin_id: originId.value } : {})
-      })
-    } else {
-      await api.createAdvance({
-        amount: amount.value, reason: reason.value, expected_usage: expectedUsage.value,
-        expected_settle_on: expectedSettleOn.value, approval_flow_id: flowId, account_id: accountId,
-        ...(originId.value ? { origin_id: originId.value } : {})
-      })
-    }
-    toast('已提交')
-    amount.value = ''
-    reason.value = ''
-    invoiceIds.value = []
-    originId.value = null
-    createOpen.value = false
-    load()
-  } catch (e) {
-    toast(e.message)
+    const [adv, receipts] = await Promise.all([unsettled('ADVANCE'),unsettled('REIMBURSEMENT')])
+    advances.value = adv.sort((a,b) => String(a.expected_settle_on).localeCompare(String(b.expected_settle_on)))
+    reimbursements.value = receipts
+  } catch {
+    advances.value = reimbursements.value = []
+    advanceError.value = true
   }
 }
-
-async function submitSettle() {
-  const flowId = chosenFlowId()
-  const advance = advances.value[settle.advanceIndex]
-  if (!flowId) return
-  if (!advance) return toast('请选择备用金')
-  try {
-    await api.createSettlement({
-      advance_id: advance.id, reimbursement_ids: settle.reimbursementIds,
-      reason: settle.reason, approval_flow_id: flowId
-    })
-    toast('核销已提交')
-    settle.advanceIndex = -1
-    settle.reimbursementIds = []
-    settle.reason = ''
-    settlementOpen.value = false
-    load()
-  } catch (e) {
-    toast(e.message)
-  }
+async function refresh() {
+  if (mode.value !== 'list') return
+  if (!auth.me) await auth.fetchMe().catch(() => {})
+  const requests = [load()]
+  if (canCreate.value) requests.push(loadOptions(),
+    api.limits().then(x => { limits.value = x }),
+    api.flows('EXPENSE').then(x => { flows.value = x.results || x }),
+    api.accounts({ status: 'ENABLED', recent: 0 }).then(data => {
+      accounts.value = data.accounts || []
+      accountIndex.value = accounts.value.findIndex(a => a.is_default)
+    }))
+  const results = await Promise.allSettled(requests)
+  if (results.some(r => r.status === 'rejected')) toast('部分配置未加载，请重新进入')
 }
-
-async function withdraw(id) {
+function selectReceipts(e) { settle.reimbursementIds = e.detail.value.map(Number) }
+async function save(operation) {
+  if (busy.value || !canCreate.value) return
+  busy.value = true
   try {
-    await api.withdrawClaim(id)
-    toast('已撤回')
-    load()
-  } catch (e) {
-    toast(e.message)
-  }
+    await operation()
+    back()
+    kind.value = 'all'
+    toast('操作成功')
+    await refresh()
+  } catch (e) { toast(e.message) }
+  finally { busy.value = false }
 }
-
-onShow(load)
+function create() {
+  const flow = flows.value[flowIndex.value], account = accounts.value[accountIndex.value]
+  if (!flow) return toast('请选择审批流程')
+  if (!account) return toast('请选择入账账户')
+  if (!/^\d+(\.\d{1,2})?$/.test(amount.value) || !cents(amount.value)) return toast('请填写有效金额，最多两位小数')
+  if (!reason.value.trim()) return toast('请填写事由')
+  const data = { amount: amount.value, reason: reason.value.trim(), approval_flow_id: flow.id, account_id: account.id,
+    ...(originId.value ? {origin_id:originId.value} : {}) }
+  if (typeIndex.value) {
+    if (!expectedUsage.value.trim() || expectedSettleOn.value <= today) return toast('请填写用途并选择晚于今天的核销日期')
+    return save(() => api.createAdvance({ ...data, expected_usage:expectedUsage.value, expected_settle_on:expectedSettleOn.value }))
+  }
+  if (!occurredOn.value || !files.value.length) return toast('请选择发生日期并上传发票')
+  return save(() => api.createReimbursement({ ...data, occurred_on:occurredOn.value, invoice_ids:files.value.map(x => x.id) }))
+}
+function submitSettle() {
+  const flow = flows.value[flowIndex.value], accountId = current.value.account_id || defaultId.value
+  if (!flow) return toast('请选择审批流程')
+  if (!accountId) return toast('原预借账户不可用')
+  if (!selected.value.length || selected.value.length > 50 || selected.value.length !== settle.reimbursementIds.length) return toast('请选择同一账户下的 1 至 50 笔报销单')
+  if (!settle.reason.trim()) return toast('请填写核销说明')
+  return save(() => api.createSettlement({ advance_id:current.value.id, reimbursement_ids:settle.reimbursementIds,
+    reason:settle.reason.trim(), approval_flow_id:flow.id, account_id: accountId }))
+}
+function withdraw() {
+  uni.showActionSheet({ itemList:['撤回申请'], success:() => uni.showModal({
+    title:'确认撤回申请？', content:current.value.reason, success:r => { if (r.confirm) save(() => api.withdrawClaim(current.value.id)) }
+  }) })
+}
+onShow(refresh)
 </script>

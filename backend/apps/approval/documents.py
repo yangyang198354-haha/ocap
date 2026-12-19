@@ -26,7 +26,7 @@ def capture_subject_document(instance) -> dict:
                       ("申请人", row.applicant_labels), ("账户", row.account.name if row.account else "默认账户")]
             if row.type == "SETTLEMENT":
                 advance = Claim.objects.filter(id=row.advance_id).first()
-                reimbursements = list(Claim.objects.filter(settlement_id=row.id).order_by("id"))
+                reimbursements = list(Claim.objects.filter(settlement_id=row.id, type="REIMBURSEMENT").order_by("id"))
                 fields += [("借款单编号", row.advance_id),
                            ("借款金额", advance.amount if advance else ""),
                            ("报销合计", sum((r.amount for r in reimbursements), 0)),
@@ -51,7 +51,7 @@ def capture_subject_document(instance) -> dict:
             title, label = row.file_name, "历史支出导入批次"
             fields = [("文件名", row.file_name), ("总额", row.total_amount), ("总行数", row.total_rows),
                       ("有效行数", row.rows.exclude(status__in=["ERROR", "DUPLICATE"]).count()),
-                      ("已入账行数", row.imported_rows), ("跳过行数", row.skipped_rows),
+                      ("已入账行数", row.rows.filter(status="IMPORTED").count()), ("跳过行数", row.skipped_rows),
                       ("失败行数", row.failed_rows), ("账户", row.account.name if row.account else "默认账户")]
             details = [[("行号", r.line_no), ("日期", r.occurred_on), ("金额", r.amount),
                         ("类别", r.category), ("用途", r.purpose), ("备注", r.remark),

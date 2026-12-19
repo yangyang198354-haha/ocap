@@ -147,9 +147,8 @@ def build_template(file_type: str = "xlsx") -> tuple[bytes, str]:
     return out.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def create_pending_batch(*, file_name: str, raw: bytes, user, account=None,
-                         flow_id: int) -> tuple[HistoricalExpenseBatch | None, list[dict], int]:
-    """IFC-424：解析文件并创建待审批批次，审批通过后才入账（MOD-208）。"""
+def inspect_batch(file_name, raw, account):
+    """预检与正式提交复用同一份逐行校验与同账户去重规则。"""
     if len(raw) > MAX_FILE_BYTES:
         raise ApiError("FILE_TOO_LARGE", "文件超过 5 MB", 413)
     rows = _read_rows(file_name, raw)
@@ -193,6 +192,17 @@ def create_pending_batch(*, file_name: str, raw: bytes, user, account=None,
             seen.add(key)
             valid.append(row)
 
+    return data_rows, valid, errors
+
+
+def create_pending_batch(*, file_name: str, raw: bytes, user, account=None,
+                         flow_id: int, preview_id=None) -> tuple[HistoricalExpenseBatch | None, list[dict], int]:
+    """IFC-424：解析文件并创建待审批批次，审批通过后才入账（MOD-208）。"""
+    from apps.core.import_preview import verify_preview
+
+    data_rows, valid, errors = inspect_batch(file_name, raw, account)
+    if preview_id:
+        verify_preview(preview_id, raw, account, errors)
     if not valid:
         return None, errors, len(data_rows)
 

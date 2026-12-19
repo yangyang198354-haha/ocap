@@ -201,21 +201,27 @@ class SettlementCreateView(APIView):
         reimbursement_ids = data.get("reimbursement_ids") or []
         if not isinstance(reimbursement_ids, list) or not (1 <= len(reimbursement_ids) <= 50):
             raise ApiError("INVALID_VALUE", "reimbursement_ids 须为 1~50 个")
-        account = AccountService.resolve_account(data.get("account_id"))
         with transaction.atomic():
-            advance = Claim.objects.filter(id=advance_id, type="ADVANCE",
+            advance = Claim.objects.select_for_update().filter(id=advance_id, type="ADVANCE",
                                            status="APPROVED").first()
             if advance is None:
                 raise ApiError("INVALID_VALUE", "借款不存在或未通过审批")
             if advance.settlement_id is not None:
                 raise ApiError("SETTLED", "该借款已结算", 409)
-            reimbursements = list(Claim.objects.filter(id__in=reimbursement_ids,
+            account = AccountService.resolve_account(advance.account_id)
+            requested = data.get("account_id")
+            if requested not in (None, "") and str(requested) != str(account.id):
+                raise ApiError("ACCOUNT_MISMATCH", "核销须使用原预借账户")
+            reimbursements = list(Claim.objects.select_for_update().filter(id__in=reimbursement_ids,
                                                        type="REIMBURSEMENT",
                                                        status="APPROVED"))
-            if len(reimbursements) != len(set(reimbursement_ids)):
+            if len(reimbursements) != len(reimbursement_ids):
                 raise ApiError("INVALID_VALUE", "存在无效或重复的报销单")
             if any(r.settlement_id is not None for r in reimbursements):
                 raise ApiError("SETTLED", "部分报销单已结算", 409)
+            if any((r.account_id or AccountService.default_account().id) != account.id
+                   for r in reimbursements):
+                raise ApiError("ACCOUNT_MISMATCH", "只能关联原预借账户下的报销单")
             total_reimburse = sum((r.amount for r in reimbursements), Decimal("0.00"))
             # 差额 = 实际花费合计 − 预借额；负数即"多退"（REQ-FUNC-058），审批通过后冲减支出
             amount = total_reimburse - advance.amount
@@ -248,6 +254,8 @@ class ClaimListView(APIView):
             value = request.query_params.get(param)
             if value:
                 qs = qs.filter(**{param: value})
+        if request.query_params.get("unsettled") == "1":
+            qs = qs.filter(settlement_id__isnull=True)
         return page_response(qs, request, ClaimSerializer)
 
 

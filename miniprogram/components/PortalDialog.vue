@@ -1,5 +1,5 @@
 <template>
-  <view v-show="open" class="portal-dialog" role="dialog" aria-modal="true" :aria-label="label">
+  <view v-if="open" class="portal-dialog" role="dialog" aria-modal="true" :aria-label="label">
     <view class="portal-dialog-backdrop" @click="$emit('close')" />
     <view class="portal-dialog-panel">
       <slot />

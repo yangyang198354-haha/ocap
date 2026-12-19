@@ -217,6 +217,39 @@ class FlowOptionListView(APIView):
         } for f in rows])
 
 
+def _task_page(data, request, page, size):
+    """在有权查看的任务内区分收入与历史支出，先筛选再分页。"""
+    from apps.claims.models import Claim
+    from apps.income.models import IncomeSheet
+    from apps.ledger.models import HistoricalExpenseBatch
+
+    def subjects(kind, rows, model):
+        ids = [r["subject_id"] for r in rows if r["subject_type"] == kind]
+        return model.objects.select_related("account").in_bulk(ids)
+
+    kind = request.query_params.get("kind")
+    if kind in ("REIMBURSEMENT", "ADVANCE", "SETTLEMENT"):
+        ids = set(Claim.objects.filter(type=kind, pk__in=[
+            r["subject_id"] for r in data if r["subject_type"] == "claim"
+        ]).values_list("pk", flat=True))
+        data = [r for r in data if r["subject_type"] == "claim" and r["subject_id"] in ids]
+    elif kind:
+        data = [r for r in data if r["subject_type"] == kind]
+    rows = data[(page - 1) * size:page * size]
+    if request.query_params.get("summary") == "1":
+        sources = {"claim": subjects("claim", rows, Claim),
+                   "income_sheet": subjects("income_sheet", rows, IncomeSheet),
+                   "historical_expense_batch": subjects("historical_expense_batch", rows, HistoricalExpenseBatch)}
+        for item in rows:
+            obj = sources.get(item["subject_type"], {}).get(item["subject_id"])
+            if obj:
+                item["amount"] = str(obj.amount if isinstance(obj, Claim) else obj.total_amount)
+                item["account_name"] = obj.account.name if obj.account else "默认账户"
+                if isinstance(obj, Claim):
+                    item["claim_type"] = obj.type
+    return Response({"count": len(data), "page": page, "page_size": size, "results": rows})
+
+
 class TaskListView(APIView):
     permission_classes = [IsCommitteeMember]
 
@@ -258,10 +291,9 @@ class TaskListView(APIView):
                 "display_name", i.submitter.identity_label),
             "submitted_at": i.submitted_at,
             "step_order": step.step_order, "step_name": step.name, "step_strategy": step.strategy,
-            "step_reached_at": step.reached_at,
+            "step_reached_at": step.reached_at, "step_count": len(i.flow_snapshot.get("steps") or []),
         } for i, step in rows]
-        return Response({"count": len(data), "page": page, "page_size": page_size,
-                         "results": data[(page - 1) * page_size: page * page_size]})
+        return _task_page(data, request, page, page_size)
 
     def _handled(self, request, scope, page, page_size):
         own_actions = (ApprovalAction.objects.filter(actor=request.user, action__in=["APPROVE", "REJECT"])
@@ -307,8 +339,7 @@ class TaskListView(APIView):
                 "my_step_order": own_step.step_order if own_step else action.step_order,
                 "my_step_name": own_step.name if own_step else None,
             })
-        return Response({"count": len(data), "page": page, "page_size": page_size,
-                         "results": data[(page - 1) * page_size: page * page_size]})
+        return _task_page(data, request, page, page_size)
 
 
 class InstanceDecisionView(APIView):
@@ -334,7 +365,23 @@ class InstanceDetailView(APIView):
     permission_classes = [IsMemberOrAdmin]
 
     def get(self, request, instance_id: int):
-        return Response(ApprovalEngine.timeline(instance_id, request.user), headers={"Cache-Control": "no-store"})
+        timeline = ApprovalEngine.timeline(instance_id, request.user)
+        if request.query_params.get("document") == "1":
+            from .documents import capture_subject_document
+
+            instance = ApprovalInstance.objects.get(pk=instance_id)
+            document = instance.document_snapshot
+            # 只有审批中的单据可读取实时正文，结束后不把重新编辑的内容当成旧轮次。
+            if not document and instance.status == "PENDING":
+                document = capture_subject_document(instance)
+            if document:
+                start = request.query_params.get("offset", "0")
+                if not start.isdecimal() or len(start) > 6:
+                    raise ApiError("INVALID_QUERY", "明细位置不合法")
+                details = document.get("details", [])
+                timeline["document"] = {**document, "detail_count": len(details),
+                                        "details": details[int(start):int(start) + 30]}
+        return Response(timeline, headers={"Cache-Control": "no-store"})
 
 
 class SignatureTemplateView(APIView):

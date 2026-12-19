@@ -6,7 +6,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
@@ -182,6 +182,7 @@ class IncomeTemplateView(APIView):
 
 
 class IncomeImportView(APIView):
+    preview = False
     permission_classes = [IsIncomeMember]
     parser_classes = [MultiPartParser, FormParser]
 
@@ -191,7 +192,9 @@ class IncomeImportView(APIView):
             raise ApiError("FILE_REQUIRED", "缺少文件")
         if file.size > 5 * 1024 * 1024:
             raise ApiError("FILE_TOO_LARGE", "文件超过 5 MB", 413)
-        name = (file.name or "").lower()
+        if self.preview and request.data.get("account_id") in (None, ""):
+            raise ApiError("INVALID_VALUE", "预检请选择账户")
+        name = str(request.data.get("file_name") or file.name or "").lower()
         raw = file.read()
         try:
             rows = _read_csv(raw) if name.endswith(".csv") else _read_xlsx(raw)
@@ -214,6 +217,12 @@ class IncomeImportView(APIView):
                 kept.append(record)
         for line_no, record in enumerate(kept, start=1):
             record["line_no"] = line_no
+        from apps.core.import_preview import import_preview, verify_preview
+
+        if self.preview:
+            return Response(import_preview(raw, account, kept, parsed["errors"]))
+        if request.data.get("preview_id"):
+            verify_preview(request.data["preview_id"], raw, account, parsed["errors"])
         parsed["records"] = kept
         skipped = parsed["errors"][:100]
         if not kept:  # AC-059-05：全部行重复或错误，不创建收入表
@@ -266,12 +275,31 @@ class AdminSheetListView(APIView):
 
     def get(self, request):
         qs = IncomeSheet.objects.select_related("account").filter(deleted_at__isnull=True).order_by("-created_at")
+        if request.query_params.get("account_id"):
+            qs = qs.filter(account=AccountService.resolve_account(request.query_params["account_id"]))
+        month = request.query_params.get("month")
+        if month:
+            try:
+                period = datetime.strptime(month, "%Y-%m")
+            except ValueError:
+                raise ApiError("INVALID_QUERY", "月份格式应为 YYYY-MM") from None
+            qs = qs.filter(Q(status="EFFECTIVE", effective_at__year=period.year, effective_at__month=period.month)
+                           | (~Q(status="EFFECTIVE") & Q(created_at__year=period.year, created_at__month=period.month)))
+        summary = None
+        if request.query_params.get("summary") == "1":
+            summary = qs.aggregate(amount=Sum("total_amount", filter=Q(status="EFFECTIVE")),
+                                   pending=Count("pk", filter=Q(status="PENDING")),
+                                   drafts=Count("pk", filter=Q(status="DRAFT")))
+            summary["amount"] = money(summary["amount"] or Decimal("0.00"))
         for param in ("status",):
             value = request.query_params.get(param)
             if value:
                 qs = qs.filter(**{param: value})
         # DEF-019：带 can_void，前端据此显示作废按钮（与 void_sheet 的原审批人校验一致）
-        return page_response(qs, request, SheetSerializer, user_id=request.user.id)
+        response = page_response(qs, request, SheetSerializer, user_id=request.user.id)
+        if summary is not None:
+            response.data["summary"] = summary
+        return response
 
     def post(self, request):
         """单条/多条逐条录入（REQ-FUNC-048，AC-058-01/-08）：创建只含所录记录的 DRAFT 收入表。"""
@@ -329,8 +357,16 @@ class AdminSheetDetailView(APIView):
     def get(self, request, sheet_id: int):
         return Response(sheet_detail_view(_get_sheet(sheet_id)))
 
+    def put(self, request, sheet_id: int):
+        """小程序通过 PUT 整表替换收入明细，任一行有误则保留原草稿。"""
+        return self._replace_records(request, sheet_id, strict=True)
+
     def patch(self, request, sheet_id: int):
-        sheet = _get_sheet(sheet_id)
+        return self._replace_records(request, sheet_id, strict=False)
+
+    @transaction.atomic
+    def _replace_records(self, request, sheet_id, *, strict):
+        sheet = _get_sheet(sheet_id, for_update=True)
         if sheet.status not in {"DRAFT", "WITHDRAWN"}:
             raise ApiError("IMMUTABLE", "该收入表不可编辑", 409)
         data = request.data or {}
@@ -346,17 +382,18 @@ class AdminSheetDetailView(APIView):
                 valid.append(_record_row(raw, line_no=len(valid) + 1, limit=limit))
             except ValueError as exc:
                 errors.append({"row": idx, "reason": "INVALID_FIELD", "detail": str(exc)})
+        if strict and (errors or not valid):
+            raise ApiError("INCOME_RECORD_INVALID", "请修正收入明细", 400, {"errors": errors[:100]})
         voucher_ids = _voucher_ids(data.get("voucher_ids"))
-        with transaction.atomic():
-            sheet.records.all().delete()
-            IncomeRecord.objects.bulk_create([IncomeRecord(sheet=sheet, **row) for row in valid])
-            if "title" in data:
-                sheet.title = data["title"] or None
-            if voucher_ids:
-                AttachmentService.link(voucher_ids, linked_type="income_sheet",
-                                       linked_id=str(sheet.id), purpose="INCOME_VOUCHER",
-                                       owner=request.user)
-            recalculate(sheet)
+        sheet.records.all().delete()
+        IncomeRecord.objects.bulk_create([IncomeRecord(sheet=sheet, **row) for row in valid])
+        if "title" in data:
+            sheet.title = data["title"] or None
+        if voucher_ids:
+            AttachmentService.link(voucher_ids, linked_type="income_sheet",
+                                   linked_id=str(sheet.id), purpose="INCOME_VOUCHER",
+                                   owner=request.user)
+        recalculate(sheet)
         return Response({**sheet_detail_view(sheet), "errors": errors})
 
 
@@ -430,7 +467,7 @@ class SheetVoidView(APIView):
     permission_classes = [IsIncomeMember]
 
     def post(self, request, sheet_id: int):
-        sheet = void_sheet(sheet_id, request.user)
+        sheet = void_sheet(sheet_id, request.user, str(request.data.get("reason") or "").strip()[:200])
         return Response(sheet_view(sheet))
 
 
@@ -486,7 +523,7 @@ def sheet_view(sheet: IncomeSheet, *, with_approval: bool = True) -> dict:
         "period_start": sheet.period_start, "period_end": sheet.period_end,
         "total_amount": money(sheet.total_amount), "status": sheet.status,
         "submitted_by": sheet.submitted_by_id, "created_at": sheet.created_at,
-        "decided_at": sheet.decided_at,
+        "decided_at": sheet.decided_at, "effective_at": sheet.effective_at,
         "origin_id": sheet.origin_id,
         "account_id": sheet.account_id,
         "account_name": sheet.account.name if sheet.account_id else None,
@@ -498,7 +535,7 @@ def sheet_view(sheet: IncomeSheet, *, with_approval: bool = True) -> dict:
 
 
 def sheet_detail_view(sheet: IncomeSheet) -> dict:
-    return {**sheet_view(sheet),
+    return {**sheet_view(sheet), "void_reason": sheet.void_reason,
             "attachments": linked_attachment_list("income_sheet", sheet.id),
             "records": [{
         "id": r.id, "line_no": r.line_no, "occurred_on": r.occurred_on,

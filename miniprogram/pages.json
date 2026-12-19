@@ -77,7 +77,7 @@
     {
       "path": "pages/approvals/index",
       "style": {
-        "navigationBarTitleText": "审批待办"
+        "navigationBarTitleText": "审批中心"
       }
     },
     {
@@ -113,7 +113,7 @@
     {
       "path": "pages/finance/index",
       "style": {
-        "navigationBarTitleText": "收入表维护"
+        "navigationBarTitleText": "收入管理"
       }
     },
     {

@@ -1,0 +1,66 @@
+/* 四个工作台入口共用的卡片、数字、操作栏和状态语义 */
+.home-management .desk-item { font-size:clamp(10px,3.1vw,13px) }
+.wb { --wb-fill:var(--accent-bg); --wb-bg:var(--hero); --wb-card:var(--surface); --wb-radius:var(--radius-lg); --wb-btn:var(--radius-btn); padding:24rpx 26rpx 40rpx; font-size:28rpx; color:var(--text); overflow-wrap:anywhere }
+.theme-bento .wb { --wb-radius:38rpx; --wb-btn:26rpx; --wb-fill:linear-gradient(115deg,#4f46e5,#7352ee); --wb-bg:linear-gradient(118deg,#eeedff,#e4ecff 65%,#f4e4ff); background:linear-gradient(155deg,#dcf0ff99,transparent 480rpx) }
+.theme-neon .wb { --wb-card:linear-gradient(116deg,#192a41f5,#161f36f5); --wb-bg:linear-gradient(115deg,#133754,#1c2c50 55%,#3b2458) }
+.theme-terminal .wb { background-image:linear-gradient(#baff6307 1px,transparent 1px),linear-gradient(90deg,#baff6307 1px,transparent 1px); background-size:24px 24px }
+.wb .wb-card,.wb .wb-hero { background:var(--wb-card); border:1px solid var(--line); border-radius:var(--wb-radius); padding:30rpx; margin-bottom:22rpx; box-sizing:border-box; box-shadow:var(--shadow) }
+.wb .wb-hero { position:relative; background:var(--wb-bg); overflow:hidden; padding-right:32% }
+.wb-art { width:33%; height:86%; position:absolute; top:7%; right:2% }
+.wb-num,.wb-money,.wb-total { font-weight:700; font-size:36rpx; font-variant-numeric:tabular-nums }
+.wb-total { font-size:54rpx; line-height:1.4; margin:10rpx 0; color:var(--accent) }
+.theme-bento .wb-total { color:var(--text) }
+.theme-terminal .wb-num,.theme-terminal .wb-money,.theme-terminal .wb-total { font-family:monospace }
+.wb-money { font-size:46rpx; height:92rpx; border-bottom:1px solid var(--line) }
+.wb-pair,.wb-row,.wb-tail,.wb-dock,.wb-grid,.wb-meta,.wb-tabs,.wb-chips { display:flex; align-items:center; gap:14rpx }
+.wb-pair,.wb-tail { justify-content:space-between; flex-wrap:wrap }
+.wb-pair { margin:12rpx 0 }
+.wb-pair:first-child { margin-top:0 }
+.wb-pair:last-child { margin-bottom:0 }
+.wb-meta,.wb-note,.wb .muted { font-size:24rpx; line-height:1.65; color:var(--muted) }
+.wb-meta { flex-wrap:wrap; gap:4rpx 12rpx }
+.wb-tail { border-top:1px solid var(--line); margin-top:24rpx; padding-top:20rpx; font-size:24rpx }
+.wb .wb-title { font-weight:650; font-size:32rpx; line-height:1.55; word-break:break-all }
+.wb .wb-label { display:block; color:var(--muted); font-size:26rpx; margin:22rpx 0 8rpx }
+.wb .wb-label:first-child { margin-top:0 }
+.wb .wb-link { color:var(--accent); font-weight:600; font-size:26rpx; padding:8rpx 0 }
+.wb-tag { font-size:23rpx; flex:none; padding:5rpx 16rpx; border-radius:var(--radius-md); background:var(--bg); color:var(--muted) }
+.wb-tag.PENDING,.wb-tag.due { color:var(--warning); background:var(--warning-bg) }
+.wb-tag.APPROVED,.wb-tag.IMPORTED,.wb-tag.EFFECTIVE { color:var(--success); background:var(--success-bg) }
+.wb-tag.REJECTED,.wb .wb-alert { color:var(--danger); background:var(--danger-bg) }
+.wb .wb-positive { color:var(--success) }
+.wb .wb-accent { color:var(--accent) }
+.wb-chip,.wb-tabs button,.wb .wb-button { display:flex; align-items:center; justify-content:center; margin:0; line-height:1.45; padding:0 18rpx; font-weight:600; border-radius:var(--wb-btn); color:var(--text); background:var(--surface); font-size:26rpx; border:1px solid var(--line); min-height:68rpx; box-sizing:border-box }
+.wb button::after { border:0 }
+.wb .wb-button { min-height:86rpx; color:var(--accent); font-size:28rpx }
+.wb .wb-button.main { background:var(--wb-fill); color:var(--on-accent); border-color:transparent }
+.wb .wb-button.danger { color:var(--danger); background:var(--danger-bg) }
+.wb .wb-button.small { font-size:25rpx; min-height:66rpx; padding:0 22rpx }
+.wb .wb-button[disabled] { opacity:.48 }
+.wb-tabs { border-bottom:1px solid var(--line); gap:42rpx; margin-bottom:24rpx }
+.wb-tabs button { background:none; border:0; border-radius:0; padding:0 4rpx 16rpx; font-size:32rpx; color:var(--muted) }
+.wb-tabs button.active { color:var(--text); border-bottom:5rpx solid var(--accent) }
+.wb-chips { margin:20rpx 0 24rpx; gap:10rpx; flex-wrap:wrap }
+.wb .wb-chip { font-size:24rpx; font-weight:500; padding:0 15rpx; min-height:64rpx; color:var(--muted) }
+.wb .wb-chip.active,.wb-info { color:var(--accent); background:var(--bg); border-color:var(--accent) }
+.wb-info,.wb-alert { margin-top:16rpx; padding:16rpx; border-radius:var(--radius-md) }
+.wb-dock { position:fixed; bottom:0; left:0; right:0; padding:20rpx 26rpx calc(20rpx + env(safe-area-inset-bottom)); z-index:25; border-top:1px solid var(--line); background:var(--surface) }
+.wb-form { padding-bottom:calc(160rpx + env(safe-area-inset-bottom)) }
+.wb-grid>.wb-card,.wb-grid>.wb-button,.wb-dock>.wb-button { flex:1; min-width:0 }
+.wb-grid>.wb-card { padding:24rpx; margin-bottom:10rpx }
+.wb-grid { align-items:stretch; margin-bottom:16rpx }
+.wb-dock>.main { flex:1.6 }
+.wb-dock>.wb-button { padding:0 8rpx }
+.theme-root .wb picker { padding:0; margin:0; border:0; background:transparent }
+.wb .wb-field { padding:20rpx; border:1px solid var(--line); font-size:28rpx; line-height:1.5; border-radius:var(--radius-md); background:var(--bg); width:100%; height:auto; min-height:84rpx; box-sizing:border-box; color:var(--text); margin-bottom:14rpx }
+.wb .wb-icon { box-sizing:border-box; width:64rpx; height:64rpx; padding:10rpx; background:var(--bg); border-radius:var(--radius-md); display:block; flex:none }
+.wb-empty { text-align:center; padding:30rpx; color:var(--muted); font-size:25rpx }
+.wb-step { border-left:4rpx solid var(--line); padding:0 0 32rpx 28rpx; position:relative }
+.wb-step::before { content:""; position:absolute; left:-11rpx; top:12rpx; width:18rpx; height:18rpx; background:var(--line); border-radius:50% }
+.wb-step.ACTIVE::before { background:var(--accent) }
+.wb-step.APPROVED::before { background:var(--success) }
+.wb-step:last-child { padding-bottom:0 }
+.wb-stats { display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--line); margin-top:20rpx; padding-top:16rpx; text-align:center; font-size:24rpx; color:var(--muted) }
+.wb-stats text { display:block; font-weight:700; font-size:36rpx; color:var(--text) }
+.wb-stats view:nth-child(2) text { color:var(--warning) }
+.wb-stats view:nth-child(3) text { color:var(--danger) }

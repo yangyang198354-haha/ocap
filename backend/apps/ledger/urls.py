@@ -14,6 +14,7 @@ urlpatterns = [
     path("admin/ledger/accounts", AdminAccountListView.as_view()),
     path("admin/ledger/accounts/<int:account_id>", AdminAccountDetailView.as_view()),
     path("admin/ledger/historical-expenses/template", HistoricalExpenseTemplateView.as_view()),
+    path("admin/ledger/historical-expenses/preview", HistoricalExpenseImportView.as_view(preview=True)),
     path("admin/ledger/historical-expenses/import", HistoricalExpenseImportView.as_view()),
     path("admin/ledger/historical-expenses/batches", HistoricalExpenseBatchListView.as_view()),
     path("admin/ledger/historical-expenses/batches/<int:batch_id>", HistoricalExpenseBatchDetailView.as_view()),

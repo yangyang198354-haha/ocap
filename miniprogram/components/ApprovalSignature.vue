@@ -4,7 +4,7 @@
     <view class="title">{{ action === 'APPROVE' ? '通过审批并签字' : '拒绝审批并签字' }}</view>
     <view>{{ timeline.subject_title }}</view>
     <view class="muted">第 {{ timeline.revision }} 轮 · 第 {{ timeline.current_step_order }} 步</view>
-    <textarea v-model="comment" :disabled="busy" maxlength="500" class="field signature-comment" placeholder="审批意见（可选，最多500字）" />
+    <textarea v-model="comment" :disabled="busy" maxlength="500" class="field signature-comment" :placeholder="action === 'REJECT' ? '请填写拒绝原因（必填）' : '审批意见（可选，最多500字）'" />
     <view class="row">
       <button class="signature-action" size="mini" :disabled="busy" @click="mode = 'draw'; confirmed = false">本次手写</button>
       <button class="signature-action" v-if="saved?.version" size="mini" :disabled="busy" @click="mode = 'reuse'; confirmed = false">复用本人保存的签字</button>
@@ -37,6 +37,7 @@ async function submit() {
   if (busy.value) return
   error.value = ''
   if (!confirmed.value || (mode.value === 'draw' && !drawing.value)) { error.value = '请完成签字并确认本次审批'; return }
+  if (props.action === 'REJECT' && !comment.value.trim()) { error.value = '请填写拒绝原因'; return }
   busy.value = true
   const signature = { signature_confirmed: true, step_order: props.timeline.current_step_order }
   if (mode.value === 'reuse') signature.template_version = saved.value.version

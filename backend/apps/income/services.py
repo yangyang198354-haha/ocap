@@ -57,7 +57,7 @@ def is_original_approver_of(sheet: IncomeSheet, user_id: int | None) -> bool:
     return instance is not None and ApprovalEngine.is_original_approver(instance.id, user_id)
 
 
-def void_sheet(sheet_id: int, by_user) -> IncomeSheet:
+def void_sheet(sheet_id: int, by_user, reason="") -> IncomeSheet:
     sheet = IncomeSheet.objects.filter(id=sheet_id).first()
     if sheet is None:
         from apps.core.errors import ApiError
@@ -74,7 +74,7 @@ def void_sheet(sheet_id: int, by_user) -> IncomeSheet:
     for record in sheet.records.all():
         LedgerService.void_by_source(source_type="income_record", source_id=record.id)
     sheet.status = "VOID"
-    sheet.void_reason = ""
+    sheet.void_reason = reason
     sheet.voided_by_id = by_user.id
     sheet.voided_at = timezone.now()
     sheet.save(update_fields=["status", "void_reason", "voided_by_id", "voided_at", "updated_at"])

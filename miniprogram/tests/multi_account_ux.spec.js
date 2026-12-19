@@ -40,9 +40,10 @@ describe('小程序报销/备用金账户选择（US-352、US-353）', () => {
     expect(summary.data).toEqual({ status: 'ENABLED', recent: 0 })
     expect(wrapper.vm.accountIndex).toBe(0)
     expect(wrapper.vm.accountLabels).toEqual(['基本账户（默认）', '公共收益账户'])
+    await wrapper.get('.wb-grid .wb-card').trigger('click')
     expect(wrapper.text()).toContain('入账账户：基本账户（默认）')
 
-    wrapper.vm.pickType({ detail: { value: 1 } })
+    wrapper.vm.openCreate(1)
     expect(wrapper.vm.accountIndex).toBe(0)
   })
 
@@ -50,6 +51,8 @@ describe('小程序报销/备用金账户选择（US-352、US-353）', () => {
     respondWith(routes([ACCOUNT_A, ACCOUNT_B]))
     const { wrapper } = await mountPage(Claims)
 
+    wrapper.vm.openCreate(0)
+    wrapper.vm.files = [{ id: 'invoice' }]
     wrapper.vm.pickAccount({ detail: { value: 1 } })
     wrapper.vm.pickFlow({ detail: { value: 0 } })
     wrapper.vm.amount = '300.50'
@@ -61,7 +64,7 @@ describe('小程序报销/备用金账户选择（US-352、US-353）', () => {
       account_id: 6, amount: '300.50', approval_flow_id: 7
     })
 
-    wrapper.vm.pickType({ detail: { value: 1 } })
+    wrapper.vm.openCreate(1)
     wrapper.vm.pickAccount({ detail: { value: 0 } })
     wrapper.vm.amount = '1000.00'
     wrapper.vm.reason = '活动'

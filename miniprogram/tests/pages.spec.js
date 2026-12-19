@@ -104,10 +104,12 @@ describe('报销与核销表单（CR-013）', () => {
     expect(gets.find((r) => r.path === '/approval/flows').data).toEqual({ scope: 'EXPENSE' })
     expect(gets.filter((r) => r.path === '/claims').map((r) => r.data)).toEqual([
       { scope: 'mine', page: 1, page_size: 20 },
-      { scope: 'mine', type: 'ADVANCE', status: 'APPROVED', page_size: 100 },
-      { scope: 'mine', type: 'REIMBURSEMENT', status: 'APPROVED', page_size: 100 }
+      { scope: 'mine', type: 'ADVANCE', status: 'APPROVED', unsettled: 1, page: 1, page_size: 100 },
+      { scope: 'mine', type: 'REIMBURSEMENT', status: 'APPROVED', unsettled: 1, page: 1, page_size: 100 }
     ])
-    expect(wrapper.text()).toContain('报销与备用金')
+    expect(wrapper.text()).toContain('我的申请')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.find('textarea').exists()).toBe(false)
   })
 
   it('TC-MP-018 报销提交：选发票(uni.chooseImage+uploadFile) → POST /claims/reimbursements 带全部必填字段', async () => {
@@ -115,7 +117,8 @@ describe('报销与核销表单（CR-013）', () => {
     uni.chooseImage.mockImplementation(({ success }) => success({ tempFilePaths: ['/tmp/inv.png'] }))
     uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: '{"id":"att-1"}' }))
     const { wrapper } = await mountPage(Claims)
-    await byText(wrapper, 'button', '上传发票').trigger('click')
+    await wrapper.get('.wb-grid .wb-card').trigger('click')
+    await byText(wrapper, 'button', '拍照').trigger('click')
     await flushPromises()
     expect(uni.uploadFile.mock.calls[0][0]).toMatchObject({ formData: { purpose: 'INVOICE' } })
     wrapper.vm.amount = '300.50'
@@ -143,30 +146,30 @@ describe('报销与核销表单（CR-013）', () => {
   it('TC-MP-020 备用金预借：POST /claims/advances 带 expected_usage / expected_settle_on', async () => {
     respondWith({ ...routes, 'GET /claims': claimsList, 'POST /claims/advances': { id: 2 } })
     const { wrapper } = await mountPage(Claims)
-    wrapper.vm.pickType({ detail: { value: 1 } })
+    wrapper.vm.openCreate(1)
     wrapper.vm.pickFlow({ detail: { value: 0 } })
     wrapper.vm.amount = '1000.00'
     wrapper.vm.reason = '活动'
     wrapper.vm.expectedUsage = '小区活动'
-    wrapper.vm.expectedSettleOn = '2026-12-01'
+    wrapper.vm.expectedSettleOn = wrapper.vm.tomorrow
     await wrapper.vm.create()
     expect(requests().find((r) => r.path === '/claims/advances').data).toEqual({
       amount: '1000.00', reason: '活动', expected_usage: '小区活动',
-      expected_settle_on: '2026-12-01', approval_flow_id: 7, account_id: 5
+      expected_settle_on: wrapper.vm.tomorrow, approval_flow_id: 7, account_id: 5
     })
   })
 
-  it('TC-MP-021 核销：差额“少补 ¥200.00”，POST /claims/settlements { advance_id, reimbursement_ids, reason, approval_flow_id }', async () => {
+  it('TC-MP-021 核销：差额“应补付 ¥200.00”，POST /claims/settlements { advance_id, reimbursement_ids, reason, approval_flow_id }', async () => {
     respondWith({ ...routes, 'GET /claims': claimsList, 'POST /claims/settlements': { id: 3 } })
     const { wrapper } = await mountPage(Claims)
+    await byText(wrapper, 'view.wb-link', '去核销').trigger('click')
     wrapper.vm.pickFlow({ detail: { value: 0 } })
-    wrapper.vm.settle.advanceIndex = 0
     wrapper.vm.settle.reimbursementIds = [12]
     wrapper.vm.settle.reason = '活动核销'
-    expect(wrapper.vm.diffText).toBe('少补 ¥200.00')
+    expect(wrapper.vm.diffText).toBe('应补付 ¥200.00')
     await wrapper.vm.submitSettle()
     expect(requests().find((r) => r.path === '/claims/settlements').data).toEqual({
-      advance_id: 11, reimbursement_ids: [12], reason: '活动核销', approval_flow_id: 7
+      advance_id: 11, reimbursement_ids: [12], reason: '活动核销', approval_flow_id: 7, account_id: 5
     })
   })
 })

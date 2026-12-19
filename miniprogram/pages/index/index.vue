@@ -272,10 +272,10 @@ const identityText = computed(() => {
 })
 const unitRows = computed(() => meError.value ? [] : auth.me?.identities?.units || [])
 const tools = [
-  { key: 'approval', label: '待办审批', url: '/pages/approvals/index' },
+  { key: 'approval', label: '审批中心', url: '/pages/approvals/index' },
   { key: 'income', label: '收入管理', url: '/pages/finance/index' },
-  { key: 'claim', label: '报销备用金', url: '/pages/claims/index' },
-  { key: 'upload', label: '支出导入', url: '/pages/finance/index?kind=history' }
+  { key: 'claim', label: '报销与备用金', url: '/pages/claims/index' },
+  { key: 'upload', label: '历史支出导入', url: '/pages/finance/index?kind=history' }
 ]
 const folded = ref(false)
 const taskError = ref(false)

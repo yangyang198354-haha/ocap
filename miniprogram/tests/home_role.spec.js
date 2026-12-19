@@ -27,7 +27,7 @@ describe('小程序角色化首页', () => {
     expect(text).toContain('去认证')
     expect(text).not.toContain('我的房屋')
     expect(text).not.toContain('待我处理')
-    expect(text).not.toContain('待办审批')
+    expect(text).not.toContain('审批中心')
     expect(text).not.toContain('业委会工作台')
     expect(text).toContain('¥100.00')
     expect(text).not.toContain('公共账户')

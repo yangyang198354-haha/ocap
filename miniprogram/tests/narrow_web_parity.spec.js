@@ -231,10 +231,8 @@ describe('列表、财务及决议流程', () => {
     expect(byText(wrapper, 'button', '同意')).toBeUndefined()
     const query = requests().filter(row => row.path === '/approval/tasks')
     expect(query.map(row => row.data.view)).toEqual(['todo', 'handled'])
-    await click(wrapper, '审批过程')
-    expect(wrapper.get('[role="dialog"]').text()).toContain('报销单')
-    expect(byText(wrapper, 'button', '通过并签字')).toBeUndefined()
-    expect(request('GET', '/approval/instances/9')).toBeDefined()
+    await wrapper.get('.wb-card').trigger('click')
+    expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/approvals/detail?id=9&readonly=1' })
   })
 
   it('财务报表选择账户及年报，并带账户视角进入明细', async () => {
@@ -270,34 +268,41 @@ describe('列表、财务及决议流程', () => {
     }
     respondWith({ ...dependencies, 'GET /admin/income/sheets': empty, 'POST /admin/income/sheets': {} })
     const income = await mountPage(Finance)
-    await click(income.wrapper, '逐条录入')
+    await click(income.wrapper, '新增收入')
     await input(income.wrapper, '金额（最多两位小数）', '12.30')
     await input(income.wrapper, '收入类别', '停车费')
-    await click(income.wrapper, '保存为草稿')
+    await click(income.wrapper, '保存草稿')
     expect(request('POST', '/admin/income/sheets').data).toMatchObject({ account_id: 2, records: [{ category: '停车费', amount: '12.30' }] })
     income.wrapper.unmount()
 
     respondWith({ ...dependencies, 'GET /admin/ledger/historical-expenses/batches': empty })
     uni.chooseMessageFile = vi.fn(({ success }) => success({ tempFiles: [{ path: '/tmp/history.xlsx' }] }))
-    upload({ batch: { id: 7 } })
+    upload({ preview_id: 'check', records: [], errors: [], valid_count: 1 })
     const history = await mountPage(Finance, { query: { kind: 'history' } })
-    history.wrapper.vm.flowIndex = 0
-    await click(history.wrapper, '批量导入')
-    expect(uni.uploadFile).toHaveBeenCalledWith(expect.objectContaining({
+    expect(requests().filter(r => r.path === '/approval/flows').at(-1).data).toEqual({ scope: 'INCOME' })
+    await click(history.wrapper, '选择文件导入')
+    await click(history.wrapper, '从微信选择文件')
+    await click(history.wrapper, '开始预检')
+    expect(uni.uploadFile).toHaveBeenCalledTimes(1)
+    expect(uni.uploadFile.mock.calls[0][0].url).toBe('/api/v1/admin/ledger/historical-expenses/preview')
+    upload({ batch: { id: 7 } })
+    await click(history.wrapper, '确认提交审批')
+    expect(uni.uploadFile).toHaveBeenLastCalledWith(expect.objectContaining({
       url: '/api/v1/admin/ledger/historical-expenses/import',
-      filePath: '/tmp/history.xlsx', formData: { account_id: 2, approval_flow_id: 9 }
+      filePath: '/tmp/history.xlsx', formData: { account_id: 2, approval_flow_id: 9, preview_id: 'check' }
     }))
+    expect(history.wrapper.text()).toContain('已提交审批，尚未入账')
   })
 
-  it('报销「待我审批」用 todo 分区并隐藏本人撤回按钮', async () => {
+  it('报销页只管理本人申请，待办统一进入审批中心', async () => {
     respondWith({
-      'GET /me': user(), 'GET /system/limits': {},
-      'GET /claims': ({ scope }) => scope === 'todo' ? { count: 1, results: [{ id: 2, status: 'PENDING', amount: '5' }] } : empty
+      'GET /me': user('MEMBER'), 'GET /system/limits': {}, 'GET /approval/flows': [],
+      'GET /ledger/accounts/summary': { accounts: [] }, 'GET /claims': empty
     })
     const { wrapper } = await mountPage(Claims)
-    await click(wrapper, '待我审批')
-    expect(requests().filter(row => row.path === '/claims').map(row => row.data.scope)).toEqual(['mine', 'todo'])
-    expect(wrapper.text()).toContain('¥5')
+    await click(wrapper, '审批中心', '.wb-link')
+    expect(requests().filter(row => row.path === '/claims').every(row => row.data.scope === 'mine')).toBe(true)
+    expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/approvals/index' })
     expect(byText(wrapper, 'button', '撤回')).toBeUndefined()
   })
 

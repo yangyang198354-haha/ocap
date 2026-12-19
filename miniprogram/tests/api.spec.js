@@ -135,7 +135,7 @@ describe('utils/http + api', () => {
 
   it('TC-MP-011 api.js 每个请求类函数发出 1 次请求，路径合法', async () => {
     uni.request.mockImplementation(({ success }) => success({ statusCode: 200, data: {} }))
-    const skip = new Set(['upload', 'importIncomeSheet', 'importHistoricalExpenses'])
+    const skip = new Set(['upload', 'importIncomeSheet', 'importHistoricalExpenses', 'previewIncome', 'previewHistory'])
     const actionArgs = { changeIncomeSheet: [1, 'submit'], changeHistoricalExpense: [1, 'withdraw'] }
     const paths = []
     for (const [name, fn] of Object.entries(api)) {
@@ -155,9 +155,13 @@ describe('utils/http + api', () => {
 
   it('财务文件上传沿用对应 Web 接口与 multipart 字段', async () => {
     uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: '{}' }))
+    await api.previewIncome('/tmp/income.xlsx', 2)
+    await api.previewHistory('/tmp/history.csv', 3)
     await api.importIncomeSheet('/tmp/income.xlsx', 2)
     await api.importHistoricalExpenses('/tmp/history.csv', 3, 5)
     expect(uni.uploadFile.mock.calls.map(([call]) => [call.url, call.formData])).toEqual([
+      ['/api/v1/admin/income/sheets/preview', { account_id: 2 }],
+      ['/api/v1/admin/ledger/historical-expenses/preview', { account_id: 3 }],
       ['/api/v1/admin/income/sheets/import', { account_id: 2 }],
       ['/api/v1/admin/ledger/historical-expenses/import', { account_id: 3, approval_flow_id: 5 }]
     ])

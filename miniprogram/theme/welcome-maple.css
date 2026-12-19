@@ -1,0 +1,162 @@
+/* 首页欢迎卡。叶片和所有光点共用浮动坐标系，图片尺寸跟随现有登录素材。 */
+.welcome-maple {
+  position:absolute; left:77%; top:48%; width:32%; max-width:128px;
+  transform:translate(-50%,-50%); pointer-events:none;
+}
+.welcome-maple.maple-terminal { top:50%; width:29%; max-width:116px }
+.welcome-maple::before {
+  content:""; position:absolute; inset:-28%;
+  background:radial-gradient(closest-side,var(--cyber-glow),transparent);
+}
+.maple-blade {
+  position:relative; padding-top:97.5%; transform-origin:50% 70%;
+  animation:maple-drift 5.8s ease-in-out infinite;
+}
+.maple-terminal .maple-blade { padding-top:109% }
+.maple-image { position:absolute; inset:0; width:100%; height:100% }
+@keyframes maple-drift {
+  0%,100% { transform:translate(0,0) rotate(.8deg) }
+  25% { transform:translate(.3%,-2.2%) rotate(0) }
+  50% { transform:translate(0,0) rotate(-.8deg) }
+  75% { transform:translate(-.3%,2.2%) rotate(0) }
+}
+
+/* 光点原点在左上角，平移百分比对应 PNG 上的叶脉拐点。只动画 transform 和 opacity。 */
+.maple-pulse {
+  position:absolute; inset:0; transform-origin:0 0; opacity:0;
+  animation-duration:2.95s; animation-timing-function:linear; animation-iteration-count:infinite;
+}
+.maple-pulse::before,.maple-pulse::after {
+  content:""; position:absolute; top:0; left:0; border-radius:50%;
+}
+.maple-pulse::before {
+  width:13%; height:1.35%; transform:translate(-100%,-50%);
+  background:linear-gradient(90deg,transparent,#38f4ffb0 55%,#fff);
+}
+.maple-pulse::after {
+  width:4%; height:4%; transform:translate(-50%,-50%);
+  background:radial-gradient(closest-side,#fff 24%,#96ffffbb 55%,transparent);
+  box-shadow:0 0 5px #40faff;
+}
+.vein-stem { animation-name:maple-stem; animation-delay:-2.95s }
+.vein-center { animation-name:maple-center; animation-delay:-2.32s }
+.vein-east { animation-name:maple-east; animation-delay:-2.23s }
+.vein-west { animation-name:maple-west; animation-delay:-1.85s }
+.vein-fork { animation-name:maple-fork; animation-delay:-1.48s }
+.vein-tip { animation-name:maple-tip; animation-delay:-1.12s }
+.vein-lower-east { animation-name:maple-lower-east; animation-delay:-.8s }
+.vein-lower-west { animation-name:maple-lower-west; animation-delay:-.47s }
+
+@keyframes maple-stem {
+  0% { transform:translate(67%,94%) rotate(-135deg) }
+  8% { transform:translate(60%,87%) rotate(-135deg); opacity:1 }
+  21% { transform:translate(53%,73%) rotate(-114deg); opacity:1 }
+  25%,100% { transform:translate(53%,73%) rotate(-114deg); opacity:0 }
+}
+@keyframes maple-center {
+  0% { transform:translate(53%,72%) rotate(-95deg) }
+  15% { transform:translate(51.5%,53%) rotate(-95deg); opacity:1 }
+  19% { transform:translate(49%,50%) rotate(-110deg) }
+  38% { transform:translate(49%,29%) rotate(-90deg); opacity:1 }
+  46%,100% { transform:translate(49%,29%) rotate(-90deg); opacity:0 }
+}
+@keyframes maple-east {
+  0% { transform:translate(54%,71%) rotate(-47deg) }
+  10% { opacity:1 }
+  19% { transform:translate(70%,52%) rotate(-45deg) }
+  27% { transform:translate(79%,52%) rotate(0deg); opacity:1 }
+  34%,100% { transform:translate(79%,52%) rotate(0deg); opacity:0 }
+}
+@keyframes maple-west {
+  0% { transform:translate(52%,71%) rotate(219deg) }
+  10% { opacity:1 }
+  22% { transform:translate(33%,57%) rotate(215deg) }
+  32% { transform:translate(21%,57%) rotate(180deg); opacity:1 }
+  39%,100% { transform:translate(21%,57%) rotate(180deg); opacity:0 }
+}
+@keyframes maple-fork {
+  0% { transform:translate(54%,71%) rotate(-94deg) }
+  14% { transform:translate(54%,55%) rotate(-94deg); opacity:1 }
+  22% { transform:translate(59%,49%) rotate(-45deg); opacity:1 }
+  29%,100% { transform:translate(59%,49%) rotate(-45deg); opacity:0 }
+}
+@keyframes maple-tip {
+  0% { transform:translate(51%,50%) rotate(-90deg) }
+  10% { transform:translate(51%,41%) rotate(-90deg); opacity:1 }
+  17% { transform:translate(56.5%,35%) rotate(-45deg); opacity:1 }
+  24%,100% { transform:translate(56.5%,35%) rotate(-45deg); opacity:0 }
+}
+@keyframes maple-lower-east {
+  0% { transform:translate(55%,72%) rotate(-20deg) }
+  8% { transform:translate(62%,69%) rotate(-5deg); opacity:1 }
+  22% { transform:translate(77%,69%) rotate(0); opacity:1 }
+  29%,100% { transform:translate(77%,69%) rotate(0); opacity:0 }
+}
+@keyframes maple-lower-west {
+  0% { transform:translate(52%,73%) rotate(190deg) }
+  9% { transform:translate(42%,72%) rotate(180deg); opacity:1 }
+  21% { transform:translate(29%,74%) rotate(172deg); opacity:1 }
+  28%,100% { transform:translate(29%,74%) rotate(172deg); opacity:0 }
+}
+
+/* 终端版的叶柄向左，脉络交点也更靠上。 */
+.maple-terminal .vein-stem { animation-name:terminal-stem }
+.maple-terminal .vein-center { animation-name:terminal-center }
+.maple-terminal .vein-east { animation-name:terminal-east }
+.maple-terminal .vein-west { animation-name:terminal-west }
+.maple-terminal .vein-fork { animation-name:terminal-fork }
+.maple-terminal .vein-tip { animation-name:terminal-tip }
+.maple-terminal .vein-lower-east { animation-name:terminal-lower-east }
+.maple-terminal .vein-lower-west { animation-name:terminal-lower-west }
+@keyframes terminal-stem {
+  0% { transform:translate(37%,92%) rotate(-45deg) }
+  11% { transform:translate(46%,82%) rotate(-65deg); opacity:1 }
+  25% { transform:translate(50%,65%) rotate(-87deg); opacity:1 }
+  30%,100% { transform:translate(50%,65%) rotate(-87deg); opacity:0 }
+}
+@keyframes terminal-center {
+  0% { transform:translate(50%,65%) rotate(-90deg) }
+  9% { opacity:1 }
+  42% { transform:translate(50%,23%) rotate(-90deg); opacity:1 }
+  48%,100% { transform:translate(50%,23%) rotate(-90deg); opacity:0 }
+}
+@keyframes terminal-east {
+  0% { transform:translate(51%,64%) rotate(-46deg) }
+  10% { opacity:1 }
+  37% { transform:translate(79%,38%) rotate(-46deg); opacity:1 }
+  43%,100% { transform:translate(79%,38%) rotate(-46deg); opacity:0 }
+}
+@keyframes terminal-west {
+  0% { transform:translate(48%,64%) rotate(226deg) }
+  10% { opacity:1 }
+  36% { transform:translate(21%,39%) rotate(225deg); opacity:1 }
+  43%,100% { transform:translate(21%,39%) rotate(225deg); opacity:0 }
+}
+@keyframes terminal-fork {
+  0% { transform:translate(52%,61%) rotate(-90deg) }
+  14% { transform:translate(52%,48%) rotate(-90deg); opacity:1 }
+  20% { transform:translate(56%,45%) rotate(-45deg); opacity:1 }
+  27%,100% { transform:translate(56%,45%) rotate(-45deg); opacity:0 }
+}
+@keyframes terminal-tip {
+  0% { transform:translate(51%,41%) rotate(-90deg) }
+  9% { transform:translate(51%,33%) rotate(-90deg); opacity:1 }
+  18% { transform:translate(59%,26%) rotate(-45deg); opacity:1 }
+  25%,100% { transform:translate(59%,26%) rotate(-45deg); opacity:0 }
+}
+@keyframes terminal-lower-east {
+  0% { transform:translate(51%,65%) rotate(-15deg) }
+  9% { transform:translate(62%,63%) rotate(-3deg); opacity:1 }
+  25% { transform:translate(79%,62%) rotate(-2deg); opacity:1 }
+  31%,100% { transform:translate(79%,62%) rotate(-2deg); opacity:0 }
+}
+@keyframes terminal-lower-west {
+  0% { transform:translate(48%,65%) rotate(190deg) }
+  10% { transform:translate(37%,63%) rotate(180deg); opacity:1 }
+  26% { transform:translate(20%,62%) rotate(180deg); opacity:1 }
+  33%,100% { transform:translate(20%,62%) rotate(180deg); opacity:0 }
+}
+.maple-paused .maple-blade,.maple-paused .maple-pulse { animation-play-state:paused }
+@media (prefers-reduced-motion:reduce) {
+  .maple-blade,.maple-pulse { animation:none }
+}

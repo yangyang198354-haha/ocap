@@ -199,6 +199,7 @@ onUnmounted(() => {
 .home-weather.weather-banner { width:100%; margin:0; color:var(--text); --weather-icon:var(--sun-color) }
 .weather-banner .home-weather-capsule {
   display:grid; grid-template-columns:36px minmax(0,1fr); gap:1px 8px;
+  width:61%;
   padding:0; border:0; border-radius:0; background:none; box-shadow:none; backdrop-filter:none;
 }
 .welcome-avatar { grid-column:1; grid-row:1/3; align-self:center }
@@ -228,4 +229,13 @@ onUnmounted(() => {
 .weather-banner .home-weather-panel { text-align:left; font-size:11px; color:var(--muted); margin-top:3px }
 .weather-banner .home-weather-actions { justify-content:flex-start; flex-wrap:wrap }
 .weather-banner .home-weather-note { color:inherit }
+@media (max-width:385px) {
+  .weather-banner .calendar-icon { display:none }
+  .weather-banner .home-calendar-main { gap:2px 5px }
+}
+@media (max-width:357px) {
+  .weather-banner .home-weather-capsule { grid-template-columns:32px minmax(0,1fr); column-gap:5px }
+  .weather-banner .home-calendar-date,.weather-banner .home-calendar-weekday { font-size:11px }
+  .weather-banner .home-greeting { font-size:16px }
+}
 </style>

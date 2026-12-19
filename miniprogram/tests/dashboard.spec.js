@@ -4,6 +4,7 @@ import { mountPage, requests, respondWith } from './helpers'
 import PollList from '../pages/polls/index.vue'
 import Home from '../pages/index/index.vue'
 import { useThemeStore } from '../store/theme'
+import { triggerPageHook } from './stubs/uni-app'
 
 const daily = Array.from({ length: 30 }, (_, i) => ({
   date: '2026-11-' + String(i + 1).padStart(2, '0'), balance: '90.00'
@@ -59,6 +60,11 @@ describe('窄屏首页', () => {
       expect(wrapper.get('.dashboard-leaf').attributes('src')).toBe('/static/login/neon-maple.png')
       expect(wrapper.get('.dashboard-name').attributes('src')).toBe(item.key === 'bento' ? '/static/login/name-dark.png' : '/static/login/name-light.png')
       const banner = wrapper.get('.home-hero')
+      const maple = banner.get('.welcome-maple')
+      expect(maple.attributes('aria-hidden')).toBe('true')
+      expect(maple.classes().includes('maple-terminal')).toBe(item.key === 'terminal')
+      expect(maple.get('.maple-image').attributes('src')).toBe('/static/login/' + item.key + '-maple.png')
+      expect(maple.findAll('.maple-pulse')).toHaveLength(8)
       expect(banner.findAll('.welcome-scene').map(i => i.attributes('src'))).toEqual(['/static/login/' + item.key + '-scene.jpg'])
       expect(banner.get('.home-greeting').text()).toMatch(/(早上|中午|下午|晚上)好，林小枫/)
       const html = banner.html()
@@ -66,6 +72,16 @@ describe('窄屏首页', () => {
       expect(html.indexOf('home-greeting')).toBeLessThan(html.indexOf('home-weather-summary'))
       expect(html.indexOf('home-weather-summary')).toBeLessThan(html.indexOf('home-identity'))
     }
+  })
+
+  it('切到后台时暂停枫叶动效，保留欢迎卡和身份信息', async () => {
+    await render()
+    const maple = wrapper.get('.welcome-maple')
+    expect(maple.classes()).not.toContain('maple-paused')
+    await triggerPageHook('hide')
+    await flushPromises()
+    expect(maple.classes()).toContain('maple-paused')
+    expect(wrapper.get('.home-identity').text()).toContain('产权业主')
   })
 
   it('公告封面优先缩略图，两个决议来源按时间排序且同号记录独立跳转', async () => {

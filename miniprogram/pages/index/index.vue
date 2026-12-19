@@ -12,6 +12,12 @@
                :mode="theme.current === 'terminal' ? 'scaleToFill' : 'aspectFill'" aria-hidden="true" />
         <view class="welcome-light" aria-hidden="true" />
         <view v-if="theme.current === 'terminal'" class="welcome-scan" aria-hidden="true" />
+        <view class="welcome-maple" :class="{ 'maple-paused': !mapleVisible, 'maple-terminal': theme.current === 'terminal' }" aria-hidden="true">
+          <view class="maple-blade">
+            <image class="maple-image" :src="'/static/login/' + theme.current + '-maple.png'" mode="scaleToFill" />
+            <view v-for="branch in mapleBranches" :key="branch" class="maple-pulse" :class="'vein-' + branch" />
+          </view>
+        </view>
         <HomeWeather :nickname="auth.me?.profile?.nickname || '业主'" @tick="now = $event">
           <template #avatar>
             <view class="profile-link" role="button" aria-label="我的" @click="go('/pages/me/index')">
@@ -182,7 +188,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onHide, onShow } from '@dcloudio/uni-app'
 import { POLLS_TITLE } from '../../../shared/portal-titles.mjs'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import HomeWeather from '@/components/HomeWeather.vue'
@@ -195,6 +201,10 @@ import { formatDateTime } from '@/utils/labels'
 
 const auth = useAuthStore()
 const theme = useThemeStore()
+const mapleBranches = ['stem', 'center', 'east', 'west', 'fork', 'tip', 'lower-east', 'lower-west']
+const mapleVisible = ref(true)
+onHide(() => { mapleVisible.value = false })
+onShow(() => { mapleVisible.value = true })
 const ready = ref(false)
 const now = ref(Date.now())
 const meError = ref(false)
@@ -418,3 +428,5 @@ async function loadHome(token) {
 
 onShow(load)
 </script>
+
+<style src="../../theme/welcome-maple.css"></style>

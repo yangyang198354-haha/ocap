@@ -145,6 +145,9 @@
 .home-grid .transaction { padding:8px 0 }
 .transaction .story-title { font-weight:400; font-size:13px }
 .transaction .money-in,.transaction .money-out { font-size:14px }
+@media (max-width:357px) {
+  .home-grid .profile-link,.home-grid .avatar { width:32px; height:32px }
+}
 @media (max-width:360px) {
   .theme-root.theme-root--portal .home-grid .card:not(.home-hero) { padding:13px }
   .home-feed .section-icon { display:none }

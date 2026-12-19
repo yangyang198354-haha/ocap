@@ -111,14 +111,14 @@ describe('小程序“我的”页入口与个人资料/主题外观页（US-305
       expect(uni.navigateTo).toHaveBeenLastCalledWith({ url })
     }
     expect(wrapper.find('.gear').exists()).toBe(false)
-    for (const [label,url] of [['隐私保护','/pages/privacy/index'],['账号与安全','/pages/account/index?tab=security']]) {
+    for (const [label,url] of [['隐私保护','/pages/privacy/index'],['账号安全','/pages/account/index?tab=security']]) {
       await byText(wrapper,'.profile-row',label).trigger('click')
       expect(uni.navigateTo).toHaveBeenLastCalledWith({url})
     }
     await byText(wrapper, '.profile-row', '主题外观').trigger('click')
     expect(uni.navigateTo).toHaveBeenLastCalledWith({ url: '/pages/settings/index?tab=style' })
     const settings = await mountPage(Settings)
-    for (const [name, url] of [['隐私保护', '/pages/privacy/index'], ['账号与安全', '/pages/account/index?tab=security'], ['主题外观', '/pages/settings/index?tab=style']]) {
+    for (const [name, url] of [['隐私保护', '/pages/privacy/index'], ['账号安全', '/pages/account/index?tab=security'], ['主题外观', '/pages/settings/index?tab=style']]) {
       await byText(settings.wrapper, '.account-row', name).trigger('click')
       expect(uni.navigateTo).toHaveBeenLastCalledWith({ url })
     }
@@ -135,9 +135,10 @@ describe('小程序“我的”页入口与个人资料/主题外观页（US-305
     expect(requests().some((r) => r.method === 'PUT' && r.path === '/me/theme')).toBe(true)
   })
 
-  it('TC-E2E-1109 账号与安全展示联系方式，四个入口均可到达原表单', async () => {
+  it('TC-E2E-1109 账号安全展示联系方式，四个入口均可到达原表单', async () => {
     respondWith({ ...meTable, 'GET /me/profile': ME().profile })
     const { wrapper } = await mountPage(Account, { query: { tab: 'security' } })
+    expect(uni.setNavigationBarTitle).toHaveBeenCalledWith({ title: '账号安全' })
     expect(wrapper.text()).toContain('138****0000')
     expect(wrapper.text()).toContain('old@example.com')
     const expected = { phone: '需要原手机号和新手机号各自的验证码', password: '保存密码', email: '当前邮箱', cancel: '确认注销' }

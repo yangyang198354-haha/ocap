@@ -197,36 +197,35 @@ onUnmounted(() => {
 .sun-ray-forward { transform: rotate(45deg); }
 .sun-ray-back { transform: rotate(-45deg); }
 .home-weather.weather-banner { width:100%; margin:0; color:var(--text); --weather-icon:var(--sun-color) }
-.weather-banner .home-weather-capsule { display:block; padding:0; border:0; border-radius:0; background:none; box-shadow:none; backdrop-filter:none }
-.weather-banner .home-calendar-main { gap:9px; line-height:1.45 }
+.weather-banner .home-weather-capsule {
+  display:grid; grid-template-columns:36px minmax(0,1fr); gap:1px 8px;
+  padding:0; border:0; border-radius:0; background:none; box-shadow:none; backdrop-filter:none;
+}
+.welcome-avatar { grid-column:1; grid-row:1/3; align-self:center }
+.weather-banner .home-calendar { grid-column:2; grid-row:2; color:var(--muted) }
+.weather-banner .home-calendar-main { gap:6px; line-height:1.45 }
 .weather-banner .home-calendar-date,.weather-banner .home-calendar-weekday { font-size:12px; color:inherit; border:0; padding:0 }
 .weather-banner .home-calendar-lunar { display:none }
 .calendar-icon { width:14px; height:13px; border:1.5px solid currentColor; border-radius:3px; position:relative }
 .calendar-icon::before { content:""; position:absolute; top:-3px; left:3px; right:3px; height:5px; border-left:1.5px solid; border-right:1.5px solid }
 .calendar-icon::after { content:""; position:absolute; top:4px; left:0; right:0; border-top:1px solid }
 .weather-banner .home-greeting {
-  display:flex; align-items:center; font-size:clamp(20px,5.6vw,29px); font-weight:750;
-  line-height:1.4; margin:9px 0 11px; max-width:76%; white-space:nowrap; color:var(--text);
+  grid-column:2; grid-row:1; display:flex; align-items:center; font-size:18px; font-weight:750;
+  line-height:1.4; margin:0; min-width:0; white-space:nowrap; color:var(--text);
 }
 .welcome-name { min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--accent) }
-.weather-banner .home-weather-summary { border:0; padding:0; width:auto }
-.weather-banner .home-weather-reading { gap:6px; flex-wrap:wrap }
-.weather-banner .home-weather-icon { width:24px; height:24px; line-height:24px; font-size:21px }
-.weather-banner .home-weather-temperature { font-size:16px }
-.weather-banner .home-weather-description { display:flex; gap:9px; font-size:12px; align-items:center }
-.weather-banner .home-weather-location { color:inherit; font-size:13px; border-left:1px solid var(--muted); padding-left:10px }
-.weather-banner .home-weather-panel { text-align:left; font-size:12px; color:inherit; max-width:75% }
+.weather-banner .home-weather-summary {
+  grid-column:1/-1; grid-row:3; justify-self:start; margin-top:7px; max-width:100%;
+  width:auto; padding:0; border:0; color:var(--muted); font-size:12px; line-height:22px;
+}
+.weather-banner .home-weather-reading { gap:6px; color:var(--text) }
+.weather-banner .home-weather-icon { width:22px; height:22px; line-height:22px; font-size:20px }
+.weather-banner .home-weather-temperature { font-size:16px; color:var(--accent-text) }
+.weather-banner .home-weather-unit { font-size:13px }
+.weather-banner .home-weather-description { font-size:13px }
+.weather-banner .home-weather-location { display:none }
+.weather-banner .weather-identity { grid-column:1/-1; grid-row:4; justify-self:start; margin-top:5px; max-width:100% }
+.weather-banner .home-weather-panel { text-align:left; font-size:11px; color:var(--muted); margin-top:3px }
 .weather-banner .home-weather-actions { justify-content:flex-start; flex-wrap:wrap }
 .weather-banner .home-weather-note { color:inherit }
-.weather-banner .home-weather-capsule { display:grid; grid-template-columns:36px minmax(0,1fr) auto; grid-template-rows:auto auto; gap:1px 8px }
-.welcome-avatar { grid-column:1; grid-row:1/3; align-self:center }
-.weather-banner .home-greeting { grid-column:2/4; grid-row:1; margin:0; max-width:100%; font-size:18px }
-.weather-banner .home-calendar { grid-column:2/4; grid-row:2; color:var(--muted) }
-.weather-banner .home-calendar-main { gap:6px }
-.weather-banner .home-weather-summary { grid-column:3; grid-row:3; margin-top:10px; background:var(--weather-chip); color:var(--weather-chip-text); padding:6px 8px; border:1px solid var(--weather-chip-line); border-radius:var(--radius-sm); font-size:12px }
-.weather-banner .home-weather-reading { flex-wrap:nowrap; gap:4px }
-.weather-banner .home-weather-location { display:none }
-.weather-banner .home-weather-unit { font-size:13px }
-.weather-banner .home-weather-panel { max-width:100%; font-size:11px; margin-top:3px }
-.weather-banner .weather-identity { grid-row:3; grid-column:1/3; margin-top:10px; align-self:center }
 </style>

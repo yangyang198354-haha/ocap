@@ -77,6 +77,8 @@ describe('小程序角色化首页', () => {
     const { wrapper } = await mountPage(Index)
     const text = wrapper.text()
     expect(text).toContain('待我审批 · 1')
+    expect(wrapper.get('.home-actions .action-head').text()).toBe('我的待办')
+    expect(wrapper.find('.home-actions .desk-badge').exists()).toBe(false)
     expect(wrapper.get('.home-actions .home-review .count').text()).toBe('2')
     expect(text).toContain('业委会工作台')
     const order = ['业委会工作台', '我的待办', '信息公开', '财务公开', '意见收集', '我的房屋']

@@ -1,11 +1,11 @@
 <!-- MOD-SIG-06：本人单份签字管理，不与文字签名档混用。 -->
 <template>
   <view class="card">
-    <view class="title">审批手写签字</view>
+    <view class="title">手写签名</view>
     <view class="muted">两端共用，每次复用须本人确认；更换或删除不影响已签单据。</view>
     <view v-if="error" class="muted">{{ error }}</view>
     <image v-if="saved?.preview" :src="saved.preview" class="signature-preview" mode="aspectFit" />
-    <view v-else class="muted">尚未保存审批手写签字</view>
+    <view v-else class="muted">尚未保存手写签名</view>
     <template v-if="editing">
       <SignaturePad v-model="drawing" :disabled="busy" />
       <button class="btn signature-action" :disabled="busy" @click="save">保存本人签字</button>

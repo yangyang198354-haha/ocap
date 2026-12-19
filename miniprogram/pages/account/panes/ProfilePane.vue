@@ -37,10 +37,10 @@
         <image class="tile" :src="'/static/me/' + theme.current + '-user.svg'" />个人资料<view class="chevron" />
       </view>
       <view class="profile-row" role="button" hover-class="pressed" @click="navigatePortal('/pages/account/index?tab=security')">
-        <view class="glyph" :style="icons.lock" />账号与安全<view class="chevron" />
+        <view class="glyph" :style="icons.lock" />账号安全<view class="chevron" />
       </view>
       <view class="profile-row" role="button" hover-class="pressed" @click="navigatePortal('/pages/account/index?tab=signature')">
-        <view class="glyph" :style="icons.pen" />审批手写签字<text class="summary">{{ signatureStatus }}</text><view class="chevron" />
+        <view class="glyph" :style="icons.pen" />手写签名<text class="summary">{{ signatureStatus }}</text><view class="chevron" />
       </view>
       <view class="profile-row" role="button" hover-class="pressed" @click="navigatePortal(STYLE_URL)">
         <image class="tile" :src="'/static/me/' + theme.current + '-paint.svg'" />主题外观<text class="summary current-style">{{ current.name }}</text><view class="chevron" />

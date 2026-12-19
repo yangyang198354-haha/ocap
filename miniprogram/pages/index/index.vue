@@ -57,7 +57,7 @@
       </view>
 
       <view v-if="reviewCount || pendingSurveys.length" class="card home-actions">
-        <view class="action-head">我的待办 <text class="desk-badge">{{ reviewCount + pendingSurveys.length }}</text></view>
+        <view class="action-head">我的待办</view>
         <view class="action-links">
           <view v-if="reviewCount" class="home-review" role="button" @click="go(reviewUrl)">同住人申请 <text class="count">{{ reviewCount }}</text> ›</view>
           <view v-if="pendingSurveys.length" role="button" @click="openPoll">意见待参与 {{ pendingSurveys.length }} ›</view>

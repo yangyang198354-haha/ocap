@@ -39,7 +39,7 @@
 .theme-root--portal .card .settings-item.logout { border:0; color:var(--danger) }
 .theme-root--portal .portal-tabs .portal-tab { color:var(--muted); font-size:11px; border:0; padding:4px 0; min-height:55px; border-radius:var(--radius-btn); background:transparent }
 .theme-root--portal .portal-tabs .portal-tab.is-active { color:var(--accent-text); background:var(--glass) }
-.home-grid { --weather-chip:#10172cdb; --weather-chip-text:#fff; --weather-chip-line:#ffffff38; padding-top:1px; min-width:0 }
+.home-grid { padding-top:1px; min-width:0 }
 .dashboard-tools,.profile-link { display:flex; align-items:center }
 .dashboard-tools { margin:0 14px; height:46px; gap:12px }
 .dashboard-brand { display:flex; align-items:center; gap:4px; margin-right:auto; width:34vw; max-width:145px; min-width:0 }

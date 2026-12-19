@@ -34,7 +34,7 @@ const tab = ref('')
 const details = ref({})
 const security = MP_ACCOUNT_TABS.filter(item => item.key !== 'profile')
 onLoad(query => {
-  const items = [...security, { key: 'security', label: '账号与安全' }, { key: 'signature', label: '审批手写签字' }]
+  const items = [...security, { key: 'security', label: '账号安全' }, { key: 'signature', label: '手写签名' }]
   const item = items.find(entry => entry.key === query?.tab)
   if (!item) return openProfileEditor()
   tab.value = item.key

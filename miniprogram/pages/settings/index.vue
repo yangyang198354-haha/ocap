@@ -15,7 +15,7 @@
     <view v-else>
       <view class="account-list">
         <view class="account-row" role="button" hover-class="account-pressed" @click="navigatePortal('/pages/account/index?tab=security')">
-          <view class="account-icon" :style="icons.lock" />账号与安全<view class="account-arrow" />
+          <view class="account-icon" :style="icons.lock" />账号安全<view class="account-arrow" />
         </view>
         <view class="account-row" role="button" hover-class="account-pressed" @click="navigatePortal('/pages/privacy/index')">
           <view class="account-icon" :style="icons.shield" />隐私保护<view class="account-arrow" />

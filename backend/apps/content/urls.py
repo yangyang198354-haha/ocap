@@ -4,6 +4,7 @@ from . import views_admin as admin
 from . import views_member as member
 
 urlpatterns = [
+    path("admin/content/categories", admin.CategoryView.as_view()),
     path("admin/content/posts", admin.PostListView.as_view()),
     path("admin/content/posts/<int:post_id>", admin.PostDetailView.as_view()),
     path("admin/content/posts/<int:post_id>/publish", admin.PostPublishView.as_view()),

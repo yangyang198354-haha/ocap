@@ -2,6 +2,7 @@
 import hashlib
 import logging
 import uuid
+from datetime import date
 from typing import Mapping
 
 from django.db import transaction
@@ -100,6 +101,20 @@ class PostService:
             if not MediaItem.objects.filter(id=cover, media_type="IMAGE").exists():
                 raise ApiError("INVALID_VALUE", "请选择存在的图片作为封面", 400)
         result["cover_media_id"] = cover
+        category = value.get("category", "")
+        if not isinstance(category, str) or len(category.strip()) > 16:
+            raise ApiError("INVALID_VALUE", "文章分类不合法", 400)
+        if category.strip():
+            result["category"] = category.strip()
+        if value.get("pin_until"):
+            try:
+                result["pin_until"] = date.fromisoformat(value["pin_until"]).isoformat()
+            except (ValueError, TypeError):
+                raise ApiError("INVALID_VALUE", "置顶截止日期不合法", 400) from None
+        if not isinstance(value.get("featured", False), bool):
+            raise ApiError("INVALID_VALUE", "精选设置不合法", 400)
+        if value.get("featured"):
+            result["featured"] = True
         crop = value.get("cover_crop")
         if crop is not None and cover:
             result["cover_crop"] = normalize_crop(crop)

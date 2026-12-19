@@ -346,6 +346,20 @@ it('赛博检索面板刷新已保存文章的图片状态，保留本地编辑�
   wrapper.unmount()
 })
 
+it('文章设置保留已选分类、置顶日期并能将精选状态写入草稿', async () => {
+  wireHttp({ post: { ...POST, categories: ['通知公告', '社区生活'],
+    publication: { category: '通知公告', pin_until: '2027-06-30', featured: false } } })
+  const wrapper = await mountPage()
+  const check = wrapper.findAll('label').find(label => label.text() === '精选文章')
+  await check.get('input').setValue(true)
+  await buttonByText(wrapper, '保存草稿').trigger('click')
+  await flushPromises()
+  expect(adminHttp.patch.mock.calls[0][1].publication).toMatchObject({
+    category: '通知公告', pin_until: '2027-06-30', featured: true
+  })
+  wrapper.unmount()
+})
+
 it('文章设置保存作者与封面；发布城市自动识别且不可手填', async () => {
   wireHttp()
   const get = adminHttp.get.getMockImplementation()

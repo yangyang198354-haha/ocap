@@ -13,6 +13,7 @@ from .media import serve_media_file, verify_media_sig
 from .covers import serve_cover, verify_cover_sig
 from .models import MediaItem
 from .posts import PostService
+from .discovery import discover
 from . import engagement
 
 
@@ -59,6 +60,8 @@ class InfoListView(APIView):
             page_size = min(max(int(request.query_params.get("page_size", 20)), 1), 100)
         except (TypeError, ValueError):
             page, page_size = 1, 20
+        if request.query_params.get("discovery") == "1":
+            return Response(discover(request, page_size))
         qs = PostService.member_queryset()
         if request.query_params.get("feed") == "1":
             return _info_feed(qs, request.query_params.get("cursor"), page_size)

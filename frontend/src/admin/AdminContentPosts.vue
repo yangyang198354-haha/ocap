@@ -1,8 +1,23 @@
 <template>
   <div class="page">
     <PageHead title="信息公开">
+      <el-button @click="openCategories">分类管理</el-button>
       <el-button type="primary" @click="create">新建内容</el-button>
     </PageHead>
+    <el-dialog v-model="managing" title="信息公开分类" width="min(520px,94vw)">
+      <p class="muted">分类按此顺序显示。停用或删除仅隐藏入口，原文章仍可在全部中查阅。</p>
+      <div v-for="(item, index) in categories" :key="index" class="toolbar">
+        <el-input v-model="item.name" maxlength="16" :disabled="!item.fresh" style="width: 160px" placeholder="分类名" />
+        <el-switch v-model="item.enabled" active-text="启用" />
+        <el-button text :disabled="!index" @click="moveUp(index)">上移</el-button>
+        <el-button text type="danger" @click="categories.splice(index, 1)">删除</el-button>
+      </div>
+      <el-button :disabled="categories.length >= 20" @click="categories.push({ name: '', enabled: true, fresh: true })">添加分类</el-button>
+      <template #footer>
+        <el-button @click="managing = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveCategories">保存</el-button>
+      </template>
+    </el-dialog>
     <div class="card business-panel">
       <div class="toolbar">
         <el-select v-model="status" placeholder="全部状态" clearable style="width: 140px" @change="gotoPage(1)">
@@ -60,6 +75,26 @@ import { formatDateTime } from '@/shared/format'
 
 const router = useRouter()
 const items = ref([])
+const managing = ref(false)
+const categories = ref([])
+const saving = ref(false)
+async function openCategories() {
+  const data = await admin.contentCategories()
+  categories.value = data.categories
+  managing.value = true
+}
+function moveUp(index) {
+  const [row] = categories.value.splice(index, 1)
+  categories.value.splice(index - 1, 0, row)
+}
+async function saveCategories() {
+  saving.value = true
+  try {
+    await admin.saveContentCategories(categories.value.map(({ name, enabled }) => ({ name, enabled })))
+    managing.value = false
+    ElMessage.success('分类已更新')
+  } finally { saving.value = false }
+}
 const status = ref('')
 const q = ref('')
 const page = ref(1)

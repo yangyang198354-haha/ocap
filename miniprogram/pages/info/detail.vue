@@ -1,21 +1,21 @@
 <template>
-  <ThemeRoot>
-    <view class="page">
-      <view class="page-head">
-        <view class="page-title">{{ title || '信息公开' }}</view>
-        <text class="link" @click="navigatePortal('/pages/info/index')">← 返回列表</text>
-      </view>
+  <ThemeRoot hide-tabs>
+    <view class="article-reader">
       <view v-if="failed" class="card">内容不存在或已下线</view>
       <view v-else-if="!loaded" class="card muted">加载中…</view>
       <template v-else>
-        <view class="card">
-          <view class="muted">作者：{{ publication.author || '未署名' }}</view>
-          <view class="muted">发布地点：{{ publication.location || '未填写' }}</view>
-          <view class="muted">发布时间：{{ formatDateTime(publishedAt) }}</view>
+        <view class="card reading-card">
+          <text v-if="publication.category" class="article-tag">{{ publication.category }}</text>
+          <view class="article-heading">{{ title }}</view>
+          <view class="article-meta">
+            <text v-if="publication.author">{{ publication.author }}</text>
+            <text v-if="publishedAt">{{ formatDateTime(publishedAt) }}</text>
+            <text v-if="publication.location && publication.location !== '未知'">{{ publication.location }}</text>
+          </view>
           <rich-blocks :blocks="pages[index]?.blocks || []" :theme="theme" :api-base="apiBase" />
         </view>
         <PagerBar v-if="pages.length > 1" :total="pages.length" :page="index + 1" :page-size="1" :sizable="false" @page="index = $event - 1" />
-        <InfoDiscussion v-if="id" :post-id="id" />
+        <view id="article-comments"><InfoDiscussion v-if="id" :post-id="id" /></view>
       </template>
     </view>
   </ThemeRoot>
@@ -30,7 +30,6 @@ import { onLoad } from '@dcloudio/uni-app'
 import { api } from '@/utils/api'
 import RichBlocks from '@/components/RichBlocks.vue'
 import { formatDateTime } from '@/utils/labels'
-import { navigatePortal } from '@/utils/menu'
 
 const title = ref('')
 const publishedAt = ref('')
@@ -59,3 +58,11 @@ onLoad(async (options) => {
   }
 })
 </script>
+
+<style scoped>
+.article-reader { padding-bottom:calc(78px + env(safe-area-inset-bottom)); overflow-wrap:anywhere }
+.reading-card { padding:18px 16px }
+.article-tag { display:inline-block; background:var(--welcome-tint); padding:4px 9px; color:var(--accent-text); font-size:12px; border-radius:var(--radius-sm); margin-bottom:8px }
+.article-heading { font-size:21px; font-weight:700; line-height:1.5 }
+.article-meta { color:var(--muted); font-size:12px; display:flex; flex-wrap:wrap; gap:6px 12px; margin:10px 0 16px; border-bottom:1px solid var(--line); padding-bottom:14px }
+</style>

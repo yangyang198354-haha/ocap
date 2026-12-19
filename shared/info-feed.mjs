@@ -4,7 +4,7 @@ export function newInfoFeedState() {
   return { items: [], loading: false, error: '', hasMore: true }
 }
 
-export function createInfoFeed(state, fetch) {
+export function createInfoFeed(state, fetch, onPage) {
   let version = 0
   let nextCursor
   let page = 1
@@ -24,6 +24,7 @@ export function createInfoFeed(state, fetch) {
       }
       const data = await fetch(params)
       if (request !== version) return
+      onPage?.(data, page)
       const appended = []
       for (const item of data.results) {
         if (seen.has(item.id)) continue

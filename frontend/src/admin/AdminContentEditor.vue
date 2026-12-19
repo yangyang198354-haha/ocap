@@ -49,6 +49,15 @@
             <label class="control-label" for="post-author">作者</label>
             <el-input id="post-author" v-model="publication.author" maxlength="64" placeholder="留空使用创建者姓名"
                       :disabled="!ready || saving || publishing" />
+            <label class="control-label">文章分类</label>
+            <el-select v-model="publication.category" clearable placeholder="未分类" :disabled="!ready || saving || publishing">
+              <el-option v-for="name in categories" :key="name" :label="name" :value="name" />
+            </el-select>
+            <label class="control-label">置顶至（含当日）</label>
+            <el-date-picker v-model="publication.pin_until" type="date" value-format="YYYY-MM-DD"
+              placeholder="不置顶" :disabled="!ready || saving || publishing" />
+            <el-checkbox v-model="publication.featured" :disabled="!ready || saving || publishing">精选文章</el-checkbox>
+            <span class="muted">发布后生效。按发布时间展示最多两条置顶和一篇精选，置顶优先。</span>
             <label class="control-label">发布城市</label>
             <span class="muted">发布时根据接入 IP 自动识别城市</span>
             <label class="control-label">封面图片</label>
@@ -282,6 +291,7 @@ const syncVersion = ref('')
 const saveFailed = ref(false)
 const savedSignature = ref('')
 const publication = ref({ author: '', location: '', cover_media_id: '' })
+const categories = ref([])
 const coverUrl = computed(() => mediaUrls.value[publication.value.cover_media_id] || '')
 const pickerTarget = ref('body')
 const cropper = ref(null)
@@ -335,6 +345,7 @@ async function load() {
     title.value = post.title === '未命名内容' ? '' : post.title
     doc.value = post.doc || { type: 'doc', content: [] }
     styleKey.value = post.style_key
+    categories.value = post.categories || []
     publication.value = { author: '', location: '', cover_media_id: '', ...post.publication }
     mediaUrls.value = post.media_urls || {}
     applyPost(post)

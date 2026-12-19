@@ -275,6 +275,8 @@ const admin = {
 
   // ---- 内容中心（IFC-190~231）----
   contentPosts: (params) => adminHttp.get('/admin/content/posts', { params }),
+  contentCategories: () => adminHttp.get('/admin/content/categories'),
+  saveContentCategories: (categories) => adminHttp.put('/admin/content/categories', { categories }),
   createContentPost: (data) => adminHttp.post('/admin/content/posts', data),
   contentPost: (id) => adminHttp.get(`/admin/content/posts/${id}`),
   updateContentPost: (id, data) => adminHttp.patch(`/admin/content/posts/${id}`, data),

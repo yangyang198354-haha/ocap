@@ -69,16 +69,15 @@ describe('窄屏导航与主题契约', () => {
     expect(new Set(config.pages.map(page => page.path)).size).toBe(config.pages.length)
   })
 
-  it('共用底栏在业务详情仍可用，选中信息公开并切到赛博', async () => {
+  it('文章详情由互动栏替代主导航，点击写留言才打开编辑区', async () => {
     vi.stubGlobal('getCurrentPages', () => [{ route: 'pages/info/detail' }])
     respondWith({ 'GET /info/posts/7': { title: '小区公告' }, 'POST /info/posts/7/read': {}, 'GET /info/posts/7/comments': empty })
     const { wrapper } = await mountPage(InfoDetail, { query: { id: '7' } })
-    expect(wrapper.findAll('.portal-tab').map(item => item.text())).toEqual(['首页', '信息公开', '赛博', '我的'])
-    expect(wrapper.get('.portal-tab.is-active').text()).toBe('信息公开')
-    expect(wrapper.find('[aria-label="打开主导航"]').exists()).toBe(false)
-    await click(wrapper, '赛博', '.portal-tab')
-    expect(uni.switchTab).toHaveBeenCalledWith({ url: '/pages/cyber/index' })
-    expect(uni.navigateTo).not.toHaveBeenCalled()
+    expect(wrapper.find('.portal-tabs').exists()).toBe(false)
+    expect(wrapper.find('.discussion-bar').exists()).toBe(true)
+    expect(wrapper.find('textarea').exists()).toBe(false)
+    await wrapper.get('.write-entry').trigger('click')
+    expect(wrapper.find('textarea').exists()).toBe(true)
   })
 
   it('底栏首页隐藏原生重复栏，首页公开信息用 switchTab，非底栏按页面堆栈跳转', async () => {
@@ -380,8 +379,8 @@ describe('信息公开阅读与互动', () => {
       ? { results: [first, { id: 8, title: '纯图片公告', summary: '' }], next_cursor: null }
       : { results: [first], next_cursor: 'older' } })
     const list = await mountPage(Info)
-    expect(list.wrapper.text()).toContain('作者：作者甲')
-    expect(list.wrapper.text()).toContain('发布地点：成都')
+    expect(list.wrapper.text()).not.toContain('作者：')
+    expect(list.wrapper.text()).not.toContain('发布地点：')
     expect(list.wrapper.findAll('.info-summary').map(item => item.text())).toEqual(['公告正文摘要'])
     await triggerPageHook('reachBottom')
     await flushPromises()

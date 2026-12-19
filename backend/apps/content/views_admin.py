@@ -2,17 +2,21 @@
 import os
 import uuid
 
+from django.db import transaction
 from django.db.models import F
 from django.http import FileResponse
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.audit import AuditActor, AuditService
 from apps.core.errors import ApiError
+from apps.core.models import SystemConfig
 from apps.core.permissions import IsAdmin
 
 from .ai_jobs import AiGenerationService
 from .conf import ContentSettings
+from .discovery import CATEGORY_KEY, active_categories, categories
 from .drafts import DraftPushService, _out as push_out
 from .jobs import JobService
 from .media import MediaService
@@ -49,6 +53,31 @@ class AdminOnly(APIView):
     permission_classes = [IsAdmin]
 
 
+class CategoryView(AdminOnly):
+    def get(self, request):
+        return Response({"categories": categories()})
+
+    @transaction.atomic
+    def put(self, request):
+        rows = request.data.get("categories") if isinstance(request.data, dict) else None
+        if not isinstance(rows, list) or not 1 <= len(rows) <= 20:
+            raise ApiError("INVALID_VALUE", "请设置 1 至 20 个分类", 400)
+        result, seen = [], {"全部"}
+        for row in rows:
+            name = row.get("name") if isinstance(row, dict) else None
+            if (not isinstance(name, str) or not 1 <= len(name.strip()) <= 16 or name.strip() in seen
+                    or not isinstance(row.get("enabled"), bool)):
+                raise ApiError("INVALID_VALUE", "分类名须为 1 至 16 字且不能重复或使用“全部”", 400)
+            seen.add(name.strip())
+            result.append({"name": name.strip(), "enabled": row["enabled"]})
+        SystemConfig.objects.update_or_create(key=CATEGORY_KEY, defaults={
+            "value": result, "updated_by_admin_id": request.user.id})
+        AuditService.record(actor=AuditActor("ADMIN", request.user.id, request.user.username),
+                            action="CONTENT_CATEGORIES_UPDATED", object_type="system_config",
+                            object_id=CATEGORY_KEY, result="SUCCESS", detail={"categories": result})
+        return Response({"categories": result})
+
+
 class PostListView(AdminOnly):
     def get(self, request):
         status = request.query_params.get("status")
@@ -71,7 +100,7 @@ class PostListView(AdminOnly):
 
 class PostDetailView(AdminOnly):
     def get(self, request, post_id):
-        return Response(post_out(PostService.get(post_id), include_doc=True))
+        return Response({**post_out(PostService.get(post_id), include_doc=True), "categories": active_categories()})
 
     def patch(self, request, post_id):
         data = request.data or {}

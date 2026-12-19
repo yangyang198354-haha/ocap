@@ -68,7 +68,7 @@ class CyberKbFilesJourneyTests(ApiTestBase):
         execute_job(job.pk)
 
     def test_tc_e2e_kb_001_folder_tree_document_lifecycle_journey(self):
-        """US-426,427,428,429,430,431,432,433,434,435,438 / AC-426-01,426-02,427-01,427-02,428-01,429-01,430-01,430-03,431-01,431-02,432-01,433-01,433-02,434-01,435-01,435-02,438-01,438-02: admin organizes folders and documents end to end."""
+        """US-426,427,428,429,430,431,432,433,434,435,438 / AC-500-01,500-02,501-01,501-02,502-01,503-01,504-01,504-03,505-01,505-02,506-01,507-01,507-02,508-01,509-01,509-02,512-01,512-02: admin organizes folders and documents end to end."""
         law = self.folder("法律法规")
         self.assertEqual(law.status_code, 201)
         year = self.folder("2026", law.data["id"])
@@ -184,7 +184,7 @@ class CyberKbFilesJourneyTests(ApiTestBase):
             self.assertIn(action, actions)
 
     def test_tc_e2e_kb_002_permissions_conflicts_and_search_audit_journey(self):
-        """US-437,439,436 / AC-436-01,436-02,437-01,437-02,437-03,439-01,439-02: non-admin denial, stale conflicts, cycle and audit query."""
+        """US-437,439,436 / AC-510-01,510-02,511-01,511-02,511-03,513-01,513-02: non-admin denial, stale conflicts, cycle and audit query."""
         a = self.folder("A").data
         a1 = self.folder("A1", a["id"]).data
         doc = self.upload_doc("法规条例", "LEGAL FACT 741", folder_id=a["id"]).data

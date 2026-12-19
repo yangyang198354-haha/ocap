@@ -122,7 +122,7 @@
         <file path="project_workspace/ocap_cyber_kb_files/testing/integration_test_report.md" version="1.0.0" />
         <file path="project_workspace/ocap_cyber_kb_files/testing/e2e_test_report.md" version="1.0.0" />
       </reviewed_files>
-      <criterion id="J-D 覆盖" result="SATISFIED">test_plan 逐行映射 38 条 AC（AC-426-01~AC-439-02）与契约项；每个 Must Have 故事（US-426~435/437/438，共 12 个）均有用例且无空行；Should Have US-436/439 亦覆盖；新写用例未新增任何 REQ/US/AC 编号定义行，既有编号测试通过。</criterion>
+      <criterion id="J-D 覆盖" result="SATISFIED">test_plan 逐行映射 38 条 AC（AC-500-01~AC-513-02）与契约项；每个 Must Have 故事（US-426~435/437/438，共 12 个）均有用例且无空行；Should Have US-436/439 亦覆盖；新写用例未新增任何 REQ/US/AC 编号定义行，既有编号测试通过。</criterion>
       <criterion id="J-D 新用例全过" result="SATISFIED">后端新写 17 条（unit 3 + integration 12 + e2e 2）与前端新写 8 条全部通过；PM 亲自复跑后端三文件 Ran 17 tests in 0.756s OK，前端 cyber_kb_files + cyber_admin Test Files 2 passed / Tests 21 passed (21)。</criterion>
       <criterion id="J-D baseline 零新增失败" result="SATISFIED">后端全量 Ran 1831 tests in 294.072s / OK (skipped=4)（相对 GROUP_C 交接约 1814 条 +17 = 1831 吻合，新增失败 0）；前端全量 Test Files 89 passed / Tests 828 passed（基线 88 文件 + 新增 1）；相关既有赛博后端集成/ E2E 与前端 cyber_admin 回归全过；前端构建 exit 0。</criterion>
       <criterion id="J-D critical path 与人工清单" result="SATISFIED">e2e 报告首行声明 critical path 口径=替代（离线 API 多步旅程，无浏览器 E2E 框架，符合 M-TE-043）；E2E 覆盖 12/12 Must Have 故事 = 100%，通过率 12/12；不可测项（真实 MySQL 迁移 0008、真实浏览器视觉交互、真实并发锁、真实解析/RAG 旧数据抽查）已列人工清单 M-01~M-04。</criterion>

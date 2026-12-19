@@ -228,7 +228,7 @@ def document_payload(row: CyberDocument) -> DocumentOut: ...
 
 **IFC-477 `GET /api/v1/admin/cyber/documents`（既有资料列表扩展过滤/字段）**
 - 鉴权：`IsAdmin`（`views.py:66-67` 保持）；`GET /admin/cyber/documents/<id>` 详情行为与响应字段同步扩展，仍返回单个 `DocumentOut`。
-- 查询参数：`page`、`page_size`（既有校验）；`folder_id` 可选：省略 = 全部未删除资料（兼容旧调用）；`"root"` = 根目录/未分类（`folder__isnull=True`）；十进制正整数 = 指定文件夹的直属资料；非合法格式 → 400 `FOLDER_INVALID`；文件夹不存在 → 404 `FOLDER_NOT_FOUND`。`q` 可选：字符串，去空白后空串视为未提供；长度 >200 → 400 `INVALID_QUERY`；按 `title__icontains=去空白关键字` 过滤，与 `folder_id` 为 AND 关系（AC-436-01）。
+- 查询参数：`page`、`page_size`（既有校验）；`folder_id` 可选：省略 = 全部未删除资料（兼容旧调用）；`"root"` = 根目录/未分类（`folder__isnull=True`）；十进制正整数 = 指定文件夹的直属资料；非合法格式 → 400 `FOLDER_INVALID`；文件夹不存在 → 404 `FOLDER_NOT_FOUND`。`q` 可选：字符串，去空白后空串视为未提供；长度 >200 → 400 `INVALID_QUERY`；按 `title__icontains=去空白关键字` 过滤，与 `folder_id` 为 AND 关系（AC-510-01）。
 - 过滤与排序：基础查询统一 `exclude(state="DELETED")`、`select_related("folder")`、`order_by("-pk")`（保持旧排序）；分页切片与 `page_args` 不变。
 - 响应 200：`DocumentPage`，其中每项为扩展后的 `DocumentOut`（新增 `version`、`folder_id`、`folder_name`；原有字段与格式不变）。
 - 错误：400 `INVALID_PAGE`/`FOLDER_INVALID`/`INVALID_QUERY`、401、403、404 `FOLDER_NOT_FOUND`/`NOT_FOUND`（详情）。
@@ -242,7 +242,7 @@ def document_payload(row: CyberDocument) -> DocumentOut: ...
 **IFC-479 `PATCH /api/v1/admin/cyber/documents/{document_id}`（既有编辑/替换扩展可选文件夹）**
 - 鉴权：`IsAdmin`；`multipart/form-data`（或包含表单字段的请求体）。
 - 请求字段：既有 `expected_revision`（必填整型，否则 400 `REVISION_REQUIRED`；版本不符或 `state=="DELETED"` → 409 `REVISION_CONFLICT`）、`title`/`kind`（缺省保持现值，校验同既有 `views.py:123-125`）、可选 `file`（替换时 `source_date` 更新为上传当天、格式/大小/队列容量校验同既有 `views.py:128-136`）；新增可选 `folder_id`：**省略 = 保持当前所属文件夹**，空串 = 根目录，十进制正整数 = 目标文件夹（不存在 `FOLDER_NOT_FOUND` 404，非法 `FOLDER_INVALID` 400）。
-- 行为：保持既有 `revision += 1`、`state="QUEUED"`、`active=False`、`error_code=None` 与新建 `INGEST` 任务（`views.py:137-141`，AC-433-01/02）；`version += 1`；若提供 `folder_id` 则同步更新归属；审计 `CYBER_DOCUMENT_UPDATED`（`title`、`kind`、`folder_id`、`file_replaced`）。
+- 行为：保持既有 `revision += 1`、`state="QUEUED"`、`active=False`、`error_code=None` 与新建 `INGEST` 任务（`views.py:137-141`，AC-507-01/02）；`version += 1`；若提供 `folder_id` 则同步更新归属；审计 `CYBER_DOCUMENT_UPDATED`（`title`、`kind`、`folder_id`、`file_replaced`）。
 - 响应 202：`DocumentOut`。错误：既有 + `FOLDER_INVALID`/`FOLDER_NOT_FOUND`/`REVISION_REQUIRED`/`REVISION_CONFLICT`。
 
 **IFC-480 `POST /api/v1/admin/cyber/documents/{document_id}/rename`（资料重命名）**
@@ -256,13 +256,13 @@ def document_payload(row: CyberDocument) -> DocumentOut: ...
 - 鉴权：`IsAdmin`；JSON。
 - 请求体 `MoveDocumentIn`：`{"folder_id": int | null, "expected_version": int}`；`folder_id` 键必须存在，`null` = 根目录（移到根），整数 >0 = 目标文件夹；缺失/类型非法/≤0 → 400 `FOLDER_INVALID`（消息“请提供合法的目标文件夹”）。
 - 输入校验：`expected_version` 缺失/非 int → 400 `VERSION_REQUIRED`；资料不存在 → 404 `NOT_FOUND`；`DELETED` 或版本不匹配 → 409 `REVISION_CONFLICT`；`folder_id` 非空时目标文件夹必须存在 → 404 `FOLDER_NOT_FOUND`。
-- 行为：仅更新 `folder`、`version += 1`、`updated_at`；不改 `revision`、`title`、`kind`、`state`、`active`、切片、任务（AC-435-01/02）；不触发解析。
+- 行为：仅更新 `folder`、`version += 1`、`updated_at`；不改 `revision`、`title`、`kind`、`state`、`active`、切片、任务（AC-509-01/02）；不触发解析。
 - 响应 200：`DocumentOut`。审计 `CYBER_DOCUMENT_MOVED`。
 
 **IFC-482 `DELETE /api/v1/admin/cyber/documents/{document_id}`（既有删除扩展可选版本校验与解除归属）**
 - 鉴权：`IsAdmin`；查询参数 `expected_version` 可选（存在时必须整型，否则 400 `VERSION_REQUIRED`）；未提供时保持既有行为以兼容旧调用（`test_cyber_journeys.py:183` 等）。
-- 校验与行为：资料不存在 → 404 `NOT_FOUND`；提供 `expected_version` 时若版本不匹配或资料已 `DELETED` → 409 `REVISION_CONFLICT`（AC-437-02）；在既有事务内同时设置 `active=False`、`state="DELETE_PENDING"`、`revision += 1`、`version += 1`、`folder=None`，删除切片并写 `CYBER_DOCUMENT_DELETED` 审计（含 `title`）；随后执行既有私有文件删除：成功置 `state="DELETED"`、`private_path=""` 返回 200 `{"state": "DELETED"}`（响应结构不变）；`OSError` 返回 503 `DELETE_PENDING`（既有 `views.py:159-165`）。
-- 说明：清空 `folder` 使已删除资料不显示在所在文件夹/列表（AC-434-01），且不阻塞文件夹删除（ADR-465/A-02）。
+- 校验与行为：资料不存在 → 404 `NOT_FOUND`；提供 `expected_version` 时若版本不匹配或资料已 `DELETED` → 409 `REVISION_CONFLICT`（AC-511-02）；在既有事务内同时设置 `active=False`、`state="DELETE_PENDING"`、`revision += 1`、`version += 1`、`folder=None`，删除切片并写 `CYBER_DOCUMENT_DELETED` 审计（含 `title`）；随后执行既有私有文件删除：成功置 `state="DELETED"`、`private_path=""` 返回 200 `{"state": "DELETED"}`（响应结构不变）；`OSError` 返回 503 `DELETE_PENDING`（既有 `views.py:159-165`）。
+- 说明：清空 `folder` 使已删除资料不显示在所在文件夹/列表（AC-508-01），且不阻塞文件夹删除（ADR-465/A-02）。
 
 **依赖模块**：MOD-465（模型）、MOD-466（IFC-483 服务）、MOD-468（审计）。
 
@@ -294,7 +294,7 @@ def record_kb_audit(admin: AdminAccount, action: KbAuditAction, object_type: KbA
 ```
 
 - 写入口径：所有 9 个动作仅在操作成功提交的事务中写入；`detail` 仅含对象名称/位置/变更标识（如 `{"name": "法律法规", "parent_id": null}`、`{"title": "案件材料", "folder_id": 3}`、`{"title": "...", "from_folder_id": 3, "to_folder_id": null}`），不含文件内容、凭据或个人信息。失败请求（4xx/权限拒绝）不写审计，且异常回滚同事务审计。
-- 读接口（复用，无新端点）：`GET /api/v1/admin/audit-logs?object_type=cyber_folder|cyber_document&action=<动作>&object_id=<id>&page=&page_size=`，鉴权 `IsAdmin`；响应项包含 `occurred_at`、`actor_type`、`actor_id`、`actor_label`、`action`、`object_type`、`object_id`、`result`、`detail`；非管理员 403、未登录 401（AC-439-02）。
+- 读接口（复用，无新端点）：`GET /api/v1/admin/audit-logs?object_type=cyber_folder|cyber_document&action=<动作>&object_id=<id>&page=&page_size=`，鉴权 `IsAdmin`；响应项包含 `occurred_at`、`actor_type`、`actor_id`、`actor_label`、`action`、`object_type`、`object_id`、`result`、`detail`；非管理员 403、未登录 401（AC-513-02）。
 - 前端展示：`AdminAudit.vue` 在现有 6 列（时间、主体、动作、对象、对象 ID、结果）之后新增“详情”列，单元格文本取 `detail.name`/`detail.title`，否则对 `detail` 做紧凑 JSON 文本展示（无详情显示空），不改变既有列顺序与中文映射（`AUDIT_ACTOR_TEXT`/`AUDIT_RESULT_TEXT`）。
 - 输入校验：动作必须在 `AUDIT_ACTIONS` 白名单内（`AuditService.record` 既有校验），未登记动作抛 `ValueError`（开发期契约错误）。
 
@@ -363,12 +363,12 @@ export function detailSummary(detail) {}
 ```
 
 **界面行为与测试可观察点（IFC-485 消费 IFC-473~482）**：
-- 加载：`onMounted` 同时/依次加载文件夹树（`cyberApi.folders()`）与当前筛选资料列表（`cyberApi.documents({page, page_size, folder_id})`）；默认筛选 `folder_id: 'root'`（根目录视图，AC-427-01/AC-438-01），提供“全部资料”入口（不带 `folder_id`）用于跨文件夹标题搜索；用 generation 防止竞态（沿用 `Cyber.vue:47-55` 模式）。`cyberApi.folders` 失败时错误提示但不影响列表基础展示（或统一失败提示；由实现选择一致处理）。
-- 文件结构面板：根层级与可展开/折叠的文件夹树（Element Plus `el-tree` 或等价层级结构，节点显示名称与 `document_count`）；空文件夹展开/选中显示空状态（AC-427-02）。
-- 文件夹操作：顶部“新建文件夹”打开表单（名称输入 `aria-label="文件夹名称"`、所属位置选择 `aria-label="所属位置"`，默认根目录或当前选中文件夹）；选中文件夹后提供“新建子文件夹”“重命名文件夹”“移动文件夹”“删除文件夹”；重命名/移动对话框输入名称/选择目标位置（`aria-label="目标位置"`）；删除使用 `ElMessageBox.confirm`，确认后调用 `deleteFolder(id, { expected_version })`，取消不调用（AC-431-03）；非空/循环/重名/版本冲突错误直接显示后端 `message` 并保留目录现状。
+- 加载：`onMounted` 同时/依次加载文件夹树（`cyberApi.folders()`）与当前筛选资料列表（`cyberApi.documents({page, page_size, folder_id})`）；默认筛选 `folder_id: 'root'`（根目录视图，AC-501-01/AC-512-01），提供“全部资料”入口（不带 `folder_id`）用于跨文件夹标题搜索；用 generation 防止竞态（沿用 `Cyber.vue:47-55` 模式）。`cyberApi.folders` 失败时错误提示但不影响列表基础展示（或统一失败提示；由实现选择一致处理）。
+- 文件结构面板：根层级与可展开/折叠的文件夹树（Element Plus `el-tree` 或等价层级结构，节点显示名称与 `document_count`）；空文件夹展开/选中显示空状态（AC-501-02）。
+- 文件夹操作：顶部“新建文件夹”打开表单（名称输入 `aria-label="文件夹名称"`、所属位置选择 `aria-label="所属位置"`，默认根目录或当前选中文件夹）；选中文件夹后提供“新建子文件夹”“重命名文件夹”“移动文件夹”“删除文件夹”；重命名/移动对话框输入名称/选择目标位置（`aria-label="目标位置"`）；删除使用 `ElMessageBox.confirm`，确认后调用 `deleteFolder(id, { expected_version })`，取消不调用（AC-505-03）；非空/循环/重名/版本冲突错误直接显示后端 `message` 并保留目录现状。
 - 上传/编辑表单：新增所属文件夹下拉（`aria-label="所属文件夹"`，选项来自 `folderOptions`，默认根目录）；上传时 `FormData.append('folder_id', selected ? String(selected) : '')`；编辑时回填 `row.folder_id`，保存时同样附加 `folder_id`（空串表示移到根目录，`FormData` 始终携带）；保留既有标题/分类/文件校验、资料日期自动提示、`expected_revision` 传递与取消编辑行为（`Cyber.vue:62-76`）。
 - 资料表格：保留既有列（标题、分类、资料日期、版本、处理状态）与空文本，新增操作“重命名资料”（弹出输入框 `aria-label="资料新标题"`，提交 `renameDocument(row.id, {title, expected_version: row.version})`）、“移动到”（选择目标位置含根目录，提交 `moveDocument(row.id, {folder_id, expected_version: row.version})`）、“编辑资料”（既有打开编辑表单）、“删除”（`ElMessageBox.confirm` 后 `remove(row.id, { expected_version: row.version })`）；删除/编辑等按钮禁用条件保留。`version` 从新增字段读取。
-- 搜索：表格上方输入框 `aria-label="搜索标题"` + “搜索”按钮（或回车触发）；提交时 `page=1` 并用当前文件夹 + `q` 调 `documents`；清空搜索恢复当前文件夹全部资料；无匹配时表格空文本“未找到匹配的资料”（AC-436-02），不破坏树数据。
+- 搜索：表格上方输入框 `aria-label="搜索标题"` + “搜索”按钮（或回车触发）；提交时 `page=1` 并用当前文件夹 + `q` 调 `documents`；清空搜索恢复当前文件夹全部资料；无匹配时表格空文本“未找到匹配的资料”（AC-510-02），不破坏树数据。
 - 既有页面/测试兼容：保留 `.el-table`、面板标题“知识库管理”、资料状态标签、上传/编辑/删除文案与确认流程；`frontend/tests/cyber_admin.spec.js` 的 API mock 需增加 `folders/createFolder/updateFolder/deleteFolder/renameDocument/moveDocument`，删除断言由 `toHaveBeenCalledWith(3)` 调整为携带 `{ expected_version: <row.version> }` 的调用（其余断言不变）。
 - 响应式/错误：所有写操作期间禁用重复提交；失败保留表单/对话框输入并展示 `role="alert"` 错误；成功后刷新文件夹树与资料列表（保持当前筛选/搜索条件，页码越界回退第 1 页）。
 
@@ -413,7 +413,7 @@ export function detailSummary(detail) {}
   1. `CreateModel(name="CyberFolder")`：`id` BigAutoField 主键；`name` CharField(max_length=200)；`parent` FK `'self'`，`null=True, blank=True, on_delete=PROTECT, related_name="children"`（Django 自动建 `parent_id` 索引）；`version` PositiveIntegerField(default=1)；`created_at` DateTimeField(auto_now_add=True)；`updated_at` DateTimeField(auto_now=True)；`options.constraints` 含 `UniqueConstraint(fields=("parent", "name"), name="cyber_folder_sibling_unique")`。
   2. `AddField(model_name="cyberdocument", name="folder", field=ForeignKey(..., to="cyber.cyberfolder", null=True, blank=True, on_delete=PROTECT, related_name="documents"))`（自动建 `folder_id` 索引）。
   3. `AddField(model_name="cyberdocument", name="version", field=PositiveIntegerField(default=1))`。
-- **既有数据兼容**：不执行 `RunPython`。既有 `CyberDocument` 行在迁移后 `folder_id=NULL`（根目录/未分类）、`version=1`，`title/kind/revision/state/active/source_date/private_path/error_code/created_at/updated_at` 与切片完全不变（REQ-NFUNC-103、AC-438-01）；旧接口/worker 读取表时忽略新列。无数据回填脚本、无表重建、无外部数据源。
+- **既有数据兼容**：不执行 `RunPython`。既有 `CyberDocument` 行在迁移后 `folder_id=NULL`（根目录/未分类）、`version=1`，`title/kind/revision/state/active/source_date/private_path/error_code/created_at/updated_at` 与切片完全不变（REQ-NFUNC-103、AC-512-01）；旧接口/worker 读取表时忽略新列。无数据回填脚本、无表重建、无外部数据源。
 - **迁移方式**：按画像 P6 手写 scoped 迁移，禁止全量 `makemigrations` 产物提交（画像 P8）；开发机可在 `backend/` 下仅用 `python manage.py makemigrations --dry-run cyber` 做对照核验（不落盘、不提交）。
 - **可逆性**：迁移可逆（Django 自动反序 `RemoveField`×2 + `DeleteModel`）；但回滚会丢失已组织的文件夹与资料归属数据（`[MANUAL_ROLLBACK_REQUIRED]` 数据保全提示写进部署/回滚计划）；代码回滚到旧版后数据库新增列仍可保留（旧代码不读取新列），需要时再执行反向迁移。
 - **数据风险**：① 生产/测试 MySQL 上 `cyber_cyberdocument` 的 `ALTER TABLE` 加列/外键约束需短暂锁表，部署前应按 E1 计划备份数据库并在低峰执行；② 根目录同级同名唯一性由服务层锁保证，迁移本身不校验既有数据（既有表无文件夹数据，冲突风险为 0）；③ `PROTECT` 外键约束在 MySQL 上要求两表引擎一致（InnoDB，Django 默认），迁移失败可回退；④ 迁移后旧 backend 进程若先于迁移启动读取新表不存在会报错，部署顺序必须为“迁移 → 重启后端”。

@@ -43,7 +43,7 @@
 |---|---|---|
 | Medium | MySQL 上 `cyber_cyberdocument` 加列/外键与新建 `cyber_cyberfolder` 表的 DDL 在迁移期间可能短暂锁表；反向迁移会丢弃已组织的文件夹归属数据 | 由 GROUP_E1 在部署计划中列出迁移前数据库备份、低峰执行、迁移后核验表结构与既有资料可见性；部署顺序固定为“备份 → 迁移 → 重启新后端”；回滚时注明反向迁移的数据丢失并标 `[MANUAL_ROLLBACK_REQUIRED]`，代码回滚可先不执行反向迁移以保留数据 |
 | Medium | 根目录（`parent=NULL`）同级文件夹同名无法由 MySQL 唯一索引阻止，若未来有绕过 `kb_folders` 服务层的写入会导致根目录出现同名文件夹 | 所有写路径集中在 MOD-466 服务并强制 `transaction.atomic()` + `capacity_lock()`；非根层有 `cyber_folder_sibling_unique` 数据库兜底；模型注释与代码评审检查；GROUP_D 覆盖根目录重名 409 用例与并发/重复提交场景 |
-| Medium | 新增的元数据乐观锁 `CyberDocument.version` 需在每个管理写路径递增（现有 `PATCH`、重命名、移动、删除），遗漏会使 AC-437-02 冲突检测失效 | 统一在 `kb_folders` 服务/`Documents` 视图中集中更新并写测试断言各写路径 `version` 均递增；代码评审清单核对全部写入点；既有 `expected_revision` 契约不变 |
+| Medium | 新增的元数据乐观锁 `CyberDocument.version` 需在每个管理写路径递增（现有 `PATCH`、重命名、移动、删除），遗漏会使 AC-511-02 冲突检测失效 | 统一在 `kb_folders` 服务/`Documents` 视图中集中更新并写测试断言各写路径 `version` 均递增；代码评审清单核对全部写入点；既有 `expected_revision` 契约不变 |
 | Low | 资料重命名后 RAG 语料缓存可能短时返回旧标题（缓存启用时 `rag.py:77-83,113-131`） | 重命名更新 `updated_at`，语料签名包含 `Max('updated_at')`，下一次检索自动重建；测试覆盖缓存开启/关闭下来源标题更新（沿用 `tests/unit/test_cyber_rag_cache.py` 模式） |
 | Low | 修改核心 `apps/core/audit.py` 动作白名单与 `frontend/src/admin/AdminAudit.vue` 追加列可能影响既有审计测试 | 仅追加常量与末列，保留原有列顺序/中文映射断言（`frontend/tests/product_review_rework2.spec.js:75-96` 列索引 0–5 不变）；回归运行核心审计与前端页面测试 |
 | Low | 既有前端测试 `frontend/tests/cyber_admin.spec.js` 的 API mock/删除断言需更新，若更新不当可能弱化旧行为覆盖 | 只补充新 API mock 函数并把删除断言调整为携带 `expected_version`，保留上传/编辑/确认删除/审计页分离等全部既有断言；代码评审逐条核对 |

@@ -47,22 +47,22 @@ OK</evidence>
 
 | TC | AC | 描述 | 结果 | 实际输出（FAIL 时） | 根因分类 |
 |---|---|---|---|---|---|
-| TC-INT-KB-001 | AC-426-01/02/03, AC-427-01 | 创建根/子/孙文件夹（名称 trim）；空白/超长→400 FOLDER_INVALID；父不存在→404；同级重名→409；不同父可同名；树结构与计数正确 | PASS | — | — |
-| TC-INT-KB-002 | AC-429-01/02, AC-430-01/02/03, AC-437-02/03 | 重命名（子与资料归属不变，空白拒绝）；移动到 B（含子树/资料）；移入自身/子孙→400 FOLDER_CYCLE；过期版本→409；移到根；目标父同名→409；同时改名+移动成功 | PASS | — | — |
-| TC-INT-KB-003 | AC-431-01/02 | 空文件夹删除成功 {id,state:DELETED} 且物理删除；缺版本→400、过期→409、再删→404；含子文件夹或资料→409 FOLDER_NOT_EMPTY；清理后可删 | PASS | — | — |
-| TC-INT-KB-004 | AC-428-01/02/03, AC-433-03 | 上传到文件夹（kind/source_date/folder_name/version 正确）；省略 folder_id 为根；不存在 404/非法 400 且 Document 与磁盘文件无残留；CASE+PNG→400 FILE_INVALID | PASS | — | — |
-| TC-INT-KB-005 | AC-433-01/02/03 | 编辑不带文件保持 folder 且 revision/version+1、QUEUED、建 INGEST job；替换文件且 folder_id="" 归根、source_date=当天；编辑同时改 folder；过期 revision→409 不覆盖；CASE 非 PDF 与坏目标文件夹拒绝且原资料不变 | PASS | — | — |
-| TC-INT-KB-006 | AC-432-01/02/03 | 重命名资料仅改 title/version，revision/state/folder 不变，无新 CyberJob；RAG 缓存启用前后 rag.search 来源标题从“旧标题”变“新标题”；空白→400 DOCUMENT_INVALID；缺版本→400；过期→409；不存在→404 NOT_FOUND | PASS | — | — |
-| TC-INT-KB-007 | AC-435-01/02/03, AC-437-02 | 移动到 B（folder_id/folder_name 更新、version+1、revision/title/kind/state 不变、无新 job）；移到根 None；缺 folder_id→400；目标不存在→404；过期→409 且原归属不变 | PASS | — | — |
-| TC-INT-KB-008 | AC-434-01, AC-427-02, AC-437-02 | 删除带 expected_version：过期 409；成功 {state:DELETED}、folder=None、version+1、chunks 清空；列表/tree/root 计数隐藏；重复删除 409；兼容旧无版本删除；文件夹随后可删 | PASS | — | — |
-| TC-INT-KB-009 | AC-427-01/03, AC-436-01/02, AC-438-01 | folder_id=root、指定文件夹、q 关键字、两者 AND 组合；无匹配 count=0；旧 CyberDocument（folder=NULL,version=1）出现在 root 且字段完整；folder_name/version 返回；非法 folder_id/q→400，未知文件夹→404 | PASS | — | — |
-| TC-INT-KB-010 | AC-437-01, AC-439-02, AC-426-04 | 普通用户调用 10 个管理/审计端点全 403；匿名调用 4 个端点全 401；数据未变；AuditLog 计数不变 | PASS | — | — |
-| TC-INT-KB-011 | AC-439-01, AC-439-02 | 成功写操作产生 9 类审计动作（folder CREATED/RENAMED/MOVED/DELETED；document UPLOADED/UPDATED/RENAMED/MOVED/DELETED）；actor_type/id/label、occurred_at、result=SUCCESS、object_type、object_id、detail name/title 正确；失败请求不写审计；管理员 /admin/audit-logs 可按 object_type/action 查询 | PASS | — | — |
+| TC-INT-KB-001 | AC-500-01/02/03, AC-501-01 | 创建根/子/孙文件夹（名称 trim）；空白/超长→400 FOLDER_INVALID；父不存在→404；同级重名→409；不同父可同名；树结构与计数正确 | PASS | — | — |
+| TC-INT-KB-002 | AC-503-01/02, AC-504-01/02/03, AC-511-02/03 | 重命名（子与资料归属不变，空白拒绝）；移动到 B（含子树/资料）；移入自身/子孙→400 FOLDER_CYCLE；过期版本→409；移到根；目标父同名→409；同时改名+移动成功 | PASS | — | — |
+| TC-INT-KB-003 | AC-505-01/02 | 空文件夹删除成功 {id,state:DELETED} 且物理删除；缺版本→400、过期→409、再删→404；含子文件夹或资料→409 FOLDER_NOT_EMPTY；清理后可删 | PASS | — | — |
+| TC-INT-KB-004 | AC-502-01/02/03, AC-507-03 | 上传到文件夹（kind/source_date/folder_name/version 正确）；省略 folder_id 为根；不存在 404/非法 400 且 Document 与磁盘文件无残留；CASE+PNG→400 FILE_INVALID | PASS | — | — |
+| TC-INT-KB-005 | AC-507-01/02/03 | 编辑不带文件保持 folder 且 revision/version+1、QUEUED、建 INGEST job；替换文件且 folder_id="" 归根、source_date=当天；编辑同时改 folder；过期 revision→409 不覆盖；CASE 非 PDF 与坏目标文件夹拒绝且原资料不变 | PASS | — | — |
+| TC-INT-KB-006 | AC-506-01/02/03 | 重命名资料仅改 title/version，revision/state/folder 不变，无新 CyberJob；RAG 缓存启用前后 rag.search 来源标题从“旧标题”变“新标题”；空白→400 DOCUMENT_INVALID；缺版本→400；过期→409；不存在→404 NOT_FOUND | PASS | — | — |
+| TC-INT-KB-007 | AC-509-01/02/03, AC-511-02 | 移动到 B（folder_id/folder_name 更新、version+1、revision/title/kind/state 不变、无新 job）；移到根 None；缺 folder_id→400；目标不存在→404；过期→409 且原归属不变 | PASS | — | — |
+| TC-INT-KB-008 | AC-508-01, AC-501-02, AC-511-02 | 删除带 expected_version：过期 409；成功 {state:DELETED}、folder=None、version+1、chunks 清空；列表/tree/root 计数隐藏；重复删除 409；兼容旧无版本删除；文件夹随后可删 | PASS | — | — |
+| TC-INT-KB-009 | AC-501-01/03, AC-510-01/02, AC-512-01 | folder_id=root、指定文件夹、q 关键字、两者 AND 组合；无匹配 count=0；旧 CyberDocument（folder=NULL,version=1）出现在 root 且字段完整；folder_name/version 返回；非法 folder_id/q→400，未知文件夹→404 | PASS | — | — |
+| TC-INT-KB-010 | AC-511-01, AC-513-02, AC-500-04 | 普通用户调用 10 个管理/审计端点全 403；匿名调用 4 个端点全 401；数据未变；AuditLog 计数不变 | PASS | — | — |
+| TC-INT-KB-011 | AC-513-01, AC-513-02 | 成功写操作产生 9 类审计动作（folder CREATED/RENAMED/MOVED/DELETED；document UPLOADED/UPDATED/RENAMED/MOVED/DELETED）；actor_type/id/label、occurred_at、result=SUCCESS、object_type、object_id、detail name/title 正确；失败请求不写审计；管理员 /admin/audit-logs 可按 object_type/action 查询 | PASS | — | — |
 | TC-INT-KB-012 | 契约 M-TE-010 | 解析 frontend/src/shared/api.js 7 个 cyberApi 方法与路径（folders/createFolder/updateFolder/deleteFolder/renameDocument/moveDocument/remove），`resolve('/api/v1'+route)` 反查 Django 视图类并确认对应动作存在 | PASS | — | — |
-| 既有 `test_cyber_boundaries.py` | AC-438-02 回归 | 权限/边界契约（含契约路由解析器已按整型 folders 路由最小调整，见 dev 报告） | PASS | — | — |
-| 既有 `test_cyber_failures.py` | AC-438-02 回归 | 上传/CAS/替换/删除/解析失败与 rag.search 行为不回归 | PASS | — | — |
-| 既有 `test_cyber_lifecycle.py` | AC-438-02 回归 | 资料状态生命周期 | PASS | — | — |
-| 既有 `test_cyber_provider_config_api.py` | AC-438-02 回归 | 供应方配置端点契约 | PASS | — | — |
+| 既有 `test_cyber_boundaries.py` | AC-512-02 回归 | 权限/边界契约（含契约路由解析器已按整型 folders 路由最小调整，见 dev 报告） | PASS | — | — |
+| 既有 `test_cyber_failures.py` | AC-512-02 回归 | 上传/CAS/替换/删除/解析失败与 rag.search 行为不回归 | PASS | — | — |
+| 既有 `test_cyber_lifecycle.py` | AC-512-02 回归 | 资料状态生命周期 | PASS | — | — |
+| 既有 `test_cyber_provider_config_api.py` | AC-512-02 回归 | 供应方配置端点契约 | PASS | — | — |
 | 既有 `test_requirements_numbering.py` | 编号回归 | 需求/AC 编号无冲突（本专题未新增编号定义行） | PASS | — | — |
 
 ## 与基线对比（baseline 模式）

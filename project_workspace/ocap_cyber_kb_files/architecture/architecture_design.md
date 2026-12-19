@@ -80,12 +80,12 @@
 ### ADR-466：内容修订 `revision` 与元数据版本 `version` 分离，重命名不触发重新解析
 - Status: Proposed
 - Type: decision
-- Context: REQ-FUNC-455（重命名资料只改显示标题，后续问答来源显示新标题）、REQ-FUNC-456（保留现有修改/替换与版本冲突校验）、REQ-FUNC-458（移动只改归属）、REQ-NFUNC-104、AC-432-03/AC-437-02（过期版本冲突）；用户 Q4=A（仅改显示标题，不触发重新解析）。现有约束：`PATCH /admin/cyber/documents/<id>` 以 `expected_revision` 做 CAS 并使 `revision += 1` 同时入队 `INGEST` 重新解析（`backend/apps/cyber/views.py:118-141`）；RAG 检索只使用 `CyberChunk.revision == CyberDocument.revision` 的切片（`backend/apps/cyber/rag.py:170`；发布逻辑 `backend/apps/cyber/jobs.py:36-46`）；RAG 进程内语料缓存签名包含资料数量、最大 `revision` 与最大 `updated_at`（`backend/apps/cyber/rag.py:77-83`），来源标题读取 `document.title`（`rag.py:104`、`rag.py:280`）。因此重命名若递增 `revision` 而不重解析，会立刻使该资料从检索中失效，违背 Q4 与 REQ-NFUNC-104。
+- Context: REQ-FUNC-455（重命名资料只改显示标题，后续问答来源显示新标题）、REQ-FUNC-456（保留现有修改/替换与版本冲突校验）、REQ-FUNC-458（移动只改归属）、REQ-NFUNC-104、AC-506-03/AC-511-02（过期版本冲突）；用户 Q4=A（仅改显示标题，不触发重新解析）。现有约束：`PATCH /admin/cyber/documents/<id>` 以 `expected_revision` 做 CAS 并使 `revision += 1` 同时入队 `INGEST` 重新解析（`backend/apps/cyber/views.py:118-141`）；RAG 检索只使用 `CyberChunk.revision == CyberDocument.revision` 的切片（`backend/apps/cyber/rag.py:170`；发布逻辑 `backend/apps/cyber/jobs.py:36-46`）；RAG 进程内语料缓存签名包含资料数量、最大 `revision` 与最大 `updated_at`（`backend/apps/cyber/rag.py:77-83`），来源标题读取 `document.title`（`rag.py:104`、`rag.py:280`）。因此重命名若递增 `revision` 而不重解析，会立刻使该资料从检索中失效，违背 Q4 与 REQ-NFUNC-104。
 - Options:
   - A 复用现有 `PATCH` 完成重命名：会触发 `revision+1` 与重新排队解析，违背 Q4=A，且重命名成本变成重新嵌入。
   - B 拆分两个版本：`revision` 保持为内容/索引修订号（仅上传初始与现有 `PATCH` 编辑/替换时变更）；新增 `CyberDocument.version` 作为元数据/管理操作乐观锁版本，在编辑、重命名、移动、删除任一管理写操作时 `+1`；文件夹同样使用 `version` 字段。重命名/移动只改元数据列 + `version` + `updated_at`，不动 `revision/state/active/chunks`、不入队任务。
   - C 以 `updated_at` 时间戳作为乐观锁令牌（不新增列）：需依赖序列化格式与数据库时间精度，弱类型且难在并发/测试中断言，冲突边界不如整型清晰。
-- Decision: 选择 B。`CyberDocument.version` 默认 1（既有资料迁移后即 1，上传新资料初始 1）；`CyberDocument.revision` 语义完全不变。重命名仅更新 `title`、`version += 1`、`updated_at`；移动仅更新 `folder`、`version += 1`、`updated_at`；两者返回更新后的 DocumentOut。`updated_at` 变化会使 RAG 语料缓存签名失效（`rag.py:77-83`），下一次检索重建语料并读取新标题，从而实现“后续问答来源显示新标题”而无需重解析（AC-432-01）。现有 `PATCH` 仍以 `expected_revision` 做 CAS，同时将 `version += 1`；重命名/移动/删除的冲突校验使用客户端提交的 `expected_version`，不匹配或资料已 `DELETED` 返回 409 `REVISION_CONFLICT`。
+- Decision: 选择 B。`CyberDocument.version` 默认 1（既有资料迁移后即 1，上传新资料初始 1）；`CyberDocument.revision` 语义完全不变。重命名仅更新 `title`、`version += 1`、`updated_at`；移动仅更新 `folder`、`version += 1`、`updated_at`；两者返回更新后的 DocumentOut。`updated_at` 变化会使 RAG 语料缓存签名失效（`rag.py:77-83`），下一次检索重建语料并读取新标题，从而实现“后续问答来源显示新标题”而无需重解析（AC-506-01）。现有 `PATCH` 仍以 `expected_revision` 做 CAS，同时将 `version += 1`；重命名/移动/删除的冲突校验使用客户端提交的 `expected_version`，不匹配或资料已 `DELETED` 返回 409 `REVISION_CONFLICT`。
 - Consequences:
   - 正向：满足 Q4=A（零重嵌入成本、不改变解析状态/版本号）；内容修订与元数据并发控制职责清晰；RAG 检索与既有问答零改动（符合 Q9）；重命名后标题即刻生效于来源展示。
   - 负向：API 同时存在 `revision`（内容修订）与 `version`（元数据版本）两个整型，前端与测试须区分使用场景（编辑表单用 `expected_revision`，重命名/移动/删除用 `expected_version`）；需新增一列并确保所有管理写路径（现有 `PATCH`、删除、新建文件夹）同步递增/初始化 `version`，漏递增会导致冲突检测延迟。
@@ -98,22 +98,22 @@
   - A 只增加一个通用 `/admin/cyber/knowledge-ops` 端点承载创建/重命名/移动/删除/查询：请求体分支多，权限/校验/状态码与资源语义混杂，测试与前端可读性差。
   - B 资源化 + 增量扩展：新增 `/admin/cyber/folders`（GET 树、POST 创建）与 `/admin/cyber/folders/<id>`（PATCH 重命名/移动、DELETE 删除）；扩展既有 `/admin/cyber/documents` GET（`folder_id`、`q` 过滤，输出增加 `folder_id/folder_name/version`）、POST（可选表单字段 `folder_id`）、PATCH（可选表单字段 `folder_id`）与 DELETE（可选查询参数 `expected_version` + 解除归属）；新增动作端点 `POST /admin/cyber/documents/<id>/rename` 与 `POST /admin/cyber/documents/<id>/move`，与现有 `PATCH`（会重新解析）语义区分。
   - C 把资料重命名也并入现有 `PATCH` 并通过标志位区分是否重解析：请求参数组合脆弱，旧客户端/测试与新行为易混淆，且与 Q4 的“不触发重新解析”契约隐式耦合。
-- Decision: 选择 B。目录树由 `GET /admin/cyber/folders` 返回完整文件夹树（含每节点 `version` 与直属有效资料数、根目录资料数），不把资料嵌套进树以避免无界载荷；资料列表仍分页查询 `GET /admin/cyber/documents`，支持 `folder_id=root|<int>` 与 `q` 标题关键字（同文件夹范围 AND 标题过滤，`q` 为空忽略），默认查询排除 `state=DELETED` 以满足 AC-434-01；上传/编辑通过既有 multipart 字段 `folder_id` 选择归属（省略/空串=根目录，编辑省略=保持原归属）；移动目标 `null` 表示根目录。所有接口用 `IsAdmin`、JSON 体与 `application/json` 校验类型（数字/布尔/字符串严格区分，长度 1–200、禁止仅空白），错误码见 IFC-473~482。`DELETE` 资料未带 `expected_version` 时保持旧行为以兼容既有调用，前端始终携带；文件夹删除要求 `expected_version` 查询参数。
+- Decision: 选择 B。目录树由 `GET /admin/cyber/folders` 返回完整文件夹树（含每节点 `version` 与直属有效资料数、根目录资料数），不把资料嵌套进树以避免无界载荷；资料列表仍分页查询 `GET /admin/cyber/documents`，支持 `folder_id=root|<int>` 与 `q` 标题关键字（同文件夹范围 AND 标题过滤，`q` 为空忽略），默认查询排除 `state=DELETED` 以满足 AC-508-01；上传/编辑通过既有 multipart 字段 `folder_id` 选择归属（省略/空串=根目录，编辑省略=保持原归属）；移动目标 `null` 表示根目录。所有接口用 `IsAdmin`、JSON 体与 `application/json` 校验类型（数字/布尔/字符串严格区分，长度 1–200、禁止仅空白），错误码见 IFC-473~482。`DELETE` 资料未带 `expected_version` 时保持旧行为以兼容既有调用，前端始终携带；文件夹删除要求 `expected_version` 查询参数。
 - Consequences:
   - 正向：既有接口路径、请求/响应字段保持向后兼容（仅新增字段/可选过滤/可选字段）；重命名/移动不误触发重解析；测试可按资源逐端点验证权限/校验/错误码。
-  - 负向：前端需调用多组新端点（`folders`、`createFolder`、`updateFolder`、`deleteFolder`、`renameDocument`、`moveDocument`），既有前端测试 mock 需补这些函数，且资料删除调用改为携带版本参数（`frontend/tests/cyber_admin.spec.js:7,63` 需同步更新），已在 MOD-469 中列为明确变更；`GET documents` 默认不再返回 `DELETED` 资料，需在测试计划中覆盖该行为差异（符合 AC-434-01/AC-438-01）。
+  - 负向：前端需调用多组新端点（`folders`、`createFolder`、`updateFolder`、`deleteFolder`、`renameDocument`、`moveDocument`），既有前端测试 mock 需补这些函数，且资料删除调用改为携带版本参数（`frontend/tests/cyber_admin.spec.js:7,63` 需同步更新），已在 MOD-469 中列为明确变更；`GET documents` 默认不再返回 `DELETED` 资料，需在测试计划中覆盖该行为差异（符合 AC-508-01/AC-512-01）。
 
 ### ADR-468：审计复用核心 `AuditLog` + `AuditService` 与既有管理员审计页
 - Status: Proposed
 - Type: decision
-- Context: REQ-NFUNC-105（文件夹与资料管理写操作记录审计：操作人、时间、动作、对象；仅管理员可查）、US-439（AC-439-01 查看操作审计新增记录且含对象名称；AC-439-02 非管理员 403）、Q8=A。现有两类审计设施：`CyberConfigAudit`（`backend/apps/cyber/models.py:198-208`）仅用于供应方配置/重启，`target` 仅 16 字符、无通用对象 id 语义，不足以承载最长 200 字符的文件夹/资料名称；核心 `AuditLog`（`backend/apps/core/models.py:6-27`）有 `actor_type/actor_id/actor_label/action/object_type/object_id/result/detail(JSON)/ip/occurred_at`，通过 `AuditService.record`（`backend/apps/core/audit.py:66-82`）校验动作白名单（`core/audit.py:10-34`）后同事务写入；已有管理员审计查询接口 `GET /api/v1/admin/audit-logs`（`backend/apps/core/urls.py:9`、`backend/apps/core/views.py:26-41`，返回含 `detail`）与后台页面 `/admin/audit/logs`（`frontend/src/router/index.js:96`、`frontend/src/layout/menus.js:95`、`frontend/src/admin/AdminAudit.vue`）。
+- Context: REQ-NFUNC-105（文件夹与资料管理写操作记录审计：操作人、时间、动作、对象；仅管理员可查）、US-439（AC-513-01 查看操作审计新增记录且含对象名称；AC-513-02 非管理员 403）、Q8=A。现有两类审计设施：`CyberConfigAudit`（`backend/apps/cyber/models.py:198-208`）仅用于供应方配置/重启，`target` 仅 16 字符、无通用对象 id 语义，不足以承载最长 200 字符的文件夹/资料名称；核心 `AuditLog`（`backend/apps/core/models.py:6-27`）有 `actor_type/actor_id/actor_label/action/object_type/object_id/result/detail(JSON)/ip/occurred_at`，通过 `AuditService.record`（`backend/apps/core/audit.py:66-82`）校验动作白名单（`core/audit.py:10-34`）后同事务写入；已有管理员审计查询接口 `GET /api/v1/admin/audit-logs`（`backend/apps/core/urls.py:9`、`backend/apps/core/views.py:26-41`，返回含 `detail`）与后台页面 `/admin/audit/logs`（`frontend/src/router/index.js:96`、`frontend/src/layout/menus.js:95`、`frontend/src/admin/AdminAudit.vue`）。
 - Options:
   - A 新建 `CyberKbAudit` 表 + 新查询端点 + 新页面区域：隔离清晰，但重复审计存储/分页/权限/保留清理机制，增加新表与新端点测试面。
   - B 扩展 `CyberConfigAudit`：动作字符串与 `detail` 可复用，但字段语义与长度限制（`target` 16）不适合对象名称，且该表文档语义为供应方配置审计（`models.py:199`），混用会误导查询与保留策略。
-  - C 复用核心 `AuditLog`/`AuditService`：在 `core/audit.py` 的 `AUDIT_ACTIONS` 登记本专题动作；通过新增辅助函数 `record_kb_audit` 写入同事务审计；查询复用既有 `/admin/audit-logs`（`IsAdmin` 已满足 AC-439-02）与 `/admin/audit/logs` 页面；在 `AdminAudit.vue` 表格末尾追加“详情”列展示 `detail` 中的对象名称/变更摘要（保持既有列顺序，不破坏现有列索引断言）。
+  - C 复用核心 `AuditLog`/`AuditService`：在 `core/audit.py` 的 `AUDIT_ACTIONS` 登记本专题动作；通过新增辅助函数 `record_kb_audit` 写入同事务审计；查询复用既有 `/admin/audit-logs`（`IsAdmin` 已满足 AC-513-02）与 `/admin/audit/logs` 页面；在 `AdminAudit.vue` 表格末尾追加“详情”列展示 `detail` 中的对象名称/变更摘要（保持既有列顺序，不破坏现有列索引断言）。
 - Decision: 选择 C。登记 9 个动作：`CYBER_FOLDER_CREATED`、`CYBER_FOLDER_RENAMED`、`CYBER_FOLDER_MOVED`、`CYBER_FOLDER_DELETED`、`CYBER_DOCUMENT_UPLOADED`、`CYBER_DOCUMENT_UPDATED`、`CYBER_DOCUMENT_RENAMED`、`CYBER_DOCUMENT_MOVED`、`CYBER_DOCUMENT_DELETED`；`object_type` 使用 `cyber_folder` / `cyber_document`，`object_id` 为对象主键，`detail` 记录 `name`（资料为 `title`）及必要的 `parent_id/folder_id/from_*/to_*`，不记录文件内容或凭据；写入时机与业务变更同一 `transaction.atomic()`，写入失败则整体回滚；成功操作记 `result="SUCCESS"`，失败请求（校验/冲突/权限）不写审计。读取仅管理员：核心接口既有 `IsAdmin`（`core/views.py:27`）返回 403/401，页面在既有“审计/配置 → 审计日志”。
 - Consequences:
-  - 正向：统一审计与保留/清理体系，不新增表或读端点；对象名称进入 `detail` 且可在审计页“详情”列查看，满足 AC-439-01；复用既有权限测试矩阵。
+  - 正向：统一审计与保留/清理体系，不新增表或读端点；对象名称进入 `detail` 且可在审计页“详情”列查看，满足 AC-513-01；复用既有权限测试矩阵。
   - 负向：需修改核心 `audit.py` 动作白名单（低风险、向后兼容）与 `AdminAudit.vue`（追加列，需回归既有 UI 单测列索引）；审计记录受核心审计日志保留策略约束（使用既有配置，不另设）；审计日志内容需避免敏感信息（仅名称/id/动作）。
 
 ### ADR-469：前端在既有知识库管理页增量扩展目录树 + 过滤表格 + 对话框
@@ -124,14 +124,14 @@
   - A 新建独立目录管理路由/页面：需改路由与菜单，且上传/编辑/删除入口在页面间割裂，不能直接复用既有交互与测试。
   - B 在现有 `Cyber.vue` 增量布局：左侧“文件结构”面板（`el-tree` 或等价层级列表：根目录/全部资料入口 + 文件夹树，节点显示名称与数量；顶部“新建文件夹”；选中文件夹后提供“新建子文件夹/重命名/移动到/删除文件夹”操作），右侧保留上传/编辑表单与现有 `el-table`（新增“重命名/移动到”行操作与“搜索标题”输入框），表格由选中文件夹（默认根目录）与标题关键字驱动请求 `GET admin/cyber/documents`；上传/编辑表单新增“所属文件夹”选择；文件夹创建/重命名/移动使用对话框，删除使用 `ElMessageBox.confirm`。
   - C 使用 Element Plus `el-table` 的 `tree-props` 把文件夹作为可展开行、资料作为叶子行整合在一张表：分页仅作用于顶层行、跨文件夹搜索与排序语义复杂，且与现有行数据结构/操作列耦合较深。
-- Decision: 选择 B。保留现有路由、菜单、上传表单与表格列；“文件结构”面板与服务端树接口（IFC-473）对接，默认选中“根目录”（`folder_id=root`，满足 AC-427-01/AC-438-01），提供“全部资料”用于全局标题搜索；选择文件夹后表格按 `folder_id` 过滤，输入标题关键字后追加 `q`（AND 语义，AC-436-01）；空文件夹展示空状态/空结果提示（AC-427-02/AC-436-02）。文件夹与资料的写操作按钮均仅由管理员页面渲染（路由/菜单已仅管理员可用，接口侧仍强制 `IsAdmin`，AC-437-01）。纯逻辑（树扁平化/父级选项/路径显示）放入既有 `frontend/src/admin/cyberAdmin.js`，接口封装放入 `frontend/src/shared/api.js` 的 `cyberApi`（新增 `folders/createFolder/updateFolder/deleteFolder/renameDocument/moveDocument`，`remove` 增加可选版本参数）。同步更新既有 `frontend/tests/cyber_admin.spec.js` 的 API mock 与删除调用断言（保持其余行为断言不变），GROUP_D 再补新交互与契约测试。
+- Decision: 选择 B。保留现有路由、菜单、上传表单与表格列；“文件结构”面板与服务端树接口（IFC-473）对接，默认选中“根目录”（`folder_id=root`，满足 AC-501-01/AC-512-01），提供“全部资料”用于全局标题搜索；选择文件夹后表格按 `folder_id` 过滤，输入标题关键字后追加 `q`（AND 语义，AC-510-01）；空文件夹展示空状态/空结果提示（AC-501-02/AC-510-02）。文件夹与资料的写操作按钮均仅由管理员页面渲染（路由/菜单已仅管理员可用，接口侧仍强制 `IsAdmin`，AC-511-01）。纯逻辑（树扁平化/父级选项/路径显示）放入既有 `frontend/src/admin/cyberAdmin.js`，接口封装放入 `frontend/src/shared/api.js` 的 `cyberApi`（新增 `folders/createFolder/updateFolder/deleteFolder/renameDocument/moveDocument`，`remove` 增加可选版本参数）。同步更新既有 `frontend/tests/cyber_admin.spec.js` 的 API mock 与删除调用断言（保持其余行为断言不变），GROUP_D 再补新交互与契约测试。
 - Consequences:
   - 正向：入口与导航零变动，既有上传/编辑/删除/审计页行为与断言保持；目录与资料管理在同一页面完成；纯函数抽离便于前端单测覆盖。
-  - 负向：`Cyber.vue` 体积与状态增多（需按 generation/请求竞态保护加载树与列表，沿用 `Cyber.vue:47-55` 的 generation 模式）；新增对话框与表单交互需要较多前端测试；默认视图由“全部资料平铺”变为“根目录”，旧资料仍在根目录可见（AC-438-01），全局查看需点“全部资料”。
+  - 负向：`Cyber.vue` 体积与状态增多（需按 generation/请求竞态保护加载树与列表，沿用 `Cyber.vue:47-55` 的 generation 模式）；新增对话框与表单交互需要较多前端测试；默认视图由“全部资料平铺”变为“根目录”，旧资料仍在根目录可见（AC-512-01），全局查看需点“全部资料”。
 
 ## 开放问题 / ASSUMPTION
 
-- A-01［低风险假设，已按推荐默认设计］资料删除接口 `DELETE /admin/cyber/documents/<id>` 的 `expected_version` 作为可选查询参数：未提供时保持基线兼容（既有测试/调用不中断），前端始终提供以实现 AC-437-02 的删除冲突提示。若需强制所有调用带版本，可在 GROUP_C 前升级为必填。
+- A-01［低风险假设，已按推荐默认设计］资料删除接口 `DELETE /admin/cyber/documents/<id>` 的 `expected_version` 作为可选查询参数：未提供时保持基线兼容（既有测试/调用不中断），前端始终提供以实现 AC-511-02 的删除冲突提示。若需强制所有调用带版本，可在 GROUP_C 前升级为必填。
 - A-02［口径明确］“文件夹为空”= 无子文件夹且无任何资料行（`children` 与 `documents` 均为空）；资料软删除成功路径在首个事务内清空 `folder` 并最终置 `state=DELETED`，因此已删除资料不阻塞文件夹删除，`documents` 计数与列表排除 `DELETED`；`DELETE_PENDING`（文件清理失败待重试）仍保留文件夹归属并计为非空。
 - A-03［设计约定］文件夹删除为物理删除、无回收站/恢复（与需求“超出范围”一致）；删除历史由审计日志保留。
 - A-04［性能假设，[ESTIMATE]］管理员知识库文件夹规模为百级、资料为千级以内；`GET /admin/cyber/folders` 一次返回完整树（不嵌套资料）与直属资料计数，足以支撑页面；若未来文件夹数量增长到万级，可再评估分页或懒加载（不在本专题范围）。

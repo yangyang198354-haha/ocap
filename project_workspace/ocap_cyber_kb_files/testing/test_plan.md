@@ -31,44 +31,44 @@
 
 | AC | 用例 ID | 级别 | 现有/新写 | 位置（文件::类::方法） | 前置 | 动作 | 预期 | 测试数据 |
 |---|---|---|---|---|---|---|---|---|
-| AC-426-01 | TC-INT-KB-001, TC-E2E-KB-001, TC-FE-KB-003 | I/E/F | 新写 | test_cyber_kb_files.py::CyberKbFilesIntegrationTests::test_tc_int_kb_001…；test_cyber_kb_files_journey.py；cyber_kb_files.spec.js | 管理员令牌 | POST /admin/cyber/folders {name:法律法规} | 201；树根显示“法律法规”，version=1 | 名称带空格 trim |
-| AC-426-02 | TC-INT-KB-001, TC-E2E-KB-001 | I/E | 新写 | 同上 | 已存在根文件夹 | POST {name:2026,parent_id:root} | 201；parent_id 正确；子节点在树中 | 三层嵌套 |
-| AC-426-03 | TC-UNIT-KB-001, TC-INT-KB-001, TC-FE-KB-003 | U/I/F | 新写 | test_cyber_kb_files_unit.py；frontend spec | — | 空白/超长名称创建；前端空名称提交 | 400 FOLDER_INVALID / 前端提示，不调用 API，结构不变 | “   ”、201 字符、None/int/list |
-| AC-426-04 | TC-INT-KB-010, TC-E2E-KB-002 | I/E | 新写 | test_cyber_kb_files.py::test_tc_int_kb_010；journey 002 | 普通用户/匿名 | POST folders、打开管理页路由 | 403/401；不创建文件夹、审计计数不变；管理页路由仅管理员（既有 admin 守卫） | user/admin token |
-| AC-427-01 | TC-INT-KB-001, TC-INT-KB-009, TC-E2E-KB-001, TC-FE-KB-001 | I/E/F | 新写 | 同上；frontend spec 树渲染/点击 | 含层级与资料 | GET folders 树；点节点筛选；展开/折叠 | 节点计数正确；按 folder_id 请求；选中后可操作 | 龙头文件夹+子文件夹 |
-| AC-427-02 | TC-INT-KB-008, TC-INT-KB-009, TC-FE-KB-001 | I/F | 新写 | 同上；frontend spec 空状态 | 空文件夹 | 查询该文件夹资料 | count=0 / 空结果 results=[]；前端显示“暂无资料”，不报错 | 空文件夹 id |
-| AC-427-03 | TC-INT-KB-009, TC-E2E-KB-001, TC-FE-KB-001 | I/E/F | 新写 | 同上 | 升级前既有 CyberDocument（folder=NULL） | 默认根目录筛选/列表 | 旧资料出现在 root；folder_id=None, version=1，字段完整 | 直接创建遗留资料 |
-| AC-428-01 | TC-INT-KB-004, TC-E2E-KB-001, TC-FE-KB-005 | I/E/F | 新写 | test_tc_int_kb_004；journey 001；frontend 上传 | 存在法律法规文件夹 | multipart 上传带 folder_id | 202；folder_id/folder_name 正确；kind 保留；source_date=当天 | DOCX 最小合法文件 |
-| AC-428-02 | TC-INT-KB-004, TC-FE-KB-005 | I/F | 新写 | 同上 | — | 上传省略/空 folder_id | folder_id=None，出现在 root 筛选 | 同上传 |
-| AC-428-03 | TC-UNIT-KB-002, TC-INT-KB-004 | U/I | 新写 | 同上 | — | 上传 folder_id=999999 / "abc" | 404 FOLDER_NOT_FOUND / 400 FOLDER_INVALID；Document 与磁盘文件无残留 | 不存在/非法 folder_id |
-| AC-429-01 | TC-INT-KB-002, TC-E2E-KB-001, TC-FE-KB-004 | I/E/F | 新写 | test_tc_int_kb_002；journey 001；frontend 文件夹重命名 | 文件夹含资料与子文件夹 | PATCH folders/<id> {name, expected_version} | 200；名称更新 version+1；子文件夹与资料归属不变；审计 RENAMED | A/A1/资料 |
-| AC-429-02 | TC-UNIT-KB-001, TC-INT-KB-002, TC-FE-KB-003 | U/I/F | 新写 | 同上 | 有旧名称 | PATCH 空白名称 / 前端空提交 | 400 FOLDER_INVALID；库内名称不变；前端提示且不发送 | “  ” |
-| AC-430-01 | TC-INT-KB-002, TC-E2E-KB-001 | I/E | 新写 | 同上 | 根有 A、B | PATCH A parent_id=B | 200；A 成为 B 子节点且带原有子/资料；version+1 | A/A1/资料与 B |
-| AC-430-02 | TC-INT-KB-002, TC-E2E-KB-002 | I/E | 新写 | 同上 | A 含 A1 | PATCH A parent_id=A1 / A 自身 | 400 FOLDER_CYCLE；结构不变 | 三层或两层 |
-| AC-430-03 | TC-INT-KB-002, TC-E2E-KB-001, TC-FE-KB-004 | I/E/F | 新写 | 同上 | A1 位于 A 下 | PATCH A1 parent_id=None | 200；parent_id=None；树根出现 A1，不再出现在 A 下 | A1 id |
-| AC-431-01 | TC-INT-KB-003, TC-E2E-KB-001, TC-FE-KB-004 | I/E/F | 新写 | test_tc_int_kb_003；journey 001；frontend 删除确认 | 空文件夹 | DELETE folders/<id>?expected_version= | 200 {id,state:DELETED}；记录物理删除；树不再显示 | 临时文件夹 |
-| AC-431-02 | TC-INT-KB-003, TC-E2E-KB-001 | I/E | 新写 | 同上 | 文件夹含子文件夹或资料 | DELETE folders/<id>?expected_version= | 409 FOLDER_NOT_EMPTY；子/资料保持；移走后可删 | 子文件夹、资料 |
-| AC-431-03 | TC-FE-KB-004 | F | 新写 | cyber_kb_files.spec.js | 点击删除文件夹 | ElMessageBox.confirm 取消 | 不调用 deleteFolder，文件夹保持选中/结构不变 | mock confirm reject |
-| AC-432-01 | TC-INT-KB-006, TC-E2E-KB-001, TC-FE-KB-006 | I/E/F | 新写 | test_tc_int_kb_006（RAG title）；journey 001；frontend 重命名 | 文件夹内资料 READY；RAG 缓存启用 | POST documents/<id>/rename | 200；title/version+1；revision/state/folder 不变；无新 CyberJob；rag.search 来源标题变为新标题 | 旧标题资料 + chunk embedding |
-| AC-432-02 | TC-INT-KB-006 | I | 新写 | 同上 | 资料存在 | rename title="   " | 400 DOCUMENT_INVALID；标题保持 | 空白 |
-| AC-432-03 | TC-INT-KB-006, TC-E2E-KB-002, TC-FE-KB-006 | I/E/F | 新写 | 同上 | 版本已变更 | rename 携带过期 expected_version / 前端错误回显 | 409 REVISION_CONFLICT；不覆盖；前端 [role=alert] 显示冲突提示 | expected_version=1/9 |
-| AC-433-01 | TC-INT-KB-005, TC-E2E-KB-001, TC-FE-KB-005 | I/E/F | 新写 | test_tc_int_kb_005；journey 001；frontend 编辑资料 | 资料在法律法规 | PATCH documents/<id> 改标题/分类不带文件 | 202；revision+1/version+1；QUEUED；新建 INGEST job；folder_id 保持；前端可回填/提交 folder_id | expected_revision CAS |
-| AC-433-02 | TC-INT-KB-005, TC-E2E-KB-001 | I/E | 新写 | 同上 | 资料在文件夹 | PATCH 带合法新文件 | 202；revision+1/version+1；source_date=当天；QUEUED；文件夹归属保持（E2E 显式同文件夹；INT 覆盖 folder_id 切换/空串根） | DOCX 替换文件 |
-| AC-433-03 | TC-INT-KB-004, TC-INT-KB-005 | I | 新写 | test_tc_int_kb_004/005 | — | CASE+非 PDF；过期 expected_revision；不存在目标文件夹 | 400 FILE_INVALID / 409 REVISION_CONFLICT / 404 FOLDER_NOT_FOUND；原资料/归属不变 | 伪 PNG bytes；旧 revision |
-| AC-434-01 | TC-INT-KB-008, TC-E2E-KB-001, 既有 cyber_admin.spec 删除用例 | I/E/F | 新写+现有 | test_tc_int_kb_008；journey 001；cyber_admin.spec.js | 资料位于文件夹且可检索 | DELETE documents/<id>?expected_version= | 200 {state:DELETED}；folder=None；version+1；chunks 清空；列表/树筛选隐藏；rag.search 不再返回；带 expected_version 校验 | 含 chunk 资料 |
-| AC-434-02 | 既有 cyber_admin.spec.js“deletion requires confirmation and reloads only after confirmation” | F | 现有 | frontend/tests/cyber_admin.spec.js | 点击删除资料 | confirm 取消/确认 | 取消不调 remove；确认调用 remove(id,{expected_version}) | ElMessageBox mock |
-| AC-435-01 | TC-INT-KB-007, TC-E2E-KB-001, TC-FE-KB-007 | I/E/F | 新写 | test_tc_int_kb_007；journey 001；frontend 移动到 | 资料位于 A | POST documents/<id>/move {folder_id:B,expected_version} | 200；folder_id/folder_name=B；version+1；title/kind/revision/state 不变；不建 job | A/B 文件夹 |
-| AC-435-02 | TC-INT-KB-007, TC-E2E-KB-001, TC-FE-KB-007 | I/E/F | 新写 | 同上 | 资料位于文件夹 | move {folder_id:null} | 200；folder_id=None；root 筛选可见；原文件夹不再含它 | null 目标 |
-| AC-435-03 | TC-UNIT-KB-002, TC-INT-KB-007 | U/I | 新写 | 同上 | — | move 目标不存在/缺 folder_id/过期版本 | 404 FOLDER_NOT_FOUND / 400 FOLDER_INVALID / 409 REVISION_CONFLICT；资料仍在原文件夹 | 999999、缺键、旧版本 |
-| AC-436-01 | TC-INT-KB-009, TC-E2E-KB-001, TC-E2E-KB-002, TC-FE-KB-002 | I/E/F | 新写 | test_tc_int_kb_009；journey 001/002；frontend 搜索 | 多个文件夹和资料 | GET documents?folder_id=A&q=条例 | 仅返回 A 下标题包含关键字的未删除资料；与 folder AND 组合 | 条例甲/条例乙/根目录条例 |
-| AC-436-02 | TC-INT-KB-009, TC-E2E-KB-002, TC-FE-KB-002 | I/E/F | 新写 | 同上 | 关键字无匹配 | 搜索 | results=[] count=0；前端显示“未找到匹配的资料”，目录数据不变；清除搜索恢复列表 | 无匹配关键字 |
-| AC-437-01 | TC-INT-KB-010, TC-E2E-KB-002 | I/E | 新写 | test_tc_int_kb_010；journey 002 | 普通用户/匿名 | 全部新写/扩展写接口与审计查询 | 403/401；数据未变；审计计数不变；前端仅管理员可见入口（既有 admin 路由守卫） | user/admin token |
-| AC-437-02 | TC-INT-KB-002/003/005/006/007/008, TC-E2E-KB-002, TC-FE-KB-004/006 | I/E/F | 新写 | 各集成用例 stale 断言；journey 002；frontend 冲突提示 | 版本过期 | 文件夹/资料 rename/move/delete 携带旧 expected_version/expected_revision | 409 REVISION_CONFLICT；不覆盖；前端显示冲突消息 | 旧版本号 1/9 |
-| AC-437-03 | TC-INT-KB-002, TC-E2E-KB-002 | I/E | 新写 | test_tc_int_kb_002；journey 002 | A 与 A 下 A1 | PATCH A parent_id=A1 | 400 FOLDER_CYCLE；结构不变 | A/A1 |
-| AC-438-01 | TC-INT-KB-009, TC-E2E-KB-001, TC-FE-KB-001 | I/E/F | 新写 | test_tc_int_kb_009；journey 001；frontend 根目录 | 既有 CyberDocument 无 folder | 默认加载根目录/全部列表 | 旧资料出现在 root；title/kind/state/revision/version/folder_id 兼容返回 | 遗留资料 |
-| AC-438-02 | TC-INT-KB-004/005/006/007/008, TC-E2E-KB-001, 既有 cyber 回归用例 | I/E | 新写+现有 | 集成新用例 + test_cyber_failures/lifecycle/boundaries/provider_config_api；cyber_admin.spec.js | 升级后 | 上传/编辑替换/删除/问答检索/权限回归 | 原有行为、分类过滤、格式大小校验、CAS/CASE 规则保持一致；既有测试全过 | DOCX/PNG/RAG |
-| AC-439-01 | TC-INT-KB-011, TC-E2E-KB-001, TC-FE-KB-007 | I/E/F | 新写 | test_tc_int_kb_011；journey 001；frontend AdminAudit 详情列（TC-FE-KB-007） | 管理员执行成功写操作 | 查 /admin/audit-logs 与 AdminAudit 页 | 9 类动作各写一条 AuditLog（actor_type/actor_id/actor_label/occurred_at/action/object_type/object_id/result/detail 含 name/title）；页面“详情”列展示对象名 | 9 动作全覆盖 |
-| AC-439-02 | TC-INT-KB-010, TC-E2E-KB-002 | I/E | 新写 | test_tc_int_kb_010；journey 002 | 普通用户/匿名 | GET /admin/audit-logs | 403/401，不泄露记录 | user token |
+| AC-500-01 | TC-INT-KB-001, TC-E2E-KB-001, TC-FE-KB-003 | I/E/F | 新写 | test_cyber_kb_files.py::CyberKbFilesIntegrationTests::test_tc_int_kb_001…；test_cyber_kb_files_journey.py；cyber_kb_files.spec.js | 管理员令牌 | POST /admin/cyber/folders {name:法律法规} | 201；树根显示“法律法规”，version=1 | 名称带空格 trim |
+| AC-500-02 | TC-INT-KB-001, TC-E2E-KB-001 | I/E | 新写 | 同上 | 已存在根文件夹 | POST {name:2026,parent_id:root} | 201；parent_id 正确；子节点在树中 | 三层嵌套 |
+| AC-500-03 | TC-UNIT-KB-001, TC-INT-KB-001, TC-FE-KB-003 | U/I/F | 新写 | test_cyber_kb_files_unit.py；frontend spec | — | 空白/超长名称创建；前端空名称提交 | 400 FOLDER_INVALID / 前端提示，不调用 API，结构不变 | “   ”、201 字符、None/int/list |
+| AC-500-04 | TC-INT-KB-010, TC-E2E-KB-002 | I/E | 新写 | test_cyber_kb_files.py::test_tc_int_kb_010；journey 002 | 普通用户/匿名 | POST folders、打开管理页路由 | 403/401；不创建文件夹、审计计数不变；管理页路由仅管理员（既有 admin 守卫） | user/admin token |
+| AC-501-01 | TC-INT-KB-001, TC-INT-KB-009, TC-E2E-KB-001, TC-FE-KB-001 | I/E/F | 新写 | 同上；frontend spec 树渲染/点击 | 含层级与资料 | GET folders 树；点节点筛选；展开/折叠 | 节点计数正确；按 folder_id 请求；选中后可操作 | 龙头文件夹+子文件夹 |
+| AC-501-02 | TC-INT-KB-008, TC-INT-KB-009, TC-FE-KB-001 | I/F | 新写 | 同上；frontend spec 空状态 | 空文件夹 | 查询该文件夹资料 | count=0 / 空结果 results=[]；前端显示“暂无资料”，不报错 | 空文件夹 id |
+| AC-501-03 | TC-INT-KB-009, TC-E2E-KB-001, TC-FE-KB-001 | I/E/F | 新写 | 同上 | 升级前既有 CyberDocument（folder=NULL） | 默认根目录筛选/列表 | 旧资料出现在 root；folder_id=None, version=1，字段完整 | 直接创建遗留资料 |
+| AC-502-01 | TC-INT-KB-004, TC-E2E-KB-001, TC-FE-KB-005 | I/E/F | 新写 | test_tc_int_kb_004；journey 001；frontend 上传 | 存在法律法规文件夹 | multipart 上传带 folder_id | 202；folder_id/folder_name 正确；kind 保留；source_date=当天 | DOCX 最小合法文件 |
+| AC-502-02 | TC-INT-KB-004, TC-FE-KB-005 | I/F | 新写 | 同上 | — | 上传省略/空 folder_id | folder_id=None，出现在 root 筛选 | 同上传 |
+| AC-502-03 | TC-UNIT-KB-002, TC-INT-KB-004 | U/I | 新写 | 同上 | — | 上传 folder_id=999999 / "abc" | 404 FOLDER_NOT_FOUND / 400 FOLDER_INVALID；Document 与磁盘文件无残留 | 不存在/非法 folder_id |
+| AC-503-01 | TC-INT-KB-002, TC-E2E-KB-001, TC-FE-KB-004 | I/E/F | 新写 | test_tc_int_kb_002；journey 001；frontend 文件夹重命名 | 文件夹含资料与子文件夹 | PATCH folders/<id> {name, expected_version} | 200；名称更新 version+1；子文件夹与资料归属不变；审计 RENAMED | A/A1/资料 |
+| AC-503-02 | TC-UNIT-KB-001, TC-INT-KB-002, TC-FE-KB-003 | U/I/F | 新写 | 同上 | 有旧名称 | PATCH 空白名称 / 前端空提交 | 400 FOLDER_INVALID；库内名称不变；前端提示且不发送 | “  ” |
+| AC-504-01 | TC-INT-KB-002, TC-E2E-KB-001 | I/E | 新写 | 同上 | 根有 A、B | PATCH A parent_id=B | 200；A 成为 B 子节点且带原有子/资料；version+1 | A/A1/资料与 B |
+| AC-504-02 | TC-INT-KB-002, TC-E2E-KB-002 | I/E | 新写 | 同上 | A 含 A1 | PATCH A parent_id=A1 / A 自身 | 400 FOLDER_CYCLE；结构不变 | 三层或两层 |
+| AC-504-03 | TC-INT-KB-002, TC-E2E-KB-001, TC-FE-KB-004 | I/E/F | 新写 | 同上 | A1 位于 A 下 | PATCH A1 parent_id=None | 200；parent_id=None；树根出现 A1，不再出现在 A 下 | A1 id |
+| AC-505-01 | TC-INT-KB-003, TC-E2E-KB-001, TC-FE-KB-004 | I/E/F | 新写 | test_tc_int_kb_003；journey 001；frontend 删除确认 | 空文件夹 | DELETE folders/<id>?expected_version= | 200 {id,state:DELETED}；记录物理删除；树不再显示 | 临时文件夹 |
+| AC-505-02 | TC-INT-KB-003, TC-E2E-KB-001 | I/E | 新写 | 同上 | 文件夹含子文件夹或资料 | DELETE folders/<id>?expected_version= | 409 FOLDER_NOT_EMPTY；子/资料保持；移走后可删 | 子文件夹、资料 |
+| AC-505-03 | TC-FE-KB-004 | F | 新写 | cyber_kb_files.spec.js | 点击删除文件夹 | ElMessageBox.confirm 取消 | 不调用 deleteFolder，文件夹保持选中/结构不变 | mock confirm reject |
+| AC-506-01 | TC-INT-KB-006, TC-E2E-KB-001, TC-FE-KB-006 | I/E/F | 新写 | test_tc_int_kb_006（RAG title）；journey 001；frontend 重命名 | 文件夹内资料 READY；RAG 缓存启用 | POST documents/<id>/rename | 200；title/version+1；revision/state/folder 不变；无新 CyberJob；rag.search 来源标题变为新标题 | 旧标题资料 + chunk embedding |
+| AC-506-02 | TC-INT-KB-006 | I | 新写 | 同上 | 资料存在 | rename title="   " | 400 DOCUMENT_INVALID；标题保持 | 空白 |
+| AC-506-03 | TC-INT-KB-006, TC-E2E-KB-002, TC-FE-KB-006 | I/E/F | 新写 | 同上 | 版本已变更 | rename 携带过期 expected_version / 前端错误回显 | 409 REVISION_CONFLICT；不覆盖；前端 [role=alert] 显示冲突提示 | expected_version=1/9 |
+| AC-507-01 | TC-INT-KB-005, TC-E2E-KB-001, TC-FE-KB-005 | I/E/F | 新写 | test_tc_int_kb_005；journey 001；frontend 编辑资料 | 资料在法律法规 | PATCH documents/<id> 改标题/分类不带文件 | 202；revision+1/version+1；QUEUED；新建 INGEST job；folder_id 保持；前端可回填/提交 folder_id | expected_revision CAS |
+| AC-507-02 | TC-INT-KB-005, TC-E2E-KB-001 | I/E | 新写 | 同上 | 资料在文件夹 | PATCH 带合法新文件 | 202；revision+1/version+1；source_date=当天；QUEUED；文件夹归属保持（E2E 显式同文件夹；INT 覆盖 folder_id 切换/空串根） | DOCX 替换文件 |
+| AC-507-03 | TC-INT-KB-004, TC-INT-KB-005 | I | 新写 | test_tc_int_kb_004/005 | — | CASE+非 PDF；过期 expected_revision；不存在目标文件夹 | 400 FILE_INVALID / 409 REVISION_CONFLICT / 404 FOLDER_NOT_FOUND；原资料/归属不变 | 伪 PNG bytes；旧 revision |
+| AC-508-01 | TC-INT-KB-008, TC-E2E-KB-001, 既有 cyber_admin.spec 删除用例 | I/E/F | 新写+现有 | test_tc_int_kb_008；journey 001；cyber_admin.spec.js | 资料位于文件夹且可检索 | DELETE documents/<id>?expected_version= | 200 {state:DELETED}；folder=None；version+1；chunks 清空；列表/树筛选隐藏；rag.search 不再返回；带 expected_version 校验 | 含 chunk 资料 |
+| AC-508-02 | 既有 cyber_admin.spec.js“deletion requires confirmation and reloads only after confirmation” | F | 现有 | frontend/tests/cyber_admin.spec.js | 点击删除资料 | confirm 取消/确认 | 取消不调 remove；确认调用 remove(id,{expected_version}) | ElMessageBox mock |
+| AC-509-01 | TC-INT-KB-007, TC-E2E-KB-001, TC-FE-KB-007 | I/E/F | 新写 | test_tc_int_kb_007；journey 001；frontend 移动到 | 资料位于 A | POST documents/<id>/move {folder_id:B,expected_version} | 200；folder_id/folder_name=B；version+1；title/kind/revision/state 不变；不建 job | A/B 文件夹 |
+| AC-509-02 | TC-INT-KB-007, TC-E2E-KB-001, TC-FE-KB-007 | I/E/F | 新写 | 同上 | 资料位于文件夹 | move {folder_id:null} | 200；folder_id=None；root 筛选可见；原文件夹不再含它 | null 目标 |
+| AC-509-03 | TC-UNIT-KB-002, TC-INT-KB-007 | U/I | 新写 | 同上 | — | move 目标不存在/缺 folder_id/过期版本 | 404 FOLDER_NOT_FOUND / 400 FOLDER_INVALID / 409 REVISION_CONFLICT；资料仍在原文件夹 | 999999、缺键、旧版本 |
+| AC-510-01 | TC-INT-KB-009, TC-E2E-KB-001, TC-E2E-KB-002, TC-FE-KB-002 | I/E/F | 新写 | test_tc_int_kb_009；journey 001/002；frontend 搜索 | 多个文件夹和资料 | GET documents?folder_id=A&q=条例 | 仅返回 A 下标题包含关键字的未删除资料；与 folder AND 组合 | 条例甲/条例乙/根目录条例 |
+| AC-510-02 | TC-INT-KB-009, TC-E2E-KB-002, TC-FE-KB-002 | I/E/F | 新写 | 同上 | 关键字无匹配 | 搜索 | results=[] count=0；前端显示“未找到匹配的资料”，目录数据不变；清除搜索恢复列表 | 无匹配关键字 |
+| AC-511-01 | TC-INT-KB-010, TC-E2E-KB-002 | I/E | 新写 | test_tc_int_kb_010；journey 002 | 普通用户/匿名 | 全部新写/扩展写接口与审计查询 | 403/401；数据未变；审计计数不变；前端仅管理员可见入口（既有 admin 路由守卫） | user/admin token |
+| AC-511-02 | TC-INT-KB-002/003/005/006/007/008, TC-E2E-KB-002, TC-FE-KB-004/006 | I/E/F | 新写 | 各集成用例 stale 断言；journey 002；frontend 冲突提示 | 版本过期 | 文件夹/资料 rename/move/delete 携带旧 expected_version/expected_revision | 409 REVISION_CONFLICT；不覆盖；前端显示冲突消息 | 旧版本号 1/9 |
+| AC-511-03 | TC-INT-KB-002, TC-E2E-KB-002 | I/E | 新写 | test_tc_int_kb_002；journey 002 | A 与 A 下 A1 | PATCH A parent_id=A1 | 400 FOLDER_CYCLE；结构不变 | A/A1 |
+| AC-512-01 | TC-INT-KB-009, TC-E2E-KB-001, TC-FE-KB-001 | I/E/F | 新写 | test_tc_int_kb_009；journey 001；frontend 根目录 | 既有 CyberDocument 无 folder | 默认加载根目录/全部列表 | 旧资料出现在 root；title/kind/state/revision/version/folder_id 兼容返回 | 遗留资料 |
+| AC-512-02 | TC-INT-KB-004/005/006/007/008, TC-E2E-KB-001, 既有 cyber 回归用例 | I/E | 新写+现有 | 集成新用例 + test_cyber_failures/lifecycle/boundaries/provider_config_api；cyber_admin.spec.js | 升级后 | 上传/编辑替换/删除/问答检索/权限回归 | 原有行为、分类过滤、格式大小校验、CAS/CASE 规则保持一致；既有测试全过 | DOCX/PNG/RAG |
+| AC-513-01 | TC-INT-KB-011, TC-E2E-KB-001, TC-FE-KB-007 | I/E/F | 新写 | test_tc_int_kb_011；journey 001；frontend AdminAudit 详情列（TC-FE-KB-007） | 管理员执行成功写操作 | 查 /admin/audit-logs 与 AdminAudit 页 | 9 类动作各写一条 AuditLog（actor_type/actor_id/actor_label/occurred_at/action/object_type/object_id/result/detail 含 name/title）；页面“详情”列展示对象名 | 9 动作全覆盖 |
+| AC-513-02 | TC-INT-KB-010, TC-E2E-KB-002 | I/E | 新写 | test_tc_int_kb_010；journey 002 | 普通用户/匿名 | GET /admin/audit-logs | 403/401，不泄露记录 | user token |
 | 契约（M-TE-010） | TC-INT-KB-012, TC-FE-KB-008 | I/F | 新写 | test_tc_int_kb_012；frontend spec helpers+contract | — | 解析 frontend/src/shared/api.js 新方法与路由并反查 urls.py/Django resolve | 7 条路径/方法与视图动作一致 | 源码静态比对 |
 
 > 注：表内 `TC-FE-KB-007` 为前端 AdminAudit 详情列用例；`TC-FE-KB-008` 为前端 helper+契约用例；前端共 8 个 `it`（TC-FE-KB-001~008）。

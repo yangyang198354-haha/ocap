@@ -8,7 +8,7 @@ from apps.cyber import kb_folders
 @tag("unit")
 class CyberKbFileUnitTests(SimpleTestCase):
     def test_tc_unit_kb_001_validate_folder_name(self):
-        """US-426,429 / AC-426-03,429-02: folder names must be non-blank 1-200 chars."""
+        """US-426,429 / AC-500-03,503-02: folder names must be non-blank 1-200 chars."""
         self.assertEqual(kb_folders.validate_folder_name("  法律法规  "), "法律法规")
         self.assertEqual(kb_folders.validate_folder_name("a" * 200), "a" * 200)
         for value in ("", "   ", "a" * 201, None, 12, ["x"]):
@@ -18,7 +18,7 @@ class CyberKbFileUnitTests(SimpleTestCase):
             self.assertEqual(caught.exception.status_code, 400)
 
     def test_tc_unit_kb_002_parse_folder_id(self):
-        """US-426,428,435 / AC-426-02,428-03,435-03: folder ids accept int or decimal strings."""
+        """US-426,428,435 / AC-500-02,502-03,509-03: folder ids accept int or decimal strings."""
         self.assertIsNone(kb_folders.parse_folder_id(None))
         self.assertEqual(kb_folders.parse_folder_id(7), 7)
         self.assertEqual(kb_folders.parse_folder_id("7"), 7)
@@ -31,7 +31,7 @@ class CyberKbFileUnitTests(SimpleTestCase):
             kb_folders.parse_folder_id("root")
 
     def test_tc_unit_kb_003_parse_expected_version(self):
-        """US-432,435,437 / AC-432-03,435-01,437-02: optimistic version must be an integer."""
+        """US-432,435,437 / AC-506-03,509-01,511-02: optimistic version must be an integer."""
         self.assertEqual(kb_folders.parse_expected_version(1), 1)
         self.assertEqual(kb_folders.parse_expected_version("3"), 3)
         for value in (None, True, "", "abc", 1.5, []):

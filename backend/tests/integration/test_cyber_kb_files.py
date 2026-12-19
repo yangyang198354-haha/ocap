@@ -61,7 +61,7 @@ class CyberKbFilesIntegrationTests(ApiTestBase):
 
     # ---------- folders ----------
     def test_tc_int_kb_001_folder_create_hierarchy_tree_and_duplicate_rules(self):
-        """US-426,427 / AC-426-01,426-02,426-03,427-01: create root/child/grandchild, tree and duplicate rules."""
+        """US-426,427 / AC-500-01,500-02,500-03,501-01: create root/child/grandchild, tree and duplicate rules."""
         root = self.mk_folder("  法律法规  ")
         self.assertEqual(root.status_code, 201, root.content)
         self.assertEqual(root.data["name"], "法律法规")
@@ -95,7 +95,7 @@ class CyberKbFilesIntegrationTests(ApiTestBase):
         self.assertEqual(tree.data["root_document_count"], 0)
 
     def test_tc_int_kb_002_folder_rename_move_cycle_and_version_conflict(self):
-        """US-429,430,437 / AC-429-01,429-02,430-01,430-02,430-03,437-02,437-03."""
+        """US-429,430,437 / AC-503-01,503-02,504-01,504-02,504-03,511-02,511-03."""
         a = self.mk_folder("A").data
         a1 = self.mk_folder("A1", a["id"]).data
         b = self.mk_folder("B").data
@@ -149,7 +149,7 @@ class CyberKbFilesIntegrationTests(ApiTestBase):
         self.assertIsNone(both.data["parent_id"])
 
     def test_tc_int_kb_003_folder_delete_empty_only_and_conflicts(self):
-        """US-431,437 / AC-431-01,431-02,437-02: empty delete, child/doc block, version required/conflict."""
+        """US-431,437 / AC-505-01,505-02,511-02: empty delete, child/doc block, version required/conflict."""
         empty = self.mk_folder("临时").data
         no_version = self.api("delete", f"/admin/cyber/folders/{empty['id']}", token=self.admin_token)
         self.assert_error(no_version, 400, "VERSION_REQUIRED")
@@ -181,7 +181,7 @@ class CyberKbFilesIntegrationTests(ApiTestBase):
 
     # ---------- upload/edit/rename/move/delete ----------
     def test_tc_int_kb_004_upload_with_folder_root_and_invalid_target(self):
-        """US-428,438 / AC-428-01,428-02,428-03,438-02."""
+        """US-428,438 / AC-502-01,502-02,502-03,512-02."""
         folder = self.mk_folder("法律法规").data
         created = self.put_doc("法规条文", kind="LAW", folder_id=folder["id"])
         self.assertEqual(created.status_code, 202, created.content)
@@ -226,7 +226,7 @@ class CyberKbFilesIntegrationTests(ApiTestBase):
         self.assertEqual(case_word.data["state"], "QUEUED")
 
     def test_tc_int_kb_005_document_edit_keeps_or_changes_folder_and_preserves_cas(self):
-        """US-433 / AC-433-01,433-02,433-03."""
+        """US-433 / AC-507-01,507-02,507-03."""
         a = self.mk_folder("A").data
         b = self.mk_folder("B").data
         doc = self.put_doc("原始资料", folder_id=a["id"]).data
@@ -271,7 +271,7 @@ class CyberKbFilesIntegrationTests(ApiTestBase):
         self.assertEqual((row.title, row.folder_id), ("编辑到B", b["id"]))
 
     def test_tc_int_kb_006_document_rename_title_only_and_rag_title(self):
-        """US-432,437,438 / AC-432-01,432-02,432-03,437-02,438-02."""
+        """US-432,437,438 / AC-506-01,506-02,506-03,511-02,512-02."""
         folder = self.mk_folder("法律法规").data
         document = CyberDocument.objects.create(
             title="旧标题", kind="GENERAL", active=True, state="READY", revision=1, folder_id=folder["id"])
@@ -312,7 +312,7 @@ class CyberKbFilesIntegrationTests(ApiTestBase):
         self.assert_error(missing, 404, "NOT_FOUND")
 
     def test_tc_int_kb_007_document_move_and_validation(self):
-        """US-435,437 / AC-435-01,435-02,435-03,437-02."""
+        """US-435,437 / AC-509-01,509-02,509-03,511-02."""
         a = self.mk_folder("A").data
         b = self.mk_folder("B").data
         doc = self.put_doc("A资料", folder_id=a["id"]).data
@@ -347,7 +347,7 @@ class CyberKbFilesIntegrationTests(ApiTestBase):
         self.assertEqual(row.version, 3)
 
     def test_tc_int_kb_008_document_delete_version_folder_and_list_hide(self):
-        """US-434,437,438 / AC-434-01,434-02,437-02,438-01."""
+        """US-434,437,438 / AC-508-01,508-02,511-02,512-01."""
         folder = self.mk_folder("法律法规").data
         doc = self.put_doc("待删资料", folder_id=folder["id"]).data
         CyberChunk.objects.create(document_id=doc["id"], revision=1, chunk_no=0, text="事实",
@@ -380,7 +380,7 @@ class CyberKbFilesIntegrationTests(ApiTestBase):
 
     # ---------- lists/search/legacy ----------
     def test_tc_int_kb_009_list_filters_keyword_and_existing_docs_root(self):
-        """US-427,436,438 / AC-427-01,427-03,436-01,436-02,438-01."""
+        """US-427,436,438 / AC-501-01,501-03,510-01,510-02,512-01."""
         folder = self.mk_folder("法律法规").data
         other = self.mk_folder("其他").data
         root_doc = self.put_doc("根目录条例").data
@@ -423,7 +423,7 @@ class CyberKbFilesIntegrationTests(ApiTestBase):
 
     # ---------- permissions/audit/contract ----------
     def test_tc_int_kb_010_permissions_deny_non_admin_and_anonymous(self):
-        """US-426,428,437,439 / AC-426-04,428-03,437-01,439-02."""
+        """US-426,428,437,439 / AC-500-04,502-03,511-01,513-02."""
         folder = self.mk_folder("法律法规").data
         doc = self.put_doc("权限资料", folder_id=folder["id"]).data
         before_audits = AuditLog.objects.count()
@@ -451,7 +451,7 @@ class CyberKbFilesIntegrationTests(ApiTestBase):
         self.assertEqual(AuditLog.objects.count(), before_audits)
 
     def test_tc_int_kb_011_audit_records_and_admin_query(self):
-        """US-439 / AC-439-01,439-02: every write records actor/time/action/object name and admin can query."""
+        """US-439 / AC-513-01,513-02: every write records actor/time/action/object name and admin can query."""
         before = AuditLog.objects.count()
         self.assert_error(self.mk_folder("  "), 400, "FOLDER_INVALID")
         self.assertEqual(AuditLog.objects.count(), before)

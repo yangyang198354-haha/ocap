@@ -18,6 +18,11 @@ export function exportVisual(page, key, html, variant = '') {
   let css = read('miniprogram/theme/generated/themes.scss') + read('shared/home-weather.css') + shared + read('miniprogram/theme/components.css') + read('miniprogram/theme/dashboard.css') + read('miniprogram/theme/workbench.css') + styles(read(`miniprogram/${page}.vue`))
   // 预览器将小程序标签换成 HTML，工作台的数字与标签选择器也要对应。
   css = css.replaceAll('.wb-stats view', '.wb-stats div').replace(/(\.wb-stats[^{}]*?) text\b/g, '$1 span')
+  if (page.startsWith('pages/resolutions/') || page === 'pages/polls/detail') {
+    css += read('miniprogram/theme/resolutions.css').replace(/\.res-(counts|tally)[^{]*/g, selector =>
+      selector.replace(/\bview\b/g, 'div').replace(/\btext\b/g, 'span'))
+    css += 'input{border:0;background:transparent;color:inherit}'
+  }
   if (page === 'pages/info/detail') css += styles(read('miniprogram/components/InfoDiscussion.vue'))
   if (page === 'pages/info/index') css += 'scroll-view{display:block;overflow:auto;scrollbar-width:none}input{border:0;background:transparent;color:inherit}'
   if (page === 'pages/me/index') {

@@ -47,7 +47,8 @@
     {
       "path": "pages/resolutions/index",
       "style": {
-        "navigationBarTitleText": "决议公开"
+        "navigationBarTitleText": "公开决议",
+        "enablePullDownRefresh": true
       }
     },
     {

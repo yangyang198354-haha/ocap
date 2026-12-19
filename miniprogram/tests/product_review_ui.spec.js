@@ -149,7 +149,7 @@ describe('小程序 首页 / 我的 / 决议', () => {
     expect(requests().map(r => r.path).sort()).toEqual(['/approval/signature-template', '/me', '/me/housing', '/me/profile'])
   })
 
-  it('TC-UNIT-558 / AC-161-03：决议列表按页翻动，第二页替换当前列表并禁用下一页', async () => {
+  it('TC-UNIT-558 / AC-161-03：决议列表按页追加，末页隐藏加载按钮', async () => {
     const page = (n) => Array.from({ length: n === 1 ? 20 : 5 }, (_, i) => ({ id: n * 100 + i, title: `决议${n}-${i}`, status: 'APPROVED', approval_mode: 'DESIGNATED' }))
     respondWith({
       'GET /me': ME(),
@@ -157,21 +157,21 @@ describe('小程序 首页 / 我的 / 决议', () => {
     })
     const { wrapper } = await mountPage(Resolutions)
     expect(wrapper.findAll('.res-card')).toHaveLength(20)
-    expect(byText(wrapper, 'button', '下一页').element.disabled).toBe(false)
-    await byText(wrapper, 'button', '下一页').trigger('click')
+    expect(byText(wrapper, 'button', '加载更多').element.disabled).toBe(false)
+    await byText(wrapper, 'button', '加载更多').trigger('click')
     await flushPromises()
-    expect(wrapper.findAll('.res-card')).toHaveLength(5)
+    expect(wrapper.findAll('.res-card')).toHaveLength(25)
     expect(wrapper.text()).toContain('共 25 条')
-    expect(byText(wrapper, 'button', '下一页').element.disabled).toBe(true)
+    expect(byText(wrapper, 'button', '加载更多')).toBeUndefined()
     const calls = requests().filter((r) => r.path === '/resolutions')
     expect(calls.map((c) => c.data.page)).toEqual([1, 2])
-    expect(new Set(wrapper.findAll('.res-title').map((e) => e.text())).size).toBe(5)
+    expect(new Set(wrapper.findAll('.res-title').map((e) => e.text())).size).toBe(25)
   })
 
-  it('TC-UNIT-559 / AC-161-03（边界）：总数不超过 20 时无"加载更多"，直接显示"没有更多了，共 N 条"', async () => {
+  it('TC-UNIT-559 / AC-161-03（边界）：总数不超过 20 时无"加载更多"，直接显示"已显示全部，共 N 条"', async () => {
     respondWith({ 'GET /me': ME(), 'GET /resolutions': { count: 3, results: [1, 2, 3].map((i) => ({ id: i, title: `决议${i}`, status: 'APPROVED' })) } })
     const { wrapper } = await mountPage(Resolutions)
-    expect(byText(wrapper, 'button', '下一页').element.disabled).toBe(true)
+    expect(byText(wrapper, 'button', '加载更多')).toBeUndefined()
     expect(wrapper.text()).toContain('共 3 条')
   })
 })

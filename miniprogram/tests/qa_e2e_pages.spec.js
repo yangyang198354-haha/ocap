@@ -1,3 +1,4 @@
+import { resolution, feed, participants } from './resolutionFixtures.js'
 // 全部已注册页面 × 三套风格逐页走查；真实页面 + 真实 store/api/http，uni 为桩
 // 视觉/真机行为见人工验证清单。溯源：AC-083-01/04、AC-087-03（自动化部分）、AC-074-01
 import fs from 'node:fs'
@@ -85,6 +86,11 @@ beforeEach(() => {
     if (p === '/me/housing') return success({ statusCode: 200, data: { units: ME.identities.units, pending_review_count: 1 } })
     if (p === '/me/profile') return success({ statusCode: 200, data: { ...ME.profile, can_show_real_name: true } })
     if (p === '/me/theme') return success({ statusCode: 200, data: { theme: null } })
+    if (p === '/resolutions') return success({ statusCode: 200, data: {
+      ...feed, results: feed.results.map(r => ({ ...r, can_handle: r.status === 'PENDING' }))
+    } })
+    if (p === '/resolutions/1') return success({ statusCode: 200, data: resolution })
+    if (p === '/resolutions/1/participants') return success({ statusCode: 200, data: participants })
     if (/^\/(resolutions|polls)\/\d+$/.test(p)) return success({ statusCode: 200, data: { id: 1, title: '示例', status: 'OPEN', questions: [], options: [] } })
     return success({ statusCode: 200, data: { results: [], count: 0 } })
   })
@@ -120,7 +126,7 @@ describe('TC-E2E-202 小程序注册页面 × 三套风格逐页走查（AC-083-
       uni.setStorageSync('ocap_theme', key)
       const { wrapper } = await mountPage(component, { query: { id: '1' } })
       const root = wrapper.find('.theme-root')
-      expect(wrapper.find('.portal-tabs').exists(), page).toBe(!['pages/account/user', 'pages/info/detail', 'pages/approvals/detail'].includes(page) && !root.classes().includes('theme-root--auth'))
+      expect(wrapper.find('.portal-tabs').exists(), page).toBe(!['pages/account/user', 'pages/info/detail', 'pages/approvals/detail', 'pages/resolutions/detail'].includes(page) && !root.classes().includes('theme-root--auth'))
       if (!root.exists() || !root.classes().includes(`theme-${key}`)) bad.push(`${page} ${key}: 缺少 theme-${key}`)
       else if (!root.attributes('style')?.includes('--bg:')) bad.push(`${page} ${key}: 未注入 CSS 变量`)
       const html = wrapper.html()

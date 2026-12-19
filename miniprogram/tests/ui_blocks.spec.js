@@ -48,11 +48,11 @@ describe('决议卡片三段比例', () => {
     expect([s.agreePct, s.disagreePct, s.abstainPct]).toEqual([50, 10, 40])
   })
 
-  it('列表渲染卡片：编号、比例条宽度、票数；指定负责人不画比例条；请求参数不变', async () => {
+  it('集体表决卡片展示参与进度，指定审批不展示投票进度', async () => {
     respondWith({
       'GET /resolutions': {
         results: [
-          { id: 31, title: '车库照明改造', status: 'PENDING', approval_mode: 'HALF_MAJORITY', vote_deadline: '2026-11-10T18:00:00Z',
+          { id: 31, title: '车库照明改造', status: 'PENDING', approval_mode: 'HALF_MAJORITY', participation: { voted: 10, expected: 14 }, vote_deadline: '2099-11-10T18:00:00Z',
             initiator: { labels: ['副主任'] }, vote_counts: { agree: 5, disagree: 1, abstain: 4 } },
           { id: 28, title: '地胶更换', status: 'APPROVED', approval_mode: 'DESIGNATED', initiator: { labels: ['委员'] } }
         ]
@@ -61,14 +61,13 @@ describe('决议卡片三段比例', () => {
     const { wrapper } = await mountPage(Resolutions)
     const cards = wrapper.findAll('.res-card')
     expect(cards).toHaveLength(2)
-    expect(cards[0].find('.res-idx').text()).toBe('R-0031')
-    expect(cards[0].find('.vote-agree').attributes('style')).toContain('width: 50%')
-    expect(cards[0].find('.vote-disagree').attributes('style')).toContain('width: 10%')
-    expect(cards[0].find('.vote-abstain').attributes('style')).toContain('width: 40%')
-    expect(cards[0].text()).toContain('同意 5')
-    expect(cards[0].text()).toContain('半数以上参与者同意')
-    expect(cards[1].find('.vote-bar').exists()).toBe(false)
-    expect(requests().find((r) => r.path === '/resolutions').data).toEqual({ scope: 'public', page: 1, page_size: 20 })
+    expect(cards[0].get('.res-title').text()).toBe('车库照明改造')
+    expect(cards[0].get('.res-progress').attributes('style')).toContain('width: 71%')
+    expect(cards[0].text()).toContain('已参与 10 / 14')
+    expect(cards[0].text()).not.toContain('同意 5')
+    expect(cards[1].find('.res-progress').exists()).toBe(false)
+    expect(cards[1].text()).toContain('指定负责人审批')
+    expect(requests().find((r) => r.path === '/resolutions').data).toEqual({ discovery: 1, scope: 'public', page: 1, page_size: 20 })
   })
 })
 

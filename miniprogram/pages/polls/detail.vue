@@ -1,6 +1,7 @@
 <template>
-  <ThemeRoot>
-  <view>
+  <ThemeRoot :hide-tabs="publicResult">
+  <RepresentativeResult v-if="publicResult" :poll="poll" :result="result" @retry="loadResult" />
+  <view v-else>
     <view class="card" v-if="poll">
       <view class="title">{{ poll.title }}</view>
       <view class="muted">{{ poll.description }} · 截止 {{ formatDateTime(poll.deadline) }}</view>
@@ -57,6 +58,7 @@
 
 <script setup>
 import ThemeRoot from '@/components/ThemeRoot.vue'
+import RepresentativeResult from '../resolutions/RepresentativeResult.vue'
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { api } from '@/utils/api'
@@ -70,6 +72,7 @@ const agreeOptions = [
 const poll = ref(null)
 const canAnswer = computed(() => poll.value?.status === 'OPEN' && poll.value?.can_respond && !poll.value?.my_response)
 const result = ref(null)
+const publicResult = computed(() => poll.value?.kind === 'REP_VOTE' && poll.value?.status === 'CLOSED')
 const answers = reactive({})
 const id = ref('')
 
@@ -81,6 +84,7 @@ async function load() {
   try {
     poll.value = await api.poll(id.value)
     if (poll.value.results) result.value = poll.value.results
+    if (publicResult.value) uni.setNavigationBarTitle({ title: '决议详情' })
   } catch (e) {
     uni.showToast({ title: e.message, icon: 'none' })
   }

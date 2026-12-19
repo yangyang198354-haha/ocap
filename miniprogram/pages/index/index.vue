@@ -96,7 +96,8 @@
           </view>
         </view>
         <view v-else class="home-latest">
-          <view v-if="!publicFeed.length" class="home-empty muted">暂无公开决议</view>
+          <view v-if="resolutionError" class="home-empty muted" @click="go('/pages/resolutions/index')">加载失败，进入公开决议重试 ›</view>
+          <view v-else-if="!publicFeed.length" class="home-empty muted">暂无公开决议</view>
           <view v-for="item in publicFeed" :key="item.key" class="story" @click="go(item.to)">
             <view class="story-body">
               <view class="story-title">{{ item.title }}</view>
@@ -212,6 +213,7 @@ const showResolutions = ref(false)
 const infoError = ref(false)
 const infoPosts = ref([])
 const resolutions = ref([])
+const resolutionError = ref(false)
 const polls = ref([])
 const accounts = ref([])
 const accountsTotal = ref('0.00')
@@ -246,24 +248,13 @@ function loadAvatar(token) {
 }
 const rows = data => Array.isArray(data) ? data : data?.results || []
 
-const publicFeed = computed(() => {
-  const committeeItems = resolutions.value.map((r) => ({
-    id: r.id,
-    title: r.title,
-    source: 'COMMITTEE',
-    sortAt: r.decided_at || r.created_at || ''
-  }))
-  const repItems = (polls.value || [])
-    .filter((p) => p.kind === 'REP_VOTE' && p.status === 'CLOSED')
-    .map((p) => ({ id: p.id, title: p.title, source: 'REPRESENTATIVE', sortAt: p.deadline || p.created_at || '' }))
-  return [...committeeItems, ...repItems]
-    .sort((a, b) => String(b.sortAt).localeCompare(String(a.sortAt)))
-    .slice(0, 3)
-    .map(item => ({
-      ...item, key: item.source + item.id,
-      to: (item.source === 'REPRESENTATIVE' ? '/pages/polls/detail?id=' : '/pages/resolutions/detail?id=') + item.id
-    }))
-})
+const publicFeed = computed(() => resolutions.value.map(r => ({
+  key: (r.source || 'COMMITTEE') + r.id,
+  source: r.source,
+  sortAt: r.sort_at || r.decided_at || r.created_at,
+  title: r.title,
+  to: (r.source === 'REPRESENTATIVE' ? '/pages/polls/detail?id=' : '/pages/resolutions/detail?id=') + r.id
+})))
 
 const identityText = computed(() => {
   if (meError.value) return '加载失败，请重试'
@@ -405,13 +396,14 @@ async function loadHome(token) {
   if (!meError.value) loadAvatar(token)
   ready.value = true
   const [resolutionResult, pollResult, housingResult, taskResult] = await Promise.allSettled([
-    api.resolutions('public', { page_size: 3 }),
+    api.resolutions('public', { discovery: 1, page_size: 3 }),
     api.polls({ home: 1 }),
     !meError.value && auth.hasOwnerUnit ? api.housing() : null,
     !meError.value && auth.isCommittee ? api.tasks({ page: 1, page_size: 2 }) : null,
     loadAccounts(), reloadInfo()
   ])
   if (getToken() !== token) return
+  resolutionError.value = resolutionResult.status === 'rejected'
   resolutions.value = rows(resolutionResult.value).slice(0, 3)
   polls.value = rows(pollResult.value)
   pollsLoaded.value = true

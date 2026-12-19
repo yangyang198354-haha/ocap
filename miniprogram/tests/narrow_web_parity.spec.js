@@ -306,7 +306,7 @@ describe('列表、财务及决议流程', () => {
     expect(byText(wrapper, 'button', '撤回')).toBeUndefined()
   })
 
-  it('公开决议分组，待我表决使用 todo，发起限定主任和副主任', async () => {
+  it('公开决议分组，待我处理使用 todo，发起限定主任和副主任', async () => {
     respondWith({
       'GET /me': user('MEMBER'),
       'GET /resolutions': ({ scope }) => scope === 'public' ? { count: 2, results: [
@@ -315,27 +315,31 @@ describe('列表、财务及决议流程', () => {
     })
     const { wrapper } = await mountPage(Resolutions)
     expect(wrapper.text()).toContain('进行中')
-    expect(wrapper.text()).toContain('已结束')
+    expect(wrapper.text()).toContain('历史决议')
     expect(byText(wrapper, 'button', '发起决议')).toBeUndefined()
-    await click(wrapper, '待我表决')
+    await click(wrapper, '待我处理')
     expect(requests().filter(row => row.path === '/resolutions').map(row => row.data.scope)).toEqual(['public', 'todo'])
   })
 
   it('决议表决按钮与 Web 一样仅显示给业委会，参与人列表可查看', async () => {
     const payload = {
-      'GET /resolutions/9': { id: 9, title: '议案', status: 'PENDING', approval_mode: 'HALF_MAJORITY' },
-      'GET /resolutions/9/participants': [{ id: 2, nickname: '参与人甲' }],
+      'GET /resolutions/9': { id: 9, title: '议案', status: 'PENDING', approval_mode: 'HALF_MAJORITY',
+        can_vote: true, revision: 1, vote_deadline: '2099-01-01T00:00:00Z', participation: { voted: 1, expected: 7 } },
+      'GET /resolutions/9/participants': [{ user_id: 2, display_name: '参与人甲' }],
       'POST /resolutions/9/votes': {}
     }
     respondWith({ ...payload, 'GET /me': user() })
     const guest = await mountPage(Resolution, { query: { id: '9' } })
     expect(byText(guest.wrapper, 'button', '反对')).toBeUndefined()
+    await click(guest.wrapper, '已参与')
     expect(guest.wrapper.text()).toContain('参与人甲')
     guest.wrapper.unmount()
     respondWith({ ...payload, 'GET /me': user('MEMBER') })
     const member = await mountPage(Resolution, { query: { id: '9' } })
     await click(member.wrapper, '反对')
-    expect(request('POST', '/resolutions/9/votes').data).toEqual({ choice: 'DISAGREE' })
+    expect(request('POST', '/resolutions/9/votes')).toBeUndefined()
+    await click(member.wrapper, '确认提交')
+    expect(request('POST', '/resolutions/9/votes').data).toEqual({ choice: 'DISAGREE', revision: 1 })
   })
 
   it('主任发起意见收集时提交调查范围和题目', async () => {
@@ -370,7 +374,8 @@ describe('列表、财务及决议流程', () => {
     expect(form.get('[placeholder="标题"]').element.value).toBe('原决议')
     form.vm.flowIndex = 0
     await input(form, '标题', '更新决议')
-    await click(form, '提交')
+    uni.showModal.mockImplementationOnce(({ success }) => success({ confirm: true }))
+    await click(form, '提交决议')
     expect(request('POST', '/resolutions/9/resubmit').data).toEqual({
       title: '更新决议', content: '原正文', approval_flow_id: 3
     })

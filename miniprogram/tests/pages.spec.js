@@ -38,7 +38,7 @@ describe('首页身份显示（CR-012）', () => {
     expect(text).toContain('身份：委员') // REQ-FUNC-149：汇总身份取最高一项
     expect(text).toContain('报销#1')
     expect(text).toContain('加装电梯决议')
-    expect(requests().find((r) => r.path === '/resolutions').data).toEqual({ scope: 'public', page_size: 3 })
+    expect(requests().find((r) => r.path === '/resolutions').data).toEqual({ scope: 'public', discovery: 1, page_size: 3 })
   })
 
   it('TC-MP-015 游客：身份显示“游客”；待办接口 403 时按空处理，不抛错', async () => {

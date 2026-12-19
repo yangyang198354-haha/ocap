@@ -32,7 +32,7 @@ describe('pages.json 标题（US-208）', () => {
     const titleOf = (p) => pagesJson.pages.find((x) => x.path === p).style.navigationBarTitleText
     for (const tab of pagesJson.tabBar.list) expect(titleOf(tab.pagePath)).toBe(tab.text)
     expect(titleOf('pages/login/index')).toBe('登录')
-    expect(titleOf('pages/resolutions/index')).toBe('决议公开')
+    expect(titleOf('pages/resolutions/index')).toBe('公开决议')
     expect(titleOf('pages/polls/index')).toBe('意见收集')
     expect(titleOf('pages/polls/detail')).toBe('意见收集详情')
     expect(titleOf('pages/claims/index')).toBe('报销与备用金')

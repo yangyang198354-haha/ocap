@@ -19,8 +19,7 @@ from apps.core.errors import ApiError
 from apps.core.permissions import IsChairOrVice, IsMember
 from apps.core.serializers import page_response
 
-from django.db.models import Q
-
+from .discovery import detail_for_viewer, discovery, public_condition
 from .models import Resolution, Vote
 from .services import ResolutionService, VoteStats, is_publicly_visible
 
@@ -82,6 +81,8 @@ class ResolutionListCreateView(APIView):
 
     def get(self, request):
         scope = request.query_params.get("scope", "public")
+        if request.query_params.get("discovery") == "1":
+            return discovery(request, scope)
         qs = Resolution.objects.select_related("initiator").order_by("-created_at")
         if scope == "mine":
             qs = qs.filter(initiator=request.user)
@@ -91,8 +92,7 @@ class ResolutionListCreateView(APIView):
         elif scope == "public":
             # IFC-358：已结束，或表决进行中的半数同意决议（Q-B18-08=A）
             # REQ-FUNC-279：进行中优先，其余仍按发起时间倒序，避免进行中决议被分页挤到后面
-            qs = (qs.filter(Q(status__in=["APPROVED", "REJECTED"])
-                            | Q(status="PENDING", approval_mode="HALF_MAJORITY"))
+            qs = (qs.filter(public_condition())
                   .annotate(_ended_order=Case(When(status="PENDING", then=Value(0)),
                                               default=Value(1), output_field=IntegerField()))
                   .order_by("_ended_order", "-created_at"))
@@ -155,7 +155,10 @@ class ResolutionDetailView(APIView):
         if row is None:
             raise ApiError("NOT_FOUND", "决议不存在", 404)
         _ensure_can_view(row, request.user)
-        return Response(resolution_view(row))
+        data = resolution_view(row)
+        if request.query_params.get("discovery") == "1":
+            data = detail_for_viewer(row, data, request.user)
+        return Response(data, headers={"Cache-Control": "no-store"})
 
 
 def _ensure_can_view(row: Resolution, user) -> None:
@@ -236,8 +239,9 @@ class ResolutionResubmitView(APIView):
 class VoteView(APIView):
     permission_classes = [IsMember]
 
+    @transaction.atomic
     def post(self, request, resolution_id: int):
-        row = (Resolution.objects.select_related("initiator")
+        row = (Resolution.objects.select_for_update()
                .filter(id=resolution_id).first())
         if row is None:
             raise ApiError("NOT_FOUND", "决议不存在", 404)
@@ -247,7 +251,9 @@ class VoteView(APIView):
             raise ApiError("NOT_VOTING", "该决议不采用投票方式", 409)
         if row.status != "PENDING":
             raise ApiError("ALREADY_DECIDED", "该决议已处理", 409)
-        if row.vote_deadline is None or timezone.now() > row.vote_deadline:
+        if isinstance(request.data, dict) and "revision" in request.data and request.data["revision"] != row.revision:
+            raise ApiError("STALE_REVISION", "决议已重新提交，请重新阅读后表决", 409)
+        if row.vote_deadline is None or timezone.now() >= row.vote_deadline:
             raise ApiError("VOTE_CLOSED", "投票已截止", 409)
         choice = (request.data or {}).get("choice")
         if choice not in {"AGREE", "DISAGREE", "ABSTAIN"}:

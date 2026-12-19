@@ -1,132 +1,162 @@
 <template>
-  <ThemeRoot>
-  <view>
-    <view class="card" v-if="item">
-      <view class="title">{{ item.title }}</view>
-      <view class="muted">
-        <StatusTag :status="item.status" /> · {{ item.approval_mode === 'HALF_MAJORITY' ? '半数以上参与者同意' : '指定负责人' }}
-        <text v-if="item.vote_deadline"> · 表决截止：{{ formatDateTime(item.vote_deadline) }}</text>
-      </view>
-      <view style="margin-top: 16rpx; white-space: pre-wrap">{{ item.content }}</view>
-      <button v-for="file in item.attachments || []" :key="file.id" class="btn btn--compact btn--secondary mt-16" @click="openAttachment(file)">{{ file.name }}</button>
-      <view v-if="item.vote_counts" class="row mt-16">
-        <text>同意 {{ item.vote_counts.agree }}</text><text>反对 {{ item.vote_counts.disagree }}</text><text>弃权 {{ item.vote_counts.abstain }}</text>
-      </view>
-      <view v-if="item.participation" class="muted mt-16">发起人：{{ item.initiator?.display_name || '—' }} · 已参与 {{ item.participation.voted }} / {{ item.participation.expected }}</view>
-      <view v-if="item.approval_mode === 'HALF_MAJORITY'" class="mt-16">
-        <view class="title">表决参与人</view>
-        <view v-if="!participants.length" class="muted">暂无人参与</view>
-        <view v-for="person in participants" :key="person.id || person.user?.id" class="muted">{{ person.display_name || person.nickname || person.user?.nickname }} {{ formatDateTime(person.voted_at) }}</view>
-      </view>
-      <button v-if="item.approval_instance_id" class="btn mt-16" @click="openApproval">审批过程</button>
-      <view v-if="item.status === 'PENDING' && item.approval_mode === 'HALF_MAJORITY' && auth.isCommittee" class="row" style="margin-top: 24rpx">
-        <button size="mini" @click="vote('AGREE')">同意</button>
-        <button size="mini" @click="vote('DISAGREE')">反对</button>
-        <button size="mini" @click="vote('ABSTAIN')">弃权</button>
-      </view>
-      <view v-if="isInitiator" class="row mt-16">
-        <button v-if="item.status === 'PENDING'" class="btn btn--compact btn--danger" @click="withdraw">撤回</button>
-        <button v-if="item.status === 'WITHDRAWN'" class="btn btn--compact" @click="editing = true">修改后重新提交</button>
-        <button v-if="item.status === 'REJECTED'" class="btn btn--compact" @click="reissue">新建决议</button>
-      </view>
+  <ThemeRoot hide-tabs>
+    <view class="wb resolutions wb-form">
+      <ResolutionForm v-if="editing" :withdrawn="item" @cancel="endEdit" @saved="resubmitted" />
+      <view v-else-if="error" class="wb-empty" @click="load">{{ error }} · 点击重试</view>
+      <view v-else-if="!item" class="wb-empty">正在加载决议…</view>
+      <template v-else>
+        <view class="res-overview">
+          <view class="wb-pair"><view class="res-source"><view class="res-bank-icon" />业委会决议</view><text class="wb-tag" :class="item.status">{{ state(item,now) }}</text></view>
+          <view class="res-heading">{{ item.title }}</view>
+          <view class="wb-meta">{{ item.initiator?.display_name }} · {{ formatDateTime(item.decided_at || item.submitted_at || item.created_at) }} {{ item.decided_at?'公布':'发起' }}</view>
+          <button v-if="isInitiator && pending(item) && !expired" class="res-toggle" :disabled="busy" @click="withdraw">撤回决议</button>
+        </view>
+        <view v-if="item.origin_id" class="wb-card wb-link" @click="related(item.origin_id)">查看原决议 · {{ recordNo(item.origin_id) }} ›</view>
+        <view v-if="item.reopened_by_id" class="wb-card wb-link" @click="related(item.reopened_by_id)">查看重新发起的决议 · {{ recordNo(item.reopened_by_id) }} ›</view>
+        <view v-if="item.status==='WITHDRAWN'" class="wb-card wb-note">本轮决议已撤回，重新提交后将开启新一轮审批。</view>
+        <view v-else-if="collective(item)" class="wb-card">
+          <view class="wb-pair"><text class="wb-title">{{ pending(item)?'表决进度':'表决结果' }}</text><text class="wb-link" @click="rule=!rule">表决规则 {{ rule?'⌃':'﹀' }}</text></view>
+          <view class="res-counts">
+            <view><text>{{ share.agree }}</text>同意</view>
+            <view><text>{{ share.disagree }}</text>反对</view>
+            <view><text>{{ share.abstain }}</text>弃权</view>
+          </view>
+          <view class="vote-bar">
+            <view class="vote-agree" :style="{width:share.agreePct+'%'}" />
+            <view class="vote-disagree" :style="{width:share.disagreePct+'%'}" />
+            <view class="vote-abstain" :style="{width:share.abstainPct+'%'}" />
+          </view>
+          <Participants :row="item" detail />
+          <view v-if="rule" class="res-rule">{{ ruleText(item.rule) }}{{ pending(item)?'截止后统一统计，以结算时的基数为准。':'' }}</view>
+          <view v-if="item.vote_deadline" class="wb-note">{{ expired?'已截止，结果统计中':'表决截止' }} · {{ formatDateTime(item.vote_deadline) }}</view>
+        </view>
+        <view v-else class="wb-card wb-pair"><text class="wb-title">指定负责人审批</text><text class="wb-note">{{ state(item,now) }}</text></view>
+        <view class="wb-card"><view class="res-subtitle">决议正文</view><view class="res-prose">{{ item.content }}</view></view>
+        <view v-if="item.attachments?.length" class="wb-card">
+          <view class="res-subtitle">相关附件 · {{ item.attachments.length }}</view>
+          <WorkFiles :files="item.attachments" readonly />
+        </view>
+        <view class="wb-card">
+          <view class="res-subtitle">决议过程</view>
+          <view class="wb-step APPROVED">
+            {{ item.revision > 1 ? '重新提交 · 第 '+item.revision+' 轮' : '发起决议' }}
+            <view class="wb-note">{{ formatDateTime(item.submitted_at || item.created_at) }} · {{ item.initiator?.display_name }}</view>
+          </view>
+          <view class="wb-step" :class="pending(item)?'ACTIVE':'APPROVED'">
+            {{ collective(item)?'委员集体表决':'指定负责人审批' }}
+            <view v-if="item.participation" class="wb-note">{{ item.participation.voted }} 人参与</view>
+          </view>
+          <view class="wb-step" :class="item.status">{{ pending(item) && !expired ? (collective(item)?'等待表决截止':'等待审批') : state(item,now) }}
+            <view v-if="item.decided_at" class="wb-note">{{ formatDateTime(item.decided_at) }}</view>
+          </view>
+          <view v-if="item.approval_instance_id" class="wb-link" @click="openApproval(true)">查看审批过程 ›</view>
+        </view>
+        <view class="wb-empty">决议记录编号 · {{ recordNo(item.id) }}</view>
+        <view v-if="canVote" class="wb-dock">
+          <button v-for="c in choices" :key="c.id" class="wb-button" :class="c.style" :disabled="busy" @click="choice=c">{{ c.label }}</button>
+        </view>
+        <view v-else-if="item.has_voted && pending(item) && !expired" class="wb-dock res-completed">✓ 您已完成本轮表决</view>
+        <view v-else-if="item.can_decide && item.approval_instance_id" class="wb-dock"><button class="wb-button main" @click="openApproval(false)">去审批并签字</button></view>
+        <view v-else-if="isInitiator && item.status==='WITHDRAWN'" class="wb-dock"><button class="wb-button main" @click="edit">修改后重新提交</button></view>
+        <view v-else-if="auth.isChairOrVice && isInitiator && item.status==='REJECTED' && !item.reopened_by_id" class="wb-dock"><button class="wb-button main" @click="reissue">重新发起决议</button></view>
+        <view v-if="choice" class="res-veil" @click="cancelVote">
+          <view class="res-sheet" role="dialog" aria-label="确认提交表决" @click.stop>
+            <view class="wb-title">确认提交表决</view>
+            <view class="res-prose">{{ item.title }}</view>
+            <view class="res-choice" :class="choice.style">{{ choice.label }}</view>
+            <view class="wb-note">本轮提交后将无法修改。</view>
+            <view class="wb-grid">
+              <button class="wb-button" :disabled="busy" @click="cancelVote">返回修改</button>
+              <button class="wb-button main" :disabled="busy || !canVote" @click="vote">{{ expired?'已截止':'确认提交' }}</button>
+            </view>
+          </view>
+        </view>
+      </template>
     </view>
-    <PortalDialog v-if="editing && isInitiator" open label="重新提交决议" @close="editing = false">
-      <ResolutionForm :withdrawn="item" @cancel="editing = false" @saved="resubmitted" />
-    </PortalDialog>
-    <view class="card" v-if="!item">
-      <view class="muted">决议不存在或无权查看</view>
-    </view>
-    <ApprovalDialog :target="approval" @close="approval = null" />
-  </view>
   </ThemeRoot>
 </template>
-
 <script setup>
+import { computed, ref, onUnmounted } from 'vue'
+import { onLoad, onShow, onHide } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
-import StatusTag from '@/components/StatusTag.vue'
-import PortalDialog from '@/components/PortalDialog.vue'
-import ApprovalDialog from '@/components/ApprovalDialog.vue'
-import { computed, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import WorkFiles from '@/components/WorkFiles.vue'
+import ResolutionForm from './ResolutionForm.vue'
+import Participants from './Participants.vue'
+import { pending, collective, closed, state, ruleText, recordNo } from './presentation'
 import { api } from '@/utils/api'
-import { apiUrl, getToken } from '@/utils/http'
 import { useAuthStore } from '@/store/auth'
 import { formatDateTime } from '@/utils/labels'
-import ResolutionForm from './ResolutionForm.vue'
+import { toast } from '@/utils/workbench'
+import { voteShare } from '@/utils/voteShare'
 
-const auth = useAuthStore()
-const item = ref(null)
-const id = ref('')
-const editing = ref(false)
-const approval = ref(null)
-const participants = ref([])
-const isInitiator = computed(() => Boolean(item.value?.initiator?.id && item.value.initiator.id === auth.me?.profile?.id))
-function openApproval() { approval.value = { id: item.value.approval_instance_id } }
-
+const choices = [
+  {id:'AGREE',label:'同意',style:'main'}, {id:'DISAGREE',label:'反对',style:'danger'}, {id:'ABSTAIN',label:'弃权',style:'neutral'}
+]
+const auth=useAuthStore(), item=ref(null), choice=ref(null), rule=ref(false)
+const editing=ref(false), busy=ref(false), error=ref(''), now=ref(Date.now())
+const share=computed(()=>voteShare(item.value?.vote_counts))
+const expired=computed(()=>closed(item.value,now.value))
+const isInitiator=computed(()=>!!item.value?.initiator?.id && item.value.initiator.id===auth.me?.profile?.id)
+const canVote=computed(()=>pending(item.value) && collective(item.value) && item.value.can_vote===true && auth.isCommittee && !expired.value)
+let id, version=0, timer
+function clearTimer() { clearTimeout(timer) }
+function schedule() {
+  clearTimer()
+  now.value=Date.now()
+  const left=Date.parse(item.value?.vote_deadline)-now.value
+  if (pending(item.value) && left>0) timer=setTimeout(schedule,Math.min(left,2147483647))
+}
 async function load() {
+  const seq=++version
+  error.value=''
   try {
-    item.value = await api.resolution(id.value)
-    if (item.value.approval_mode === 'HALF_MAJORITY') {
-      const data = await api.resolutionParticipants(id.value).catch(() => [])
-      participants.value = data.results || data
-    }
-  } catch (e) {
-    uni.showToast({ title: e.message, icon: 'none' })
-  }
+    const data=await api.resolution(id,{discovery:1})
+    if (version!==seq) return
+    if (item.value?.revision!==data.revision || !data.can_vote) choice.value=null
+    item.value=data
+    schedule()
+  } catch (e) { if(seq===version)error.value=e.message || '加载失败' }
 }
-
-function openAttachment(file) {
-  uni.downloadFile({
-    url: apiUrl(`/attachments/${file.id}/download`),
-    header: { Authorization: `Bearer ${getToken()}` },
-    success: ({ statusCode, tempFilePath }) => {
-      if (statusCode !== 200) return uni.showToast({ title: '附件下载失败', icon: 'none' })
-      if (/\.(jpe?g|png)$/i.test(file.name)) uni.previewImage({ urls: [tempFilePath] })
-      else uni.openDocument({ filePath: tempFilePath, showMenu: true })
-    },
-    fail: () => uni.showToast({ title: '附件下载失败', icon: 'none' })
-  })
+function related(target) { uni.navigateTo({url:'/pages/resolutions/detail?id='+target}) }
+function openApproval(readonly) {
+  uni.navigateTo({url:'/pages/approvals/detail?id='+item.value.approval_instance_id+(readonly?'&readonly=1':'')})
 }
-
+function edit() {
+  editing.value=true
+  uni.setNavigationBarTitle({title:'重新提交决议'})
+  uni.pageScrollTo?.({scrollTop:0,duration:0})
+}
+function endEdit() { editing.value=false;uni.setNavigationBarTitle({title:'决议详情'}) }
+function resubmitted() { endEdit();return load() }
+function reissue() { uni.navigateTo({url:'/pages/resolutions/index?origin='+id}) }
 function withdraw() {
-  uni.showModal({
-    title: '撤回决议',
-    content: '确认撤回这条决议？',
-    confirmText: '确认撤回',
-    success: async ({ confirm }) => {
-      if (!confirm) return
-      try {
-        await api.withdrawResolution(id.value)
-        await load()
-      } catch (error) {
-        uni.showToast({ title: error.message, icon: 'none' })
-      }
-    }
-  })
+  uni.showModal({title:'撤回决议？',content:'撤回后可在“我发起的”修改并重新提交。',confirmText:'确认撤回',
+    success:async res=>{
+      if(!res.confirm || busy.value)return
+      busy.value=true
+      try { await api.withdrawResolution(id);toast('已撤回') }
+      catch(e){toast(e.message)}
+      finally { await load();busy.value=false }
+    }})
 }
-
-function reissue() {
-  uni.navigateTo({ url: `/pages/resolutions/index?origin=${id.value}` })
-}
-
-function resubmitted() {
-  editing.value = false
-  return load()
-}
-
-async function vote(choice) {
+function cancelVote() { if(!busy.value)choice.value=null }
+async function vote() {
+  if(busy.value || !choice.value)return
+  now.value=Date.now()
+  if(!canVote.value){choice.value=null;return toast('表决已截止或不可参与')}
+  busy.value=true
   try {
-    await api.vote(id.value, choice)
-    uni.showToast({ title: '已提交', icon: 'none' })
-    load()
-  } catch (e) {
-    uni.showToast({ title: e.message, icon: 'none' })
-  }
+    await api.vote(id,choice.value.id,item.value.revision)
+    item.value={...item.value,can_vote:false,has_voted:true}
+    toast('表决已提交')
+  } catch(e){toast(e.message)}
+  finally {choice.value=null;await load();busy.value=false}
 }
-
-onLoad((query) => {
-  id.value = query.id
-  auth.fetchMe().catch(() => null)
-  load()
+onLoad(query=>{id=query.id})
+onShow(async()=>{
+  if(editing.value || busy.value)return
+  await Promise.all([auth.fetchMe().catch(()=>null),load()])
 })
+onHide(clearTimer)
+onUnmounted(clearTimer)
 </script>

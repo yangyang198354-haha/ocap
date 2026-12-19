@@ -1,6 +1,7 @@
 """决议服务（IFC-092）。"""
 from typing import TypedDict
 
+from django.db import transaction
 from django.utils import timezone
 
 from apps.approval.models import ApprovalInstance
@@ -65,9 +66,10 @@ class ResolutionService:
         return vote_stats(rows)
 
     @staticmethod
+    @transaction.atomic
     def judge_if_due(resolution_id: int, now=None) -> str:
         now = now or timezone.now()
-        resolution = Resolution.objects.filter(id=resolution_id).first()
+        resolution = Resolution.objects.select_for_update().filter(id=resolution_id).first()
         if resolution is None:
             return "ALREADY_DECIDED"
         if resolution.status != "PENDING" or resolution.approval_mode != "HALF_MAJORITY":

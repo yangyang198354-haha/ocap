@@ -21,7 +21,10 @@ const data = {
     id: 1, title: '公告', published_at: '2026-11-18T12:00:00+08:00',
     publication: { author: '业委会', cover_thumbnail_url: '/thumb', cover_url: '/cover' }
   }] },
-  'GET /resolutions': { results: [{ id: 8, decided_at: '2026-11-15', title: '决议' }] },
+  'GET /resolutions': { discovery: true, results: [
+    { id: 8, source: 'REPRESENTATIVE', status: 'CLOSED', sort_at: '2026-11-16', title: '代表决议' },
+    { id: 8, source: 'COMMITTEE', status: 'APPROVED', sort_at: '2026-11-15', title: '决议' }
+  ] },
   'GET /polls': { results: [{ id: 8, kind: 'REP_VOTE', status: 'CLOSED', deadline: '2026-11-16', title: '代表决议' }] },
   'GET /ledger/accounts/summary': {
     accounts: [{ id: 4, name: '基本户', account_no: '2026123', balance: '90.00' }],

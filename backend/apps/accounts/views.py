@@ -1,4 +1,6 @@
 """账号视图（MOD-003）。"""
+import logging
+
 from django.conf import settings
 from django.db.models import Prefetch, Q
 from django.http import HttpResponseRedirect
@@ -191,18 +193,26 @@ class LogoutView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+login_logger = logging.getLogger("ocap.auth.miniapp")
+
+
 class MiniappLoginView(APIView):
     def post(self, request):
         data = request.data or {}
         _check_miniapp_privacy(data)
         kind = _session_kind({**data, "client": "miniapp"})
-        code = str(data.get("code", ""))
-        if not code or len(code) > 128:
+        code = data.get("code")
+        if not isinstance(code, str) or not code.strip() or len(code) > 128:
+            login_logger.warning("miniapp_login stage=validate code=WECHAT_CODE_INVALID")
             raise ApiError("WECHAT_CODE_INVALID", "微信登录凭证无效")
         try:
             session = get_wechat_client().miniapp_code2session(code)
         except WeChatError as exc:
-            raise map_wechat_error(exc) from exc
+            error = map_wechat_error(exc)
+            # 微信请求 URL 包含凭证，不能记异常文本或堆栈。
+            login_logger.warning("miniapp_login stage=code2session code=%s errcode=%s",
+                                 error.code, exc.errcode if isinstance(exc.errcode, int) else "unknown")
+            raise error from exc
         user, is_new = AccountService.get_or_create_wechat_user(
             channel="MINIAPP", openid=session.openid, unionid=session.unionid,
         )

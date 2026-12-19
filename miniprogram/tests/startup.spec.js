@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { triggerPageHook } from './stubs/uni-app.js'
 import { mountPage, requests, respondWith } from './helpers.js'
 import Home from '../pages/index/index.vue'
 import { getToken, http, setToken, TOKEN_KEY, REMEMBER_UNTIL_KEY } from '../utils/http.js'
@@ -9,6 +12,15 @@ const didOpenLogin = expect.objectContaining({ url: '/pages/login/index' })
 afterEach(() => vi.unstubAllGlobals())
 
 describe('小程序启动与登录跳转', () => {
+  it('未登录冷启动不在首页 ready 前重启路由', async () => {
+    const wrapper = mount(Home, { global: { plugins: [createPinia()] } })
+    await triggerPageHook('show')
+    expect(uni.reLaunch).not.toHaveBeenCalled()
+    await triggerPageHook('ready')
+    expect(uni.reLaunch.mock.calls).toEqual([[didOpenLogin]])
+    wrapper.unmount()
+  })
+
   it('首次打开首页未登录，只跳转一次，不发首页或天气请求', async () => {
     const { wrapper } = await mountPage(Home, { token: '' })
     expect(uni.reLaunch.mock.calls).toEqual([[didOpenLogin]])

@@ -1,9 +1,13 @@
 // @dcloudio/uni-app 生命周期钩子的最小桩（真实实现依赖 uni 运行时，本机不可执行）。
 // onShow / onLoad 在组件 setup 中同步登记，由测试用 runLifecycle() 触发，便于控制时序。
-const hooks = { show: [], hide: [], load: [], reachBottom: [], pullDownRefresh: [] }
+const hooks = { show: [], hide: [], load: [], ready: [], reachBottom: [], pullDownRefresh: [] }
 
 export function onHide(fn) {
   hooks.hide.push(fn)
+}
+
+export function onReady(fn) {
+  hooks.ready.push(fn)
 }
 
 export function onShow(fn) {
@@ -30,8 +34,10 @@ export function triggerPageHook(name) {
 export async function runLifecycle(query = {}) {
   const loads = hooks.load.splice(0)
   const shows = hooks.show.splice(0)
+  const ready = hooks.ready.splice(0)
   for (const fn of loads) await fn(query)
   for (const fn of shows) await fn()
+  for (const fn of ready) await fn()
 }
 
 export function resetLifecycle() {

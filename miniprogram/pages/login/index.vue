@@ -60,7 +60,7 @@
       </view>
     </view>
     <button class="btn" @click="mode === 'code' ? loginCode() : loginPassword()">登录</button>
-    <button class="btn btn--secondary login-wechat" style="margin-top: 16rpx" @click="loginWechat"><image class="login-wechat-icon" src="/static/login/wechat.png" mode="aspectFit" aria-hidden="true" /><text>微信一键登录</text></button>
+    <button class="btn btn--secondary login-wechat" style="margin-top: 16rpx" :disabled="wechatBusy" :loading="wechatBusy" @click="loginWechat"><image class="login-wechat-icon" src="/static/login/wechat.png" mode="aspectFit" aria-hidden="true" /><text>微信一键登录</text></button>
     <view class="row mt-16">
       <text class="link" @click="openAuth('register')">用户注册</text>
       <text class="link" @click="openAuth('reset')">忘记密码</text>
@@ -77,6 +77,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { isRememberedSession } from '@/utils/http'
 import { MP_USER_TITLES } from '@/utils/menu'
 import { PRIVACY_URL } from '@/utils/privacy'
+import manifest from '@/manifest.json'
 import { api } from '@/utils/api'
 import { showSmsCodeSent } from '@/utils/sms'
 import { useAuthStore } from '@/store/auth'
@@ -163,21 +164,70 @@ async function loginPassword() {
   }
 }
 
-function loginWechat() {
-  if (!checkPrivacy()) return
-  const remembered = rememberMe.value
-  uni.login({
-    provider: 'weixin',
-    success: async ({ code: wxCode }) => {
-      try {
-        if (!checkPrivacy()) return
-        await afterLogin(await api.loginByWechat(wxCode, remembered, privacyAgreed.value), remembered)
-      } catch (e) {
-        toast(e.message)
-      }
-    },
-    fail: () => toast('微信登录失败，请重试')
+const wechatBusy = ref(false)
+function getWechatCode() {
+  return new Promise((resolve, reject) => {
+    uni.login({
+      provider: 'weixin',
+      success: result => resolve(typeof result?.code === 'string' ? result.code.trim() : ''),
+      fail: () => reject(new Error('微信登录失败，请重试'))
+    })
   })
+}
+
+async function loginWechat() {
+  if (wechatBusy.value || !checkPrivacy()) return
+  const expected = manifest['mp-weixin'].appid
+  let miniProgram
+  try {
+    miniProgram = uni.getAccountInfoSync?.()?.miniProgram
+  } catch { /* 旧版运行环境仍由服务端验证登录凭证 */ }
+  const actual = miniProgram?.appId
+  if (miniProgram?.envVersion === 'develop' && actual && expected && actual !== expected) {
+    uni.showModal({
+      title: '小程序 AppID 不匹配',
+      content: `当前 AppID 尾号为 ${actual.slice(-4)}，应为 ${expected.slice(-4)}。请在微信开发者工具中使用项目配置的 AppID，或改用短信登录。`,
+      showCancel: false
+    })
+    return
+  }
+  wechatBusy.value = true
+  const remembered = rememberMe.value
+  try {
+    let previousCode
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!checkPrivacy()) return
+      const wxCode = await getWechatCode()
+      if (!checkPrivacy()) return
+      if (!wxCode || wxCode.length > 128 || wxCode === previousCode) {
+        console.warn('[微信登录] 取码失败', wxCode === previousCode ? '重复凭证' : '凭证格式异常')
+        toast('未获取有效微信凭证，请重新登录')
+        return
+      }
+      let result
+      try {
+        result = await api.loginByWechat(wxCode, remembered, privacyAgreed.value)
+      } catch (e) {
+        if (e.status !== 400 || e.code !== 'WECHAT_CODE_INVALID') throw e
+        // 只输出已知错误分类，不记录微信凭证、请求体或原始异常。
+        const stage = e.message === '微信服务暂不可用' ? 'code2session'
+          : e.message === '微信登录凭证无效' ? 'validate' : 'unknown'
+        console.warn('[微信登录] WECHAT_CODE_INVALID', { stage, attempt: attempt + 1 })
+        if (attempt === 1) {
+          toast('微信凭证无效，请重新登录或使用短信验证码')
+          return
+        }
+        previousCode = wxCode
+        continue
+      }
+      await afterLogin(result, remembered)
+      return
+    }
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    wechatBusy.value = false
+  }
 }
 </script>
 

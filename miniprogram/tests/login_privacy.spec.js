@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mountPage, respondWith, requests, byText } from './helpers'
 import Login from '../pages/login/index.vue'
+import manifest from '../manifest.json'
 import Privacy from '../pages/privacy/index.vue'
 import { PRIVACY_URL, PRIVACY_VERSION } from '../utils/privacy'
 import { getToken, isRememberedSession, REMEMBER_UNTIL_KEY } from '../utils/http'
@@ -9,6 +10,81 @@ import { useAuthStore } from '../store/auth'
 
 const me = { profile: { id: 1, nickname: '用户' }, identities: { labels: ['游客'] } }
 describe('小程序登录同意与记住我', () => {
+  it('开发者工具运行的 AppID 与构建配置不一致时提示并停止取码', async () => {
+    const { wrapper } = await mountPage(Login, { token: '' })
+    wrapper.vm.privacyAgreed = true
+    uni.getAccountInfoSync = () => ({ miniProgram: { appId: 'wxwrong0000', envVersion: 'develop' } })
+    try {
+      await wrapper.vm.loginWechat()
+      expect(uni.showModal).toHaveBeenCalledWith(expect.objectContaining({
+        title: '小程序 AppID 不匹配',
+        content: expect.stringContaining(manifest['mp-weixin'].appid.slice(-4))
+      }))
+      expect(uni.login).not.toHaveBeenCalled()
+      expect(uni.request).not.toHaveBeenCalled()
+    } finally {
+      delete uni.getAccountInfoSync
+    }
+  })
+  it.each(['trial', 'release', undefined])('环境 %s 不显示开发配置提示，交由服务端验证凭证', async (envVersion) => {
+    const { wrapper } = await mountPage(Login, { token: '' })
+    wrapper.vm.privacyAgreed = true
+    uni.getAccountInfoSync = () => ({ miniProgram: { appId: 'wxwrong0000', envVersion } })
+    uni.login.mockImplementationOnce(({ success }) => success({ code: 'wx-login' }))
+    respondWith({ 'POST /auth/wechat/miniapp': { token: 'fresh' }, 'GET /me': me,
+      'GET /me/theme': { theme: 'bento' } })
+    try {
+      await wrapper.vm.loginWechat()
+      expect(uni.showModal).not.toHaveBeenCalled()
+      expect(uni.login).toHaveBeenCalledTimes(1)
+      expect(requests().filter(r => r.path === '/auth/wechat/miniapp')).toHaveLength(1)
+      expect(getToken()).toBe('fresh')
+    } finally {
+      delete uni.getAccountInfoSync
+      wrapper.unmount()
+    }
+  })
+
+  it('微信凭证失效时只换取一次新码，连续点击只启动一次登录', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { wrapper } = await mountPage(Login, { token: '' })
+    wrapper.vm.privacyAgreed = true
+    uni.login.mockImplementationOnce(({ success }) => success({ code: 'old' }))
+      .mockImplementationOnce(({ success }) => success({ code: 'new' }))
+    respondWith({ 'POST /auth/wechat/miniapp': { token: 'fresh' }, 'GET /me': me,
+      'GET /me/theme': { theme: 'bento' } })
+    uni.request.mockImplementationOnce(({ success }) => success({
+      statusCode: 400, data: { code: 'WECHAT_CODE_INVALID', message: '微信服务暂不可用' }
+    }))
+    await Promise.all([wrapper.vm.loginWechat(), wrapper.vm.loginWechat()])
+    expect(requests().filter(r => r.path === '/auth/wechat/miniapp').map(r => r.data.code))
+      .toEqual(['old', 'new'])
+    expect(uni.login).toHaveBeenCalledTimes(2)
+    expect(getToken()).toBe('fresh')
+    expect(warn.mock.calls.filter(([label]) => label === '[微信登录] WECHAT_CODE_INVALID'))
+      .toEqual([['[微信登录] WECHAT_CODE_INVALID', { stage: 'code2session', attempt: 1 }]])
+    warn.mockRestore()
+    expect(wrapper.vm.wechatBusy).toBe(false)
+  })
+
+  it.each([
+    ['', 'WECHAT_CODE_INVALID', 0, 1],
+    ['first', 'PRIVACY_CONSENT_REQUIRED', 1, 1],
+    ['same', 'WECHAT_CODE_INVALID', 1, 2],
+    ['first', 'WECHAT_CODE_INVALID', 2, 2]
+  ])('微信凭证 %s，响应 %s 时限制请求次数为 %i', async (code, error, posts, logins) => {
+    const { wrapper } = await mountPage(Login, { token: '' })
+    wrapper.vm.privacyAgreed = true
+    uni.login.mockImplementationOnce(({ success }) => success({ code }))
+      .mockImplementation(({ success }) => success({ code: 'same' }))
+    uni.request.mockImplementation(({ success }) => success({ statusCode: 400, data: { code: error } }))
+    await wrapper.vm.loginWechat()
+    expect(uni.request).toHaveBeenCalledTimes(posts)
+    expect(uni.login).toHaveBeenCalledTimes(logins)
+    expect(wrapper.vm.wechatBusy).toBe(false)
+    expect(getToken()).toBe('')
+  })
+
   it('默认两个选项都未勾选；未同意时不发起任何登录或验证码请求', async () => {
     const { wrapper } = await mountPage(Login, { token: '' })
     expect(wrapper.vm.rememberMe).toBe(false)

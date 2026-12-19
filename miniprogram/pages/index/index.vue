@@ -188,7 +188,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { onHide, onShow } from '@dcloudio/uni-app'
+import { onHide, onReady, onShow } from '@dcloudio/uni-app'
 import { POLLS_TITLE } from '../../../shared/portal-titles.mjs'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import HomeWeather from '@/components/HomeWeather.vue'
@@ -426,7 +426,15 @@ async function loadHome(token) {
   pendingReview.value = Number(housingResult.value?.pending_review_count) || 0
 }
 
-onShow(load)
+// 冷启动时先让微信完成首页路由，避免登录 reLaunch 与 appLaunch 重叠。
+let pageReady = false
+onShow(() => {
+  if (pageReady) return load()
+})
+onReady(() => {
+  pageReady = true
+  return load()
+})
 </script>
 
 <style src="../../theme/welcome-maple.css"></style>

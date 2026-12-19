@@ -1,11 +1,13 @@
 """PHASE_08 集成测试：认证、账号与个人信息。"""
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.core import mail
 from rest_framework.exceptions import AuthenticationFailed
 
 from apps.accounts.models import AuthToken
 from apps.accounts.services import AccountService, _sha256
+from apps.integrations.wechat import WeChatError
 from tests.support import ApiTestBase, next_phone
 
 
@@ -100,6 +102,21 @@ class RegistrationAndLoginTests(ApiTestBase):
         _, token, _ = self.register()
         self.assert_ok(self.api("post", "/auth/logout", token=token), 204)
         self.assert_error(self.api("get", "/me", token=token), 401)
+
+    def test_miniapp_login_failure_log_excludes_credentials(self):
+        payload = {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "private-code"}
+        with patch("apps.accounts.views.get_wechat_client") as client:
+            exchange = client.return_value.miniapp_code2session
+            exchange.side_effect = WeChatError("INVALID_CODE", 40029, "secret-url")
+            with self.assertLogs("ocap.auth.miniapp", level="WARNING") as logs:
+                resp = self.api("post", "/auth/wechat/miniapp", payload)
+                self.assert_error(resp, 400, "WECHAT_CODE_INVALID")
+                resp = self.api("post", "/auth/wechat/miniapp", {**payload, "code": None})
+                self.assert_error(resp, 400, "WECHAT_CODE_INVALID")
+            exchange.assert_called_once_with("private-code")
+            self.assertEqual(logs.records[0].getMessage(),
+                             "miniapp_login stage=code2session code=WECHAT_CODE_INVALID errcode=40029")
+            self.assertEqual(logs.records[1].getMessage(), "miniapp_login stage=validate code=WECHAT_CODE_INVALID")
 
     def test_miniapp_login_unavailable_without_sdk(self):
         resp = self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "mock-mini-001"})

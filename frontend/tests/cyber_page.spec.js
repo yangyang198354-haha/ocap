@@ -173,3 +173,37 @@ it('keeps processing feedback after failure without model thinking', async () =>
   expect(wrapper.find('.thinking-details').exists()).toBe(false)
   expect(wrapper.text()).toContain('回答未完成')
 })
+
+it('cycles the three batches and sends the selected question through the normal stream', async () => {
+  mockStream(frame(1, 'delta', { text: '已查询' }) + frame(2, 'done'))
+  await ready()
+  const questions = new Set()
+  for (let batch = 0; batch < 3; batch++) {
+    const cards = wrapper.findAll('.query-grid button')
+    expect(cards).toHaveLength(3)
+    cards.forEach(card => questions.add(card.text()))
+    await wrapper.get('.query-head button').trigger('click')
+  }
+  expect(questions.size).toBe(9)
+  await wrapper.get('.query-grid button').trigger('click')
+  await flushPromises()
+  expect(api.ask).toHaveBeenCalledWith(expect.objectContaining({ question: '最近业委会做了哪些事？' }))
+  expect(wrapper.find('.topic-bar').exists()).toBe(false)
+  await finishTyping()
+  await wrapper.get('.new-chat').trigger('click')
+  expect(wrapper.get('.query-grid').text()).toContain('最近业委会做了哪些事？')
+})
+
+it('offers topics only to eligible residents and submits the selected topic question', async () => {
+  mockStream(frame(1, 'done'))
+  await ready()
+  await wrapper.findAll('.topic-bar button')[1].trigger('click')
+  await wrapper.get('.topic-question').trigger('click')
+  expect(api.ask).toHaveBeenCalledWith(expect.objectContaining({ question: '上个月的公共收益有多少？' }))
+  await finishTyping()
+  wrapper.unmount()
+  api.capabilities.mockResolvedValueOnce({ eligible: false })
+  await ready()
+  expect(wrapper.find('.topic-bar').exists()).toBe(false)
+  expect(wrapper.find('.query-grid').exists()).toBe(false)
+})

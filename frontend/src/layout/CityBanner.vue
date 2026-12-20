@@ -9,6 +9,12 @@
         }" />
       </div>
     </div>
+    <div v-if="!admin" class="welcome-maple" :class="{ 'maple-terminal': theme.current === 'terminal' }" aria-hidden="true">
+      <div class="maple-blade">
+        <img class="maple-image" :src="leaves[theme.current]" alt="" />
+        <i v-for="branch in branches" :key="branch" class="maple-pulse" :class="'vein-' + branch" />
+      </div>
+    </div>
     <HomeWeather v-slot="{ hour }" :calendar-only="admin">
       <h2 v-if="name">{{ greeting(hour) }}，<span :title="name">{{ name }}</span></h2>
       <span v-else class="hero-sk-title" />
@@ -28,6 +34,12 @@ import circuits from '@/brand/art/terminal-layers/circuits.png'
 import aurora from '@/brand/art/aurora-layers/landscape.png'
 import auroraLight from '@/brand/art/aurora-layers/glow.png'
 
+import bentoLeaf from '../../../miniprogram/static/login/bento-maple.png'
+import neonLeaf from '../../../miniprogram/static/login/neon-maple.png'
+import terminalLeaf from '../../../miniprogram/static/login/terminal-maple.png'
+
+const leaves = { bento: bentoLeaf, neon: neonLeaf, terminal: terminalLeaf }
+const branches = ['stem', 'center', 'east', 'west', 'fork', 'tip', 'lower-east', 'lower-west']
 const props = defineProps({ name: String, admin: Boolean })
 const theme = props.admin ? useAdminThemeStore() : useThemeStore()
 // 仅复用登录页的背景与光效，切换主题时浏览器只请求当前场景。
@@ -43,7 +55,12 @@ function greeting(hour) {
   return hour < 14 ? '中午好' : '下午好'
 }
 </script>
+<style scoped src="../../../miniprogram/theme/welcome-maple.css"></style>
 <style scoped>
+.welcome-maple { position:absolute; width:clamp(72px,13cqi,146px); right:10%; top:50%; transform:translateY(-50%); pointer-events:none }
+.city-banner:has(.welcome-maple) { min-height:clamp(176px,13vw,214px) }
+@media(max-width:600px){.welcome-maple{right:4%;top:60%}}
+
 .city-banner {
   position:relative; isolation:isolate; display:grid; align-items:center; box-sizing:border-box;
   overflow:hidden; min-height:clamp(210px,16.35vw,264px); border-radius:var(--panel-radius);

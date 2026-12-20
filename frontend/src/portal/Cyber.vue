@@ -3,30 +3,42 @@
     <aside class="chat-sidebar" :class="{ 'is-open': sidebarOpen }">
       <div class="sidebar-heading">对话空间<button class="icon-button mobile-close" aria-label="关闭对话列表" @click="sidebarOpen = false">×</button></div>
       <button class="new-chat" :disabled="locked" @click="newSession">＋ 开启新对话</button>
-      <p class="sidebar-caption">本页会话</p>
+      <input v-model="search" class="session-search" type="search" aria-label="搜索对话" placeholder="搜索对话" />
+      <p class="sidebar-caption">{{ shownSessions.length ? '最近对话' : '未找到对话' }}</p>
       <nav class="session-list" aria-label="本页会话">
-        <button v-for="item in sessions" :key="item.id" class="session-item" :class="{ selected: item.id === sessionId }" :disabled="locked" :aria-current="item.id === sessionId ? 'true' : undefined" @click="selectSession(item)">
+        <button v-for="item in shownSessions" :key="item.id" class="session-item" :class="{ selected: item.id === sessionId }" :disabled="locked" :aria-current="item.id === sessionId ? 'true' : undefined" @click="selectSession(item)">
           <UiIcon name="doc" /><span>{{ item.title }}</span><small>{{ item.messages.length / 2 }} 问</small>
         </button>
       </nav>
-      <div class="sidebar-about"><span class="brand-orbit">赛</span><div><strong>赛博红枫</strong><p>连接小区知识，解答身边问题</p></div></div>
+      <div class="sidebar-about"><div><strong>赛博红枫</strong><p>连接小区知识，解答身边问题</p></div></div>
     </aside>
     <div class="chat-main">
       <header class="chat-header">
-        <div class="header-identity"><button class="icon-button sidebar-toggle" aria-label="展开对话列表" @click="sidebarOpen = !sidebarOpen"><UiIcon name="menu" /></button><span class="brand-orbit">赛</span><div><h1>和赛博聊聊</h1><p>你的小区知识助手</p></div></div>
+        <div class="header-identity"><button class="icon-button sidebar-toggle" aria-label="展开对话列表" @click="sidebarOpen = !sidebarOpen"><UiIcon name="menu" /></button><div><h1>和赛博聊聊</h1><p>你的小区知识助手</p></div></div>
         <span class="connection-status"><i :class="{ ready: capability.eligible }" />{{ loading ? '正在连接' : capability.eligible ? '可以开始对话' : '暂不可提问' }}</span>
       </header>
       <div ref="messageArea" :class="{ 'is-empty': !session.messages.length }" class="chat-messages" tabindex="0" aria-label="对话内容" @scroll="trackScroll">
         <button v-if="session.before" class="older-turns" type="button" :disabled="session.loadingOlder" @click="loadOlder">{{ session.loadingOlder ? '正在加载…' : '加载更早消息' }}</button>
         <p v-if="session.historyError" class="chat-error" role="alert">{{ session.historyError }}</p>
         <div v-if="!session.messages.length" class="chat-welcome">
-          <div class="welcome-emblem">赛<span>✦</span></div><span class="welcome-eyebrow">你好，红枫岭的邻居</span>
-          <h2>关于小区，问问赛博</h2><p>从小区的前世今生，到信息公开与物业事务。<br>把你关心的问题交给我，我们一起找答案。</p>
-          <div class="expert-tags"><span>小区知识</span><span>信息公开</span><span>案件查询</span><span>法律咨询</span></div>
-          <div class="suggestion-grid"><button v-for="item in suggestions" :key="item.title" :disabled="!canCompose" @click="question = item.question; inputArea?.focus()"><UiIcon :name="item.icon" /><strong>{{ item.title }}</strong><span>{{ item.question }}</span><b aria-hidden="true">↗</b></button></div>
+          <CyberCore class="welcome-core" />
+          <h2 class="cyber-greeting">你好，我是<span>赛博</span></h2>
+          <p>帮你查公告、看收支、了解社区事务</p>
+          <template v-if="capability.eligible">
+            <div class="query-head">
+              <strong><span aria-hidden="true">✦</span> 猜你想问</strong>
+              <button :disabled="!canCompose" @click="batch = (batch + 1) % recommendations.length">↻ 换一批</button>
+            </div>
+            <div class="query-grid" aria-live="polite">
+              <button v-for="(item,i) in recommendations[batch]" :key="item" :disabled="!canCompose" @click="ask(item)">
+                <UiIcon :name="marks[batch][i]" /><span aria-hidden="true">›</span>{{ item }}
+              </button>
+            </div>
+          </template>
         </div>
         <article v-for="message in session.messages" :key="message.id" class="chat-message" :class="`message-${message.role}`">
-          <div class="message-avatar" aria-hidden="true">{{ message.role === 'user' ? '我' : '赛' }}</div>
+          <div v-if="message.role === 'user'" class="message-avatar" aria-hidden="true">我</div>
+          <CyberCore v-else small :state="message.pending ? (message.text ? 'speaking' : 'thinking') : 'idle'" />
           <div class="message-body"><div class="message-label">{{ message.role === 'user' ? '你' : '赛博' }}</div>
             <div v-if="message.role === 'assistant'" class="assistant-content">
               <p v-if="(message.pending && !message.text) || (message.status === '回答未完成' && message.progress)" class="processing-status" role="status"><span v-if="message.pending" class="process-dot working" />{{ message.pending ? (message.progress ? `正在思考 · ${message.progress}` : '正在思考') : message.progress }}</p>
@@ -49,6 +61,14 @@
         <button v-if="!followBottom && session.messages.length" class="jump-bottom" @click="followBottom = true; scrollBottom()">↓ 回到最新回复</button>
         <p v-if="!loading && !capability.eligible && !error" class="access-hint">绑定手机号并完成有效业主或同住人认证后，即可向赛博提问。</p>
         <p v-if="error" class="chat-error" role="alert">{{ error }}<button v-if="!capability.eligible" @click="loadCapability">重试连接</button></p>
+        <div v-if="capability.eligible && !session.messages.length" class="topic-bar">
+          <button v-for="(item,i) in topics" :key="item.name" :disabled="!canCompose" @click="topic = item">
+            <UiIcon :name="['calendar','wallet','ballot'][i]" />{{ item.name }}
+          </button>
+        </div>
+        <el-drawer v-if="topic" :model-value="!!topic" :title="topic?.name" size="min(420px, 92vw)" append-to-body @close="topic = null">
+          <button v-for="item in topic?.questions" :key="item" class="topic-question" :disabled="!canCompose" @click="ask(item)">{{ item }} ›</button>
+        </el-drawer>
         <form class="composer" @submit.prevent="send">
           <textarea ref="inputArea" v-model="question" aria-label="问题" placeholder="向赛博提问…" maxlength="2000" rows="2" :disabled="!canCompose" @keydown="onKeydown" />
           <div class="composer-toolbar"><div class="composer-tools"><button type="button" class="voice-button" :class="{ recording }" :disabled="!capability.eligible || busy || transcribing || loading" @click="record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3M8 22h8" /></svg>{{ recording ? '停止录音并提问' : transcribing ? '正在识别…' : '语音输入' }}</button><span class="input-count">{{ question.length }} / 2000</span></div>
@@ -67,6 +87,8 @@ import { cyberApi } from '@/shared/api'
 import { streamAnswer } from '@/shared/cyberStream'
 import {createProcessState,reduceProcess,restoreProcess} from '@/shared/cyberProcess'
 import { toWav } from '@/shared/cyberAudio'
+import CyberCore from '@/layout/CyberCore.vue'
+import { recommendations, topics } from '../../../shared/cyberQuestions.mjs'
 import UiIcon from './UiIcon.vue'
 const capability = ref({}), loading = ref(true), question = ref(''), error = ref(''), state = ref('')
 const busy = ref(false), recording = ref(false), transcribing = ref(false), sidebarOpen = ref(false)
@@ -77,12 +99,17 @@ const sessions = ref([makeSession()]), sessionId = ref(sessions.value[0].id)
 const session = computed(() => sessions.value.find(item => item.id === sessionId.value))
 const locked = computed(() => busy.value || recording.value || transcribing.value)
 const canCompose = computed(() => capability.value.eligible && !loading.value && !locked.value)
-const suggestions = [
-  { icon: 'home', title: '认识红枫岭', question: '介绍一下我们小区的历史和基本情况' },
-  { icon: 'doc', title: '查询信息公开', question: '小区最近有哪些公开通知？' },
-  { icon: 'task', title: '了解案件进展', question: '知识库中有哪些可以查询的案件进展？' },
-  { icon: 'user', title: '咨询物业事务', question: '业主如何依法参与物业管理？' }
-]
+const batch = ref(0)
+const search = ref('')
+const topic = ref(null)
+const shownSessions = computed(() => sessions.value.filter(item => item.title.includes(search.value.trim())))
+const marks = [['doc', 'wallet', 'calendar'], ['bell', 'chart', 'task'], ['orbit', 'wallet', 'doc']]
+function ask(text) {
+  if (!canCompose.value) return
+  topic.value = null
+  question.value = text
+  send()
+}
 let current, recorder, media, timer, leaving = false, voiceGeneration = 0
 const outcomeLabels = { ANSWERED: '已完成', NO_EVIDENCE: '证据不足', PARTIAL_FAILURE: '部分失败', CLARIFY: '需要补充信息', REJECTED: '回答不可用' }
 const stages = { route: '识别查询目的', plan: '安排查询任务', retrieve: '查询证据', expert: '生成专家答复', fuse: '汇总证据', review: '审核答复' }
@@ -207,8 +234,18 @@ async function loadCapability() {
   catch (reason) { if (!leaving) error.value = reason.message }
   finally { if (!leaving) loading.value = false }
 }
-onMounted(loadCapability)
-async function newSession() { const item = makeSession(); sessions.value.unshift(item); sessionId.value = item.id; question.value = ''; error.value = ''; sidebarOpen.value = false; followBottom.value = true; if (cacheKey()) { try { const response = await cyberApi.createSession(); item.serverId = response.id; remember(item, null) } catch (reason) { error.value = reason.message } } nextTick(() => inputArea.value?.focus()) }
+onMounted(async () => {
+  await loadCapability()
+  const title = window.history.state?.articleTitle
+  if (!leaving && canCompose.value && typeof title === 'string') {
+    question.value = '请总结《' + title.slice(0, 300) + '》的主要内容，并列出资料来源。'
+    inputArea.value?.focus()
+  }
+})
+async function newSession() {
+  batch.value = 0
+  search.value = ''
+  const item = makeSession(); sessions.value.unshift(item); sessionId.value = item.id; question.value = ''; error.value = ''; sidebarOpen.value = false; followBottom.value = true; if (cacheKey()) { try { const response = await cyberApi.createSession(); item.serverId = response.id; remember(item, null) } catch (reason) { error.value = reason.message } } nextTick(() => inputArea.value?.focus()) }
 function trackScroll() { const el = messageArea.value; if (el) followBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 90 }
 async function scrollBottom() { await nextTick(); if (followBottom.value && messageArea.value) messageArea.value.scrollTop = messageArea.value.scrollHeight }
 function step(message, text) { if (message.steps.at(-1) !== text) message.steps.push(text); scrollBottom() }
@@ -334,9 +371,9 @@ onBeforeUnmount(() => { leaving = true; voiceGeneration++; cancel(); clearTimeou
 button, textarea { font: inherit; } button { cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .45; } button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .chat-sidebar { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; padding: 24px 16px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 3%, var(--bg)); }
 .sidebar-heading { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 650; padding: 0 8px; }.new-chat { padding: 12px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: var(--radius-btn); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); color: var(--accent-text); text-align: left; font-size: 14px; font-weight: 600; }.sidebar-caption { margin: 10px 8px 0; font-size: 12px; color: var(--muted); }.session-list { flex: 1; min-height: 0; overflow-y: auto; }.session-item { display: flex; align-items: center; width: 100%; gap: 9px; padding: 12px 10px; margin-bottom: 5px; text-align: left; color: var(--muted); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; font-size: 13px; }.session-item.selected { background: var(--surface); border-color: var(--line); color: var(--text); }.session-item span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }.session-item small { font-size: 11px; white-space: nowrap; }.ui-icon { width: 18px; height: 18px; flex-shrink: 0; }.sidebar-about { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 20px; }.sidebar-about strong { font-size: 12px; }.sidebar-about p { font-size: 10px; color: var(--muted); margin: 5px 0 0; }
-.brand-orbit { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); color: var(--accent-text); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); border-radius: 35% 45% 35% 45%; font-size: 17px; font-weight: 700; }.chat-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }.chat-header { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; gap: 12px; padding: 20px 28px; border-bottom: 1px solid var(--line); }.header-identity { display: flex; align-items: center; gap: 12px; }.chat-header h1 { font-size: 17px; line-height: 1.5; margin: 0; }.chat-header p { font-size: 12px; color: var(--muted); margin: 3px 0 0; }.connection-status { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; white-space: nowrap; }.connection-status i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }.connection-status i.ready { background: var(--success); }
-.chat-messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 30px clamp(20px, 5%, 64px); scrollbar-width: thin; }.chat-welcome { max-width: 680px; margin: 0 auto 12px; text-align: center; }.welcome-emblem { position: relative; display: grid; place-items: center; width: 54px; height: 54px; margin: 0 auto 12px; border-radius: 24px; color: var(--on-hero); background: var(--hero); box-shadow: var(--shadow); font-size: 28px; font-weight: 650; }.welcome-emblem span { position: absolute; right: -9px; top: -9px; color: var(--accent-text); font-size: 24px; }.welcome-eyebrow { font-size: 12px; color: var(--accent-text); letter-spacing: 2px; }.chat-welcome h2 { margin: 8px 0; font-size: clamp(24px, 2.4vw, 30px); font-weight: 650; letter-spacing: -.6px; }.chat-welcome p { font-size: 13px; line-height: 1.9; color: var(--muted); }.expert-tags { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; margin: 12px 0 18px; }.expert-tags span { border: 1px solid var(--line); border-radius: var(--radius-btn); padding: 5px 10px; font-size: 11px; color: var(--muted); }
-.suggestion-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; text-align: left; }.suggestion-grid button { display: grid; grid-template-columns: 20px 1fr 16px; align-items: center; gap: 8px; padding: 16px; text-align: left; color: var(--text); background: color-mix(in srgb, var(--accent) 2%, var(--surface)); border: 1px solid var(--line); border-radius: var(--radius-md); transition: border-color .2s, background .2s; }.suggestion-grid button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }.suggestion-grid .ui-icon { color: var(--accent-text); }.suggestion-grid strong { font-size: 13px; font-weight: 600; }.suggestion-grid span { grid-column: 2 / 4; grid-row: 2; font-size: 11px; line-height: 1.7; color: var(--muted); }.suggestion-grid b { grid-column: 3; grid-row: 1; color: var(--muted); font-weight: 400; }
+.chat-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }.chat-header { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; gap: 12px; padding: 20px 28px; border-bottom: 1px solid var(--line); }.header-identity { display: flex; align-items: center; gap: 12px; }.chat-header h1 { font-size: 17px; line-height: 1.5; margin: 0; }.chat-header p { font-size: 12px; color: var(--muted); margin: 3px 0 0; }.connection-status { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; white-space: nowrap; }.connection-status i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }.connection-status i.ready { background: var(--success); }
+.chat-messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 30px clamp(20px, 5%, 64px); scrollbar-width: thin; }.chat-welcome { max-width: 680px; margin: 0 auto 12px; text-align: center; }.chat-welcome h2 { margin: 8px 0; font-size: clamp(24px, 2.4vw, 30px); font-weight: 650; letter-spacing: -.6px; }.chat-welcome p { font-size: 13px; line-height: 1.9; color: var(--muted); }
+
 .chat-message { display: flex; align-items: flex-start; gap: 12px; max-width: 860px; margin: 0 auto 30px; }.message-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 12px; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: 13px; font-weight: 650; }.message-body { min-width: 0; flex: 1; }.message-label { font-size: 11px; color: var(--muted); margin: 0 0 9px; }.message-user { flex-direction: row-reverse; }.message-user .message-body { flex: 0 1 auto; max-width: 85%; }.message-user .message-label { text-align: right; }.message-user .message-avatar { background: var(--bg); color: var(--muted); }.user-bubble { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--line)); border-radius: var(--radius-md); padding: 12px 18px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.8; }
 .processing-status { color: var(--muted); font-size: 12px; line-height: 1.8; }
 .draft-note { color: var(--muted); font-size: 12px; line-height: 1.8; margin: 0 0 2px; }
@@ -350,7 +387,7 @@ button, textarea { font: inherit; } button { cursor: pointer; } button:disabled 
 .chat-sidebar { flex-shrink: 0; }
 @keyframes pulse { 50% { opacity: .25; } }
 @media (max-width: 1100px) { .cyber-workspace { grid-template-columns: 190px minmax(0, 1fr); }.chat-sidebar { padding-inline: 12px; }.chat-header { padding-inline: 20px; }.chat-messages { padding-inline: 22px; }.composer-area { padding-inline: 22px; } }
-@media (max-width: 700px) { .cyber-workspace { position: relative; display: block; min-height: 0; border-radius: var(--radius-md); }.chat-main { height: 100%; }.chat-sidebar { display: none; }.chat-sidebar.is-open { box-sizing: border-box; display: flex; position: absolute; inset: 0 auto 0 0; width: min(260px, 85%); z-index: 3; box-shadow: var(--shadow); }.sidebar-toggle, .mobile-close { display: grid; }.chat-header { padding: 14px; }.header-identity { gap: 8px; }.header-identity > .brand-orbit { display: none; }.chat-header h1 { font-size: 15px; }.connection-status { font-size: 10px; }.chat-messages { padding: 24px 14px; }.chat-welcome { margin-top: 8px; }.welcome-emblem { width: 50px; height: 50px; font-size: 22px; margin-bottom: 18px; }.chat-welcome h2 { font-size: 24px; }.chat-welcome p { font-size: 12px; }.expert-tags { margin: 15px 0 22px; gap: 5px; }.expert-tags span { font-size: 10px; padding: 4px 7px; }.suggestion-grid button { padding: 12px; grid-template-columns: 16px 1fr; }.suggestion-grid b { display: none; }.suggestion-grid span { grid-column: 1 / 3; }.suggestion-grid strong { font-size: 12px; }.chat-message { gap: 8px; }.message-avatar { width: 26px; height: 26px; border-radius: 9px; font-size: 11px; }.composer-area { padding: 10px 12px 12px; }.composer { padding: 12px; }.input-count { display: none; }.composer-note { font-size: 9px; }.answer-text { font-size: 13px; } }
+@media (max-width: 700px) { .cyber-workspace { position: relative; display: block; min-height: 0; border-radius: var(--radius-md); }.chat-main { height: 100%; }.chat-sidebar { display: none; }.chat-sidebar.is-open { box-sizing: border-box; display: flex; position: absolute; inset: 0 auto 0 0; width: min(260px, 85%); z-index: 3; box-shadow: var(--shadow); }.sidebar-toggle, .mobile-close { display: grid; }.chat-header { padding: 14px; }.header-identity { gap: 8px; }.chat-header h1 { font-size: 15px; }.connection-status { font-size: 10px; }.chat-messages { padding: 24px 14px; }.chat-welcome { margin-top: 8px; }.chat-welcome h2 { font-size: 24px; }.chat-welcome p { font-size: 12px; }.chat-message { gap: 8px; }.message-avatar { width: 26px; height: 26px; border-radius: 9px; font-size: 11px; }.composer-area { padding: 10px 12px 12px; }.composer { padding: 12px; }.input-count { display: none; }.composer-note { font-size: 9px; }.answer-text { font-size: 13px; } }
 @media (max-height: 600px) {
   .chat-header { padding: 8px 14px; }
   .chat-header p { display: none; }
@@ -362,6 +399,39 @@ button, textarea { font: inherit; } button { cursor: pointer; } button:disabled 
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .older-turns { display: block; margin: 0 auto 16px; padding: 7px 12px; color: var(--accent-text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-btn); }
+.cyber-workspace .new-chat { background:var(--portal-action); color:var(--portal-action-text); border:none }
+.session-search { min-width:0; width:100%; box-sizing:border-box; padding:10px; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:var(--radius-sm); font:inherit }
+.chat-messages.is-empty { padding-block:8px }
+.chat-messages.is-empty .chat-welcome { max-width:760px; padding-block:6px; container-type:inline-size }
+.welcome-core { width:min(288px,32vh,70%); margin:auto; transition:transform .35s }
+.welcome-core:hover { transform:scale(1.05) }
+.chat-welcome h2 span,.query-head span,.query-head button,.topic-bar .ui-icon,.query-grid .ui-icon { color:var(--accent-text) }
+.query-head,.topic-bar,.topic-bar button { display:flex; align-items:center; gap:8px }
+.query-head { justify-content:space-between; margin:18px 0 8px; font-size:16px }
+.query-head button { border:0; background:none; padding:8px; font-size:14px }
+.query-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+.query-grid button,.topic-bar button,.topic-question { color:var(--text); background:color-mix(in srgb,var(--accent) 4%,var(--surface)); border:1px solid var(--line); border-radius:var(--radius-md); cursor:pointer }
+.query-grid button { display:grid; grid-template-columns:1fr auto; text-align:left; row-gap:8px; padding:14px; font-size:14px }
+.query-grid span { grid-column:2; color:var(--muted) }
+.query-grid .ui-icon { grid-column:1 }
+.query-grid button:nth-child(2) .ui-icon { color:var(--success) }
+.query-grid button:nth-child(3) .ui-icon { color:var(--info) }
+.topic-bar { flex-wrap:wrap; margin-bottom:10px }
+.topic-bar button { padding:6px 12px; font-size:13px; border-radius:var(--radius-btn) }
+.topic-question { display:block; font-size:15px; text-align:left; padding:16px; width:100%; margin-bottom:12px }
+.query-grid button:hover,.topic-bar button:hover,.topic-question:hover { border-color:var(--accent) }
+@container (max-width:640px) {
+  .query-grid { grid-template-columns:1fr; gap:6px }
+  .query-grid button { display:flex; align-items:center; gap:10px; padding:10px }
+  .query-grid span { order:1; margin-left:auto }
+  .welcome-core { width:160px }
+}
+@media(max-height:840px) { .welcome-core { width:168px } .query-head { margin-top:4px } }
+@media(max-width:500px) { .topic-bar { gap:4px } .topic-bar button { padding:6px; gap:3px; font-size:12px } }
+@media(prefers-reduced-motion:no-preference) {
+  .query-grid button { animation:query-in .22s ease-out }
+  @keyframes query-in { from { opacity:0; transform:translateY(6px) } }
+}
 </style>
 
 <style src="./cyberTheme.css"></style>

@@ -151,3 +151,36 @@ html[data-theme] .dashboard .home-countdown b { font-size:16px; color:var(--text
   html[data-theme] .portal-shell .topbar-user :is(.user-menu-name,svg) { display:none }
   html[data-theme] .portal-shell .user-menu-trigger { min-width:auto; padding:3px }
 }
+
+html[data-theme=terminal] .portal-shell .cyber-greeting::after { content:'_'; color:var(--accent) }
+@media(prefers-reduced-motion:no-preference) {
+  html[data-theme=terminal] .portal-shell :is(.city-banner h2,.cyber-greeting)::after { animation:portal-cursor 1.1s steps(1) infinite }
+  @keyframes portal-cursor { 50% { opacity:0 } }
+}
+@media(min-width:1200px) {
+  .portal-shell .home .dashboard { grid-template-columns:minmax(0,1.34fr) minmax(0,1fr) }
+  .portal-shell .side-section { margin-top:12px }
+}
+
+html[data-theme] .portal-shell .dashboard:has(.home-property) > .home-poll { grid-column:auto }
+html[data-theme] .portal-shell .dashboard > .home-property { background:linear-gradient(115deg,var(--surface) 30%,transparent),var(--panel-bg) }
+html[data-theme] .portal-shell.is-cyber .portal-main { padding:18px 28px 24px; box-sizing:border-box }
+@media(max-width:880px) {
+  html[data-theme] .portal-shell.is-cyber .portal-main { padding:6px }
+}
+
+.singularity{--ac:#5864ff;--alt:#b18aff;--spark:#b9edff;--abyss:#4020a0;}
+html[data-theme="neon"] .singularity{--ac:#54edff;--alt:#c577ff;--spark:#baffff;--abyss:#372083}
+html[data-theme="terminal"] .singularity{--ac:#ceff42;--alt:#83be32;--spark:#efffa1;--abyss:#364910}
+html[data-theme=neon] .profile-cover { background-image:url('@/brand/art/neon-layers/landscape.png') }
+html[data-theme=terminal] .profile-cover { background-image:url('@/brand/art/terminal-layers/landscape.png') }
+
+html[data-theme=bento] .portal-shell { --portal-action:linear-gradient(110deg,#5145e7,#795af5); --portal-action-text:white }
+html[data-theme=neon] .portal-shell { --portal-action:linear-gradient(110deg,#50e9ff,#ba9fff); --portal-action-text:#101629 }
+html[data-theme=terminal] .portal-shell { --portal-action:var(--tint); --portal-action-text:var(--accent) }
+html[data-theme=terminal] .portal-shell .primary-slide { box-shadow:inset 3px 0 var(--accent) }
+@media(min-width:1200px){
+  html[data-theme] .portal-shell .dashboard .story { padding-block:10px }
+  html[data-theme] .portal-shell .dashboard .home-poll { min-height:0 }
+  html[data-theme] .portal-shell .dashboard .home-poll .el-empty { padding-block:12px }
+}

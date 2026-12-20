@@ -1,12 +1,19 @@
 <template>
-  <div class="shell portal-shell" :class="{ 'is-resizing': resizing, 'is-cyber': route.path === '/cyber' }" :style="{ '--side-w': collapsed ? '0px' : `${sidebarWidth}px` }">
-    <div v-show="!collapsed" class="portal-sidebar-frame">
+  <div class="shell portal-shell" :class="{ 'is-resizing': resizing, 'is-cyber': route.path === '/cyber' }" :style="{ '--side-w': compact ? '82px' : sidebarHidden ? '0px' : `${sidebarWidth}px` }">
+    <div v-show="!sidebarHidden && !compact" class="portal-sidebar-frame">
     <aside class="side">
       <router-link to="/" class="side-brand portal-side-brand">
-        <BrandMark :size="40" />
         <BrandWordmark class="side-brand-name brand-wordmark" />
       </router-link>
       <div class="side-section">社区服务</div>
+      <nav v-if="isWide" class="primary-pages" aria-label="主要页面">
+        <span v-if="primaryIndex >= 0" class="primary-slide" :style="{ transform: 'translateY(' + primaryIndex * 52 + 'px)' }" />
+        <router-link v-for="(item,index) in primary" :key="item.to" class="side-item" :to="item.to"
+                     :aria-current="index === primaryIndex ? 'page' : undefined">
+          <UiIcon class="side-icon" :name="item.icon" />{{ item.label }}
+        </router-link>
+      </nav>
+      <div v-if="isWide" class="side-section">常用功能</div>
       <SideNav :menu="communityMenu" :badges="{ pendingReview: housing.pendingReviewCount }" />
       <div class="side-section">个人中心</div>
       <nav class="personal-links" aria-label="个人中心">
@@ -21,11 +28,17 @@
            tabindex="0" :aria-valuemin="180" :aria-valuemax="maxSidebarWidth()" :aria-valuenow="sidebarWidth"
            @pointerdown="startResize" @keydown="resizeWithKeyboard" />
     </div>
+    <nav v-if="compact" class="compact-rail" aria-label="主要页面">
+      <router-link to="/" aria-label="赛博红枫首页"><BrandMark :size="38" /></router-link>
+      <router-link v-for="item in primary" :key="item.to" :to="item.to" :aria-label="item.label" :title="item.label">
+        <UiIcon :name="item.icon" />
+      </router-link>
+    </nav>
     <div class="shell-main">
       <header class="topbar">
         <div class="topbar-inner row">
-          <button type="button" class="portal-nav-toggle" :aria-label="collapsed ? '展开导航' : '收起导航'"
-                  :title="collapsed ? '展开导航' : '收起导航'" :aria-expanded="!collapsed" @click="toggleSidebar">
+          <button type="button" class="portal-nav-toggle" :aria-label="compact || sidebarHidden ? '展开导航' : '收起导航'"
+                  :title="compact || sidebarHidden ? '展开导航' : '收起导航'" :aria-expanded="!sidebarHidden && !compact" @click="toggleSidebar">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18" />
               <path :d="collapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'" />
@@ -39,14 +52,14 @@
             <BrandMark :size="40" />
             <BrandWordmark />
           </router-link>
-          <strong class="shell-caption">{{ active.leaf?.label || active.node?.label || '个人中心' }}</strong>
+          <strong class="shell-caption">{{ primary[primaryIndex]?.label || active.leaf?.label || active.node?.label || '个人中心' }}</strong>
           <ThemeSwitch />
           <router-link v-if="housing.pendingReviewCount" class="pending-alert" to="/units?tab=review"
                        :aria-label="'待我确认的同住人申请 ' + housing.pendingReviewCount + ' 条'"><UiIcon name="bell" /></router-link>
           <div class="topbar-user"><PortalUserMenu /></div>
         </div>
       </header>
-      <main class="portal-main layout-main" :class="{ 'business-page': route.path !== '/' }">
+      <main ref="main" class="portal-main layout-main" :class="{ 'business-page': route.path !== '/' }">
         <SubNavBar v-if="active.node && active.node.children" :items="active.node.children" :badges="{ pendingReview: housing.pendingReviewCount }" />
         <router-view v-slot="{ Component }">
           <KeepAlive include="InfoList">
@@ -65,7 +78,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, provide, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useHousingStore } from '@/stores/housing'
@@ -84,10 +97,30 @@ import UiIcon from './UiIcon.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
+provide('portalProfileId', computed(() => auth.me?.profile?.id))
 const housing = useHousingStore()
 const themeStore = useThemeStore()
 const drawerOpen = ref(false)
 const isWide = useIsWide('(min-width: 881px)')
+const primary = [
+  { to: '/', label: '首页', icon: 'home' },
+  { to: '/info', label: '信息公开', icon: 'doc' },
+  { to: '/cyber', label: '赛博', icon: 'orbit' },
+  { to: '/me/profile', label: '个人中心', icon: 'user' }
+]
+const primaryIndex = computed(() => primary.findIndex(item => item.to === route.path ||
+  (item.to === '/info' && route.path.startsWith('/info/'))))
+const main = ref()
+const chatExpanded = ref(false)
+const compact = computed(() => isWide.value && route.path === '/cyber' && !chatExpanded.value)
+watch(() => route.path, path => {
+  chatExpanded.value = false
+  stopResize()
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  const top = primary.some(item => item.to === path)
+  main.value?.animate?.([{ opacity: .4, transform: top ? 'translateY(8px)' : 'translateX(24px)' },
+    { opacity: 1, transform: 'none' }], { duration: top ? 180 : 260, easing: 'ease-out' })
+}, { flush: 'post' })
 const STORAGE_KEY = 'ocap_portal_sidebar'
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {} } catch { /* 使用默认布局 */ }
@@ -95,6 +128,7 @@ function maxSidebarWidth() { return Math.max(180, Math.min(400, Math.floor(windo
 function clampWidth(width) { return Math.round(Math.max(180, Math.min(maxSidebarWidth(), width))) }
 const sidebarWidth = ref(clampWidth(Number.isFinite(saved.width) ? saved.width : Math.max(248, Math.min(300, window.innerWidth * .17))))
 const collapsed = ref(saved.collapsed === true)
+const sidebarHidden = computed(() => route.path !== '/cyber' && collapsed.value)
 const resizing = ref(false)
 let dragStart = 0
 let initialWidth = 0
@@ -135,6 +169,10 @@ function resizeWithKeyboard(event) {
 }
 function toggleSidebar() {
   stopResize()
+  if (route.path === '/cyber') {
+    chatExpanded.value = !chatExpanded.value
+    return
+  }
   collapsed.value = !collapsed.value
   persistSidebar()
 }
@@ -143,7 +181,7 @@ window.addEventListener('resize', onWindowResize)
 onBeforeUnmount(() => { stopResize(); window.removeEventListener('resize', onWindowResize) })
 // 菜单按身份显示，需要先取 /me；未加载时先显示全员项（AC-211-04）
 const menu = computed(() => visibleMenu(PORTAL_MENU, { isCommittee: auth.isCommittee }))
-const communityMenu = computed(() => menu.value.filter(node => node.key !== 'cyber'))
+const communityMenu = computed(() => menu.value.filter(node => node.key !== 'cyber' && (!isWide.value || !['home', 'info'].includes(node.key))))
 const shortcutIcons = { 'me.units': 'home', 'me.applications': 'user', 'me.settings': 'settings' }
 const shortcuts = PORTAL_USER_MENU.filter(link => shortcutIcons[link.key]).map(link => ({ ...link, icon: shortcutIcons[link.key] }))
 const active = computed(() => resolveActive(PORTAL_MENU, route.path))
@@ -194,5 +232,19 @@ watch([() => route.fullPath, () => themeStore.current, isWide], () => { drawerOp
   background: var(--surface);
   color: var(--accent-text);
   cursor: pointer;
+}
+.primary-pages { display:grid; position:relative; gap:4px; padding:0 14px; margin-top:10px }
+.primary-pages .side-item { height:48px; position:relative; box-sizing:border-box }
+.primary-slide { position:absolute; inset:0 14px auto; height:48px; background:var(--portal-action); border-radius:var(--radius-md); pointer-events:none }
+.portal-shell .side .primary-pages .side-item[aria-current=page] { color:var(--portal-action-text); background:transparent }
+.compact-rail { position:sticky; top:0; height:100dvh; display:flex; flex-direction:column; gap:8px; align-items:center; background:var(--rail); border-right:1px solid var(--line) }
+.compact-rail a { display:grid; place-items:center; width:52px; height:46px; color:var(--text); border-radius:var(--radius-md) }
+.compact-rail a:first-child { margin-block:14px 28px }
+.compact-rail a:hover { background:var(--tint) }
+.compact-rail a.router-link-exact-active { background:var(--portal-action); color:var(--portal-action-text) }
+.compact-rail .ui-icon { width:21px; height:21px }
+@media(prefers-reduced-motion:no-preference) {
+  .primary-slide { transition:transform .24s ease }
+  .portal-shell:not(.is-resizing) { transition:grid-template-columns .24s ease }
 }
 </style>

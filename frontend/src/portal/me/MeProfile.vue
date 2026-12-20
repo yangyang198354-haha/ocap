@@ -3,64 +3,104 @@
      MOD-178：绑定手机/设置密码/邮箱验证/账号注销收敛为本页 Tab，不再直接出现在右上角下拉菜单 -->
 <template>
   <div class="page">
-    <PageHead title="个人资料" />
-    <el-tabs v-model="activeTab" class="me-account-tabs" @tab-change="onTabChange">
-      <el-tab-pane label="个人资料" name="profile">
-        <div class="card">
-          <div class="row profile-row">
-            <el-input v-model="profile.nickname" placeholder="昵称" style="width: 240px" />
-            <el-select v-model="profile.gender" placeholder="性别" clearable style="width: 120px">
-              <el-option label="未知" :value="0" /><el-option label="男" :value="1" /><el-option label="女" :value="2" />
-            </el-select>
-            <el-date-picker v-model="profile.birthday" type="date" value-format="YYYY-MM-DD" placeholder="生日（选填）" style="width: 180px" />
-            <el-button type="primary" @click="saveProfile">保存</el-button>
+    <div v-if="overview" class="profile-overview">
+      <aside>
+        <section class="profile-panel profile-id">
+          <div class="profile-cover"></div>
+          <AuthImage :src="profile.avatar_url" alt="我的头像" :size="88" />
+          <h1>{{ profile.nickname || '个人中心' }}</h1>
+          <span class="identity">{{ auth.identitySummary.label }}</span>
+          <router-link v-if="profile.id && !profile.phone" to="/me/phone">绑定手机号 ›</router-link>
+          <button class="bio" @click="editing = true">{{ profile.signature || '写一句个性签名 ›' }}</button>
+          <el-button :disabled="!profile.id" @click="openMyProfile">预览主页 ↗</el-button>
+        </section>
+        <section class="profile-panel">
+          <h2>我的家</h2>
+          <router-link v-for="item in homeLinks" :key="item.key" :to="item.to">{{ item.label }}<span>›</span></router-link>
+        </section>
+      </aside>
+      <div>
+        <section class="profile-panel">
+          <h2>个人资料 <el-button link type="primary" @click="editing = true">编辑资料 ›</el-button></h2>
+          <button v-for="[label,value] in fields" :key="label" class="field" @click="editing = true">
+            {{ label }}<span>{{ value || '未填写' }}</span><span>›</span>
+          </button>
+        </section>
+        <section class="profile-panel">
+          <h2>账号安全</h2>
+          <router-link to="/me/phone">绑定手机<span>{{ profile.phone || '未绑定' }} ›</span></router-link>
+          <router-link to="/me/email">邮箱验证<span>{{ profile.email || '未填写' }} ›</span></router-link>
+          <router-link to="/me/password">设置密码<span>›</span></router-link>
+          <router-link to="/me/privacy">隐私保护<span>›</span></router-link>
+          <router-link to="/me/cancel">账号注销<span>›</span></router-link>
+        </section>
+        <section class="profile-panel">
+          <h2>偏好设置</h2>
+          <router-link to="/me/settings">主题外观<span>›</span></router-link>
+        </section>
+      </div>
+    </div>
+    <PageHead v-else title="个人资料" />
+    <component :is="overview ? ElDrawer : 'div'" v-bind="overview ? { modelValue: editing, title:'编辑资料', size:'min(640px, 94vw)', appendToBody:true } : {}"
+               @close="closeEditor">
+      <el-tabs v-model="activeTab" class="me-account-tabs" @tab-change="onTabChange">
+        <el-tab-pane label="个人资料" name="profile">
+          <div class="card">
+            <div class="row profile-row">
+              <el-input v-model="profile.nickname" placeholder="昵称" style="width: 240px" />
+              <el-select v-model="profile.gender" placeholder="性别" clearable style="width: 120px">
+                <el-option label="未知" :value="0" /><el-option label="男" :value="1" /><el-option label="女" :value="2" />
+              </el-select>
+              <el-date-picker v-model="profile.birthday" type="date" value-format="YYYY-MM-DD" placeholder="生日（选填）" style="width: 180px" />
+              <el-button type="primary" @click="saveProfile">保存</el-button>
+            </div>
+            <p class="muted" style="margin-top: 10px">手机号：{{ profile.phone || '未绑定' }}；邮箱：{{ profile.email || '未填写' }}</p>
+            <div class="row" style="margin-top: 8px">
+              <AuthImage :src="profile.avatar_url" alt="默认头像" :size="64" />
+              <el-upload :show-file-list="false" :http-request="uploadAvatar" :before-upload="checkAvatar" :disabled="avatarUploading" accept=".jpg,.jpeg,.png">
+                <el-button :loading="avatarUploading">{{ avatarUploading ? '处理并上传中' : '更换头像' }}</el-button>
+              </el-upload>
+              <span class="muted">jpg/png，自动优化至最大 512×512，处理后不超过 5 MB</span>
+            </div>
           </div>
-          <p class="muted" style="margin-top: 10px">手机号：{{ profile.phone || '未绑定' }}；邮箱：{{ profile.email || '未填写' }}</p>
-          <div class="row" style="margin-top: 8px">
-            <AuthImage :src="profile.avatar_url" alt="默认头像" :size="64" />
-            <el-upload :show-file-list="false" :http-request="uploadAvatar" :before-upload="checkAvatar" :disabled="avatarUploading" accept=".jpg,.jpeg,.png">
-              <el-button :loading="avatarUploading">{{ avatarUploading ? '处理并上传中' : '更换头像' }}</el-button>
-            </el-upload>
-            <span class="muted">jpg/png，自动优化至最大 512×512，处理后不超过 5 MB</span>
-          </div>
-        </div>
 
-        <div class="card">
-          <h2 class="title">签名档</h2>
-          <el-input v-model="profile.signature" type="textarea" :rows="3" maxlength="100" show-word-limit
-                    placeholder="写一句自我介绍（不超过 100 字）" />
-          <div class="row" style="margin-top: 10px">
-            <el-button type="primary" @click="saveSignature">保存签名档</el-button>
-            <el-button link type="primary" @click="openMyProfile">查看我的主页</el-button>
+          <div class="card">
+            <h2 class="title">签名档</h2>
+            <el-input v-model="profile.signature" type="textarea" :rows="3" maxlength="100" show-word-limit
+                      placeholder="写一句自我介绍（不超过 100 字）" />
+            <div class="row" style="margin-top: 10px">
+              <el-button type="primary" @click="saveSignature">保存签名档</el-button>
+              <el-button link type="primary" @click="openMyProfile">查看我的主页</el-button>
+            </div>
           </div>
-        </div>
 
-        <SignatureManager />
-        <div class="card">
-          <h2 class="title">实名展示</h2>
-          <div class="row">
-            <el-switch v-model="profile.real_name_visible" :disabled="!canShowRealName" @change="saveRealNameVisible" />
-            <span v-if="canShowRealName" class="muted">
-              {{ profile.real_name_visible ? `主页将展示实名：${profile.real_name || '（未取到清册姓名）'}` : '主页仅展示昵称' }}
-            </span>
-            <span v-else class="muted">仅已验证产权业主可设置</span>
+          <SignatureManager />
+          <div class="card">
+            <h2 class="title">实名展示</h2>
+            <div class="row">
+              <el-switch v-model="profile.real_name_visible" :disabled="!canShowRealName" @change="saveRealNameVisible" />
+              <span v-if="canShowRealName" class="muted">
+                {{ profile.real_name_visible ? `主页将展示实名：${profile.real_name || '（未取到清册姓名）'}` : '主页仅展示昵称' }}
+              </span>
+              <span v-else class="muted">仅已验证产权业主可设置</span>
+            </div>
           </div>
-        </div>
-      </el-tab-pane>
+        </el-tab-pane>
 
-      <el-tab-pane label="绑定手机" name="phone" lazy>
-        <MePhone />
-      </el-tab-pane>
-      <el-tab-pane label="设置密码" name="password" lazy>
-        <MePassword />
-      </el-tab-pane>
-      <el-tab-pane label="邮箱验证" name="email" lazy>
-        <MeEmail />
-      </el-tab-pane>
-      <el-tab-pane label="账号注销" name="cancel" lazy>
-        <MeCancel />
-      </el-tab-pane>
-    </el-tabs>
+        <el-tab-pane label="绑定手机" name="phone" lazy>
+          <MePhone />
+        </el-tab-pane>
+        <el-tab-pane label="设置密码" name="password" lazy>
+          <MePassword />
+        </el-tab-pane>
+        <el-tab-pane label="邮箱验证" name="email" lazy>
+          <MeEmail />
+        </el-tab-pane>
+        <el-tab-pane label="账号注销" name="cancel" lazy>
+          <MeCancel />
+        </el-tab-pane>
+      </el-tabs>
+    </component>
   </div>
 </template>
 
@@ -68,7 +108,9 @@
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { useIsWide } from '@/layout/useBreakpoint'
+import { PORTAL_USER_MENU } from '@/layout/menus'
+import { ElDrawer, ElMessage } from 'element-plus'
 import { attachmentApi, meApi } from '@/shared/api'
 import { useAuthStore } from '@/stores/auth'
 import { errorText } from '@/shared/format'
@@ -96,6 +138,18 @@ const TAB_PATHS = {
   cancel: '/me/cancel'
 }
 const activeTab = ref(TAB_PATHS[props.initialTab] ? props.initialTab : 'profile')
+const wide = useIsWide('(min-width: 1100px)')
+const editing = ref(false)
+const overview = computed(() => wide.value && activeTab.value === 'profile')
+const homeLinks = PORTAL_USER_MENU.filter(item => ['me.units','me.appeal','me.applications'].includes(item.key))
+const fields = computed(() => [
+  ['昵称',profile.nickname], ['性别',['未填写','男','女'][profile.gender]],
+  ['生日',profile.birthday], ['个性签名',profile.signature]
+])
+function closeEditor() {
+  editing.value = false
+  loadProfile()
+}
 const avatarUploading = ref(false)
 
 watch(() => props.initialTab, (name) => {
@@ -104,7 +158,10 @@ watch(() => props.initialTab, (name) => {
 
 function onTabChange(name) {
   const target = TAB_PATHS[name]
-  if (target && target !== route.path) router.push(target)
+  if (target && target !== route.path) {
+    editing.value = false
+    router.push(target)
+  }
 }
 
 // AC-271-03：由后端按有效产权认证判定，避免业委会成员因最高身份为职务而被误禁用
@@ -180,4 +237,19 @@ async function uploadAvatar({ file }) {
 .profile-row :deep(.el-select__wrapper) { min-height: 32px; }
 /* 子页自带 .page 内边距，嵌入 Tab 后去掉，避免双层留白 */
 .me-account-tabs :deep(.el-tab-pane > .page) { padding: 0; margin: 0; max-width: none; }
+.profile-overview { display:grid; grid-template-columns:minmax(280px,32%) minmax(0,1fr); gap:22px; max-width:1370px; margin:auto }
+.profile-panel { padding:22px 26px; background:var(--panel-bg); border:1px solid var(--panel-edge); border-radius:var(--panel-radius); box-shadow:var(--panel-shadow); margin-bottom:18px; overflow:hidden; overflow-wrap:anywhere }
+.profile-panel h2 { display:flex; justify-content:space-between; align-items:center; font-size:18px; margin:0 0 10px }
+.profile-panel a,.field,.bio { box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; background:none; border:0; border-top:1px solid var(--line); padding:14px 0; width:100%; font:inherit; cursor:pointer; color:var(--text); text-decoration:none }
+.profile-panel a span,.field span { color:var(--muted) }
+.profile-panel a:hover,.field:hover,.bio:hover { color:var(--accent-text) }
+.field { display:grid; grid-template-columns:32% 1fr auto; text-align:left; gap:12px }
+.profile-id { text-align:center }
+.profile-cover { height:130px; margin:-22px -26px -46px; background:linear-gradient(100deg,var(--tint),transparent),url('@/brand/art/aurora-layers/landscape.png') center/cover }
+.profile-id :deep(img) { border-radius:50%; border:4px solid var(--surface); background:var(--surface) }
+.profile-id h1 { font-size:24px; margin:6px 0 }
+.profile-id a,.bio { justify-content:center; font-size:14px }
+.profile-id a { border:0; color:var(--accent-text) }
+.identity { display:inline-block; padding:4px 10px; font-size:13px; background:var(--tint); color:var(--accent-text); border-radius:var(--radius-sm) }
+.bio { margin:14px auto 4px; white-space:pre-wrap }
 </style>

@@ -1,42 +1,65 @@
 <template>
-  <div class="page">
+  <div class="page" :class="{ split: wide }">
     <PageHead title="信息公开" description="公告、公示与小区动态">
+      <template v-if="wide">
+        <input v-model.trim="search" type="search" aria-label="搜索已加载的公告" placeholder="搜索已加载的标题、摘要或作者" />
+        <button v-for="name in modes" :key="name" class="filter" :aria-pressed="mode === name" @click="mode = name">{{ name }}</button>
+        <button class="filter" @click="reverse = !reverse">{{ reverse ? '最早优先 ↑' : '最新优先 ↓' }}</button>
+        <router-link to="/resolutions">公开决议 ↗</router-link>
+      </template>
       <el-button :disabled="feed.loading" @click="reset">刷新</el-button>
     </PageHead>
-    <div class="card">
-      <el-empty v-if="!feed.items.length && !feed.loading && !feed.error" description="暂无公开信息" />
-      <article v-for="item in feed.items" :key="item.id" class="list-item info-record">
-        <router-link v-if="item.publication?.cover_url" :to="`/info/${item.id}`" class="info-cover-link" tabindex="-1" aria-hidden="true">
-          <CoverImage class="info-cover" :src="item.publication.cover_thumbnail_url || item.publication.cover_url"
-                      :crop="item.publication.cover_thumbnail_url ? undefined : item.publication.cover_crop" loading="lazy" />
-        </router-link>
-        <div class="info-record-body">
-          <h2 class="info-record-title"><router-link :to="`/info/${item.id}`">{{ item.title }}</router-link></h2>
-          <div class="info-publication">
-            <span>作者：{{ item.publication?.author || '未署名' }}</span>
-            <span>发布地点：{{ item.publication?.location || '未填写' }}</span>
-            <time :datetime="item.published_at">发布时间：{{ formatDateTime(item.published_at) }}</time>
+    <div class="reader-layout">
+      <div class="card reader-list">
+        <p v-if="feed.items.length && !rows.length" class="muted">已加载的公告中没有匹配项</p>
+        <el-empty v-if="!feed.items.length && !feed.loading && !feed.error" description="暂无公开信息" />
+        <article v-for="item in rows" :key="item.id" class="list-item info-record"
+                 :class="{ selected: wide && current === item, unread: wide && !marks.read.includes(item.id) }"
+                 @click.capture="choose($event,item)">
+          <router-link v-if="item.publication?.cover_url" :to="`/info/${item.id}`" class="info-cover-link" tabindex="-1" aria-hidden="true">
+            <CoverImage class="info-cover" :src="item.publication.cover_thumbnail_url || item.publication.cover_url"
+                        :crop="item.publication.cover_thumbnail_url ? undefined : item.publication.cover_crop" loading="lazy" />
+          </router-link>
+          <div class="info-record-body">
+            <h2 class="info-record-title"><router-link :to="`/info/${item.id}`">{{ item.title }}</router-link></h2>
+            <div class="info-publication">
+              <span>作者：{{ item.publication?.author || '未署名' }}</span>
+              <span>发布地点：{{ item.publication?.location || '未填写' }}</span>
+              <time :datetime="item.published_at">发布时间：{{ formatDateTime(item.published_at) }}</time>
+            </div>
+            <p v-if="item.summary" class="info-summary">{{ item.summary }}</p>
           </div>
-          <p v-if="item.summary" class="info-summary">{{ item.summary }}</p>
+        </article>
+        <div ref="endOfList" class="info-list-footer">
+          <p v-if="feed.loading" class="muted" role="status">正在加载信息</p>
+          <template v-else-if="feed.error">
+            <p class="muted" role="status">{{ feed.error }}</p>
+            <el-button text @click="loadMore">重试</el-button>
+          </template>
+          <el-button v-else-if="feed.hasMore" text @click="loadMore">加载更多</el-button>
+          <p v-else-if="feed.items.length" class="muted" role="status">已显示全部</p>
         </div>
-      </article>
-      <div ref="endOfList" class="info-list-footer">
-        <p v-if="feed.loading" class="muted" role="status">正在加载信息</p>
-        <template v-else-if="feed.error">
-          <p class="muted" role="status">{{ feed.error }}</p>
-          <el-button text @click="loadMore">重试</el-button>
-        </template>
-        <el-button v-else-if="feed.hasMore" text @click="loadMore">加载更多</el-button>
-        <p v-else-if="feed.items.length" class="muted" role="status">已显示全部</p>
       </div>
+      <section v-if="wide && current" :key="current.id" class="reader-pane">
+        <div class="reader-actions">
+          <button class="filter" :aria-pressed="marks.saved.includes(current.id)" title="保存在当前浏览器" @click="toggle('saved')">
+            {{ marks.saved.includes(current.id) ? '★ 已收藏' : '☆ 收藏' }}
+          </button>
+          <button class="filter" @click="toggle('read')">{{ marks.read.includes(current.id) ? '标为未读' : '标为已读' }}</button>
+          <router-link :to="'/info/' + current.id">单独打开 ↗</router-link>
+        </div>
+        <InfoDetail :post-id="current.id" />
+      </section>
     </div>
   </div>
 </template>
 
 <script setup>
+import InfoDetail from './InfoDetail.vue'
+import { useIsWide } from '@/layout/useBreakpoint'
 import PageHead from '@/shared/PageHead.vue'
 import CoverImage from '@/shared/CoverImage.vue'
-import { nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { infoApi } from '@/shared/api'
 import { formatDateTime } from '@/shared/format'
@@ -46,6 +69,43 @@ defineOptions({ name: 'InfoList' })
 
 const feed = reactive(newInfoFeedState())
 const { loadMore, reset } = createInfoFeed(feed, infoApi.list)
+const wide = useIsWide('(min-width: 1100px)')
+const user = inject('portalProfileId', ref(null))
+const modes = ['全部', '我的收藏', '仅未读']
+const mode = ref(modes[0])
+const search = ref('')
+const reverse = ref(false)
+const selected = ref(null)
+const marks = reactive({ saved: [], read: [] })
+const storageKey = computed(() => user.value && 'ocap_info:' + user.value)
+watch(storageKey, key => {
+  let data
+  try { data = key && JSON.parse(localStorage.getItem(key)) } catch { /* 仅在本次页面保存 */ }
+  for (const kind of ['saved','read']) marks[kind] = Array.isArray(data?.[kind]) ? data[kind] : []
+}, { immediate: true })
+const rows = computed(() => {
+  if (!wide.value) return feed.items
+  const keyword = search.value.toLowerCase()
+  const items = feed.items.filter(item => {
+    if (mode.value === '我的收藏' && !marks.saved.includes(item.id)) return false
+    if (mode.value === '仅未读' && marks.read.includes(item.id)) return false
+    return [item.title,item.summary,item.publication?.author].join(' ').toLowerCase().includes(keyword)
+  })
+  return reverse.value ? items.reverse() : items
+})
+const current = computed(() => rows.value.find(item => item.id === selected.value) || rows.value[0])
+function toggle(kind) {
+  const id = current.value.id
+  marks[kind] = marks[kind].includes(id) ? marks[kind].filter(value => value !== id) : [...marks[kind], id]
+  try { if (storageKey.value) localStorage.setItem(storageKey.value, JSON.stringify(marks)) } catch { /* 存储受限 */ }
+}
+function choose(event,item) {
+  if (!wide.value || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  selected.value = item.id
+  if (mode.value === '仅未读') mode.value = '全部'
+  if (!marks.read.includes(item.id)) toggle('read')
+}
 const endOfList = ref(null)
 let observer
 let active = false
@@ -94,4 +154,24 @@ onBeforeUnmount(deactivate)
 <style scoped>
 .info-list-footer { text-align: center; }
 .info-list-footer p { margin: 0; padding: 12px; }
+.split :deep(.page-actions) { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+.split .reader-layout { display:grid; grid-template-columns:minmax(290px,34%) minmax(0,1fr); height:calc(100dvh - 218px); min-height:490px; gap:14px }
+.split .reader-list,.reader-pane { min-width:0; overflow:auto; scrollbar-width:thin; margin:0; padding:12px; background:var(--panel-bg); border:1px solid var(--panel-edge); border-radius:var(--panel-radius) }
+.split .info-record { position:relative; padding:16px; border-radius:var(--radius-md); cursor:pointer }
+.split .info-record:hover,.split .selected { background:var(--tint) }
+.split .unread::after { content:''; position:absolute; top:12px; right:6px; width:6px; height:6px; border-radius:50%; background:var(--accent) }
+.split .info-summary,.split .info-publication span:nth-child(2) { display:none }
+.split .info-cover-link { width:68px; flex:none }
+.split .info-cover { width:100%; height:auto }
+.split .info-record-title a { color:var(--text) }
+.split .info-record-title { font-size:15px }
+.reader-pane :deep(.info-detail-page) { padding:0; margin:0; max-width:none }
+.reader-actions { display:flex; gap:10px; align-items:center; justify-content:flex-end; padding:6px }
+.filter,.split input { font:inherit; border:1px solid var(--line); background:var(--surface); color:var(--text); padding:8px 12px; border-radius:var(--radius-btn) }
+.filter { cursor:pointer }
+.filter:hover,.filter[aria-pressed=true] { color:var(--accent-text); background:var(--tint) }
+@media(prefers-reduced-motion:no-preference) {
+  .reader-pane { animation:open-reader .2s ease-out }
+  @keyframes open-reader { from { opacity:.4; transform:translateX(12px) } }
+}
 </style>

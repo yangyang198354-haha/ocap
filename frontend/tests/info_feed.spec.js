@@ -6,7 +6,7 @@ import ElementPlus from 'element-plus'
 import InfoList from '@/portal/InfoList.vue'
 import { infoApi } from '@/shared/api'
 
-vi.mock('@/shared/api', () => ({ infoApi: { list: vi.fn() } }))
+vi.mock('@/shared/api', () => ({ infoApi: { list: vi.fn(), detail: vi.fn(), read: vi.fn(), comments: vi.fn() } }))
 
 const first = { id: 2, title: '最新公告' }
 const older = { id: 1, title: '较早公告' }
@@ -86,4 +86,23 @@ describe('居民端信息公开滚动加载', () => {
     expect(wrapper.text()).toContain('已显示全部')
     expect(wrapper.text()).not.toContain('加载更多')
   })
+})
+
+it('宽屏选中公告在右栏阅读、收藏与筛选，保留独立链接', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  infoApi.list.mockResolvedValueOnce({ results: [first, older], next_cursor: null })
+  infoApi.detail.mockImplementation(async id => ({ title: '文章' + id, pages: [{ html: '<p>正文</p>' }] }))
+  infoApi.comments.mockResolvedValue({ results: [], count: 0 })
+  infoApi.read.mockResolvedValue({})
+  const router = await openFeed()
+  await wrapper.findAll('.info-record-title a')[1].trigger('click', { button: 0 })
+  await flushPromises()
+  expect(router.currentRoute.value.path).toBe('/info')
+  expect(wrapper.get('.reader-pane h2').text()).toBe('文章1')
+  expect(wrapper.get('.reader-actions a').attributes('href')).toBe('/info/1')
+  await wrapper.get('.reader-actions button').trigger('click')
+  await wrapper.findAll('.page-actions .filter')[1].trigger('click')
+  expect(wrapper.findAll('.info-record')).toHaveLength(1)
+  await wrapper.get('input[type=search]').setValue('不存在')
+  expect(wrapper.find('.reader-pane').exists()).toBe(false)
 })

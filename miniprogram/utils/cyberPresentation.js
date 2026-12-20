@@ -1,13 +1,6 @@
-export const recommendations = [
-  ['最近业委会做了哪些事？', '小区公共收益是怎么使用的？', '中房物业什么时候退场的？'],
-  ['近期有哪些小区公告？', '上个月公共收益有多少？', '物业交接有哪些记录？'],
-  ['赛博，你是谁？', '今年有哪些公共支出？', '最近有哪些业委会决议？']
-]
-export const topics = [
-  { name: '小区历史', questions: ['中房物业什么时候退场的？', '物业交接有哪些记录？', '第一届业委会是什么时候成立的？'] },
-  { name: '财务收支', questions: ['上个月的公共收益有多少？', '本月有哪些支出？', '今年公共收益如何使用？'] },
-  { name: '政策法规', questions: ['管理规约有哪些主要内容？', '业主大会如何表决？', '公共收益应当怎样公示？'] }
-]
+import { recommendations, topics } from '../../shared/cyberQuestions.mjs'
+export { recommendations, topics }
+
 export const gates = {
   PHONE: ['绑定手机号', '绑定后即可继续申请住户认证。', '去绑定', '/pages/phone/index'],
   CERTIFY: ['完成住户认证', '绑定手机号并完成有效业主或同住人认证后，即可向赛博提问。', '去认证', '/pages/units/index?view=auth'],

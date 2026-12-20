@@ -1,6 +1,11 @@
 <template>
   <div class="page info-detail-page">
-    <PageHead id="info-detail-title" :title="title || '信息公开'">
+    <header v-if="postId" class="page-head">
+      <h2 id="info-detail-title">{{ title || '信息公开' }}</h2>
+      <router-link v-if="loaded" :to="{ path:'/cyber', state:{ articleTitle:title } }" class="ask-about-post">问赛博 ↗</router-link>
+    </header>
+    <PageHead v-else id="info-detail-title" :title="title || '信息公开'">
+      <router-link v-if="loaded" :to="{ path:'/cyber', state:{ articleTitle:title } }" class="ask-about-post">问赛博 ↗</router-link>
       <router-link to="/info" class="info-reading-back">← 返回列表</router-link>
     </PageHead>
     <article class="info-reading-sheet" aria-labelledby="info-detail-title">
@@ -18,8 +23,8 @@
     </article>
     <PagerBar v-if="pageCount > 1" panel unit="页" role="navigation" aria-label="文章分页"
               :total="pageCount" :page="page" :page-size="1" :sizable="false" @change="page = $event" />
-    <InfoDiscussion v-if="loaded && route.params.id" :key="route.params.id"
-                    class="info-reading-sheet" :post-id="route.params.id" />
+    <InfoDiscussion v-if="loaded && articleId" :key="articleId"
+                    class="info-reading-sheet" :post-id="articleId" />
   </div>
 </template>
 
@@ -32,7 +37,9 @@ import { useRoute } from 'vue-router'
 import { infoApi } from '@/shared/api'
 import { formatDateTime } from '@/shared/format'
 
+const props = defineProps({ postId: [Number, String] })
 const route = useRoute()
+const articleId = props.postId ?? route.params.id
 const title = ref('')
 const publishedAt = ref('')
 const publication = ref({})
@@ -45,7 +52,7 @@ const pageHtml = computed(() => pages.value[page.value - 1]?.html || '')
 
 onMounted(async () => {
   try {
-    const data = await infoApi.detail(route.params.id, 'html')
+    const data = await infoApi.detail(articleId, 'html')
     title.value = data.title
     publishedAt.value = data.published_at
     publication.value = data.publication || {}

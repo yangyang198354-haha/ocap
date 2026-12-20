@@ -1,6 +1,7 @@
 /* 全页共享的布局与控件：主题材质在 themes/*.mp.css，颜色来自当前主题。 */
 .theme-root { line-height: 1.6; padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
 /* 终端光标仅改变透明度，文字位置保持不变。 */
+.theme-terminal .bio-cursor,
 .theme-terminal .login-cursor,
 .theme-terminal .home-greeting::after,
 .theme-terminal .cyber .headline::after {
@@ -10,6 +11,7 @@
 .theme-terminal .is-paused .login-cursor,
 .theme-terminal .home-hero.is-paused .home-greeting::after { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
+  .theme-terminal .bio-cursor,
   .theme-terminal .login-cursor,
   .theme-terminal .home-greeting::after,
   .theme-terminal .cyber .headline::after { animation: none; }

@@ -1,27 +1,37 @@
 <template>
   <view class="profile-page" :class="theme.current">
     <view class="nameplate">
-      <image class="sky" :src="'/static/me/' + theme.current + '.svg'" mode="scaleToFill" />
-      <view class="avatar-anchor">
-        <AvatarChooser portrait :disabled="avatarBusy" @select="uploadAvatar">
-          <view class="portrait">
-            <image class="avatar-image" mode="aspectFill" :src="avatar || '/static/me/avatar.svg'" />
-            <view class="camera"><view class="camera-body" /></view>
-          </view>
-          <text v-if="uploading">正在上传头像</text>
-        </AvatarChooser>
-      </view>
-      <view class="who edit-profile" role="button" hover-class="pressed" @click="edit('profile')">
-        <view class="nickname">{{ profile.nickname || (loading ? '加载中…' : '未设置昵称') }}</view>
-        <view class="phone">{{ phone }}</view>
-        <view class="badges">
-          <text v-if="profile.can_show_real_name" class="tag is-success">✓ 已实名</text>
-          <text v-if="auth.me" class="badge tag">{{ auth.identitySummary.label }}</text>
+      <view class="profile-header">
+        <image class="sky" :src="'/static/me/' + theme.current + '.svg'" mode="scaleToFill" />
+        <view class="avatar-anchor">
+          <AvatarChooser portrait :disabled="avatarBusy" @select="uploadAvatar">
+            <view class="portrait">
+              <image class="avatar-image" mode="aspectFill" :src="avatar || '/static/me/avatar.svg'" />
+              <view class="camera"><view class="camera-body" /></view>
+            </view>
+            <text v-if="uploading">正在上传头像</text>
+          </AvatarChooser>
         </view>
+        <view class="who edit-profile" role="button" hover-class="pressed" @click="edit('profile')">
+          <view class="nickname">{{ profile.nickname || (loading ? '加载中…' : '未设置昵称') }}</view>
+          <view class="phone">{{ phone }}</view>
+          <view class="badges">
+            <text v-if="profile.can_show_real_name" class="tag is-success">✓ 已实名</text>
+            <text v-if="auth.me" class="badge tag">{{ auth.identitySummary.label }}</text>
+          </view>
+        </view>
+        <view v-if="profile.id" class="public-profile" role="button" hover-class="pressed" @click="openProfile">预览主页</view>
       </view>
-      <view v-if="profile.id" class="public-profile" role="button" hover-class="pressed" @click="openProfile">预览主页</view>
+      <view class="bio-row" :class="{ 'bio-empty': !bio }" role="button" hover-class="pressed"
+            :aria-label="bio ? '编辑个性签名，' + bio : '添加个性签名'" @click="edit('signature')">
+        <text v-if="terminal" class="bio-mark" aria-hidden="true">&gt;</text>
+        <text v-else-if="bio" class="bio-mark quote" aria-hidden="true">❝</text>
+        <view v-else class="glyph bio-pen" :style="icons.pen" aria-hidden="true" />
+        <view class="bio-line">{{ bio || (terminal ? '添加个性签名' : '写一句个性签名吧') }}</view>
+        <text v-if="terminal" class="bio-cursor" aria-hidden="true">_</text>
+        <view v-if="!bio" class="chevron" aria-hidden="true" />
+      </view>
     </view>
-    <view v-if="profile.signature" class="bio-line">{{ profile.signature }}</view>
     <view class="heading">我的家</view>
     <view class="profile-group">
       <view v-for="item in housingRows" :key="item.key" class="profile-row shortcut" role="button" hover-class="pressed" @click="navigatePortal(item.url)">
@@ -102,6 +112,8 @@ const props = defineProps({ revision: Number, editRequested: Boolean })
 const { theme, current, icons } = useAccountTheme()
 const auth = useAuthStore()
 const profile = reactive({ nickname: '', phone: '', email: '', gender: 0, birthday: '', signature: '' })
+const terminal = computed(() => theme.current === 'terminal')
+const bio = computed(() => profile.signature?.trim() || '')
 const genders = ['未知', '男', '女']
 const titles = { nickname: '昵称', gender: '性别', birthday: '生日', signature: '个性签名' }
 const fields = computed(() => ['nickname', 'gender', 'birthday', 'signature'].map(key => ({
@@ -166,13 +178,16 @@ async function load() {
   }
 }
 
+let returnTo = ''
 function edit(key) {
   if (busy.value) return
+  returnTo = active.value
   draft.value = key === 'nickname' || key === 'signature' ? profile[key] || '' : ''
   active.value = key
 }
 function close() {
-  active.value = active.value === 'profile' ? '' : 'profile'
+  active.value = returnTo
+  returnTo = ''
 }
 function syncNickname(event) {
   if (active.value === 'nickname' && typeof event.detail?.value === 'string') draft.value = event.detail.value
@@ -193,7 +208,7 @@ async function saveFields(fields) {
   saving.value = true
   try {
     Object.assign(profile, fields, await api.updateProfile(fields))
-    active.value = 'profile'
+    close()
     await auth.fetchMe().catch(() => null)
     uni.showToast({ title: '已保存', icon: 'none' })
   } catch (e) {
@@ -271,20 +286,41 @@ watch(() => props.revision, () => {
 .edit-box { box-sizing: border-box; background: var(--bg); color: var(--text); width: 100%; height: 100rpx; border-radius: var(--radius-md); padding: 20rpx 24rpx; font-size: 30rpx; }
 .bio { height: 240rpx; }
 .counter { margin-top: 14rpx; text-align: right; }
-.nameplate { display:flex; align-items:center; gap:24rpx; background:var(--profile-sky,var(--hero)); position:relative; isolation:isolate; padding:32rpx; min-height:226rpx; box-sizing:border-box; }
+.profile-header { display:flex; align-items:center; gap:var(--ui-gap); background:var(--profile-sky,var(--hero)); position:relative; isolation:isolate; padding:var(--ui-inset); min-height:226rpx; box-sizing:border-box; }
 .sky { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
 .who { min-width:0; flex:1; position:relative; }
 .nickname { max-width:270rpx; font-size:40rpx; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .phone { font-size:27rpx; margin:6rpx 0 14rpx; }
-.badges { display:flex; gap:10rpx; flex-wrap:wrap; }
-.tag { padding:6rpx 12rpx; background:var(--surface); color:var(--accent-text); }
-.tag.is-success { background:var(--success-bg); color:var(--success); }
+.badges { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.badges .tag { display:inline-flex; align-items:center; padding:0 6px; min-height:22px; font-size:12px; line-height:1.4; background:var(--surface); color:var(--accent-text); }
+.badges .tag.is-success { background:var(--success-bg); color:var(--success); }
 .heading { margin:32rpx 34rpx 16rpx; font-size:30rpx; font-weight:650; }
 .terminal .heading::before { content:"// "; color:var(--accent); }
 .profile-page { padding:20rpx 0 40rpx; }
-.nameplate { margin:0 28rpx; border-radius:var(--profile-radius,var(--radius-lg)); border:1px solid var(--line); overflow:hidden; }
-.bio-line { margin:14rpx 36rpx; font-size:26rpx; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.public-profile { position:absolute; top:12rpx; right:14rpx; font-size:24rpx; padding:10rpx 12rpx; border-radius:var(--radius-md); background:var(--surface); color:var(--accent-text); }
+.nameplate {
+  margin:0 var(--ui-gutter); border-radius:var(--profile-radius,var(--radius-lg));
+  border:1px solid var(--line); overflow:hidden; background:var(--surface);
+}
+.public-profile {
+  align-self:flex-start; flex:none; margin-top:-8px; min-height:var(--ui-target);
+  display:flex; align-items:center; font-size:12px; color:var(--accent-text);
+}
+.bio-row {
+  display:flex; align-items:center; min-height:var(--ui-target); box-sizing:border-box;
+  margin:0 var(--ui-inset); padding:10px 0; border-top:1px solid var(--line);
+  font-size:14px; line-height:21px; color:var(--text);
+}
+.bio-empty { color:var(--muted); font-size:13px }
+.bio-line {
+  min-width:0; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  max-height:42px; overflow:hidden; text-overflow:ellipsis; word-break:break-all;
+}
+.bio-mark { flex:none; margin-right:8px; color:var(--accent); font-weight:700; }
+.bio-mark.quote { font-size:20px; opacity:.75; }
+.bio-pen { width:16px; height:16px; margin-right:8px; }
+.neon .bio-row { border-color:var(--cyber-glow); }
+.terminal .bio-row { border-top-style:dashed; border-color:var(--border-strong); }
+.bio-cursor { flex:none; align-self:flex-end; color:var(--accent); font-family:var(--mono); }
 .tile, .profile-row .glyph { box-sizing:content-box; width:40rpx; height:40rpx; padding:10rpx; margin-right:20rpx; flex:none; border-radius:var(--radius-sm); background-color:var(--glass); background-repeat:no-repeat; background-size:40rpx 40rpx; background-position:center; }
 .verification { background-color:var(--success-bg); }
 .residents,.summary.pending { background-color:var(--warning-bg); }

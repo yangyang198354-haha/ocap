@@ -146,6 +146,12 @@ describe('TC-E2E-202 小程序注册页面 × 三套风格逐页走查（AC-083-
       if (nonSwatch.length) bad.push(`${page} ${key}: 内联颜色 ${nonSwatch.join('|')}`)
       const clone = wrapper.element.cloneNode(true)
       clone.querySelectorAll('.theme-option, .current-style').forEach((n) => n.remove())
+      if (page === 'pages/me/index') {
+        // 空签名使用主题专属提示，单独校验后再比较其余文案。
+        const hint = clone.querySelector('.nameplate .bio-empty')
+        expect(hint.textContent.replace(/\s+/g, '')).toBe(key === 'terminal' ? '>添加个性签名_' : '写一句个性签名吧')
+        hint.remove()
+      }
       texts[key] = clone.textContent.replace(/\s+/g, ' ').trim()
       wrapper.unmount()
     }

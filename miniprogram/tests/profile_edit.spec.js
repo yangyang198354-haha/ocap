@@ -21,6 +21,39 @@ const patches = () => requests().filter(r => r.method === 'PATCH').map(r => r.da
 const open = (w, name) => byText(w, '.profile-row', name).trigger('click')
 
 describe('个人资料逐项编辑', () => {
+  it.each(['bento', 'neon', 'terminal'])('%s 名片引导填写签名，直接编辑后返回名片', async theme => {
+    uni.setStorageSync('ocap_theme', theme)
+    setup({ 'GET /me/profile': { ...sample, signature: '' } })
+    const { wrapper: w } = await mountPage(Me)
+    const row = w.get('.nameplate .bio-row')
+    const terminal = theme === 'terminal'
+    const hint = terminal ? '添加个性签名' : '写一句个性签名吧'
+    expect(row.get('.bio-line').text()).toBe(hint)
+    expect(row.find('.bio-pen').exists()).toBe(!terminal)
+    expect(row.find('.bio-cursor').exists()).toBe(terminal)
+    await row.trigger('click')
+    await w.get('textarea').setValue('晚风')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.find('.sheet-mask').exists()).toBe(false)
+    expect(row.get('.bio-line').text()).toBe('晚风')
+    expect(row.get('.bio-mark').text()).toBe(terminal ? '>' : '❝')
+    expect(row.find('.bio-cursor').exists()).toBe(terminal)
+    await row.trigger('click')
+    expect(w.get('textarea').element.value).toBe('晚风')
+    await w.get('textarea').setValue('不保存')
+    await w.get('.sheet-action').trigger('click')
+    expect(w.find('.sheet-mask').exists()).toBe(false)
+    expect(row.get('.bio-line').text()).toBe('晚风')
+    await row.trigger('click')
+    await w.get('textarea').setValue('')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(row.get('.bio-line').text()).toBe(hint)
+    expect(patches()).toEqual([{ signature: '晚风' }, { signature: '' }])
+    w.unmount()
+  })
+
   it('已认证用户可以在隐私保护修改实名展示后预览自己的主页', async () => {
     setup({ 'GET /me/profile': { ...sample, real_name: '陈小雨' } })
     const { wrapper } = await mountPage(Privacy)

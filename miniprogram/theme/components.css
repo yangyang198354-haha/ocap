@@ -3,9 +3,9 @@
 .theme-root .page-head { padding: 28rpx 28rpx 24rpx; margin-bottom: 8rpx; }
 .theme-root .page-title { font-size: 44rpx; line-height: 1.4; letter-spacing: 0; }
 .theme-root .page-desc { line-height: 1.6; }
-.theme-root .card { margin: 24rpx; padding: 28rpx; overflow-wrap: break-word; }
-.account-list { margin: 28rpx; padding: 0 30rpx; background: var(--profile-card,var(--surface)); border: 1px solid var(--line); border-radius: var(--profile-radius,var(--radius-lg)); }
-.account-row { display: flex; align-items: center; min-height: 108rpx; font-size: 30rpx; }
+.theme-root .card { margin: var(--ui-gap) var(--ui-gutter); padding: var(--ui-inset); border-radius: var(--ui-radius); overflow-wrap: break-word; }
+.account-list { margin: var(--ui-gap) var(--ui-gutter); padding: 0 var(--ui-inset); background: var(--profile-card,var(--surface)); border: 1px solid var(--line); border-radius: var(--profile-radius,var(--radius-lg)); }
+.account-row { display: flex; align-items: center; min-height: 54px; font-size: var(--ui-body); }
 .account-row + .account-row { border-top: 1px solid var(--line); }
 .account-value { margin-left: auto; padding-left: 24rpx; color: var(--muted); font-size: 28rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .account-icon { width: 36rpx; height: 36rpx; margin-right: 20rpx; background-size: contain; }
@@ -13,16 +13,16 @@
 .account-value + .account-arrow { margin-left: 20rpx; }
 .account-danger { color: var(--danger); }
 .account-pressed { opacity: .55; }
-.theme-root .title { font-size: 32rpx; line-height: 1.5; color: var(--text); font-weight: 600; }
+.theme-root .title { font-size: var(--ui-title); line-height: 1.5; color: var(--text); font-weight: 600; }
 .theme-root .muted { line-height: 1.65; }
 .theme-root button { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 88rpx; margin-left: 0; margin-right: 0; padding: 16rpx 24rpx; border: 1px solid var(--border-strong); border-radius: var(--radius-btn); background: var(--surface); color: var(--text); font-size: 28rpx; line-height: 1.4; font-weight: 500; }
 .theme-root button::after { border: 0; }
-.theme-root .btn { background: var(--accent-bg); color: var(--on-accent); border-color: transparent; box-shadow: none; font-weight: 600; }
+.theme-root .btn { min-height: var(--ui-action); font-size: var(--ui-body); border-radius: var(--ui-control); background: var(--ui-fill); color: var(--on-accent); border-color: transparent; box-shadow: none; font-weight: 600; }
 .theme-root .btn--secondary { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
 .theme-root .btn--danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
 .theme-root button[disabled] { background: var(--glass); border-color: var(--line); color: var(--muted); box-shadow: none; opacity: .65; }
-.theme-root .btn--compact, .theme-root button[size="mini"] { min-height: 80rpx; padding: 12rpx 20rpx; font-size: 24rpx; flex: none; }
-.theme-root .field { width: 100%; min-height: 88rpx; border-color: var(--border-strong); background: var(--surface-tint); border-radius: var(--radius-sm); font-size: 28rpx; padding: 18rpx 20rpx; line-height: 1.5; }
+.theme-root .btn--compact, .theme-root button[size="mini"] { min-height: var(--ui-target); padding: 8px 10px; font-size: var(--ui-note); flex: none; }
+.theme-root .field { width: 100%; min-height: 46px; border-color: var(--border-strong); background: var(--surface-tint); border-radius: var(--ui-control); font-size: var(--ui-body); padding: 9px 10px; line-height: 1.5; }
 .theme-root .row { gap: 16rpx; }
 .theme-root .row > .field { flex: 1; width: 0; min-width: 0; }
 .theme-root textarea.field { min-height: 180rpx; }

@@ -253,8 +253,8 @@ watch(() => props.revision, () => {
 .camera-body { width: 25rpx; height: 18rpx; border: 3rpx solid currentColor; border-radius: 5rpx; position: relative; }
 .camera-body::before { content: ""; position: absolute; width: 10rpx; height: 4rpx; left: 7rpx; top: -7rpx; background: currentColor; }
 .camera-body::after { content: ""; display: block; width: 8rpx; height: 8rpx; border: 2rpx solid currentColor; margin: 3rpx auto; border-radius: 50%; }
-.profile-group { margin: 0 28rpx 26rpx; padding: 0 30rpx; background: var(--profile-card,var(--surface)); border: 1px solid var(--line); border-radius: var(--profile-radius,var(--radius-lg)); }
-.profile-row { min-height: 108rpx; display: flex; align-items: center; font-size: 30rpx; color: var(--text); }
+.profile-group { margin: 0 var(--ui-gutter) var(--ui-gap); padding: 0 var(--ui-inset); background: var(--profile-card,var(--surface)); border: 1px solid var(--line); border-radius: var(--profile-radius,var(--radius-lg)); }
+.profile-row { min-height: 54px; display: flex; align-items: center; font-size: var(--ui-body); color: var(--text); }
 .profile-row + .profile-row, .choice + .choice { border-top: 1px solid var(--line); }
 .pressed { opacity: .55; }
 .label { flex: none; }

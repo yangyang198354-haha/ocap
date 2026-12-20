@@ -1,5 +1,8 @@
 <template>
   <view>
+    <view v-if="active==='select' || active==='new'" class="ui-indent mt-16">
+      <view class="ui-track"><view class="ui-fill" :style="{width:active==='select'?'50%':'100%'}" /></view>
+    </view>
     <view v-if="active === 'select'" class="card">
       <view class="title">① 选择房屋</view>
       <UnitPicker v-model="applyUnitId" @change="choose" />
@@ -8,9 +11,10 @@
     <view v-else-if="active === 'new'" class="card">
       <view class="title">② 确认同住申请</view>
       <view>{{ address }}</view>
-      <view class="link" @click="reselect">重新选择 ›</view>
+      <view class="link ui-row ui-section" @click="reselect">重新选择 ›</view>
       <view class="muted">申请成为同住人须填写本人实名；同住人须先有产权业主，由产权业主审批。</view>
 
+      <view class="ui-label">申请人姓名</view>
       <input v-model="applicantName" :disabled="saving" class="field mt-16" maxlength="64" placeholder="本人实名" />
       <view v-if="previousId" class="muted mt-16">重新提交自 #{{ previousId }}</view>
       <button class="btn mt-16" :disabled="saving" @click="applyResident">申请成为同住人</button>

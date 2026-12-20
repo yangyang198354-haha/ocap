@@ -17,11 +17,11 @@ const theme = useThemeStore()
 const props = defineProps({ auth: Boolean, hideTabs: Boolean })
 const page = typeof getCurrentPages === 'function' ? getCurrentPages().slice(-1)[0] : null
 const path = page?.route ? `/${page.route}` : ''
-const showTabs = computed(() => Boolean(path && !props.auth && !props.hideTabs && getToken()))
+const showTabs = computed(() => Boolean(MP_BOTTOM_TABS.some(tab => tab.path === path) && !props.auth && !props.hideTabs && getToken()))
 
 onMounted(() => {
   theme.applyNative(theme.current)
-  if (showTabs.value && MP_BOTTOM_TABS.some((tab) => tab.path === path)) uni.hideTabBar?.({ animation: false })
+  if (MP_BOTTOM_TABS.some(tab => tab.path === path)) uni.hideTabBar?.({ animation: false })
 })
 watch(() => theme.current, (key) => theme.applyNative(key))
 </script>

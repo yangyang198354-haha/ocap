@@ -1,9 +1,9 @@
 /* 公开决议共用工作台卡片、按钮和主题色。 */
 .resolutions .res-tabs { justify-content:space-around; gap:8rpx }
-.resolutions .res-tabs button { font-size:29rpx }
+.resolutions .res-tabs button { font-size:var(--ui-body) }
 .res-new { margin-bottom:24rpx }
 .res-search,.res-sources,.res-source,.res-tally,.res-counts,.res-toggle,.res-pile,.res-roster .wb-pair { display:flex; align-items:center }
-.res-search { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md); height:86rpx; gap:18rpx; padding:0 24rpx }
+.res-search { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md); height:var(--ui-target); gap:18rpx; padding:0 24rpx }
 .res-search input { flex:1; min-width:0; font-size:28rpx }
 .res-search .wb-link { padding-left:20rpx; border-left:1px solid var(--line) }
 .res-clear { padding:8rpx; color:var(--muted); font-size:36rpx }

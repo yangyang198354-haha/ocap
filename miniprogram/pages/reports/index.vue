@@ -1,156 +1,212 @@
-﻿<template>
+<template>
   <ThemeRoot>
-    <view class="page-head"><view class="page-title">财务报表</view></view>
-    <view class="card">
-      <view class="title">周期与筛选</view>
-      <button v-if="auth.isCommittee" class="btn btn--compact btn--secondary mt-16" @click="openHistory">历史支出导入</button>
-      <view class="muted">季度/年度报表在周期结束后由系统自动生成，业委会成员可手动重新生成；所有用户可查看。</view>
-      <view class="row mt-16">
-        <button v-for="filter in filters" :key="filter.value" class="btn btn--compact"
-          :class="{ 'btn--secondary': period !== filter.value }" @click="filterPeriod(filter.value)">{{ filter.label }}</button>
+    <view class="wb">
+      <view class="ui-between ui-section">
+        <button class="wb-button small" @click="sheet='account'">{{ selected?.name || '全部账户' }} ⌄</button>
+        <view class="ui-row">
+          <view class="ui-inline" @click="sheet='info'">统计说明</view>
+          <view v-if="auth.isCommittee && !ledger" class="ui-inline" @click="issue='';sheet='manage'">管理</view>
+        </view>
       </view>
-      <view v-if="auth.isCommittee" class="row mt-16">
-        <picker :range="['季度', '年度']" @change="generation.period_type = Number($event.detail.value) ? 'YEAR' : 'QUARTER'">
-          <view class="field">{{ generation.period_type === 'YEAR' ? '年度' : '季度' }}</view>
-        </picker>
-        <input v-model="generation.year" class="field year" type="number" maxlength="4" placeholder="年份" />
-        <picker v-if="generation.period_type === 'QUARTER'" :range="[1, 2, 3, 4]" :value="generation.quarter - 1" @change="generation.quarter = Number($event.detail.value) + 1">
-          <view class="field">第 {{ generation.quarter }} 季度</view>
-        </picker>
-        <button class="btn btn--compact" :disabled="generating" @click="generate">重新生成</button>
-      </view>
+      <UiState v-if="busy || failure" :loading="busy" :error="failure" @retry="refresh" />
+      <template v-else>
+        <view v-if="ledger" class="wb-card">
+          <view class="ui-between">
+            <picker mode="date" fields="month" :value="month || today" @change="changeMonth($event.detail.value)">
+              <view class="ui-inline">{{ month || '全部月份' }} ⌄</view>
+            </picker>
+            <view class="ui-inline" @click="toggleMask">{{ masked ? '显示金额' : '隐藏金额' }}</view>
+          </view>
+          <view class="ui-segments">
+            <button v-for="(name,i) in ['全部','收入','支出']" :key="name" :class="{active:filter===i}" @click="choose(i)">{{ name }}</button>
+          </view>
+          <view class="ui-between">
+            <text v-if="meta.net != null" class="wb-note">{{ total }} 笔 · 净额 {{ money(meta.net) }}</text>
+            <view v-if="month || filter" class="ui-inline" @click="clear">清空筛选</view>
+          </view>
+        </view>
+        <template v-else>
+          <view v-if="accounts.length" class="wb-hero funds">
+            <image class="wb-art" mode="aspectFit" :src="'/static/dashboard/'+theme.current+'-bank.svg'" />
+            <view class="ui-row">
+              <text>{{ selected ? '账户余额' : '账户总余额' }}（元）</text>
+              <view class="ui-inline" @click="toggleMask">{{ masked ? '显示' : '隐藏' }}</view>
+            </view>
+            <view class="ui-number balance">{{ money(selected ? selected.balance : summary.total_balance) }}</view>
+            <view class="wb-note">截至 {{ summary.as_of || today }}</view>
+            <view class="ui-between current">
+              <view>本月收入<view class="ui-number">{{ monthly('month_income') }}</view></view>
+              <view>本月支出<view class="ui-number">{{ monthly('month_expense') }}</view></view>
+            </view>
+          </view>
+          <UiState v-else message="暂无启用账户" />
+          <template v-if="accounts.length">
+            <view class="ui-between ui-section">
+              <text class="wb-title">账户明细</text>
+              <view v-if="selected" class="ui-inline" @click="select(null)">全部账户</view>
+              <text v-else class="wb-note">{{ accounts.length }} 个启用账户</text>
+            </view>
+            <view class="wb-card">
+              <view v-for="a in visible" :key="a.id" class="ui-item" @click="select(a.id)">
+                <view class="ui-grow">
+                  <view class="ui-between"><text>{{ a.name }}</text><text class="ui-number">{{ money(a.balance) }}</text></view>
+                  <view v-if="!masked && !selected && ratioBase" class="ui-track"><view class="ui-fill" :style="{width:100*cents(a.balance)/ratioBase+'%'}" /></view>
+                  <view class="wb-note">{{ a.recent_entries?.length ? '最近变动 '+a.recent_entries[0].occurred_on : '暂无变动' }}</view>
+                  <view v-if="selected && a.account_no" class="wb-note">账号 {{ masked ? '••••••' : a.account_no }}</view>
+                </view>
+              </view>
+            </view>
+            <view class="ui-between ui-section">
+              <text class="wb-title">最近收支</text>
+              <view class="ui-inline" @click="openFlow">查看全部 ›</view>
+            </view>
+            <view class="wb-card">
+              <LedgerRows v-if="recent.length" :rows="recent" :masked="masked" />
+              <UiState v-else message="该账户范围内暂无收支" />
+            </view>
+          </template>
+          <view class="ui-row ui-section"><text class="wb-title">财务报表</text></view>
+          <view class="ui-segments">
+            <button v-for="(name,i) in ['全部','季报','年报']" :key="name" :class="{active:filter===i}" @click="choose(i)">{{ name }}</button>
+          </view>
+        </template>
+        <view v-if="ledger && items.length" class="wb-card"><LedgerRows :rows="items" :masked="masked" group /></view>
+        <template v-if="!ledger">
+          <view v-for="row in items" :key="row.id" class="wb-card report-row" @click="open(row)">
+            <view class="ui-between">
+              <text class="wb-title">{{ label(row) }} ›</text>
+              <text v-if="row.legacy" class="wb-tag PENDING">旧口径</text>
+              <text v-if="row.stale" class="wb-tag PENDING">待更新</text>
+            </view>
+            <view class="ui-label">期末结余 <text class="ui-number">{{ money(row.closing_balance) }}</text></view>
+            <view class="ui-between wb-note"><text>收入 {{ money(row.total_income) }}</text><text>支出 {{ money(row.total_expense) }}</text></view>
+          </view>
+        </template>
+        <UiState v-if="loading || error || !items.length" :loading="loading" :error="error"
+          :message="ledger ? '所选条件下暂无收支' : '暂无已生成报表'" @retry="retry" />
+        <button v-else-if="more" class="wb-button small" @click="next">加载更多</button>
+        <view v-else class="ui-state">已显示全部 · 共 {{ total }} {{ ledger ? '笔' : '份' }}</view>
+      </template>
+      <UiSheet v-if="sheet" :title="titles[sheet]" :busy="generating" @close="sheet=''">
+        <template v-if="sheet==='account'">
+          <view class="ui-item" @click="select(null)">全部账户 {{ !selected ? '✓' : '' }}</view>
+          <view v-for="a in accounts" :key="a.id" class="ui-item" @click="select(a.id)">{{ a.name }} {{ selected?.id===a.id ? '✓' : '' }}</view>
+        </template>
+        <view v-if="sheet==='info'" class="ui-help">
+          余额和收支仅统计启用账户，色条表示各账户余额占比。本月按自然月计算。净额为所选范围内的收入减支出。
+          季报和年报在周期结束后生成，全部账户报表保留历史账户。期末结余为期初结余加收入、减支出。旧口径及待更新报表请单独核对。
+        </view>
+        <template v-if="auth.isCommittee && sheet==='manage'">
+          <button class="wb-button" @click="sheet='period'">重新生成报表</button>
+          <view class="ui-item" @click="history">历史支出导入 ›</view>
+        </template>
+        <template v-if="auth.isCommittee && (sheet==='period' || sheet==='generate')">
+          <template v-if="sheet==='period'">
+            <view class="ui-segments"><button v-for="(name,i) in ['季度','年度']" :key="name" :class="{active:annual===i}" @click="annual=i">{{ name }}</button></view>
+            <picker mode="date" fields="year" :value="year" @change="year=$event.detail.value"><view class="wb-field">{{ year }} 年 ⌄</view></picker>
+            <picker v-if="!annual" :range="[1,2,3,4]" :value="quarter-1" @change="quarter=Number($event.detail.value)+1"><view class="wb-field">第 {{ quarter }} 季度 ⌄</view></picker>
+          </template>
+          <view v-else class="ui-label">{{ label(generation) }}</view>
+          <view class="ui-help">按全部账户重新汇总已结束的周期，更新报表，保留原始流水。</view>
+          <view v-if="issue" class="ui-error">{{ issue }}</view>
+          <button v-if="sheet==='period'" class="wb-button main" @click="confirmPeriod">下一步</button>
+          <button v-else class="wb-button main" :disabled="generating" @click="generate">{{ generating ? '正在生成…' : '确认生成' }}</button>
+        </template>
+      </UiSheet>
     </view>
-    <view class="card">
-      <view class="title">账户余额</view>
-      <view class="row">
-        <view>账户余额合计（启用账户） ¥{{ balance }}</view>
-        <button class="btn btn--compact btn--secondary" :disabled="accountsLoading" @click="loadAccounts">刷新</button>
-      </view>
-      <view v-if="accountsLoading" class="muted">正在加载账户</view>
-      <view v-else-if="accountError" class="muted">{{ accountError }} <text class="link" @click="loadAccounts">重试</text></view>
-      <view v-else-if="!accounts.length" class="muted">暂无账户</view>
-      <view v-for="account in accounts" :key="account.id" class="list-item">
-        <button class="btn btn--compact" :class="{ 'btn--secondary': account.id !== accountId }" @click="selectAccount(account.id)">
-          {{ account.name }} · ¥{{ account.balance }}
-        </button>
-        <view v-if="account.account_no" class="muted">账号 {{ account.account_no }}</view>
-        <view v-for="entry in account.recent_entries || []" :key="entry.id" class="muted">{{ entry.occurred_on }} · {{ entry.summary || '—' }} · ¥{{ entry.amount }}</view>
-      </view>
-    </view>
-    <view class="card">
-      <view class="title">已生成报表</view>
-      <view v-if="loading && !items.length" class="muted">正在加载报表</view>
-      <view v-else-if="error" class="muted">{{ error }} <text class="link" @click="load(page)">重试</text></view>
-      <view v-else-if="!items.length" class="muted">暂无已生成报表</view>
-      <view v-for="row in items" :key="row.id" class="list-item" @click="open(row)">
-        <view>{{ label(row) }} <text v-if="row.legacy" class="tag is-warning">旧口径</text> <text v-if="row.stale" class="tag is-warning">已过期，待重新生成</text></view>
-        <view class="muted">收入 ¥{{ row.total_income }} · 支出 ¥{{ row.total_expense }} · 期末结余 {{ row.closing_balance ?? '—' }}</view>
-      </view>
-    </view>
-    <PagerBar :total="total" :page="page" :page-size="pageSize" @page="load" @size="resize" />
-    <PortalDialog v-if="selected" open label="报表明细" @close="selected = null">
-      <ReportContent :key="selected.id" :report-id="selected.id" :account-id="selected.accountId" />
-      <button class="btn btn--secondary close-detail" @click="selected = null">关闭</button>
-    </PortalDialog>
   </ThemeRoot>
 </template>
-
 <script setup>
-import { reactive, ref } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
+import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
-import PagerBar from '@/components/PagerBar.vue'
-import PortalDialog from '@/components/PortalDialog.vue'
-import ReportContent from './ReportContent.vue'
+import UiState from '@/components/UiState.vue'
+import UiSheet from '@/components/UiSheet.vue'
+import LedgerRows from './LedgerRows.vue'
 import { api } from '@/utils/api'
 import { useAuthStore } from '@/store/auth'
-import { useNumberedPaging } from '@/utils/paging'
+import { useThemeStore } from '@/store/theme'
+import { useMobileList } from '@/utils/mobileList'
+import { cash, cents, localDate, toast } from '@/utils/workbench'
 
-const filters = [
-  { value: 'ALL', label: '全部' }, { value: 'YEAR', label: '仅年报' }, { value: 'QUARTER', label: '仅季报' }
-]
-const auth = useAuthStore()
-const accounts = ref([])
-const accountId = ref(null)
-const accountsLoading = ref(false)
-const balance = ref('0.00')
-const accountError = ref('')
-const period = ref('ALL')
-const generating = ref(false)
-const selected = ref(null)
-const generation = reactive({ period_type: 'QUARTER', year: new Date().getFullYear(), quarter: 1 })
-const { items, total, page, pageSize, loading, error, load, resize } = useNumberedPaging(params => {
-  if (!accountId.value) return []
-  return api.reports({ ...params, account_id: accountId.value, ...(period.value !== 'ALL' ? { period_type: period.value } : {}) })
-})
-
-const label = (row) => row.period_type === 'YEAR' ? row.year + ' 年度' : row.year + ' 年第 ' + row.quarter + ' 季度'
-
-async function loadAccounts() {
-  if (accountsLoading.value) return
-  accountsLoading.value = true
-  accountError.value = ''
-  try {
-    const data = await api.accounts({ status: 'ENABLED', recent: 3 })
-    accounts.value = data.accounts || []
-    balance.value = data.total_balance || '0.00'
-    if (!accounts.value.some(item => item.id === accountId.value)) {
-      accountId.value = (accounts.value.find(item => item.is_default) || accounts.value[0])?.id || null
-    }
-    await load()
-  } catch (reason) {
-    accountError.value = reason.message
-  } finally {
-    accountsLoading.value = false
+const auth = useAuthStore(), theme = useThemeStore(), today = localDate()
+const summary = ref({}), accountId = ref(null), busy = ref(false), failure = ref('')
+const sheet = ref(''), ledger = ref(false), filter = ref(0), month = ref(''), masked = ref(false)
+const titles = { account:'选择账户', info:'统计说明', manage:'财务管理', period:'重新生成报表', generate:'确认重新生成' }
+const accounts = computed(() => summary.value.accounts || [])
+const selected = computed(() => accounts.value.find(a => a.id === accountId.value))
+const visible = computed(() => selected.value ? [selected.value] : accounts.value)
+const ratioBase = computed(() => accounts.value.every(a => cents(a.balance)>=0) ? cents(summary.value.total_balance) : 0)
+const recent = computed(() => visible.value.flatMap(a => (a.recent_entries || []).map(r => ({...r,account_name:a.name})))
+  .sort((a,b) => b.occurred_on.localeCompare(a.occurred_on) || b.id-a.id).slice(0,3))
+const money = v => masked.value ? '••••••' : cash(v)
+const monthly = key => money(visible.value.every(a => a[key]!=null) ? (visible.value.reduce((s,a)=>s+cents(a[key]),0)/100).toFixed(2) : null)
+const label = r => r.period_type==='YEAR' ? r.year+' 年度' : r.year+' 年第 '+r.quarter+' 季度'
+const scope = () => accountId.value ? '&account_id='+accountId.value : ''
+const openFlow = () => uni.navigateTo({url:'/pages/reports/index?view=ledger'+scope()+'&masked='+Number(masked.value)})
+const open = row => uni.navigateTo({url:'/pages/reports/detail?id='+row.id+scope()+'&masked='+Number(masked.value)})
+function toggleMask() { masked.value = !masked.value }
+function history() { sheet.value=''; uni.navigateTo({url:'/pages/finance/index?kind=history'}) }
+const { items, total, meta, more, error, loading, next, reset, retry } = useMobileList(params => {
+  if (accountId.value) params.account_id = accountId.value
+  if (ledger.value) {
+    if (month.value) params.month = month.value
+    if (filter.value) params.direction = filter.value===1 ? 'INCOME' : 'EXPENSE'
+    return api.entries(params)
   }
+  if (filter.value) params.period_type = filter.value===1 ? 'QUARTER' : 'YEAR'
+  return api.reports(params)
+})
+function select(id) { sheet.value=''; if (accountId.value!==id) { accountId.value=id; reset() } }
+function choose(i) { if (filter.value!==i) { filter.value=i; reset() } }
+function changeMonth(value) { month.value=value; reset() }
+function clear() { filter.value=0; changeMonth('') }
+async function refresh() {
+  if (busy.value) return
+  busy.value=true
+  failure.value=''
+  try {
+    summary.value=await api.accounts({status:'ENABLED',recent:3,monthly:1})
+    if (accountId.value && !selected.value) { accountId.value=null; toast('原账户不可用，已切换为全部账户') }
+    await reset()
+  } catch (e) { failure.value=e.message || '账户加载失败' }
+  finally { busy.value=false }
 }
-
-function selectAccount(id) {
-  if (accountId.value === id) return
-  accountId.value = id
-  return load()
+const year=ref(String(new Date().getFullYear())), quarter=ref(1), annual=ref(0), generating=ref(false), issue=ref('')
+const generation=computed(()=>({year:Number(year.value),period_type:annual.value?'YEAR':'QUARTER',...(!annual.value ? {quarter:quarter.value} : {})}))
+function confirmPeriod() {
+  issue.value=''
+  if (new Date(Number(year.value),annual.value ? 12 : quarter.value*3,1)>new Date()) { issue.value='请选择已经结束的周期'; return }
+  sheet.value='generate'
 }
-
-function filterPeriod(value) {
-  if (period.value === value) return
-  period.value = value
-  return load()
-}
-
 async function generate() {
   if (generating.value || !auth.isCommittee) return
-  generating.value = true
+  generating.value=true
+  issue.value=''
   try {
-    await api.generateReport({
-      period_type: generation.period_type,
-      year: Number(generation.year),
-      ...(generation.period_type === 'QUARTER' ? { quarter: generation.quarter } : {})
-    })
-    await load()
-    uni.showToast({ title: '已生成', icon: 'none' })
-  } catch (reason) {
-    uni.showToast({ title: reason.message, icon: 'none' })
-  } finally {
-    generating.value = false
-  }
+    await api.generateReport(generation.value)
+    sheet.value=''
+    filter.value=0
+    await reset()
+    toast('报表已生成')
+  } catch (e) { issue.value=e.message || '生成失败，请重试' }
+  finally { generating.value=false }
 }
-
-function open(row) {
-  selected.value = { id: row.id, accountId: accountId.value }
-}
-
-function openHistory() {
-  uni.navigateTo({ url: '/pages/finance/index?kind=history' })
-}
-
-onLoad(query => { if (Number(query?.account_id) > 0) accountId.value = Number(query.account_id) })
-onShow(() => {
-  auth.fetchMe().catch(() => null)
-  return loadAccounts()
+onLoad(query => {
+  ledger.value=query?.view==='ledger'
+  if (ledger.value) uni.setNavigationBarTitle?.({title:'全部收支'})
+  masked.value=query?.masked==='1'
+  accountId.value=Number(query?.account_id)||null
+  auth.fetchMe().catch(()=>null)
+  return refresh()
 })
+onPullDownRefresh(async()=>{ try { await refresh() } finally { uni.stopPullDownRefresh() } })
+onReachBottom(()=>{ if (!busy.value && !sheet.value && !error.value) next() })
 </script>
-
 <style scoped>
-.year { width: 88px; }
-.close-detail { margin: 12px; }
+.theme-root .wb .funds {padding-right:var(--ui-inset);padding-top:6px}
+.funds .wb-art {height:58%;top:3%;pointer-events:none}
+.balance {position:relative;font-size:clamp(21px,7vw,32px);line-height:1.45;white-space:normal;word-break:break-all}
+.current {padding-top:12px;border-top:1px solid var(--line);margin-top:14px;font-size:13px}
+.current .ui-number {font-size:16px;margin-top:4px}
 </style>

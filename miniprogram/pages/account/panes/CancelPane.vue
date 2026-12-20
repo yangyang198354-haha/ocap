@@ -1,65 +1,70 @@
-<!-- MOD-182 / IFC-401：账号注销面板（自 pages/cancel/index.vue 抽出，供独立页与“个人资料”页 Tab 共用） -->
 <template>
-  <view>
-    <view class="card">
-      <view class="title">账号注销</view>
-      <view class="muted">注销后账号将不可登录，历史记录保留。需输入已绑定的手机号和验证码；未绑定手机号请先绑定。</view>
-      <input v-model="phone" class="field mt-16" maxlength="11" placeholder="已绑定的手机号" />
-      <view class="row" style="margin-top: 16rpx">
-        <button class="btn btn--compact btn--secondary" @click="sendCode">发送注销验证码</button>
-        <input v-model="code" class="field" maxlength="6" placeholder="验证码" style="flex: 1" />
-      </view>
-      <button class="btn btn--danger" style="margin-top: 24rpx" @click="cancelAccount">确认注销</button>
+  <view class="wb">
+    <UiState v-if="loading || failed" :loading="loading" :error="failed" @retry="load" />
+    <view v-else class="wb-card">
+      <view class="wb-title">账号注销</view>
+      <view class="ui-label">注销后将无法登录此账号</view>
+      <view class="ui-help">历史记录将保留。注销前请确认已处理完待办事务。</view>
+      <template v-if="!bound">
+        <view class="ui-help">注销需要验证本人手机号，请先绑定手机。</view>
+        <button class="wb-button" @click="bind">绑定手机</button>
+      </template>
+      <template v-else-if="!checking">
+        <view class="ui-help">下一步将验证已绑定的手机 {{ bound }}，最后还需本人确认。</view>
+        <button class="wb-button" @click="back">保留账号</button>
+        <button class="wb-button danger mt-16" @click="checking=true">继续注销</button>
+      </template>
+      <template v-else>
+        <view class="ui-label">核验已绑定的手机 {{ bound }}</view>
+        <input :value="phone" @input="phone=numericInput($event)" class="wb-field" type="number" maxlength="11" placeholder="已绑定的手机号" />
+        <view class="ui-row">
+          <input :value="code" @input="code=numericInput($event)" class="wb-field ui-grow" type="number" maxlength="6" placeholder="验证码" />
+          <CodeButton purpose="CANCEL" :target="phone" label="发送注销验证码" :disabled="busy" @error="issue=$event" />
+        </view>
+        <view v-if="issue" class="ui-error">{{ issue }}</view>
+        <view class="wb-grid mt-16">
+          <button class="wb-button" :disabled="busy" @click="back">取消</button>
+          <button class="wb-button danger" :disabled="busy" @click="cancelAccount">确认注销</button>
+        </view>
+      </template>
     </view>
   </view>
 </template>
-
 <script setup>
-import { onMounted, ref } from 'vue'
+import { numericInput } from '@/utils/sms'
+import { ref,onMounted } from 'vue'
 import { api } from '@/utils/api'
-import { showSmsCodeSent } from '@/utils/sms'
 import { confirmDanger } from '@/utils/confirm'
 import { useAuthStore } from '@/store/auth'
-
-const auth = useAuthStore()
-const phone = ref('')
-const code = ref('')
-
-function toast(title) {
-  uni.showToast({ title, icon: 'none' })
-}
-
+import UiState from '@/components/UiState.vue'
+import CodeButton from '@/components/CodeButton.vue'
+const auth=useAuthStore()
+const phone=ref(''),code=ref(''),bound=ref(''),checking=ref(false),busy=ref(false),issue=ref(''),loading=ref(true),failed=ref('')
+function bind() { uni.redirectTo({url:'/pages/phone/index'}) }
+function back() { uni.navigateBack({delta:1}) }
 async function load() {
+  loading.value=true
+  failed.value=''
   try {
     await auth.fetchMe()
-  } catch (e) {
-    /* 未登录由 http 统一跳转 */
-  }
-  phone.value = auth.me?.profile?.phone || ''
+    bound.value=auth.me?.profile?.phone || ''
+    phone.value=/^\d{11}$/.test(bound.value) ? bound.value : ''
+  } catch { failed.value='无法读取账号状态' }
+  finally { loading.value=false }
 }
-
-async function sendCode() {
-  if (!/^\d{11}$/.test(phone.value)) return toast('请输入已绑定的手机号')
-  try {
-    await api.sendMeCode('CANCEL')
-    showSmsCodeSent()
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
 async function cancelAccount() {
-  if (!/^\d{11}$/.test(phone.value)) return toast('请输入已绑定的手机号')
-  if (!/^\d{6}$/.test(code.value)) return toast('请输入 6 位验证码')
-  if (!(await confirmDanger('cancelAccount'))) return
+  if (busy.value) return
+  if (!/^\d{11}$/.test(phone.value)) { issue.value='请输入已绑定的手机号'; return }
+  if (!/^\d{6}$/.test(code.value)) { issue.value='请输入 6 位验证码'; return }
+  busy.value=true
+  issue.value=''
   try {
-    await api.cancelAccount(phone.value, code.value)
+    if (!(await confirmDanger('cancelAccount'))) return
+    await api.cancelAccount(phone.value,code.value)
     auth.clear()
-    uni.reLaunch({ url: '/pages/login/index' })
-  } catch (e) {
-    toast(e.message)
-  }
+    uni.reLaunch({url:'/pages/login/index'})
+  } catch(e) { issue.value=e.message || '注销失败，请重试' }
+  finally { busy.value=false }
 }
-
 onMounted(load)
 </script>

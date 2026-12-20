@@ -3,6 +3,10 @@
     <view class="public-page">
       <image class="city" :src="'/static/profile/' + theme.current + '.png'" mode="scaleToFill" aria-hidden="true" />
       <view v-if="loading" class="profile-state">加载中…</view>
+      <view v-else-if="failure" class="profile-state">
+        <view>{{ failure }}</view>
+        <button class="btn btn--secondary mt-16" @click="load">重试</button>
+      </view>
       <view v-else-if="!profile" class="profile-state">用户不存在或已注销</view>
       <view v-else class="name-card">
         <view class="portrait">
@@ -66,15 +70,20 @@ function loadAvatar(source) {
   })
 }
 
-onLoad(async query => {
-  if (!query?.id) {
+const userId=ref(null), failure=ref('')
+onLoad(query=>{ userId.value=query?.id; return load() })
+async function load() {
+  loading.value=true
+  failure.value=''
+  if (!userId.value) {
     loading.value = false
     return
   }
   // 两种视角共用公开资料。是否显示实名完全由公开接口决定。
   try {
-    profile.value = await api.userProfile(query.id)
-  } catch {
+    profile.value = await api.userProfile(userId.value)
+  } catch (e) {
+    if (e.status!==404 && e.code!=='NOT_FOUND') failure.value='名片暂时无法查看'
     profile.value = null
   } finally {
     loading.value = false
@@ -82,7 +91,7 @@ onLoad(async query => {
   if (!profile.value) return
   uni.setNavigationBarTitle({ title: profile.value.is_self ? '主页预览' : '个人主页' })
   loadAvatar(profile.value.avatar_url)
-})
+}
 </script>
 
 <style scoped>

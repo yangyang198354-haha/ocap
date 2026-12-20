@@ -5,6 +5,9 @@
       <text :class="{ active:stage === 'check' || stage === 'proof' }">② 核验身份</text> ›
       <text :class="{ active:stage === 'done' }">③ 办理结果</text>
     </view>
+    <view class="ui-indent">
+      <view class="ui-track"><view class="ui-fill" :style="{width:stage==='select'?'33%':stage==='done'?'100%':'66%'}" /></view>
+    </view>
     <view v-if="stage === 'select'" class="card">
       <view class="title">红枫岭 · 选择房屋</view>
       <UnitPicker v-model="pickedUnitId" @change="onUnitPicked" />
@@ -12,7 +15,7 @@
     <view v-if="stage === 'check'" id="certify" class="card">
       <view class="muted">认证产权 · 红枫岭</view>
       <view class="title">{{ pickedUnitLabel }}</view>
-      <view class="link" @click="reselect">重新选择 ›</view>
+      <view class="link ui-row ui-section" @click="reselect">重新选择 ›</view>
       <view class="mt-16">本人姓名</view>
       <input v-model="certifyName" :disabled="busy" class="field mt-16" maxlength="64" placeholder="请输入本人姓名" />
       <view class="muted mt-16">绑定手机 · {{ phone }}</view>
@@ -129,8 +132,8 @@ onMounted(() => {
 })
 </script>
 <style scoped>
-.steps { display:flex; justify-content:space-around; margin:28rpx 12rpx; font-size:26rpx; color:var(--muted); }
+.steps { display:flex; justify-content:space-around; margin:var(--ui-gap) var(--ui-gutter); font-size:var(--ui-note); color:var(--muted); }
 .active,.link { color:var(--accent-text); font-weight:650; }
-.wizard { padding-bottom:calc(160rpx + env(safe-area-inset-bottom)); }
-.dock { position:fixed; bottom:0; left:0; right:0; padding:20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--line); }
+.wizard { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+.dock { position:fixed; bottom:0; left:0; right:0; padding:10px var(--ui-gutter) calc(10px + env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--line); }
 </style>

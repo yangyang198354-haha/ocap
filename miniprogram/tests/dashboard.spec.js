@@ -195,7 +195,7 @@ describe('窄屏首页', () => {
     wrapper = (await mountPage(PollList, { query: { kind: 'SURVEY', status: 'CLOSED' } })).wrapper
     const last = () => requests().filter(r => r.path === '/polls').at(-1).data
     expect(last()).toMatchObject({ kind: 'SURVEY', status: 'CLOSED', page: 1 })
-    await wrapper.findAll('.poll-filters .feed-tab')[1].trigger('click')
+    await wrapper.findAll('.poll-filters button')[0].trigger('click')
     await flushPromises()
     expect(last()).toMatchObject({ kind: 'SURVEY', status: 'OPEN', page: 1 })
   })

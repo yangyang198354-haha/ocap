@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Case, Count, Exists, OuterRef, Q, Value, When
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
@@ -41,6 +41,8 @@ class PollListCreateView(APIView):
             qs = qs.filter(kind=request.query_params["kind"])
         if request.query_params.get("status") in dict(Poll.STATUSES):
             qs = qs.filter(status=request.query_params["status"])
+        if request.query_params.get("mobile") == "1":
+            return _mobile_polls(qs, request)
         return page_response(qs, request, PollSerializer)
 
     def post(self, request):
@@ -123,6 +125,39 @@ def _home_polls(qs, user):
     return {"results": items, "has_history": closed.filter(kind="SURVEY").exists()}
 
 
+def _mobile_polls(qs, request):
+    user = request.user
+    allowed = Q(pk__in=[])
+    if CommitteeQuery.is_representative(user.id):
+        allowed |= Q(kind="REP_VOTE", invited=True)
+    if MembershipService.is_owner_or_resident_of_any(user.id, include_residents=False):
+        allowed |= Q(kind="SURVEY")
+    elif MembershipService.is_owner_or_resident_of_any(user.id, include_residents=True):
+        allowed |= Q(kind="SURVEY", survey_scope="OWNERS_AND_RESIDENTS")
+    qs = qs.annotate(
+        responded=Exists(PollResponse.objects.filter(poll_id=OuterRef("pk"), user=user)),
+        invited=Exists(Participant.objects.filter(poll_id=OuterRef("pk"), user=user)),
+        can_respond=Case(When(allowed & Q(status="OPEN", deadline__gt=timezone.now()), then=Value(True)),
+                         default=Value(False)),
+    )
+    pending = qs.filter(can_respond=True, responded=False).count()
+    qs = qs.annotate(priority=Case(When(can_respond=True, responded=False, then=Value(0)), default=Value(1)),
+                     question_total=Count("questions"))
+    qs = qs.order_by("priority", "deadline", "id") if request.query_params.get("status") == "OPEN" else qs.order_by("-deadline", "-id")
+    response = page_response(qs, request, MobilePollSerializer)
+    response.data["pending_count"] = pending
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+class MobilePollSerializer:
+    def __init__(self, rows, many, context):
+        self.data = [{"id": p.id, "title": p.title, "kind": p.kind, "status": p.status,
+                      "deadline": p.deadline, "survey_scope": p.survey_scope,
+                      "question_count": p.question_total, "responded": p.responded,
+                      "can_respond": p.can_respond and not p.responded} for p in rows]
+
+
 class PollSerializer:
     def __init__(self, rows, many=False, context=None):
         rows = rows if many else [rows]
@@ -184,7 +219,7 @@ def poll_detail_view(poll: Poll, viewer=None) -> dict:
 
 def _can_respond(poll: Poll, user) -> bool:
     if poll.kind == "REP_VOTE":
-        return poll.participants.filter(user=user).exists()
+        return CommitteeQuery.is_representative(user.id) and poll.participants.filter(user=user).exists()
     return MembershipService.is_owner_or_resident_of_any(
         user.id, include_residents=poll.survey_scope == "OWNERS_AND_RESIDENTS")
 

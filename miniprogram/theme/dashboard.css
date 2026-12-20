@@ -20,7 +20,7 @@
 .theme-root.theme-root--portal { padding-bottom:calc(86px + env(safe-area-inset-bottom)) }
 .theme-root--portal .page-head,.theme-root.theme-root--portal .card,.theme-root--portal .page > .list-item,
 .theme-root.theme-root--portal .home-grid .card:not(.home-hero) {
-  box-sizing:border-box; margin:14px; padding:16px; background:var(--dash-bg);
+  box-sizing:border-box; margin:var(--ui-gap) var(--ui-gutter); padding:var(--ui-inset); background:var(--dash-bg);
   border:1px solid var(--dash-edge); border-radius:var(--dash-radius); box-shadow:var(--dash-shadow);
   min-width:0; overflow-wrap:anywhere;
 }
@@ -45,7 +45,7 @@
 .dashboard-brand { display:flex; align-items:center; gap:4px; margin-right:auto; width:34vw; max-width:145px; min-width:0 }
 .dashboard-leaf { width:23%; height:34px }
 .dashboard-name { width:74%; height:26px }
-.profile-link { position:relative; justify-content:center; width:32px; height:32px }
+.profile-link { position:relative; justify-content:center; width:var(--ui-target); height:var(--ui-target) }
 .profile-link { border-radius:50%; background:var(--dash-bg); box-shadow:var(--dash-shadow) }
 .avatar { width:26px; height:26px; border-radius:50% }
 .theme-root .home-grid .card.home-hero {
@@ -95,10 +95,10 @@
 .home-grid .story-cover { width:19vw; max-width:76px; height:53px }
 .home-grid .profile-link,.home-grid .avatar { width:36px; height:36px; flex:none }
 .theme-root .home-grid .home-hero .home-identity { width:fit-content; max-width:100%; padding:3px 8px; background:var(--welcome-tint); color:var(--accent-text); margin-top:0 }
-.theme-root.theme-root--portal .home-grid .card:not(.home-hero) { margin:12px; padding:14px }
+.theme-root.theme-root--portal .home-grid .card:not(.home-hero) { margin:var(--ui-gap) var(--ui-gutter); padding:var(--ui-inset) }
 .theme-root.theme-root--portal .home-grid .card.home-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px }
 .action-head { font-size:14px; font-weight:650; flex:none }
-.action-links { display:flex; flex-wrap:wrap; justify-content:flex-end; column-gap:10px; color:var(--accent-text); font-size:12px; line-height:30px }
+.action-links { display:flex; flex-wrap:wrap; justify-content:flex-end; column-gap:10px; color:var(--accent-text); font-size:var(--ui-note); line-height:var(--ui-target) }
 .desk-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2px; margin:12px -9px 0 }
 .desk-item { display:flex; align-items:center; flex-direction:column; gap:6px; font-size:clamp(11px,3.4vw,14px); white-space:nowrap }
 .desk-tile { position:relative; display:flex; justify-content:center; align-items:center; width:44px; height:44px; border:1px solid; border-radius:var(--radius-sm); box-sizing:border-box }
@@ -116,7 +116,7 @@
 .home-todo { border-top:1px solid var(--line); margin-top:14px; padding-top:7px }
 .home-todo .card-head,.account-toggle .card-head,.recent-heading { font-size:13px; font-weight:650 }
 .home-todo .card-head,.account-toggle .card-head { margin:0 }
-.home-grid .card-head .link { font-weight:400; line-height:30px }
+.home-grid .card-head .link { font-weight:400; line-height:var(--ui-target); margin-top:-7px; margin-bottom:-7px }
 .home-grid .home-poll .btn { width:auto; min-height:34px; margin:0; padding:0 12px; font-size:13px; flex:none }
 .home-poll .link { flex:none; font-size:13px }
 .home-grid .home-poll .story { border-top:1px solid var(--line) }

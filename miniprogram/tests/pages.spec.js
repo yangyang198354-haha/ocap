@@ -189,14 +189,15 @@ describe('投票提交（CR-014）', () => {
     respondWith({ 'GET /polls/5': POLL, 'POST /polls/5/responses': {} })
     const { wrapper } = await mountPage(PollDetail, { query: { id: '5' } })
     expect(wrapper.text()).toContain('加装电梯调查')
-    expect(wrapper.text()).toContain('单选题 必答')
-    wrapper.vm.choose(1, '甲')
-    wrapper.vm.choose(2, 'AGREE')
-    wrapper.vm.choose(3, ['a', 'b'])
-    wrapper.vm.choose(4, '5')
-    await flushPromises()
     await byText(wrapper, 'button', '提交').trigger('click')
+    expect(wrapper.get('#q-1').text()).toContain('请先完成这道必答题')
+    for (const label of ['甲','同意','a','b','5']) await byText(wrapper,'.answer',label).trigger('click')
+    await byText(wrapper, 'button', '提交').trigger('click')
+    expect(requests().find(r=>r.method==='POST')).toBeUndefined()
+    expect(wrapper.get('[role="dialog"]').text()).toContain('a、b')
+    await byText(wrapper, 'button', '确认提交').trigger('click')
     await flushPromises()
+    expect(wrapper.text()).toContain('你已提交')
     const post = requests().find((r) => r.method === 'POST')
     expect(post.path).toBe('/polls/5/responses')
     expect(post.data).toEqual({ answers: [
@@ -205,7 +206,7 @@ describe('投票提交（CR-014）', () => {
     ] })
   })
 
-  it('TC-MP-023 已作答隐藏提交按钮；截止后“查看结果”展示选项占比', async () => {
+  it('TC-MP-023 已作答隐藏提交按钮；截止后直接展示选项占比', async () => {
     respondWith({
       'GET /polls/5': { ...POLL, status: 'CLOSED', can_respond: false, my_response: [{ question_id: 1, value: '甲' }] },
       'GET /polls/5/result': { results: { responses: 1, participants: 3, questions: [
@@ -214,9 +215,8 @@ describe('投票提交（CR-014）', () => {
     const { wrapper } = await mountPage(PollDetail, { query: { id: '5' } })
     expect(wrapper.text()).toContain('你已提交')
     expect(byText(wrapper, 'button', '提交')?.text()).not.toBe('提交')
-    await byText(wrapper, 'button', '查看结果').trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).toContain('甲：1（100%）')
+    expect(wrapper.get('.res-option').text()).toContain('甲1 票 · 100%')
+    expect(requests().filter(r=>r.path==='/polls/5/result')).toHaveLength(1)
   })
 })
 
@@ -233,6 +233,12 @@ describe('验证码发送提示', () => {
     respondWith(routes)
     const { wrapper } = await mountPage(page)
     if (page === Login) wrapper.vm.privacyAgreed = true
+    if (scene === '换绑新号') {
+      await wrapper.get('[placeholder="原手机号"]').setValue('13800000000')
+      await wrapper.get('[placeholder="原号验证码"]').setValue('111111')
+      await byText(wrapper,'button','下一步').trigger('click')
+    }
+    if (scene === '注销') await byText(wrapper,'button','继续注销').trigger('click')
     await wrapper.get('input[placeholder="' + placeholder + '"]').setValue('13900000000')
     const send = byText(wrapper, 'button', label)
     await send.trigger('click')
@@ -289,6 +295,8 @@ describe('绑定 / 换绑手机号（CR-019）', () => {
     expect(wrapper.text()).not.toContain('更换手机号')
     await wrapper.find('input[placeholder="原手机号"]').setValue('13800000000')
     await wrapper.find('input[placeholder="原号验证码"]').setValue('111111')
+    await byText(wrapper,'button','下一步').trigger('click')
+    expect(requests().some(r=>r.path==='/me/phone/change')).toBe(false)
     await wrapper.find('input[placeholder="新手机号"]').setValue('13900000000')
     await wrapper.find('input[placeholder="新号验证码"]').setValue('222222')
     await byText(wrapper, 'button', '更换').trigger('click')

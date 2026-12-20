@@ -12,6 +12,7 @@ export default {
 @import './theme/dashboard.css';
 @import './theme/workbench.css';
 @import './theme/resolutions.css';
+@import './theme/mobile.css';
 page { --dialog-backdrop: rgba(15, 17, 26, .56); background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px; margin: 12px; box-shadow: var(--inset-highlight, none), var(--shadow-rest, var(--shadow)); }
 .page-head { padding: 12px 14px; margin: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }

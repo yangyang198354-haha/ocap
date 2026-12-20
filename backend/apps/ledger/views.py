@@ -1,8 +1,9 @@
 """台账视图（IFC-110~112、IFC-409~414）。"""
+from datetime import date
 from ntpath import basename
 
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
@@ -18,7 +19,7 @@ from apps.core.permissions import IsAdmin, IsCommitteeMember, IsIncomeMember, Is
 from apps.core.serializers import page_response
 
 from . import historical
-from .models import HistoricalExpenseBatch, LedgerAccount, LedgerReport
+from .models import HistoricalExpenseBatch, LedgerAccount, LedgerEntry, LedgerReport
 from .services import (AccountService, LedgerService, _aggregate, _opening_balance, _period_range,
                        _totals_by_period)
 
@@ -64,6 +65,21 @@ class AccountSummaryView(APIView):
                                         for e in row["recent_entries"]]}
                     for row in summary["accounts"]]
         data = {"total_balance": money(summary["total_balance"]), "accounts": accounts}
+        if request.query_params.get("monthly") == "1":
+            today = timezone.localdate()
+            totals = (LedgerEntry.objects.filter(
+                status="ACTIVE", account_id__in=[a["id"] for a in accounts],
+                occurred_on__range=(today.replace(day=1), today),
+            ).values("account_id").annotate(
+                income=Sum("amount", filter=Q(direction="INCOME")),
+                expense=Sum("amount", filter=Q(direction="EXPENSE")),
+            ).order_by())
+            by_id = {r["account_id"]: r for r in totals}
+            data["as_of"] = today.isoformat()
+            for account in accounts:
+                row = by_id.get(account["id"], {})
+                for field in ("income", "expense"):
+                    account["month_" + field] = money(row.get(field) or 0)
         if request.query_params.get("trend") == "1":
             trend = AccountService.trend([a["id"] for a in accounts], timezone.localdate())
             data["trend"] = {
@@ -72,6 +88,48 @@ class AccountSummaryView(APIView):
                 "month_expense": money(trend["month_expense"]),
             }
         return Response(data)
+
+
+class PublicEntrySerializer:
+    def __init__(self, rows, many, context):
+        show = bool(SystemConfig.get("report.show_expense_reason"))
+        self.data = [dict(_recent_entry_view(row, show_expense_reason=show),
+                          account_id=row.account_id, account_name=row.account.name) for row in rows]
+
+
+class PublicEntryListView(APIView):
+    """与账户概览共用字段白名单，不返回内部凭证、操作人和来源编号。"""
+    permission_classes = [IsMember]
+
+    def get(self, request):
+        params = request.query_params
+        entries = LedgerEntry.objects.select_related("account").filter(status="ACTIVE", account__status="ENABLED")
+        if params.get("account_id"):
+            try:
+                account = int(params["account_id"])
+                if not 0 < account < 2**63:
+                    raise ValueError
+            except ValueError:
+                raise ApiError("INVALID_VALUE", "账户无效") from None
+            entries = entries.filter(account_id=account)
+        if params.get("direction"):
+            if params["direction"] not in dict(LedgerEntry.DIRECTIONS):
+                raise ApiError("INVALID_VALUE", "收支方向无效")
+            entries = entries.filter(direction=params["direction"])
+        if params.get("month"):
+            try:
+                start = date.fromisoformat(params["month"] + "-01")
+                if start.strftime("%Y-%m") != params["month"] or start.year >= 9999:
+                    raise ValueError
+            except ValueError:
+                raise ApiError("INVALID_VALUE", "月份无效") from None
+            end = date(start.year + start.month // 12, start.month % 12 + 1, 1)
+            entries = entries.filter(occurred_on__gte=start, occurred_on__lt=end)
+        response = page_response(entries.order_by("-occurred_on", "-id"), request, PublicEntrySerializer)
+        sums = entries.aggregate(income=Sum("amount", filter=Q(direction="INCOME")),
+                                 expense=Sum("amount", filter=Q(direction="EXPENSE")))
+        response.data["net"] = money((sums["income"] or 0) - (sums["expense"] or 0))
+        return response
 
 
 def _parse_name(raw) -> str:
@@ -249,7 +307,7 @@ class LedgerReportDetailView(APIView):
         start, end = _period_range(report.period_type, report.year, report.quarter)
         total_income, total_expense, detail = _aggregate(start, end, account)
         opening = _opening_balance(start, account)
-        return Response({**report_summary(report), "legacy": False, "account_id": account.id,
+        return Response({**report_summary(report), "legacy": False, "account_id": account.id, "account_name": account.name,
                          "total_income": money(total_income),
                          "total_expense": money(total_expense),
                          "balance": money(total_income - total_expense),
@@ -430,4 +488,4 @@ def _mask_expense_reason(detail):
 
 
 def report_detail(report: LedgerReport) -> dict:
-    return {**report_summary(report), "detail": _mask_expense_reason(report.detail)}
+    return {**report_summary(report), "account_name": None, "detail": _mask_expense_reason(report.detail)}

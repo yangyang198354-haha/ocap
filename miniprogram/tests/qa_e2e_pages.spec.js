@@ -24,18 +24,25 @@ beforeEach(() => {
     const p = url.replace(/^\/api\/v1/, '')
     if (p.startsWith('https://api.open-meteo.com/')) return success({ statusCode: 200, data: { current: { temperature_2m: 16, weather_code: 0 } } })
     if (p === '/ledger/accounts/summary') return success({ statusCode: 200, data: {
-      total_balance: '328560.82', accounts: [
-        { id: 11, name: '基本账户', balance: '200000.00', recent_entries: [
+      as_of:'2026-12-18', total_balance: '328560.82', accounts: [
+        { id: 11, name: '基本账户', month_income:'20000',month_expense:'12380.50', balance: '200000.00', recent_entries: [
           { id: 31, occurred_on: '2026-12-12', amount: '2380.50', summary: '照明维修', direction: 'EXPENSE' }] },
-        { id: 12, name: '公共收益', balance: '98560.82', recent_entries: [
+        { id: 12, name: '公共收益', month_income:'8640',month_expense:'0',balance: '98560.82', recent_entries: [
           { id: 33, occurred_on: '2026-12-15', amount: '8640.00', summary: '公共收益入账', direction: 'INCOME' }] },
-        { id: 13, name: '备用金', balance: '30000.00' }
+        { id: 13, name: '备用金', month_income:'0',month_expense:'0',balance: '30000.00' }
       ],
       trend: { month_income: '28640.00', month_expense: '12380.50', daily }
     } })
-    if (p === '/polls') return success({ statusCode: 200, data: { results: [
+    const report={ id:1,year:2026,period_type:'QUARTER',quarter:3,opening_balance:'230000',closing_balance:'238640',total_income:'8640',total_expense:'0' }
+    if (p === '/ledger/reports') return success({statusCode:200,data:{results:[report],count:1}})
+    if (p === '/ledger/reports/1') return success({statusCode:200,data:{...report,detail:[
+      {direction:'INCOME',entry_type:'停车费',amount:'8640',occurred_on:'2026-09-18',summary:'公共停车位收入'}]}})
+    if (p === '/polls/1') return success({statusCode:200,data:{id:1,title:'儿童活动区改造意见收集',status:'OPEN',kind:'SURVEY',deadline,can_respond:true,
+      questions:[{id:1,title:'您希望优先改善哪一项设施？',qtype:'SINGLE',required:true,options:['安全地垫','休息座椅','夜间照明']},
+      {id:2,title:'请为现有活动区打分',qtype:'SCORE',required:false}]}})
+    if (p === '/polls') return success({ statusCode: 200, data: { pending_count:1, results: [
       { id: 1, title: '儿童活动区改造意见收集', status: 'OPEN', kind: 'SURVEY', can_respond: true,
-        responded: false, deadline }
+        responded: false, question_count:2, deadline }
     ] } })
     const sample = { account_id: 11, account_name: '基本账户', created_at: '2026-12-17T15:20:00' }
     if (p === '/claims') {
@@ -84,6 +91,8 @@ beforeEach(() => {
       ...ME, identities: { ...ME.identities, summary: { code: 'CHAIR', label: '业委会主任' } }
     } })
     if (p === '/me/housing') return success({ statusCode: 200, data: { units: ME.identities.units, pending_review_count: 1 } })
+    if (p === '/users/1/profile') return success({statusCode:200,data:{id:1,nickname:'林小枫',summary:{label:'产权业主'},is_self:true}})
+    if (p === '/approval/instances/1') return success({statusCode:200,data:{instance_id:1,subject_title:'公区照明维修',revision:1,status:'PENDING',created_at:'2026-12-18T08:00:00',steps:[]}})
     if (p === '/me/profile') return success({ statusCode: 200, data: { ...ME.profile, can_show_real_name: true } })
     if (p === '/me/theme') return success({ statusCode: 200, data: { theme: null } })
     if (p === '/resolutions') return success({ statusCode: 200, data: {
@@ -124,9 +133,9 @@ describe('TC-E2E-202 小程序注册页面 × 三套风格逐页走查（AC-083-
     const component = (await mod()).default
     for (const key of ['neon', 'bento', 'terminal']) {
       uni.setStorageSync('ocap_theme', key)
-      const { wrapper } = await mountPage(component, { query: { id: '1' } })
+      const { wrapper } = await mountPage(component, { query: { id:'1', ...(page==='pages/account/index'?{tab:'security'}:{}) } })
       const root = wrapper.find('.theme-root')
-      expect(wrapper.find('.portal-tabs').exists(), page).toBe(!['pages/account/user', 'pages/info/detail', 'pages/approvals/detail', 'pages/resolutions/detail'].includes(page) && !root.classes().includes('theme-root--auth'))
+      expect(wrapper.find('.portal-tabs').exists(), page).toBe(pagesJson.tabBar.list.some(tab => tab.pagePath === page))
       if (!root.exists() || !root.classes().includes(`theme-${key}`)) bad.push(`${page} ${key}: 缺少 theme-${key}`)
       else if (!root.attributes('style')?.includes('--bg:')) bad.push(`${page} ${key}: 未注入 CSS 变量`)
       const html = wrapper.html()

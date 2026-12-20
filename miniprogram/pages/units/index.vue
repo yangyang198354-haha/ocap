@@ -3,8 +3,9 @@
     <IdentityPane v-if="view === 'owner'" :prefill="prefill" />
     <ResidentApplication v-else-if="view === 'apply' || view === 'mine'" :records="view === 'mine'" />
     <AppealPane v-else-if="view === 'proof'" />
-    <view v-else-if="error" class="card" @click="load">房屋信息加载失败，点击重试</view>
-    <view v-else-if="!housing" class="card muted">正在加载房屋…</view>
+    <view v-else-if="error || !housing" class="wb">
+      <UiState :loading="!error" :error="error ? '房屋信息加载失败' : ''" @retry="load" />
+    </view>
     <view v-else class="housing">
       <RegistryMatchCard v-if="view === 'list' || view === 'auth'" @resolved="resolved" />
       <view v-if="view === 'list' && units.length">
@@ -21,7 +22,7 @@
             <text>{{ isOwner(unit) ? (unit.residents || []).length + ' 位同住人' : '查看详情' }} ›</text>
           </view>
         </view>
-        <button class="btn add" @click="goHousing('auth')">＋ 关联其他房屋</button>
+        <button class="btn btn--secondary add" @click="goHousing('auth')">＋ 关联其他房屋</button>
       </view>
       <view v-else-if="view === 'auth' || view === 'list'" id="certify">
         <view class="card">
@@ -69,6 +70,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
+import UiState from '@/components/UiState.vue'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import ResidentApplication from './components/ResidentApplication.vue'
 import RegistryMatchCard from '@/components/RegistryMatchCard.vue'
@@ -114,6 +116,7 @@ onLoad(query => {
 let version = 0
 async function load() {
   if (['owner','apply','mine','proof'].includes(view.value)) return
+  error.value=false
   const id = ++version
   try {
     const result = await api.housing()
@@ -130,7 +133,7 @@ onShow(load)
 </script>
 <style scoped>
 .housing { padding-bottom:calc(40rpx + env(safe-area-inset-bottom)); }
-.intro { color:var(--muted); margin:28rpx; font-size:26rpx; }
+.intro { color:var(--muted); margin:var(--ui-gap) var(--ui-gutter); font-size:var(--ui-note); }
 .housing .house { padding:0; overflow:hidden; }
 .sky { position:relative; isolation:isolate; background:var(--profile-sky,var(--hero)); padding:26rpx; }
 .sky image { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }

@@ -10,9 +10,11 @@
       <view v-if="pickedUnitId && pickedLabel" class="muted mt-16">已带入房屋：{{ pickedLabel }}</view>
       <view v-if="pickedUnitId && pickedLabel && !prefillUnitId" class="link" @click="reselect">重新选择房屋 ›</view>
       <view v-if="previousId" class="muted mt-16">原申请房屋：{{ previousUnit }} · 重新提交自 #{{ previousId }}</view>
+      <view class="ui-label">产权人姓名</view>
       <input v-model="ownerName" :disabled="saving" class="field mt-16" maxlength="64" placeholder="产权人名字" />
+      <view class="ui-label">产权证明 · {{ proofs.length }} / {{ MAX_PROOFS }}</view>
       <button class="btn btn--secondary mt-16" :disabled="saving" @click="chooseProof">选择产权证明</button>
-      <view v-if="proofs.length" class="muted mt-16">已选 {{ proofs.length }} 份（最多 {{ MAX_PROOFS }} 份）</view>
+
       <view v-for="(file, index) in proofs" :key="file.path" class="list-item row">
         <text>{{ file.name }}</text>
         <button class="btn btn--compact btn--secondary" :disabled="saving" @click="proofs.splice(index, 1)">移除</button>

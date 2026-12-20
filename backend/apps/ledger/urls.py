@@ -4,9 +4,10 @@ from .views import (AccountSummaryView, AdminAccountDetailView, AdminAccountList
                     HistoricalExpenseBatchDetailView, HistoricalExpenseBatchListView,
                     HistoricalExpenseBatchVoidView, HistoricalExpenseBatchWithdrawView,
                     HistoricalExpenseImportView, HistoricalExpenseTemplateView,
-                    LedgerReportDetailView, LedgerReportGenerateView, LedgerReportListView)
+                    LedgerReportDetailView, LedgerReportGenerateView, LedgerReportListView, PublicEntryListView)
 
 urlpatterns = [
+    path("ledger/entries", PublicEntryListView.as_view()),
     path("ledger/accounts/summary", AccountSummaryView.as_view()),
     path("ledger/reports", LedgerReportListView.as_view()),
     path("ledger/reports/generate", LedgerReportGenerateView.as_view()),

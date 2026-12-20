@@ -141,7 +141,7 @@ describe('小程序“我的”页入口与个人资料/主题外观页（US-305
     expect(uni.setNavigationBarTitle).toHaveBeenCalledWith({ title: '账号安全' })
     expect(wrapper.text()).toContain('138****0000')
     expect(wrapper.text()).toContain('old@example.com')
-    const expected = { phone: '需要原手机号和新手机号各自的验证码', password: '保存密码', email: '当前邮箱', cancel: '确认注销' }
+    const expected = { phone: '需要原手机号和新手机号各自的验证码', password: '保存密码', email: '当前邮箱', cancel: '继续注销' }
     for (const { key, label } of MP_ACCOUNT_TABS.slice(1)) {
       await byText(wrapper, '.account-row', label).trigger('click')
       expect(uni.navigateTo).toHaveBeenLastCalledWith(expect.objectContaining({ url: '/pages/account/index?tab=' + key }))
@@ -184,6 +184,8 @@ describe('小程序邮箱验证与账号注销（US-305、US-310）', () => {
     })
     uni.showModal.mockImplementationOnce(({ success }) => success({ confirm: true }))
     const { wrapper, pinia } = await mountPage(Cancel)
+    expect(wrapper.find('input[placeholder="已绑定的手机号"]').exists()).toBe(false)
+    await byText(wrapper,'button','继续注销').trigger('click')
     expect(wrapper.find('input[placeholder="已绑定的手机号"]').element.value).toBe('13800000000')
     await byText(wrapper, 'button', '发送注销验证码').trigger('click')
     await flushPromises()

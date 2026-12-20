@@ -287,17 +287,17 @@ onPullDownRefresh(async () => {
 </script>
 
 <style scoped>
-.discovery-top { position:sticky; top:0; z-index:8; background:var(--bg); padding:9px 12px 0 }
+.discovery-top { position:sticky; top:0; z-index:8; background:var(--bg); padding:9px var(--ui-gutter) 0 }
 .search-box,.category-line,.pin-row,.info-record,.feed-heading,.byline,.facets,.options,.date-range,.filter-actions { display:flex; align-items:center; gap:8px }
-.search-box { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md); padding:0 11px; height:40px }
+.search-box { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md); padding:0 11px; height:var(--ui-target) }
 .magnify { width:12px; height:12px; border-radius:50%; border:1.5px solid var(--muted); position:relative; margin-right:3px }
 .magnify::after { content:''; width:6px; height:1.5px; background:var(--muted); position:absolute; bottom:-2px; right:-4px; transform:rotate(45deg) }
 .search-box .search-input { flex:1; min-width:0; font-size:14px; color:var(--text) }
-.search-action,.filter-button,.clear { font-size:14px; padding:9px 2px; color:var(--accent-text); font-weight:500 }
+.search-action,.filter-button,.clear { font-size:14px; padding:10px 4px;min-width:36px;text-align:center; color:var(--accent-text); font-weight:500 }
 .clear { color:var(--muted) }
 .category-line { padding-top:5px }
 .categories { flex:1; min-width:0; width:0; white-space:nowrap }
-.category { display:inline-block; margin-right:17px; font-size:14px; line-height:38px; border-bottom:3px solid transparent; color:var(--muted) }
+.category { display:inline-block; margin-right:17px; font-size:14px; line-height:var(--ui-target); border-bottom:3px solid transparent; color:var(--muted) }
 .category.chosen { border-color:var(--accent); font-weight:700; color:var(--accent-text) }
 .all-cats { font-size:20px; padding:0 4px 5px 10px; border-left:1px solid var(--line) }
 .disclosure .card.spotlight { padding:0; position:relative; overflow:hidden }

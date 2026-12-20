@@ -1,6 +1,10 @@
 <template>
   <ThemeRoot>
     <view v-if="styleOnly" class="styles">
+      <view class="ui-indent ui-section ui-between">
+        <text class="wb-note">{{ switching ? '保存中…' : '点击卡片即可切换主题' }}</text>
+        <button v-if="previous" class="btn btn--compact btn--secondary" :disabled="switching" @click="pickTheme(previous,true)">撤销切换</button>
+      </view>
       <view v-for="item in theme.list" :key="item.key" class="theme-option"
             :class="{ 'is-selected': theme.current === item.key }" :data-theme-key="item.key"
             role="button" @click="pickTheme(item.key)">
@@ -41,6 +45,7 @@ import LogoutButton from '@/components/LogoutButton.vue'
 
 const { theme, current, icons } = useAccountTheme()
 
+const previous = ref('')
 const switching = ref(false)
 const styleOnly = ref(false)
 onLoad(query => {
@@ -48,11 +53,13 @@ onLoad(query => {
   if (styleOnly.value) uni.setNavigationBarTitle({ title: '主题外观' })
 })
 
-async function pickTheme(key) {
+async function pickTheme(key, undo=false) {
+  const before=theme.current
   if (key === theme.current || switching.value) return
   switching.value = true
   try {
     await theme.select(key)
+    previous.value=undo ? '' : before
   } catch (e) {
     uni.showToast({ title: '保存失败', icon: 'none' })
   } finally {
@@ -63,7 +70,7 @@ async function pickTheme(key) {
 </script>
 
 <style scoped>
-.styles .theme-option { display:block; margin:24rpx; padding:20rpx; background:var(--surface); border:2px solid var(--line); }
+.styles .theme-option { display:block; margin:var(--ui-gap) var(--ui-gutter); padding:var(--ui-inset);border-radius:var(--ui-radius); background:var(--surface); border:2px solid var(--line); }
 .styles .is-selected { border-color:var(--accent); }
 .preview { position:relative; display:flex; gap:24rpx; align-items:center; height:190rpx; margin-bottom:18rpx; padding:0 24rpx; border-radius:var(--radius-md); overflow:hidden; }
 .sky { position:absolute; inset:0; width:100%; height:100%; }

@@ -696,12 +696,14 @@ class ProductReviewFieldContractTests(ApiTestBase):
         self.assertTrue({"direction", "amount", "entry_type", "occurred_on", "summary"} <= set(row))
         self.assertEqual(row["summary"], "x")
         web = src("frontend/src/portal/ReportDetailDialog.vue")
-        mini = src("miniprogram/pages/reports/ReportContent.vue")
+        mini = src("miniprogram/pages/reports/ReportContent.vue") + src("miniprogram/pages/reports/LedgerRows.vue")
         self.assertLessEqual(reads(web, ["report"]), set(data))
         self.assertLessEqual(reads(web, ["row"]), set(row))
         self.assertLessEqual(reads(mini, ["report"]), set(data))
-        self.assertLessEqual(reads(mini, ["row"]), set(row))
-        self.assertIn("summary", reads(web, ["row"]) & reads(mini, ["row"]))
+        # LedgerRows 同时接受报表快照和实时流水，快照由 ReportContent 补齐行键及账户显示名。
+        mini_fields = reads(mini, ["row", "entry", "selected"])
+        self.assertLessEqual(mini_fields, set(row) | {"id", "account_name"})
+        self.assertIn("summary", reads(web, ["row"]) & mini_fields)
         for needed in ("total_income", "total_expense"):
             self.assertIn(needed, web)
             self.assertIn(needed, mini)

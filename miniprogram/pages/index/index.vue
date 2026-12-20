@@ -111,7 +111,7 @@
       <view class="card home-accounts">
         <view class="card-head" @click="go('/pages/reports/index')">
           <view class="line-icon wallet-icon" /><view class="title">财务公开</view>
-          <text class="link">财务报表 ›</text>
+          <text class="link">查看全部 ›</text>
         </view>
         <view v-if="accountsError" class="muted">加载失败<text class="link" @click="loadAccounts"> 重试</text></view>
         <block v-else>
@@ -149,7 +149,7 @@
               <text :class="entry.direction === 'INCOME' ? 'money-in' : 'money-out'">{{ entry.direction === 'INCOME' ? '+' : '−' }}{{ money(entry.amount) }}</text>
             </view>
           </block>
-          <view v-else class="muted">{{ showAccountDetails ? '暂无账户' : '明细请查看财务报表' }}</view>
+          <view v-else class="muted">{{ showAccountDetails ? '暂无账户' : '点击查看全部收支' }}</view>
         </block>
       </view>
 

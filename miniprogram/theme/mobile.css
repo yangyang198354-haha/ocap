@@ -1,0 +1,60 @@
+/* 公共层。颜色来自主题注册表。小屏仍保留物理触控尺寸。 */
+.theme-root {
+  --ui-gutter:16px; --ui-inset:16px; --ui-gap:12px; --ui-target:44px; --ui-action:48px;
+  --ui-heading:21px; --ui-title:16px; --ui-body:15px; --ui-note:13px;
+  --ui-radius:20px; --ui-control:13px; --ui-numbers:"Segoe UI",Arial,sans-serif;
+  --ui-fill:linear-gradient(115deg,#4f46e5,#7352ee);
+  --ui-muted:var(--muted); --ui-paper:var(--surface);
+  overflow-wrap:anywhere;
+}
+.theme-root.theme-neon { --ui-radius:15px; --ui-control:10px; --ui-fill:var(--accent-bg); --ui-paper:linear-gradient(116deg,#192a41f5,#161f36f5) }
+.theme-root.theme-terminal { --ui-radius:5px; --ui-control:4px; --ui-fill:var(--accent-bg); --ui-numbers:Consolas,monospace }
+@media(max-width:355px){.theme-root{--ui-gutter:12px;--ui-inset:13px}}
+.theme-root .wb {
+  --wb-radius:var(--ui-radius); --wb-btn:var(--ui-control); --wb-fill:var(--ui-fill); --wb-card:var(--ui-paper);
+  padding-left:var(--ui-gutter); padding-right:var(--ui-gutter); font-size:var(--ui-body)
+}
+.theme-root .wb .wb-card,.theme-root .wb .wb-hero { padding:var(--ui-inset); margin-bottom:var(--ui-gap) }
+.theme-root .wb .wb-hero {padding-right:32%}
+.theme-root .wb .wb-button { min-height:var(--ui-action); font-size:var(--ui-body) }
+.theme-root .wb .wb-button.small,.theme-root .wb .wb-tabs button,.theme-root .wb .wb-chip { min-height:var(--ui-target); font-size:var(--ui-note) }
+.theme-root .wb .wb-tabs button { font-size:var(--ui-body) }
+.theme-root .wb .wb-field { font-size:var(--ui-body); min-height:46px; border-radius:var(--ui-control) }
+.theme-root .wb .wb-note,.theme-root .wb .wb-meta,.theme-root .wb .wb-empty { font-size:var(--ui-note) }
+.theme-root .wb .wb-title { font-size:var(--ui-title) }
+.ui-number { font-family:var(--ui-numbers); font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; letter-spacing:-.35px }
+.ui-row,.ui-between,.ui-item,.ui-segments,.ui-icon,.ui-inline {display:flex;align-items:center;gap:10px}
+.ui-between {justify-content:space-between;flex-wrap:wrap;gap:6px}
+.ui-grow {flex:1;min-width:0}
+.ui-item {width:100%;min-height:56px;padding:11px 0;box-sizing:border-box;line-height:1.5}
+.ui-item + .ui-item {border-top:1px solid var(--line)}
+.ui-item .ui-number {font-size:16px}
+.ui-heading {font-size:var(--ui-heading);font-weight:700;line-height:1.45;margin:9px 0}
+.ui-section {min-height:44px;margin:8px 0 4px}
+.theme-terminal .ui-section .wb-title {border-left:3px solid var(--accent);padding-left:8px}
+.ui-icon {flex:none;border-radius:var(--ui-control);width:38px;height:38px;background:var(--bg);color:var(--accent);justify-content:center;font-weight:600}
+.ui-icon image {width:21px;height:21px}
+.wb .ui-inline {display:inline-flex;justify-content:center;min-height:44px;min-width:44px;color:var(--accent);font-size:14px;font-weight:600}
+.ui-segments {padding:4px;background:var(--line);border-radius:var(--ui-control);gap:3px;margin-bottom:12px}
+.wb .ui-segments button,.wb .ui-close {margin:0;padding:0 4px;line-height:1.4;min-height:44px;border:0;background:none;border-radius:var(--ui-control);font-weight:600;font-size:14px;color:var(--muted);flex:1}
+.ui-segments button::after,.ui-close::after {border:none}
+.wb .ui-segments .active {background:var(--surface);color:var(--accent)}
+.theme-terminal .ui-segments .active {background:var(--accent);color:var(--on-accent)}
+.ui-track {height:7px;overflow:hidden;background:var(--line);border-radius:8px;margin:8px 0 4px;display:flex;gap:2px}
+.ui-fill {height:100%;background:var(--ui-fill)}
+.theme-terminal .ui-track {border-radius:0;-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 10px,transparent 10px 13px)}
+.wb-card > .wb-button,.wb-card > form > .wb-button,.ui-sheet > .wb-button {width:100%}
+.wb-card .ui-row > .wb-field {margin-bottom:0}
+.wb-card .ui-row + .wb-grid {margin-top:14px}
+.ui-state {text-align:center;color:var(--muted);font-size:14px;padding:26px 12px}
+.ui-state .wb-button {margin:12px auto 0;max-width:240px}
+.ui-veil {position:fixed;top:0;right:0;bottom:0;left:0;display:flex;align-items:flex-end;z-index:110;background:var(--cyber-scrim)}
+.ui-sheet {width:100%;max-height:84vh;overflow:auto;box-sizing:border-box;background:var(--overlay);padding:12px 18px calc(20px + env(safe-area-inset-bottom));border-radius:var(--ui-radius) var(--ui-radius) 0 0}
+.ui-sheet::before {content:"";display:block;width:40px;height:4px;background:var(--line);border-radius:8px;margin:0 auto 10px}
+.wb .ui-close {font-size:24px;flex:none;width:44px}
+.ui-safe {padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.ui-label {font-size:14px;line-height:1.55;font-weight:600;margin:14px 0 6px}
+.ui-error {color:var(--danger);font-size:14px;margin:10px 0}
+.ui-help {font-size:13px;line-height:1.7;color:var(--muted);margin:8px 0 12px}
+.ui-indent {padding-left:var(--ui-gutter);padding-right:var(--ui-gutter)}
+@media(max-width:355px){.ui-item{gap:6px;font-size:14px}.ui-item .ui-number{font-size:14px}.ui-icon{width:30px;height:32px}}

@@ -105,6 +105,7 @@ export const api = {
   saveSignatureTemplate: (drawing, expectedVersion) => http.put('/approval/signature-template', { drawing, expected_version: expectedVersion }),
   deleteSignatureTemplate: (expectedVersion) => http.delete('/approval/signature-template', { expected_version: expectedVersion }),
   instance: (instanceId, params) => http.get(`/approval/instances/${instanceId}`, params),
+  entries: (params) => http.get('/ledger/entries', params),
   reports: (params) => http.get('/ledger/reports', params),
   report: (id, accountId) => http.get(`/ledger/reports/${id}`, accountId ? { account_id: accountId } : undefined),
   generateReport: (data) => http.post('/ledger/reports/generate', data),

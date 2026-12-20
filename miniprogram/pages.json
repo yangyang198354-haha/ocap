@@ -60,7 +60,8 @@
     {
       "path": "pages/polls/index",
       "style": {
-        "navigationBarTitleText": "意见收集"
+        "navigationBarTitleText": "意见收集",
+        "enablePullDownRefresh": true
       }
     },
     {
@@ -120,7 +121,8 @@
     {
       "path": "pages/reports/index",
       "style": {
-        "navigationBarTitleText": "财务报表"
+        "navigationBarTitleText": "财务公开",
+        "enablePullDownRefresh": true
       }
     },
     {

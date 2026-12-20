@@ -63,9 +63,7 @@
         <button v-else-if="hasMore" class="wb-button" @click="load(true)">加载更多 · {{ items.length }} / {{ total }}</button>
         <view v-else class="wb-empty">已显示全部，共 {{ total }} 条</view>
       </template>
-      <view v-if="filtering" class="res-veil" @click="filtering=false">
-        <view class="res-sheet" role="dialog" aria-label="筛选决议" @click.stop>
-          <view class="wb-pair"><text class="wb-title">筛选决议</text><button class="res-x" @click="filtering=false">×</button></view>
+      <UiSheet v-if="filtering" title="筛选决议" @close="filtering=false">
           <text>决议状态</text>
           <view class="wb-chips">
             <button v-for="key in available" :key="key" class="wb-chip" :class="{active:filters.status===key}" @click="filters.status=key">{{ statuses[key] }}</button>
@@ -79,8 +77,7 @@
             <button class="wb-button" @click="filters={status:'',year:''}">重置</button>
             <button class="wb-button main" @click="apply">确定</button>
           </view>
-        </view>
-      </view>
+      </UiSheet>
     </view>
   </ThemeRoot>
 </template>
@@ -88,6 +85,7 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
 import { onLoad, onShow, onHide, onReachBottom, onPullDownRefresh } from '@dcloudio/uni-app'
+import UiSheet from '@/components/UiSheet.vue'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import { useAuthStore } from '@/store/auth'
 import { api } from '@/utils/api'

@@ -1,3 +1,4 @@
+import { flushPromises } from '@vue/test-utils'
 // TC-MP-501~503：小程序身份与认证房屋展示（US-145/146/148 / AC-146-01~08、AC-148-01/02）
 import { describe, expect, it } from 'vitest'
 import { mountPage, respondWith } from './helpers.js'
@@ -79,7 +80,7 @@ describe('小程序认证房屋（US-146 / US-148）', () => {
     expect(wrapper.get('.verified').text()).toContain('已实名认证')
   })
 
-  it('TC-MP-505 实名接口失败时静默降级，昵称与身份仍展示（AC-276-02/276-03）', async () => {
+  it('TC-MP-505 名片服务异常时不显示认证信息并提供重试（AC-276-02/276-03）', async () => {
     uni.request.mockImplementation(({ url, success }) => {
       const path = url.replace('/api/v1', '')
       if (path === '/me') return success({ statusCode: 200, data: ME(['产权业主'], [UNIT_A]) })
@@ -89,6 +90,11 @@ describe('小程序认证房屋（US-146 / US-148）', () => {
     const { wrapper } = await mountPage(UserProfile, { query: { id: '1' } })
     expect(wrapper.find('.real-name').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('已实名认证')
+    expect(wrapper.text()).toContain('名片暂时无法查看')
+    expect(wrapper.text()).not.toContain('用户不存在或已注销')
+    respondWith({})
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
     expect(wrapper.text()).toContain('用户不存在或已注销')
   })
 })

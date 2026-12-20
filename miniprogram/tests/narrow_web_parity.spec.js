@@ -243,15 +243,13 @@ describe('列表、财务及决议流程', () => {
       'GET /ledger/reports/5': { period_type: 'YEAR', year: 2026, detail: [] }
     })
     const { wrapper } = await mountPage(Reports)
-    await click(wrapper, '基本户')
-    await click(wrapper, '仅年报')
+    await click(wrapper, '基本户', '.ui-item')
+    await click(wrapper, '年报')
     expect(requests().filter(row => row.path === '/ledger/reports').map(row => [row.data.account_id, row.data.period_type]))
-      .toEqual([[2, undefined], [1, undefined], [1, 'YEAR']])
-    await click(wrapper, '2026 年度', '.list-item')
-    expect(request('GET', '/ledger/reports/5').data).toEqual({ account_id: 1 })
-    expect(wrapper.get('[role="dialog"]').text()).toContain('2026 年度 报表')
-    await click(wrapper, '关闭')
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      .toEqual([[undefined, undefined], [1, undefined], [1, 'YEAR']])
+    await click(wrapper, '2026 年度', '.report-row')
+    expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/reports/detail?id=5&account_id=1&masked=0' })
+    expect(wrapper.get('.ui-segments .active').text()).toBe('年报')
   })
 
   it('非业委会进入收入维护不会请求管理数据', async () => {
@@ -349,9 +347,13 @@ describe('列表、财务及决议流程', () => {
     await input(wrapper, '标题', '公共事务调查')
     await input(wrapper, '题目 1', '是否赞同')
     const form = wrapper.findComponent(PollForm)
-    form.vm.date = '2027-01-03'
+    form.vm.date = '2099-01-03'
     form.vm.time = '18:30'
-    await click(wrapper, '提交')
+    await click(wrapper, '预览')
+    expect(wrapper.text()).toContain('尚未发布')
+    expect(request('POST', '/polls')).toBeUndefined()
+    await click(wrapper, '发布')
+    await click(wrapper, '确认发布')
     expect(request('POST', '/polls').data).toMatchObject({
       kind: 'SURVEY', title: '公共事务调查', survey_scope: 'OWNERS_AND_RESIDENTS',
       questions: [{ title: '是否赞同', qtype: 'AGREE_OPPOSE_ABSTAIN', required: true, options: [] }]

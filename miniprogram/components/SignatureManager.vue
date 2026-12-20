@@ -3,17 +3,18 @@
   <view class="card">
     <view class="title">手写签名</view>
     <view class="muted">两端共用，每次复用须本人确认；更换或删除不影响已签单据。</view>
-    <view v-if="error" class="muted">{{ error }}</view>
+    <view v-if="error" class="ui-error">{{ error }}</view>
+    <button v-if="error && !ready" class="btn btn--secondary" @click="load">重新加载签名</button>
     <image v-if="saved?.preview" :src="saved.preview" class="signature-preview" mode="aspectFit" />
-    <view v-else class="muted">尚未保存手写签名</view>
+    <view v-else-if="ready" class="ui-help">尚未保存手写签名</view>
     <template v-if="editing">
       <SignaturePad v-model="drawing" :disabled="busy" />
       <button class="btn signature-action" :disabled="busy" @click="save">保存本人签字</button>
       <button class="signature-action" :disabled="busy" @click="editing = false">取消</button>
     </template>
     <template v-else>
-      <button class="signature-action" :disabled="busy || !ready" @click="drawing = null; editing = true">{{ saved?.version ? '重新手写并替换' : '手写并保存' }}</button>
-      <button class="signature-action" v-if="saved?.version" :disabled="busy" @click="remove">删除保存的签字</button>
+      <button class="btn signature-action" :disabled="busy || !ready" @click="drawing = null; editing = true">{{ saved?.version ? '重新手写并替换' : '手写并保存' }}</button>
+      <button class="btn btn--danger signature-action" v-if="saved?.version" :disabled="busy" @click="remove">删除保存的签字</button>
     </template>
   </view>
 </template>
@@ -23,6 +24,7 @@ import { api } from '@/utils/api'
 import SignaturePad from './SignaturePad.vue'
 const saved = ref(null), drawing = ref(null), editing = ref(false), busy = ref(false), ready = ref(false), error = ref('')
 async function load() {
+  error.value=''
   try { saved.value = await api.signatureTemplate(); ready.value = true } catch (e) { error.value = e.message; ready.value = false }
 }
 async function save() {

@@ -1,6 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
+const { checkComponentScripts } = require('./check-components.cjs')
 const { checkComponentStyles } = require('./check-wxss.cjs')
 
 const root = path.resolve(__dirname, '..')
@@ -40,6 +41,7 @@ function build() {
     const app = JSON.parse(fs.readFileSync(path.join(stage, appConfig), 'utf8'))
     if (!Array.isArray(app.pages) || !app.pages.length) throw new Error('微信小程序构建缺少页面配置')
     checkComponentStyles(stage)
+    checkComponentScripts(stage)
     publishFiles(stage, output, [appConfig, 'project.private.config.json'])
     publish(path.join(stage, appConfig), path.join(output, appConfig))
     console.log(`已更新微信开发者工具项目目录 ${output}`)

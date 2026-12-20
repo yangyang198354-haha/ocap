@@ -3,8 +3,8 @@
   <div id="appeal">
     <h2 class="title">认证申请</h2>
     <p class="muted">姓名与手机号未能通过清册核对时，可选择房屋、填写产权人姓名并添加 1–5 份产权证明（JPG、PNG 或 PDF，单份不超过 10 MB）。点击“提交申请”后，材料将一并提交给管理员审核。</p>
-    <UnitCascader :key="cascaderKey" v-model="appealUnitId" />
-    <div class="row" style="margin-top: 10px">
+    <UnitCascader v-if="!guidedUnit" :key="cascaderKey" v-model="appealUnitId" />
+    <div v-if="!guidedUnit" class="row" style="margin-top: 10px">
       <el-input v-model="appeal.ownerName" maxlength="64" placeholder="产权人名字" style="width: 220px" />
     </div>
     <div class="row" style="margin-top: 10px">
@@ -27,7 +27,7 @@
         <el-button size="small" link @click="removeStaged(entry.id)">移除</el-button>
       </li>
     </ul>
-    <div class="row" style="margin-top: 10px">
+    <div v-if="!guidedUnit" class="row" style="margin-top: 10px">
       <el-button type="primary" :loading="submitting" @click="submitAppeal">提交申请</el-button>
     </div>
   </div>
@@ -41,7 +41,7 @@ import { errorText } from '@/shared/format'
 import { useHousingStore } from '@/stores/housing'
 import UnitCascader from '../parts/UnitCascader.vue'
 
-const props = defineProps({ prefill: { type: Object, default: null } })
+const props = defineProps({ guidedUnit:Number, guidedName:String, prefill: { type: Object, default: null } })
 const emit = defineEmits(['submitted'])
 
 const MAX_FILES = 5
@@ -96,7 +96,9 @@ function removeStaged(id) {
 }
 
 async function submitAppeal() {
-  const ownerName = appeal.ownerName.trim()
+  if (submitting.value) return
+  const ownerName = (props.guidedName ?? appeal.ownerName).trim()
+  if (props.guidedUnit) appealUnitId.value = props.guidedUnit
   if (!appealUnitId.value) return ElMessage.warning('请选择到具体户')
   if (!ownerName) return ElMessage.warning('请输入产权人名字')
   if (ownerName.length > OWNER_NAME_MAX) return ElMessage.warning(`产权人名字不超过 ${OWNER_NAME_MAX} 字`)
@@ -115,7 +117,7 @@ async function submitAppeal() {
     appealUnitId.value = null
     previousAppealId.value = null
     cascaderKey.value += 1
-    await store.loadLists()
+    await store.loadLists().catch(() => ElMessage.warning('已提交，请刷新查看最新记录'))
     emit('submitted')
   } catch (e) {
     // 失败保留专有部分、名字与暂存文件，便于修改后重新提交
@@ -127,10 +129,12 @@ async function submitAppeal() {
 
 // 认证页失败转来时，姓名由仓库带入（只带姓名，房屋需重新选择）
 onMounted(() => {
+  if (props.guidedUnit) return
   const name = store.consumePrefillOwnerName()
   if (name) appeal.ownerName = name
   applyPrefill(props.prefill)
 })
+defineExpose({ submitAppeal, staged })
 </script>
 
 <style scoped>

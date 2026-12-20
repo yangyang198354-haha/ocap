@@ -72,7 +72,7 @@ async function confirm() {
     matches.value = []
     await auth.fetchMe().catch(() => null)
     await store.refresh().catch(() => null)
-    emit('resolved')
+    emit('resolved', data)
   } catch (e) {
     ElMessage.error(errorText(e))
   } finally {

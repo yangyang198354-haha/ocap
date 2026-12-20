@@ -20,6 +20,7 @@ import './shared/typography.css'
 import './portal/portal.css'
 import './layout/dashboard.css'
 import './layout/community.css'
+import './layout/personal.css'
 import { detectLowEnd } from './theme/apply'
 
 const app = createApp(App)
@@ -27,4 +28,7 @@ app.use(createPinia())
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 detectLowEnd()
+try {
+  document.documentElement.classList.toggle('reduce-portal-motion',localStorage.getItem('ocap_reduce_motion') === '1')
+} catch { /* 设备存储不可用时沿用系统设置 */ }
 app.mount('#app')

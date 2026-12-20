@@ -1,5 +1,6 @@
 // REQ-FUNC-418、REQ-FUNC-419、REQ-NFUNC-093：Web 隐私保护入口、路由与只读内容。
 import { describe, expect, it } from 'vitest'
+import { createPinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { PORTAL_USER_MENU } from '@/layout/menus'
 import MePrivacy from '@/portal/me/MePrivacy.vue'
@@ -35,7 +36,8 @@ describe('隐私保护（REQ-FUNC-418、419）', () => {
   })
 
   it('页面只读展示标题、版本与 6 个小节', () => {
-    const wrapper = mount(MePrivacy)
+    const wrapper = mount(MePrivacy, { global: { plugins: [createPinia(), router] } })
+    expect(wrapper.get('.personal-nav a.chosen').text()).toBe('系统设置')
     expect(wrapper.find('h1').text()).toBe('隐私保护')
     expect(wrapper.text()).toContain('2026-12-02')
     expect(wrapper.findAll('.privacy-title').map((n) => n.text())).toEqual(SECTION_TITLES)

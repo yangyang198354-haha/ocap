@@ -17,7 +17,7 @@
       <SideNav :menu="communityMenu" :badges="{ pendingReview: housing.pendingReviewCount }" />
       <div class="side-section">个人中心</div>
       <nav class="personal-links" aria-label="个人中心">
-        <router-link v-for="link in shortcuts" :key="link.key" :to="link.to" class="side-item" active-class="is-active">
+        <router-link v-for="link in shortcuts" :key="link.key" :to="link.key === 'me.applications' ? '/units/applications?tab=linked' : link.to" class="side-item" active-class="is-active">
           <UiIcon class="side-icon" :name="link.icon" />{{ link.label }}
           <span v-if="link.badge && housing.pendingReviewCount" class="side-badge">{{ housing.pendingReviewCount }}</span>
         </router-link>

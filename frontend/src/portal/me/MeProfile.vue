@@ -3,6 +3,7 @@
      MOD-178：绑定手机/设置密码/邮箱验证/账号注销收敛为本页 Tab，不再直接出现在右上角下拉菜单 -->
 <template>
   <div class="page">
+    <PersonalNav v-if="!overview" />
     <div v-if="overview" class="profile-overview">
       <aside>
         <section class="profile-panel profile-id">
@@ -11,7 +12,7 @@
           <h1>{{ profile.nickname || '个人中心' }}</h1>
           <span class="identity">{{ auth.identitySummary.label }}</span>
           <router-link v-if="profile.id && !profile.phone" to="/me/phone">绑定手机号 ›</router-link>
-          <button class="bio" @click="editing = true">{{ profile.signature || '写一句个性签名 ›' }}</button>
+          <button class="bio" @click="router.push('/me/profile?edit=1')">{{ profile.signature || '写一句个性签名 ›' }}</button>
           <el-button :disabled="!profile.id" @click="openMyProfile">预览主页 ↗</el-button>
         </section>
         <section class="profile-panel">
@@ -21,8 +22,8 @@
       </aside>
       <div>
         <section class="profile-panel">
-          <h2>个人资料 <el-button link type="primary" @click="editing = true">编辑资料 ›</el-button></h2>
-          <button v-for="[label,value] in fields" :key="label" class="field" @click="editing = true">
+          <h2>个人资料 <el-button link type="primary" @click="router.push('/me/profile?edit=1')">编辑资料 ›</el-button></h2>
+          <button v-for="[label,value] in fields" :key="label" class="field" @click="router.push('/me/profile?edit=1')">
             {{ label }}<span>{{ value || '未填写' }}</span><span>›</span>
           </button>
         </section>
@@ -40,26 +41,31 @@
         </section>
       </div>
     </div>
-    <PageHead v-else title="个人资料" />
-    <component :is="overview ? ElDrawer : 'div'" v-bind="overview ? { modelValue: editing, title:'编辑资料', size:'min(640px, 94vw)', appendToBody:true } : {}"
-               @close="closeEditor">
-      <el-tabs v-model="activeTab" class="me-account-tabs" @tab-change="onTabChange">
+    <template v-else>
+    <PageHead v-if="activeTab==='profile'" title="个人资料">
+      <router-link v-if="wide" to="/me/profile">返回个人中心 ›</router-link>
+    </PageHead>
+      <el-tabs v-model="activeTab" class="me-account-tabs" :class="{ 'profile-focused': wide && activeTab==='profile' }" @tab-change="onTabChange">
         <el-tab-pane label="个人资料" name="profile">
+          <div class="profile-edit-layout">
+          <div class="personal-stack">
           <div class="card">
+            <h2 class="title">编辑资料</h2>
             <div class="row profile-row">
-              <el-input v-model="profile.nickname" placeholder="昵称" style="width: 240px" />
+              <el-input v-model="profile.nickname" aria-label="昵称" maxlength="30" placeholder="昵称" style="width: 240px" />
               <el-select v-model="profile.gender" placeholder="性别" clearable style="width: 120px">
                 <el-option label="未知" :value="0" /><el-option label="男" :value="1" /><el-option label="女" :value="2" />
               </el-select>
               <el-date-picker v-model="profile.birthday" type="date" value-format="YYYY-MM-DD" placeholder="生日（选填）" style="width: 180px" />
-              <el-button type="primary" @click="saveProfile">保存</el-button>
+              <el-button v-if="!wide" type="primary" @click="saveProfile">保存</el-button>
             </div>
             <p class="muted" style="margin-top: 10px">手机号：{{ profile.phone || '未绑定' }}；邮箱：{{ profile.email || '未填写' }}</p>
             <div class="row" style="margin-top: 8px">
               <AuthImage :src="profile.avatar_url" alt="默认头像" :size="64" />
-              <el-upload :show-file-list="false" :http-request="uploadAvatar" :before-upload="checkAvatar" :disabled="avatarUploading" accept=".jpg,.jpeg,.png">
+              <el-upload :show-file-list="false" :http-request="startCrop" :before-upload="checkAvatar" :disabled="avatarUploading" accept=".jpg,.jpeg,.png">
                 <el-button :loading="avatarUploading">{{ avatarUploading ? '处理并上传中' : '更换头像' }}</el-button>
               </el-upload>
+              <el-button v-if="profile.avatar_url" link :disabled="avatarUploading" @click="resetAvatar">恢复默认头像</el-button>
               <span class="muted">jpg/png，自动优化至最大 512×512，处理后不超过 5 MB</span>
             </div>
           </div>
@@ -69,7 +75,11 @@
             <el-input v-model="profile.signature" type="textarea" :rows="3" maxlength="100" show-word-limit
                       placeholder="写一句自我介绍（不超过 100 字）" />
             <div class="row" style="margin-top: 10px">
-              <el-button type="primary" @click="saveSignature">保存签名档</el-button>
+              <el-button v-if="!wide" type="primary" @click="saveSignature">保存签名档</el-button>
+              <template v-else>
+                <el-button type="primary" @click="saveProfile">保存修改</el-button>
+                <el-button @click="loadProfile">撤销修改</el-button>
+              </template>
               <el-button link type="primary" @click="openMyProfile">查看我的主页</el-button>
             </div>
           </div>
@@ -84,6 +94,24 @@
               </span>
               <span v-else class="muted">仅已验证产权业主可设置</span>
             </div>
+          </div>
+          </div>
+          <aside class="personal-stack profile-preview">
+            <h2>公开名片预览</h2>
+            <section class="personal-panel profile-id">
+              <PropertyScene />
+              <AuthImage :src="profile.avatar_url" alt="名片头像" :size="88" />
+              <h2>{{ profile.nickname || '未填写昵称' }}</h2>
+              <span class="identity">{{ auth.identitySummary.label }}</span>
+              <p v-if="canShowRealName && profile.real_name_visible">{{ profile.real_name }}</p>
+              <p v-if="profile.signature?.trim()" class="preview-signature">{{ profile.signature }}</p>
+            </section>
+            <small class="muted">手机号、邮箱和生日不会显示在公开名片上。</small>
+            <div class="personal-panel personal-stack">
+              <router-link to="/me/phone" class="community-line">手机号码<span>{{ profile.phone?'已绑定':'去绑定' }} ›</span></router-link>
+              <router-link to="/me/email" class="community-line">电子邮箱<span>{{ profile.email?'已绑定':'去绑定' }} ›</span></router-link>
+            </div>
+          </aside>
           </div>
         </el-tab-pane>
 
@@ -100,17 +128,21 @@
           <MeCancel />
         </el-tab-pane>
       </el-tabs>
-    </component>
+    </template>
+    <AvatarCrop v-if="cropFile" :file="cropFile" @cancel="cropFile=null" @accept="useCrop" />
   </div>
 </template>
 
 <script setup>
+import PersonalNav from '../parts/PersonalNav.vue'
+import PropertyScene from '../parts/PropertyScene.vue'
+import AvatarCrop from './AvatarCrop.vue'
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIsWide } from '@/layout/useBreakpoint'
 import { PORTAL_USER_MENU } from '@/layout/menus'
-import { ElDrawer, ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { attachmentApi, meApi } from '@/shared/api'
 import { useAuthStore } from '@/stores/auth'
 import { errorText } from '@/shared/format'
@@ -139,16 +171,24 @@ const TAB_PATHS = {
 }
 const activeTab = ref(TAB_PATHS[props.initialTab] ? props.initialTab : 'profile')
 const wide = useIsWide('(min-width: 1100px)')
-const editing = ref(false)
-const overview = computed(() => wide.value && activeTab.value === 'profile')
+watch(() => route.query.edit, () => {
+  if (route.path === '/me/profile') loadProfile()
+})
+const overview = computed(() => wide.value && activeTab.value === 'profile' && route.query.edit !== '1')
 const homeLinks = PORTAL_USER_MENU.filter(item => ['me.units','me.appeal','me.applications'].includes(item.key))
+  .map(item => ({...item, to: ({'me.appeal':'/units/pick?guide=1','me.applications':'/units/applications?tab=linked'})[item.key] || item.to}))
 const fields = computed(() => [
   ['昵称',profile.nickname], ['性别',['未填写','男','女'][profile.gender]],
   ['生日',profile.birthday], ['个性签名',profile.signature]
 ])
-function closeEditor() {
-  editing.value = false
-  loadProfile()
+const cropFile = ref(null)
+function startCrop({file}) {
+  cropFile.value = file
+  return Promise.resolve()
+}
+function useCrop(file) {
+  cropFile.value = null
+  uploadAvatar({ file })
 }
 const avatarUploading = ref(false)
 
@@ -159,7 +199,6 @@ watch(() => props.initialTab, (name) => {
 function onTabChange(name) {
   const target = TAB_PATHS[name]
   if (target && target !== route.path) {
-    editing.value = false
     router.push(target)
   }
 }
@@ -171,9 +210,10 @@ onMounted(loadProfile)
 
 async function saveProfile() {
   try {
-    Object.assign(profile, await meApi.updateProfile({
-      nickname: profile.nickname, gender: profile.gender, birthday: profile.birthday || null
-    }))
+    const changes = { nickname: profile.nickname, gender: profile.gender, birthday: profile.birthday || null }
+    if (wide.value) changes.signature = profile.signature || ''
+    const updated = await meApi.updateProfile(changes)
+    for (const key of Object.keys(changes)) profile[key] = updated?.[key] ?? changes[key]
     ElMessage.success('已保存')
     await auth.fetchMe().catch(() => null)
   } catch (e) {
@@ -183,7 +223,7 @@ async function saveProfile() {
 
 async function saveSignature() {
   try {
-    Object.assign(profile, await meApi.updateProfile({ signature: profile.signature || '' }))
+    await meApi.updateProfile({ signature: profile.signature || '' })
     ElMessage.success('签名档已保存')
   } catch (e) {
     ElMessage.error(errorText(e))
@@ -192,7 +232,7 @@ async function saveSignature() {
 
 async function saveRealNameVisible(value) {
   try {
-    Object.assign(profile, await meApi.updateProfile({ real_name_visible: Boolean(value) }))
+    await meApi.updateProfile({ real_name_visible: Boolean(value) })
     ElMessage.success('已保存')
   } catch (e) {
     profile.real_name_visible = !value
@@ -214,13 +254,26 @@ function checkAvatar(file) {
   return true
 }
 
+async function resetAvatar() {
+  try {
+    await ElMessageBox.confirm('确认移除当前头像并恢复默认头像？','恢复默认头像')
+  } catch { return }
+  avatarUploading.value = true
+  try {
+    await meApi.updateProfile({ avatar_attachment_id:null })
+    profile.avatar_url = null
+    await auth.fetchMe().catch(() => null)
+  } catch(e) { ElMessage.error(errorText(e)) }
+  finally { avatarUploading.value = false }
+}
+
 async function uploadAvatar({ file }) {
   if (avatarUploading.value) return
   avatarUploading.value = true
   try {
     const uploaded = await attachmentApi.upload(file, 'AVATAR')
-    await meApi.updateProfile({ avatar_attachment_id: uploaded.id })
-    await loadProfile()
+    const updated = await meApi.updateProfile({ avatar_attachment_id: uploaded.id })
+    profile.avatar_url = updated?.avatar_url || (await meApi.profile()).avatar_url
     await auth.fetchMe().catch(() => null)
     ElMessage.success('头像已更新')
   } catch (e) {

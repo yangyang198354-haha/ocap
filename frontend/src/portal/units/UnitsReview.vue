@@ -11,8 +11,11 @@
           → {{ item.unit?.specific_part }}
         </span>
         <span class="muted">{{ formatDateTime(item.created_at) }}</span>
+        <ReviewActions v-if="managed" :item="item" @updated="loadApproved" />
+        <template v-else>
         <el-button size="small" type="success" @click="decideResident(item.id, 'APPROVE')">通过</el-button>
         <el-button size="small" type="danger" @click="decideResident(item.id, 'REJECT')">拒绝</el-button>
+        </template>
       </div>
     </div>
 
@@ -45,12 +48,14 @@ import { unitApi } from '@/shared/api'
 import { errorText, formatDateTime } from '@/shared/format'
 import { useHousingStore } from '@/stores/housing'
 
+import ReviewActions from './ReviewActions.vue'
+defineProps({ managed:Boolean })
 const store = useHousingStore()
 const { toReview } = storeToRefs(store)
 const approved = ref([])
 
 async function loadApproved() {
-  approved.value = await unitApi.approvedResidentApplications()
+  approved.value = await unitApi.approvedResidentApplications().catch(e => { ElMessage.error(errorText(e)); return [] })
 }
 
 async function decideResident(id, action) {

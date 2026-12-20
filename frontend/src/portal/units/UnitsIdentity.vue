@@ -1,9 +1,16 @@
 <!-- MOD-136 / MOD-176：房屋信息与待我确认的同住人申请。 -->
 <template>
   <div class="business-page housing-identity">
-    <PageHead :title="PORTAL_USER_TITLES.housing" description="查看认证身份、关联房屋和同住人申请状态" />
+    <PageHead :title="wide ? '我的家' : PORTAL_USER_TITLES.housing">
+      <router-link v-if="wide && housing.units.length" to="/units/pick?guide=1">
+        <el-button type="primary">＋ 关联其他房屋</el-button>
+      </router-link>
+    </PageHead>
+    <div v-if="wide && housingError" class="card">加载失败，请重试 <el-button @click="loadHousing">重试</el-button></div>
+    <div v-else-if="wide && loading" class="card" role="status">正在加载房屋信息…</div>
+    <HousingBoard v-else-if="wide && tab==='identity'" @remove="removeResident" @leave="leave" />
 
-    <el-tabs v-model="tab" class="housing-tabs">
+    <el-tabs v-else v-model="tab" class="housing-tabs">
       <el-tab-pane :label="PORTAL_USER_TITLES.housing" name="identity">
         <div v-if="housingError" class="card business-panel row">
           <span class="muted">加载失败，请重试</span>
@@ -20,6 +27,7 @@
                 <dl class="housing-field real-names"><dt>真实姓名：</dt><dd>{{ (housing.real_names || []).join('、') || '—' }}</dd></dl>
               </div>
             </div>
+            <router-link to="/units/pick?guide=1">关联其他房屋 ›</router-link>
             <el-button class="housing-certify" type="primary" @click="goPick">认证产权</el-button>
           </section>
 
@@ -71,13 +79,15 @@
             <el-badge v-if="pendingReviewCount" :value="pendingReviewCount" />
           </span>
         </template>
-        <UnitsReview />
+        <UnitsReview :managed="wide" />
       </el-tab-pane>
     </el-tabs>
   </div>
 </template>
 
 <script setup>
+import HousingBoard from './HousingBoard.vue'
+import { useIsWide } from '@/layout/useBreakpoint'
 import PageHead from '@/shared/PageHead.vue'
 import { RESIDENT_REVIEW_TITLE } from '../../../../shared/portal-titles.mjs'
 import { PORTAL_USER_TITLES } from '@/layout/menus'
@@ -94,6 +104,8 @@ import { useHousingStore } from '@/stores/housing'
 import UnitsReview from './UnitsReview.vue'
 
 const props = defineProps({ initialTab: { type: String, default: 'identity' } })
+const wide = useIsWide('(min-width: 1100px)')
+const loading = ref(true)
 const auth = useAuthStore()
 const store = useHousingStore()
 const route = useRoute()
@@ -152,6 +164,7 @@ watch(ownsAnyUnit, applyInitialTab)
 
 onMounted(async () => {
   await loadHousing()
+  loading.value = false
   await applyInitialTab()
 })
 </script>

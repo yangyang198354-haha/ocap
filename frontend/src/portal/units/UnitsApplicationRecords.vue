@@ -6,6 +6,7 @@
       <div class="row">
         <span>{{ item.unit?.specific_part }}</span>
         <span class="muted">实名：{{ item.applicant_name || '—' }}</span>
+        <el-button link type="primary" @click="detail=item">申请进度 ›</el-button>
         <el-tag size="small">{{ statusLabel('application', item.status) }}</el-tag>
         <span class="muted">提交 {{ formatDateTime(item.created_at) }}</span>
         <span v-if="item.decided_at" class="muted">处理 {{ formatDateTime(item.decided_at) }}</span>
@@ -22,11 +23,13 @@
       </template>
       <p v-if="item.status === 'REJECTED' && item.reject_reason" class="muted">驳回原因：{{ item.reject_reason }}</p>
     </div>
+    <ApplicationProgress :record="detail" @close="detail=null" />
   </div>
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import ApplicationProgress from './ApplicationProgress.vue'
+import { onMounted,ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { errorText, formatDateTime } from '@/shared/format'
@@ -36,6 +39,7 @@ import { useHousingStore } from '@/stores/housing'
 
 defineEmits(['resubmit'])
 
+const detail = ref(null)
 const store = useHousingStore()
 const { myApplications } = storeToRefs(store)
 

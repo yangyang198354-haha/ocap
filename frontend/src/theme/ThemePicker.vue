@@ -11,6 +11,7 @@
       :data-theme-key="item.key"
       @click="pick(item.key)"
     >
+      <span class="theme-landscape" aria-hidden="true" />
       <span class="theme-swatch" aria-hidden="true">
         <i v-for="(c, i) in item.swatch" :key="i" :style="{ background: c }" />
       </span>

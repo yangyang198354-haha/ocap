@@ -1,22 +1,18 @@
 <template>
-  <ThemeRoot>
+  <ThemeRoot :motion="motion">
     <view v-if="ready" class="home-grid">
       <view class="dashboard-tools">
         <view class="dashboard-brand" aria-label="赛博红枫" role="img">
-          <image class="dashboard-leaf" src="/static/login/neon-maple.png" mode="aspectFit" aria-hidden="true" />
           <image class="dashboard-name" :src="theme.current === 'bento' ? '/static/login/name-dark.png' : '/static/login/name-light.png'" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
-      <view class="card home-hero">
+      <view class="card home-hero" :class="{ 'is-paused': !mapleVisible }">
         <image class="welcome-scene" :src="'/static/login/' + theme.current + '-scene.jpg'"
                :mode="theme.current === 'terminal' ? 'scaleToFill' : 'aspectFill'" aria-hidden="true" />
         <view class="welcome-light" aria-hidden="true" />
         <view v-if="theme.current === 'terminal'" class="welcome-scan" aria-hidden="true" />
         <view class="welcome-maple" :class="{ 'maple-paused': !mapleVisible, 'maple-terminal': theme.current === 'terminal' }" aria-hidden="true">
-          <view class="maple-blade">
-            <image class="maple-image" :src="'/static/login/' + theme.current + '-maple.png'" mode="scaleToFill" />
-            <view v-for="branch in mapleBranches" :key="branch" class="maple-pulse" :class="'vein-' + branch" />
-          </view>
+          <CyberMaple :theme="theme.current" :paused="!mapleVisible" />
         </view>
         <HomeWeather :nickname="auth.me?.profile?.nickname || '业主'" @tick="now = $event">
           <template #avatar>
@@ -188,10 +184,12 @@
 </template>
 
 <script setup>
+import CyberMaple from '@/components/CyberMaple.vue'
 import { computed, ref } from 'vue'
 import { onHide, onReady, onShow } from '@dcloudio/uni-app'
 import { POLLS_TITLE } from '../../../shared/portal-titles.mjs'
 import ThemeRoot from '@/components/ThemeRoot.vue'
+import { usePortalMotion } from '@/utils/portalMotion'
 import HomeWeather from '@/components/HomeWeather.vue'
 import { navigatePortal as go } from '@/utils/menu'
 import { api } from '@/utils/api'
@@ -202,7 +200,6 @@ import { formatDateTime } from '@/utils/labels'
 
 const auth = useAuthStore()
 const theme = useThemeStore()
-const mapleBranches = ['stem', 'center', 'east', 'west', 'fork', 'tip', 'lower-east', 'lower-west']
 const mapleVisible = ref(true)
 onHide(() => { mapleVisible.value = false })
 onShow(() => { mapleVisible.value = true })
@@ -427,6 +424,7 @@ onReady(() => {
   pageReady = true
   return load()
 })
+const motion = usePortalMotion('/pages/index/index')
 </script>
 
-<style src="../../theme/welcome-maple.css"></style>
+<style src="../../theme/welcome-layout.css"></style>

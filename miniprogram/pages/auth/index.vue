@@ -3,7 +3,7 @@
     <view class="wb">
     <view class="wb-hero">
       <image class="wb-art" mode="aspectFit" :src="'/static/me/'+theme.current+'.svg'" />
-      <view class="wb-note">赛博红枫 · 红枫岭</view>
+      <view class="wb-note">赛博红枫</view>
       <view class="ui-heading">{{ reset ? '找回密码' : '手机号注册' }}</view>
       <view class="wb-note">{{ reset ? '验证邮箱后设置新密码' : '用本人手机号注册社区账号' }}</view>
     </view>

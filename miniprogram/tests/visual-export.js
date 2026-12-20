@@ -31,7 +31,8 @@ export function exportVisual(page, key, html, variant = '') {
     }
   }
   if (page === 'pages/login/index') css += read('miniprogram/pages/login/login-aligned.css')
-  if (page === 'pages/index/index') css += read('miniprogram/theme/welcome-maple.css')
+  if (page === 'pages/index/index') css += read('miniprogram/theme/welcome-layout.css')
+  if (['pages/login/index', 'pages/index/index'].includes(page)) css += read('miniprogram/theme/welcome-maple.css')
   if (page === 'pages/polls/detail') css += styles(read('miniprogram/pages/polls/Questions.vue'))
   if (page.startsWith('pages/reports/')) css += styles(read('miniprogram/pages/reports/LedgerRows.vue'))
   css += read('miniprogram/theme/mobile.css')

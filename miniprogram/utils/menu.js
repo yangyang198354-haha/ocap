@@ -1,3 +1,7 @@
+import { MP_BOTTOM_TABS } from './portalTabs'
+export { MP_BOTTOM_TABS }
+import { beginPortalLeave } from './portalMotion'
+
 export const MP_USER_TITLES = {
   housing: '我的房屋',
   verification: '身份认证',
@@ -51,19 +55,10 @@ export function takeProfileEditRequest() {
   return requested
 }
 
-export const MP_BOTTOM_TABS = [
-  { label: '首页', path: '/pages/index/index', icon: 'home' },
-  { label: '信息公开', path: '/pages/info/index', icon: 'doc', children: ['/pages/info/detail'] },
-  { label: '赛博', path: '/pages/cyber/index', icon: 'orbit' },
-  {
-    label: '我的', path: '/pages/me/index', icon: 'user',
-    children: ['/pages/account/index', '/pages/account/user', '/pages/units/index', '/pages/settings/index', '/pages/privacy/index',
-      '/pages/phone/index', '/pages/email/index', '/pages/cancel/index']
-  }
-]
-
 export function navigatePortal(url) {
-  if (MP_BOTTOM_TABS.some((tab) => tab.path === url)) return uni.switchTab({ url })
+  const target = MP_BOTTOM_TABS.findIndex(tab => tab.path === url)
+  beginPortalLeave(target)
+  if (target >= 0) return uni.switchTab({ url })
   return uni.navigateTo({ url })
 }
 

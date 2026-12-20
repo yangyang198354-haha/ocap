@@ -52,7 +52,7 @@ describe('窄屏首页', () => {
     expect(requests().some(r => r.method === 'PUT' && r.path === '/me/theme')).toBe(false)
   })
 
-  it('首页跟随当前主题更新品牌 Logo 和场景图，保持天气顺序', async () => {
+  it('三主题首页顶部只显示字标，欢迎卡保留动态枫叶、场景和天气顺序', async () => {
     await render()
     const theme = useThemeStore()
     for (const item of theme.list) {
@@ -60,7 +60,8 @@ describe('窄屏首页', () => {
       await flushPromises()
       expect(wrapper.get('.theme-root').classes()).toContain('theme-' + item.key)
       expect(wrapper.get('.dashboard-brand').attributes('aria-label')).toBe('赛博红枫')
-      expect(wrapper.get('.dashboard-leaf').attributes('src')).toBe('/static/login/neon-maple.png')
+      expect(wrapper.get('.dashboard-tools').findAll('image')).toHaveLength(1)
+      expect(wrapper.find('.dashboard-leaf').exists()).toBe(false)
       expect(wrapper.get('.dashboard-name').attributes('src')).toBe(item.key === 'bento' ? '/static/login/name-dark.png' : '/static/login/name-light.png')
       const banner = wrapper.get('.home-hero')
       const maple = banner.get('.welcome-maple')

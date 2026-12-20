@@ -38,18 +38,16 @@
 .theme-root--portal .card .settings-item { display:flex; justify-content:space-between; width:100%; border:0; border-radius:0; border-bottom:1px solid var(--line); background:transparent }
 .theme-root--portal .card .settings-item.logout { border:0; color:var(--danger) }
 .theme-root--portal .portal-tabs .portal-tab { color:var(--muted); font-size:11px; border:0; padding:4px 0; min-height:55px; border-radius:var(--radius-btn); background:transparent }
-.theme-root--portal .portal-tabs .portal-tab.is-active { color:var(--accent-text); background:var(--glass) }
-.home-grid { padding-top:1px; min-width:0 }
+.theme-root--portal .portal-tabs .portal-tab.is-active { color:var(--accent-text) }
+.home-grid { --hero-gutter:12px; padding-top:1px; min-width:0 }
 .dashboard-tools,.profile-link { display:flex; align-items:center }
-.dashboard-tools { margin:0 14px; height:46px; gap:12px }
-.dashboard-brand { display:flex; align-items:center; gap:4px; margin-right:auto; width:34vw; max-width:145px; min-width:0 }
-.dashboard-leaf { width:23%; height:34px }
-.dashboard-name { width:74%; height:26px }
+.dashboard-tools { margin:0 var(--hero-gutter); height:40px }
+.dashboard-name { display:block; width:109px; height:25px }
 .profile-link { position:relative; justify-content:center; width:var(--ui-target); height:var(--ui-target) }
 .profile-link { border-radius:50%; background:var(--dash-bg); box-shadow:var(--dash-shadow) }
 .avatar { width:26px; height:26px; border-radius:50% }
 .theme-root .home-grid .card.home-hero {
-  position:relative; overflow:hidden; min-height:135px; margin:2px 12px 12px; padding:12px 14px;
+  position:relative; overflow:hidden; min-height:135px; margin:2px var(--hero-gutter) 12px; padding:12px 14px;
   display:flex; flex-direction:column; justify-content:center; gap:0;
   background:var(--sky); color:var(--text); box-sizing:border-box; border-radius:var(--dash-radius);
 }
@@ -153,5 +151,4 @@
   .home-feed .section-icon { display:none }
   .home-grid .feed-tab,.theme-root .home-grid .title { font-size:15px }
   .home-grid .card-head .link { font-size:12px }
-  .dashboard-tools { gap:6px }
 }

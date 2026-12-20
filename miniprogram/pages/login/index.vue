@@ -1,6 +1,6 @@
 <template>
   <ThemeRoot auth>
-  <view class="auth-page login-aligned" :class="`login-${themeStore.current}`">
+  <view class="auth-page login-aligned" :class="[`login-${themeStore.current}`, { 'is-editing': editing, 'is-paused': !visible, 'is-success': authenticated }]">
   <image class="login-scene" :src="`/static/login/${themeStore.current}-scene.jpg`" mode="aspectFill" aria-hidden="true" />
   <view v-if="terminal" class="login-binary-flow" aria-hidden="true">
     <text class="login-binary-column" style="--flow-x: 4%; --flow-time: 19s; --flow-delay: -7s">01001101011010010100101100110101</text>
@@ -14,39 +14,51 @@
     <text class="login-binary-column" style="--flow-x: 84%; --flow-time: 24s; --flow-delay: -12s">00110101001011010010110100101101</text>
     <text class="login-binary-column" style="--flow-x: 94%; --flow-time: 22s; --flow-delay: -19s">11001010011010010110101001011010</text>
   </view>
-  <view class="auth-art" aria-hidden="true">
-    <text class="login-eyebrow">{{ terminal ? 'COMMUNITY ACCESS TERMINAL' : 'A CONNECTED COMMUNITY' }}</text>
-    <view class="login-brand-art">
-      <image class="login-leaf" src="/static/login/neon-maple.png" mode="aspectFit" />
-      <image class="login-wordmark" :src="`/static/login/${themeStore.current}-wordmark.png`" mode="aspectFit" />
+  <view class="login-brand-art" aria-hidden="true">
+    <view class="login-leaf">
+      <CyberMaple :theme="themeStore.current" :paused="!visible" />
     </view>
-    <view class="login-rule"></view>
-    <view v-if="terminal" class="login-console"><text>{{ '>' }} boot cyber-maple · done</text><text>{{ '>' }} awaiting identification ▌</text></view>
-    <text class="login-note">让科技连接邻里，让参与共建美好。</text>
+    <image class="login-wordmark" :src="`/static/login/${themeStore.current}-wordmark.png`" mode="aspectFit" />
   </view>
   <view class="auth-brand"><text class="auth-brand-name">赛博红枫</text></view>
   <view class="card login-card">
-    <view class="login-intro">
-      <text class="login-kicker">{{ terminal ? 'IDENTITY VERIFICATION' : 'WELCOME TO CYBER MAPLE' }}</text>
+    <view class="login-heading">
+      <text v-if="terminal" aria-hidden="true">&gt; </text>
       <text class="login-title">{{ terminal ? '欢迎接入' : '欢迎回家' }}</text>
-      <text class="login-description">{{ terminal ? '验证身份，连接你的社区空间。' : '登录你的社区，连接每一份关心。' }}</text>
+      <text v-if="terminal" class="login-cursor" aria-hidden="true">_</text>
     </view>
+    <button class="btn login-wechat" :disabled="busy" :loading="wechatBusy" @click="loginWechat">
+      <image class="login-wechat-icon" src="/static/login/wechat.png" mode="aspectFit" aria-hidden="true" />
+      <text>微信一键登录</text>
+    </button>
+    <view class="login-divider">其他登录方式</view>
     <view class="login-tabs" role="tablist" aria-label="登录方式">
-      <button id="login-tab-code" class="login-tab" :class="{ 'is-active': mode === 'code' }" role="tab" :aria-selected="mode === 'code'" aria-controls="login-panel" @click="mode = 'code'">验证码</button>
-      <button id="login-tab-password" class="login-tab" :class="{ 'is-active': mode === 'password' }" role="tab" :aria-selected="mode === 'password'" aria-controls="login-panel" @click="mode = 'password'">密码</button>
+      <button id="login-tab-code" class="login-tab" :disabled="busy" :class="{ 'is-active': mode === 'code' }" role="tab" :aria-selected="mode === 'code'" aria-controls="login-panel" @click="mode = 'code'">验证码登录</button>
+      <button id="login-tab-password" class="login-tab" :disabled="busy" :class="{ 'is-active': mode === 'password' }" role="tab" :aria-selected="mode === 'password'" aria-controls="login-panel" @click="mode = 'password'">密码登录</button>
     </view>
     <view id="login-panel" role="tabpanel" :aria-labelledby="mode === 'code' ? 'login-tab-code' : 'login-tab-password'">
-    <template v-if="mode === 'code'">
-      <input v-model="phone" placeholder="手机号" maxlength="11" class="field" style="margin-bottom: 16rpx" />
-      <view class="row">
-        <input v-model="code" placeholder="验证码" maxlength="6" class="field" style="flex: 1" />
-        <button class="btn btn--compact btn--secondary" :disabled="left > 0" @click="send">{{ left ? `${left}s` : '获取验证码' }}</button>
-      </view>
-    </template>
-    <template v-else>
-      <input v-model="identifier" placeholder="账号或手机号" class="field" style="margin-bottom: 16rpx" />
-      <input v-model="password" password placeholder="密码" class="field" />
-    </template>
+      <template v-if="mode === 'code'">
+        <view class="login-field">
+          <input :value="phone" type="number" placeholder="手机号" maxlength="11" @input="phone = numericInput($event)"
+            @focus="editing = true" @blur="editing = false" :cursor-spacing="64" @confirm="send" />
+        </view>
+        <view class="login-field">
+          <input :value="code" type="number" placeholder="验证码" maxlength="6" @input="code = numericInput($event)"
+            :focus="focusCode" @focus="editing = true" @blur="editing = false; focusCode = false" :cursor-spacing="64" @confirm="loginCode" />
+          <button class="login-action" :disabled="busy || sending || left > 0" :loading="sending" @click="send">{{ left ? `${left}s 后重发` : '获取验证码' }}</button>
+        </view>
+      </template>
+      <template v-else>
+        <view class="login-field">
+          <input v-model="identifier" placeholder="账号或手机号" @focus="editing = true" @blur="editing = false" :cursor-spacing="64" />
+        </view>
+        <view class="login-field">
+          <input v-model="password" :password="!reveal" placeholder="密码" @focus="editing = true" @blur="editing = false" :cursor-spacing="64" @confirm="loginPassword" />
+          <button class="login-action" :aria-label="reveal ? '隐藏密码' : '显示密码'" @click="reveal = !reveal">
+            <view class="login-eye" :class="{ masked: !reveal }" />
+          </button>
+        </view>
+      </template>
     </view>
     <view class="login-options">
       <checkbox-group @change="rememberMe = $event.detail.value.includes('remember')">
@@ -59,9 +71,8 @@
         <button class="login-privacy-link" @click="openPrivacy">《{{ MP_USER_TITLES.privacy }}》</button>
       </view>
     </view>
-    <button class="btn" @click="mode === 'code' ? loginCode() : loginPassword()">登录</button>
-    <button class="btn btn--secondary login-wechat" style="margin-top: 16rpx" :disabled="wechatBusy" :loading="wechatBusy" @click="loginWechat"><image class="login-wechat-icon" src="/static/login/wechat.png" mode="aspectFit" aria-hidden="true" /><text>微信一键登录</text></button>
-    <view class="row mt-16">
+    <button class="btn btn--secondary login-submit" :disabled="busy" :loading="formBusy" @click="mode === 'code' ? loginCode() : loginPassword()">登录</button>
+    <view class="login-footer">
       <text class="link" @click="openAuth('register')">用户注册</text>
       <text class="link" @click="openAuth('reset')">忘记密码</text>
     </view>
@@ -71,15 +82,16 @@
 </template>
 
 <script setup>
+import CyberMaple from '@/components/CyberMaple.vue'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onHide, onShow } from '@dcloudio/uni-app'
 import { isRememberedSession } from '@/utils/http'
 import { MP_USER_TITLES } from '@/utils/menu'
 import { PRIVACY_URL } from '@/utils/privacy'
 import manifest from '@/manifest.json'
 import { api } from '@/utils/api'
-import { showSmsCodeSent } from '@/utils/sms'
+import { numericInput, showSmsCodeSent } from '@/utils/sms'
 import { useAuthStore } from '@/store/auth'
 import { useThemeStore } from '@/store/theme'
 
@@ -95,6 +107,14 @@ const privacyAgreed = ref(false)
 const sending = ref(false)
 const themeStore = useThemeStore()
 const terminal = computed(() => themeStore.current === 'terminal')
+const visible = ref(true)
+const editing = ref(false)
+const reveal = ref(false)
+const focusCode = ref(false)
+const authenticated = ref(false)
+const wechatBusy = ref(false)
+const formBusy = ref(false)
+const busy = computed(() => wechatBusy.value || formBusy.value)
 let timer
 onBeforeUnmount(() => clearInterval(timer))
 
@@ -110,7 +130,11 @@ function checkPrivacy() {
   return false
 }
 
+onHide(() => {
+  visible.value = editing.value = reveal.value = focusCode.value = false
+})
 onShow(async () => {
+  visible.value = true
   if (!isRememberedSession()) return
   try {
     await auth.fetchMe()
@@ -120,11 +144,12 @@ onShow(async () => {
 })
 
 async function send() {
-  if (sending.value || left.value || !checkPrivacy()) return
+  if (busy.value || sending.value || left.value || !checkPrivacy()) return
   sending.value = true
   try {
     await api.sendCode(phone.value, 'LOGIN')
     showSmsCodeSent()
+    focusCode.value = visible.value && mode.value === 'code'
     left.value = 60
     timer = setInterval(() => {
       left.value -= 1
@@ -139,6 +164,7 @@ async function send() {
 
 // 登录响应的 is_new 为 true（仅新建账号的那一次登录）才进入头像昵称设置页（REQ-FUNC-065 / IFC-027）
 async function afterLogin(result, remembered = rememberMe.value) {
+  authenticated.value = true
   auth.setAuth(result.token, null, remembered)
   await auth.fetchMe()
   // 先对账账号级风格再跳转（ADR-027 第 4 条）
@@ -146,25 +172,28 @@ async function afterLogin(result, remembered = rememberMe.value) {
   uni.reLaunch({ url: result.is_new === true ? '/pages/profile-setup/index' : '/pages/index/index' })
 }
 
-async function loginCode() {
-  if (!checkPrivacy()) return
+async function submitForm(request) {
+  if (busy.value || !checkPrivacy()) return
+  formBusy.value = true
+  const remembered = rememberMe.value
   try {
-    await afterLogin(await api.loginByCode(phone.value, code.value, rememberMe.value, privacyAgreed.value))
+    await afterLogin(await request(remembered), remembered)
   } catch (e) {
+    authenticated.value = false
     toast(e.message)
+  } finally {
+    formBusy.value = false
   }
 }
 
-async function loginPassword() {
-  if (!checkPrivacy()) return
-  try {
-    await afterLogin(await api.loginByPassword(identifier.value, password.value, rememberMe.value, privacyAgreed.value))
-  } catch (e) {
-    toast(e.message)
-  }
+function loginCode() {
+  return submitForm(remembered => api.loginByCode(phone.value, code.value, remembered, privacyAgreed.value))
 }
 
-const wechatBusy = ref(false)
+function loginPassword() {
+  return submitForm(remembered => api.loginByPassword(identifier.value, password.value, remembered, privacyAgreed.value))
+}
+
 function getWechatCode() {
   return new Promise((resolve, reject) => {
     uni.login({
@@ -176,7 +205,7 @@ function getWechatCode() {
 }
 
 async function loginWechat() {
-  if (wechatBusy.value || !checkPrivacy()) return
+  if (busy.value || !checkPrivacy()) return
   const expected = manifest['mp-weixin'].appid
   let miniProgram
   try {
@@ -224,6 +253,7 @@ async function loginWechat() {
       return
     }
   } catch (e) {
+    authenticated.value = false
     toast(e.message)
   } finally {
     wechatBusy.value = false

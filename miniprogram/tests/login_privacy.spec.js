@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mountPage, respondWith, requests, byText } from './helpers'
 import Login from '../pages/login/index.vue'
+import Auth from '../pages/auth/index.vue'
 import manifest from '../manifest.json'
 import Privacy from '../pages/privacy/index.vue'
 import { PRIVACY_URL, PRIVACY_VERSION } from '../utils/privacy'
@@ -10,6 +11,14 @@ import { useAuthStore } from '../store/auth'
 
 const me = { profile: { id: 1, nickname: '用户' }, identities: { labels: ['游客'] } }
 describe('小程序登录同意与记住我', () => {
+  it.each(['register', 'reset'])('%s 页面品牌只显示赛博红枫', async mode => {
+    const { wrapper } = await mountPage(Auth, { token: '', query: { mode } })
+    expect(wrapper.get('.ui-heading').text()).toBe(mode === 'reset' ? '找回密码' : '手机号注册')
+    expect(wrapper.get('.wb-note').text()).toBe('赛博红枫')
+    expect(wrapper.text()).not.toContain('红枫岭')
+    wrapper.unmount()
+  })
+
   it('开发者工具运行的 AppID 与构建配置不一致时提示并停止取码', async () => {
     const { wrapper } = await mountPage(Login, { token: '' })
     wrapper.vm.privacyAgreed = true
@@ -90,6 +99,7 @@ describe('小程序登录同意与记住我', () => {
     expect(wrapper.vm.rememberMe).toBe(false)
     expect(wrapper.vm.privacyAgreed).toBe(false)
     expect(wrapper.findAll('checkbox')).toHaveLength(2)
+    const privacyRow = wrapper.get('.login-privacy-row').html()
     await wrapper.vm.send()
     await wrapper.vm.loginCode()
     await wrapper.vm.loginPassword()
@@ -97,6 +107,7 @@ describe('小程序登录同意与记住我', () => {
     expect(uni.login).not.toHaveBeenCalled()
     expect(requests()).toHaveLength(0)
     expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '请阅读并同意《隐私保护》' }))
+    expect(wrapper.get('.login-privacy-row').html()).toBe(privacyRow)
     wrapper.unmount()
   })
 

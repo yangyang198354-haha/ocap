@@ -229,7 +229,7 @@ async function uploadAvatar(url) {
 }
 
 function openProfile() {
-  uni.navigateTo({ url: '/pages/account/user?id=' + profile.id })
+  navigatePortal('/pages/account/user?id=' + profile.id)
 }
 
 watch(() => props.revision, () => {

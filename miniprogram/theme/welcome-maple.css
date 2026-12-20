@@ -1,13 +1,3 @@
-/* 首页欢迎卡。叶片和所有光点共用浮动坐标系，图片尺寸跟随现有登录素材。 */
-.welcome-maple {
-  position:absolute; left:77%; top:48%; width:32%; max-width:128px;
-  transform:translate(-50%,-50%); pointer-events:none;
-}
-.welcome-maple.maple-terminal { top:50%; width:29%; max-width:116px }
-.welcome-maple::before {
-  content:""; position:absolute; inset:-28%;
-  background:radial-gradient(closest-side,var(--cyber-glow),transparent);
-}
 .maple-blade {
   position:relative; padding-top:97.5%; transform-origin:50% 70%;
   animation:maple-drift 5.8s ease-in-out infinite;

@@ -1,5 +1,19 @@
 /* 全页共享的布局与控件：主题材质在 themes/*.mp.css，颜色来自当前主题。 */
 .theme-root { line-height: 1.6; padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
+/* 终端光标仅改变透明度，文字位置保持不变。 */
+.theme-terminal .login-cursor,
+.theme-terminal .home-greeting::after,
+.theme-terminal .cyber .headline::after {
+  animation: terminal-cursor 1s steps(1,end) infinite;
+}
+@keyframes terminal-cursor { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+.theme-terminal .is-paused .login-cursor,
+.theme-terminal .home-hero.is-paused .home-greeting::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .theme-terminal .login-cursor,
+  .theme-terminal .home-greeting::after,
+  .theme-terminal .cyber .headline::after { animation: none; }
+}
 .theme-root .page-head { padding: 28rpx 28rpx 24rpx; margin-bottom: 8rpx; }
 .theme-root .page-title { font-size: 44rpx; line-height: 1.4; letter-spacing: 0; }
 .theme-root .page-desc { line-height: 1.6; }

@@ -1,5 +1,5 @@
 <template>
-  <ThemeRoot>
+  <ThemeRoot :motion="motion">
     <view class="disclosure">
       <view class="discovery-top">
         <view class="search-box">
@@ -113,7 +113,9 @@
 </template>
 
 <script setup>
+import { navigatePortal } from '@/utils/menu'
 import ThemeRoot from '@/components/ThemeRoot.vue'
+import { usePortalMotion } from '@/utils/portalMotion'
 import { onLoad, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref, onUnmounted, watch } from 'vue'
 import { api } from '@/utils/api'
@@ -255,7 +257,7 @@ function clearAll() {
   return clearSearch()
 }
 function open(item) {
-  uni.navigateTo({ url: '/pages/info/detail?id=' + item.id })
+  navigatePortal('/pages/info/detail?id=' + item.id)
 }
 function updateStats({ id, stats }) {
   const item = feed.items.find(row => String(row.id) === String(id))
@@ -284,6 +286,7 @@ onPullDownRefresh(async () => {
   await reset()
   uni.stopPullDownRefresh()
 })
+const motion = usePortalMotion('/pages/info/index')
 </script>
 
 <style scoped>

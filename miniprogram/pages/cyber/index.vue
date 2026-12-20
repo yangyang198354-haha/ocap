@@ -1,5 +1,5 @@
 <template>
-  <ThemeRoot :hide-tabs="keyboard || !!sheet">
+  <ThemeRoot :motion="motion" :hide-tabs="keyboard || !!sheet">
     <view class="cyber" :class="'skin-'+theme.current" :style="layout">
       <view class="nav" :style="navStyle">
         <button class="cy-btn icon-button" aria-label="历史对话" :disabled="locked || !allowed" @click="showHistory"><view class="menu-icon" /></button>
@@ -115,9 +115,11 @@
 </template>
 
 <script setup>
+import { navigatePortal } from '@/utils/menu'
 import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { onShow, onHide } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
+import { usePortalMotion } from '@/utils/portalMotion'
 import CyberTurn from './CyberTurn.vue'
 import ReportContent from '../reports/ReportContent.vue'
 import { useThemeStore } from '@/store/theme'
@@ -302,14 +304,14 @@ function authorize() {
   if (!gate.value[3]) return refresh()
   const url = gate.value[3]
   if (capability.value.gate === 'EXPIRED') uni.reLaunch({ url })
-  else uni.navigateTo({ url })
+  else navigatePortal(url)
 }
-function browse() { uni.switchTab({ url:'/pages/info/index' }) }
+function browse() { navigatePortal('/pages/info/index') }
 function showTopic(index) { topic.value = topics[index]; sheet.value = 'topic' }
 function viewSource(row) { source.value = row; sheet.value = 'source' }
 function openSource() {
   const url = sourceUrl.value
-  if (url) { closeSheet(); uni.navigateTo({ url }) }
+  if (url) { closeSheet(); navigatePortal(url) }
 }
 function closeSheet() {
   if (saving.value) return
@@ -565,6 +567,7 @@ onBeforeUnmount(() => {
   recorder?.offError?.(voiceError)
   cancel()
 })
+const motion = usePortalMotion('/pages/cyber/index')
 </script>
 <style scoped>
 .cyber {

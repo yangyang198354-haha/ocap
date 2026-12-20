@@ -3,7 +3,7 @@ import { api, setToken, getToken } from '@/utils/api'
 import { setRememberedSession } from '@/utils/http'
 
 export const useAuthStore = defineStore('auth', {
-  state: () => ({ token: getToken(), me: null, loading: false }),
+  state: () => ({ token: getToken(), me: null, loading: false, pendingPhoneGuide: false }),
   getters: {
     // 业委会成员：主任、副主任、委员（业主代表不是成员），与接口权限一致（IFC-262 / REQ-FUNC-146）
     isCommittee: (s) => ['CHAIR', 'VICE_CHAIR', 'MEMBER'].includes(s.me?.identities?.committee?.position),
@@ -20,6 +20,7 @@ export const useAuthStore = defineStore('auth', {
   },
   actions: {
     setAuth(token, user, rememberMe) {
+      this.pendingPhoneGuide = false
       this.token = token
       this.me = user || null
       setToken(token)
@@ -39,6 +40,7 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     clear() {
+      this.pendingPhoneGuide = false
       this.token = ''
       this.me = null
       setToken('')

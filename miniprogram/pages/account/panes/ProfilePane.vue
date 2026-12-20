@@ -14,7 +14,9 @@
         </view>
         <view class="who edit-profile" role="button" hover-class="pressed" @click="edit('profile')">
           <view class="nickname">{{ profile.nickname || (loading ? '加载中…' : '未设置昵称') }}</view>
-          <view class="phone">{{ phone }}</view>
+          <view v-if="profile.phone" class="phone">{{ phone }}</view>
+          <view v-else-if="!loading" class="bind-phone" role="button" hover-class="pressed"
+                aria-label="绑定手机号" @click.stop="navigatePortal('/pages/phone/index')">绑定手机号 ›</view>
           <view class="badges">
             <text v-if="profile.can_show_real_name" class="tag is-success">✓ 已实名</text>
             <text v-if="auth.me" class="badge tag">{{ auth.identitySummary.label }}</text>
@@ -291,6 +293,7 @@ watch(() => props.revision, () => {
 .who { min-width:0; flex:1; position:relative; }
 .nickname { max-width:270rpx; font-size:40rpx; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .phone { font-size:27rpx; margin:6rpx 0 14rpx; }
+.bind-phone { display:flex; align-items:center; min-height:var(--ui-target); width:fit-content; color:var(--accent-text); font-size:14px; font-weight:600; }
 .badges { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .badges .tag { display:inline-flex; align-items:center; padding:0 6px; min-height:22px; font-size:12px; line-height:1.4; background:var(--surface); color:var(--accent-text); }
 .badges .tag.is-success { background:var(--success-bg); color:var(--success); }

@@ -163,12 +163,14 @@ async function send() {
 }
 
 // 登录响应的 is_new 为 true（仅新建账号的那一次登录）才进入头像昵称设置页（REQ-FUNC-065 / IFC-027）
-async function afterLogin(result, remembered = rememberMe.value) {
+async function afterLogin(result, remembered, source) {
   authenticated.value = true
   auth.setAuth(result.token, null, remembered)
   await auth.fetchMe()
   // 先对账账号级风格再跳转（ADR-027 第 4 条）
   await themeStore.reconcileAfterLogin()
+  // 仅本次微信新建账号有效，跨完善资料页传递，不写入本地存储。
+  auth.pendingPhoneGuide = source === 'wechat' && result.is_new === true && !auth.me?.profile?.phone
   uni.reLaunch({ url: result.is_new === true ? '/pages/profile-setup/index' : '/pages/index/index' })
 }
 
@@ -249,7 +251,7 @@ async function loginWechat() {
         previousCode = wxCode
         continue
       }
-      await afterLogin(result, remembered)
+      await afterLogin(result, remembered, 'wechat')
       return
     }
   } catch (e) {

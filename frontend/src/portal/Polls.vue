@@ -3,21 +3,29 @@
     <PageHead :title="PORTAL_TITLES.polls" description="截止后统一汇总，结果公开">
       <el-button v-if="auth.isChairOrVice" type="primary" @click="showCreate = true">发起</el-button>
     </PageHead>
-    <div class="card">
-      <p class="muted">截止后统一汇总；截止前任何人（含发起人）不可查看结果。</p>
-    </div>
-    <div class="card">
-      <el-empty v-if="!items.length" description="暂无投票或调查" />
-      <div v-for="item in items" :key="item.id" class="list-item poll-item">
-        <router-link class="poll-link" :to="`/polls/${item.id}`">{{ item.title }}</router-link>
-        <span class="muted" style="margin-left: 8px">
-          {{ item.kind === 'REP_VOTE' ? '业主代表投票' : '调查' }} · {{ statusLabel('poll', item.status) }} · 截止 {{ formatDateTime(item.deadline) }}
-        </span>
+    <div class="community-line">
+      <div class="community-tabs">
+        <button v-for="(name,i) in ['全部','进行中','已参与','已结束']" :key="name" :aria-pressed="filter===i" @click="choose(i)">{{ name }}</button>
       </div>
+      <span class="muted">共 {{ total }} 项 · 截止前任何人（含发起人）不可查看结果。</span>
+    </div>
+    <p v-if="loading" role="status">正在加载…</p>
+    <el-empty v-else-if="!items.length" description="暂无投票或调查" />
+    <div v-else class="survey-grid">
+      <article v-for="item in items" :key="item.id" class="card poll-item community-stack">
+        <div class="community-line">
+          <span class="muted">{{ item.kind === 'REP_VOTE' ? '业主代表投票' : '调查' }} · <strong :class="{ 'is-open':item.status==='OPEN' }">{{ statusLabel('poll', item.status) }}</strong> · 截止 {{ formatDateTime(item.deadline) }}</span>
+        </div>
+        <router-link class="poll-link" :to="`/polls/${item.id}`">{{ item.title }}</router-link>
+        <span class="muted">{{ item.kind==='REP_VOTE'?'受邀业主代表':item.survey_scope==='OWNERS_ONLY'?'仅产权业主':'产权业主和同住人' }} · {{ item.responded?'已参与':item.can_respond?'待填写':'未参与' }}</span>
+        <div class="community-line"><small>{{ item.question_count }} 道题</small>
+          <b>{{ item.status==='CLOSED'?'查看结果':item.responded?'查看我的回答':item.can_respond?'立即参与':'查看详情' }} ›</b>
+        </div>
+      </article>
     </div>
     <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
-    <el-dialog v-model="showCreate" title="发起投票/调查" width="680px">
+    <el-dialog v-model="showCreate" title="发起投票/调查" width="min(94vw,680px)">
       <p v-if="limits && limits.poll_max_questions" class="muted poll-limits">
         最多 {{ limits.poll_max_questions }} 道题；单选/多选题选项 {{ limits.poll_options_min }} ~ {{ limits.poll_options_max }} 个；表决窗口不少于 {{ limits.vote_min_window_minutes }} 分钟
       </p>
@@ -62,7 +70,7 @@
 <script setup>
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { meApi, pollApi } from '@/shared/api'
 import PagerBar from '@/shared/PagerBar.vue'
@@ -72,7 +80,14 @@ import { statusLabel } from '@/shared/labels'
 import { usePaging } from '@/shared/usePaging'
 
 const auth = useAuthStore()
-const { items, total, page, pageSize, reload, goto, setPageSize } = usePaging({ fetch: (params) => pollApi.list(params) })
+const filter = ref(0)
+const filters = computed(() => ({ mobile: 1, ...[{}, {status:'OPEN'}, {responded:1}, {status:'CLOSED'}][filter.value] }))
+const { items, total, page, pageSize, reload, goto, setPageSize, loading, clear } = usePaging({ fetch: pollApi.list, filters })
+function choose(i) {
+  filter.value = i
+  clear()
+  load()
+}
 const limits = ref(null)
 const showCreate = ref(false)
 const newQuestion = () => ({ title: '', qtype: 'AGREE_OPPOSE_ABSTAIN', required: true, options: ['', ''] })

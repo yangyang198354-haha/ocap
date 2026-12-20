@@ -3,9 +3,15 @@
     <PageHead :title="PORTAL_TITLES.resolutions" description="公开决议与表决结果">
       <el-button v-if="auth.isChairOrVice" type="primary" @click="showCreate = true">发起决议</el-button>
     </PageHead>
-    <div class="card">
-      <p class="section-title">{{ sectionTitle }}</p>
-    </div>
+    <form class="community-line" @submit.prevent="search">
+      <div><strong class="section-title">{{ sectionTitle }}</strong> · {{ total }}</div>
+      <div class="row">
+        <el-input style="width:min(58vw,300px)" v-model="query" clearable maxlength="80" placeholder="搜索决议标题、正文" @clear="search" />
+        <el-button native-type="submit">搜索</el-button>
+      </div>
+    </form>
+    <div :class="{ 'case-split': wide && items.length }">
+      <div class="case-list">
 
     <div v-if="!items.length" class="card">
       <p v-if="loading" class="muted" role="status">正在加载决议</p>
@@ -15,11 +21,12 @@
       <section v-for="group in displayGroups" :key="group.key" class="res-section">
         <h2 v-if="group.title" class="res-section-title">{{ group.title }}（{{ group.items.length }}）</h2>
         <div class="res-grid">
-      <article v-for="item in group.items" :key="item.id" class="card res-card" :data-status="item.status">
+      <article v-for="item in group.items" :key="item.id" class="card res-card" :class="{picked:wide && selected===item.id}" :data-status="item.status">
         <div class="res-top">
           <div>
             <div class="res-idx mono">{{ resNo(item.id) }}</div>
-            <router-link class="res-title" :to="`/resolutions/${item.id}`">{{ item.title }}</router-link>
+            <button v-if="wide" class="res-title" :aria-pressed="selected===item.id" @click="picked=item.id">{{ item.title }}</button>
+            <router-link class="res-title" v-else :to="`/resolutions/${item.id}`">{{ item.title }}</router-link>
           </div>
           <div class="res-state">
             <span v-if="item.status === 'PENDING'" class="res-progress-tag">进行中</span>
@@ -47,7 +54,7 @@
           </template>
         </template>
         <div v-else class="vote-legend"><span>{{ modeText(item.approval_mode) }}：由指定负责人审批</span></div>
-        <div class="res-foot">
+        <div v-if="!wide && item.initiator" class="res-foot">
           <span class="res-initiator">
             发起人：<router-link v-if="item.initiator?.id" :to="`/users/${item.initiator.id}/profile`">{{ item.initiator?.display_name || '—' }}</router-link><template v-else>{{ item.initiator?.display_name || '—' }}</template><template v-if="(item.initiator?.labels || []).length"> · {{ item.initiator.labels.join('、') }}</template>
             <span class="mode-tag">{{ modeText(item.approval_mode) }}</span>
@@ -58,10 +65,13 @@
         </div>
       </section>
     </template>
+      </div>
+      <ResolutionDetail v-if="wide && selected" :key="selected" :resolution-id="selected" @changed="load" />
+    </div>
     <PagerBar panel :total="total" :page="page" :page-size="pageSize"
               @change="gotoPage" @update:page-size="changePageSize" />
 
-    <el-dialog v-model="showCreate" title="发起决议" width="560px">
+    <el-dialog v-model="showCreate" title="发起决议" width="min(94vw,560px)">
       <p v-if="limits && limits.vote_min_window_minutes" class="muted">半数以上参与者同意决议：表决窗口不少于 {{ limits.vote_min_window_minutes }} 分钟</p>
       <p v-if="originId" class="muted">重新发起自 {{ resNo(originId) }}（原决议已结束，本决议独立审批）</p>
       <el-input v-model="form.title" placeholder="标题" maxlength="200" />
@@ -93,6 +103,8 @@
 </template>
 
 <script setup>
+import ResolutionDetail from './ResolutionDetail.vue'
+import { useIsWide } from '@/layout/useBreakpoint'
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -113,7 +125,20 @@ const route = useRoute()
 const auth = useAuthStore()
 const scope = computed(() => (SECTION_TITLES[props.section] ? props.section : 'public'))
 const sectionTitle = computed(() => SECTION_TITLES[scope.value])
-const filters = computed(() => ({ scope: scope.value }))
+const wide = useIsWide('(min-width: 1100px)')
+const query = ref('')
+const keyword = ref('')
+const picked = ref(null)
+const filters = computed(() => keyword.value
+  ? { scope:scope.value, discovery:1, source:'COMMITTEE', q:keyword.value }
+  : { scope:scope.value })
+const selected = computed(() => items.value.find(item => item.id===picked.value)?.id ?? displayGroups.value[0]?.items[0]?.id)
+function search() {
+  keyword.value = query.value.trim()
+  picked.value = null
+  clear()
+  load()
+}
 const { items, total, page, pageSize, loading, reload, goto, setPageSize, clear } = usePaging({
   fetch: ({ scope: s, ...params }) => resolutionApi.list(s, params), filters, paginateArrays: true
 })
@@ -207,7 +232,10 @@ async function prefillFromOrigin() {
 }
 
 // 兄弟路由复用同一实例，分区变化时重新加载
+watch(() => route.query.origin, prefillFromOrigin)
 watch(scope, () => {
+  query.value = keyword.value = ''
+  picked.value = null
   clear()
   load()
 })

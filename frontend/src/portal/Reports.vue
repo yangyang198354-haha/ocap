@@ -1,10 +1,17 @@
 <template>
   <div class="page reports-page business-page">
-    <PageHead title="财务报表" description="季度 / 年度报表与收支明细" />
-    <section class="card reports-hero business-panel">
+    <PageHead title="财务报表" description="社区财务看板">
+      <select v-if="accounts.length" class="community-select" aria-label="选择账户" :value="accountKey" @change="selectAccount($event.target.value)">
+        <option v-if="accounts.length>1" value="all">全部启用账户</option>
+        <option v-for="a in accounts" :key="a.id" :value="a.id">{{ a.name }}</option>
+      </select>
+    </PageHead>
+    <FinanceDashboard v-if="selectedAccount && !accountsLoading" :account="selectedAccount" @open="openLive" />
+    <template v-if="!combined">
+    <section class="card reports-hero business-panel" :aria-busy="reportsLoading">
       <div class="row row-between">
-        <h2 class="title title-flat">周期与筛选</h2>
-        <div v-if="auth.isCommittee" class="row">
+        <h2 class="title title-flat">财务报表</h2>
+        <details v-if="auth.isCommittee"><summary>报表管理</summary><div class="row">
           <router-link to="/historical-expenses"><el-button>历史支出导入</el-button></router-link>
           <el-select v-model="gen.period_type" style="width: 110px">
             <el-option label="季度" value="QUARTER" /><el-option label="年度" value="YEAR" />
@@ -14,9 +21,9 @@
             <el-option v-for="q in 4" :key="q" :label="`Q${q}`" :value="q" />
           </el-select>
           <el-button type="primary" @click="generate">重新生成</el-button>
-        </div>
+        </div></details>
       </div>
-      <p class="muted">季度/年度报表在周期结束后由系统自动生成，业委会成员可手动重新生成；所有用户可查看。点击报表条目以浮层查看详情。</p>
+      <p class="muted">季度和年度结束后自动生成报表。点击报表名称查看汇总。</p>
       <div class="reports-filter" role="group" aria-label="周期筛选">
         <button
           v-for="option in PERIOD_OPTIONS"
@@ -29,8 +36,27 @@
           {{ option.label }}
         </button>
       </div>
+      <p v-if="reportsLoading && !reports.length" class="muted" role="status">正在加载报表</p>
+      <el-empty v-else-if="!reports.length" description="暂无已生成报表" />
+      <div v-for="item in reports" :key="item.id" class="list-item reports-item business-record">
+        <div class="reports-item-main">
+          <button type="button" class="reports-item-link" @click="open(item, $event)">
+            {{ label(item) }}
+          </button>
+          <el-tag v-if="item.legacy" size="small" type="info">旧口径</el-tag>
+          <el-tag v-if="item.stale" size="small" type="warning">已过期，待重新生成</el-tag>
+        </div>
+        <div class="muted reports-item-totals">
+          <span class="is-income">收入 ¥{{ item.total_income }}</span>
+          <span class="is-expense">支出 ¥{{ item.total_expense }}</span>
+          <span>期末结余 {{ closingText(item) }}</span>
+          <el-button link type="primary" @click="open(item, $event, true)">明细账 ›</el-button>
+        </div>
+      </div>
     </section>
+    <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
+    </template>
     <section class="card reports-accounts business-panel business-summary" aria-label="账户余额" :aria-busy="accountsLoading">
       <header class="reports-accounts-head">
         <div>
@@ -64,30 +90,11 @@
       <el-empty v-else :image-size="48" description="暂无账户" />
     </section>
 
-    <section class="card business-panel" :aria-busy="reportsLoading">
-      <h2 class="title title-flat">已生成报表</h2>
-      <p v-if="reportsLoading && !reports.length" class="muted" role="status">正在加载报表</p>
-      <el-empty v-else-if="!reports.length" description="暂无已生成报表" />
-      <div v-for="item in reports" :key="item.id" class="list-item reports-item business-record">
-        <div class="reports-item-main">
-          <button type="button" class="reports-item-link" @click="open(item, $event)">
-            {{ label(item) }}
-          </button>
-          <el-tag v-if="item.legacy" size="small" type="info">旧口径</el-tag>
-          <el-tag v-if="item.stale" size="small" type="warning">已过期，待重新生成</el-tag>
-        </div>
-        <div class="muted reports-item-totals">
-          <span class="is-income">收入 ¥{{ item.total_income }}</span>
-          <span class="is-expense">支出 ¥{{ item.total_expense }}</span>
-          <span>期末结余 {{ closingText(item) }}</span>
-        </div>
-      </div>
-    </section>
-    <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
-
     <ReportDetailDialog
       v-model="dialogVisible"
       :report-id="selectedId"
+      :live="live"
+      :initial-book="initialBook"
       :account-id="selectedAccountId"
       :trigger-el="triggerEl"
     />
@@ -101,6 +108,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { accountApi, ledgerApi } from '@/shared/api'
 import PagerBar from '@/shared/PagerBar.vue'
+import FinanceDashboard from './FinanceDashboard.vue'
 import AccountCard from './AccountCard.vue'
 import ReportDetailDialog from './ReportDetailDialog.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -124,7 +132,14 @@ const accountsLoading = ref(true)
 const skeletonCount = ref(readAccountCount() ?? 2)
 const totalBalance = ref('0.00')
 const accountError = ref(false)
-const selectedAccountId = ref(null)
+const accountKey = ref(null)
+const combined = computed(() => accountKey.value === 'all')
+const selectedAccountId = computed(() => combined.value ? null : accountKey.value)
+const selectedAccount = computed(() => combined.value
+  ? { name:'全部启用账户' }
+  : accounts.value.find(a => a.id === selectedAccountId.value))
+const live = ref(null)
+const initialBook = ref(false)
 const dialogVisible = ref(false)
 const selectedId = ref(null)
 const triggerEl = ref(null)
@@ -200,12 +215,12 @@ async function syncSelectedAccount() {
     ? accounts.value.find((account) => String(account.id) === requested)
     : undefined
   const next = matches || accounts.value.find((account) => account.is_default) || accounts.value[0]
-  const accountId = next?.id ?? null
-  if (accountId === selectedAccountId.value) return
+  const accountId = requested === 'all' && accounts.value.length>1 ? 'all' : next?.id ?? null
+  if (accountId === accountKey.value) return
   dialogVisible.value = false
   selectedId.value = null
   clear()
-  selectedAccountId.value = accountId
+  accountKey.value = accountId
   await loadReports()
 }
 
@@ -217,7 +232,14 @@ watch(requestedAccountId, () => {
   if (!accountsLoading.value) syncSelectedAccount()
 })
 
-function open(item, event) {
+function openLive(params, event) {
+  open({ id: null }, event, true)
+  live.value = params
+}
+
+function open(item, event, book = false) {
+  live.value = null
+  initialBook.value = book
   selectedId.value = item.id
   triggerEl.value = event?.currentTarget || null
   dialogVisible.value = true

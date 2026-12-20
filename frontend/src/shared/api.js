@@ -111,7 +111,7 @@ export const approvalApi = {
 export const resolutionApi = {
   list: (scope = 'public', params = {}) => get('/resolutions', { scope, ...params }),
   create: (data) => post('/resolutions', data),
-  detail: (id) => get(`/resolutions/${id}`),
+  detail: (id, params) => get(`/resolutions/${id}`, params),
   // 参与人列表（IFC-359）：只含昵称、头像、参与时间
   participants: (id) => get(`/resolutions/${id}/participants`),
   withdraw: (id) => post(`/resolutions/${id}/withdraw`, {}),
@@ -179,6 +179,7 @@ export const historicalExpenseApi = {
 }
 
 export const ledgerApi = {
+  dashboard: (params) => get('/ledger/entries', { ...params, dashboard: 1 }),
   reports: (params) => get('/ledger/reports', params),
   // params 可含 account_id：报表详情的账户视角（IFC-413 / ADR-179）
   reportDetail: (id, accountId) =>

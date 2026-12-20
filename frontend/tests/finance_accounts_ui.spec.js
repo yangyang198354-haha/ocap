@@ -67,6 +67,50 @@ function reportsRoutes(extra = {}) {
 }
 
 describe('财务报表页', () => {
+  it('全部启用账户按季度汇总，切换后不会显示单个账户的正式报表', async () => {
+    const summary = { accounts:[ACCOUNT, {...ACCOUNT, id:2, is_default:false, name:'其他账户'}] }
+    http.get.mockImplementation(reportsRoutes({
+      '/ledger/accounts/summary': summary,
+      '/ledger/entries': { ...DETAIL, expenses:[], months:[
+        {month:1, income:'32.01', expense:'0.00', closing_balance:'32.01'},
+        {month:2, income:'20.02', expense:'1.00', closing_balance:'51.03'}
+      ] }
+    }))
+    const { wrapper } = await mountPage(Reports, { path:'/reports' })
+    await flushPromises()
+    await wrapper.get('select[aria-label="选择账户"]').setValue('all')
+    await flushPromises()
+    expect(wrapper.find('.reports-item-link').exists()).toBe(false)
+    expect(wrapper.get('.book-tools').text()).toContain('52.03')
+    expect(wrapper.get('.book-tools').text()).toContain('51.03')
+    wrapper.unmount()
+  })
+
+  it('点击月份直接打开所选账户的季度明细，可以筛选并隐藏所有金额', async () => {
+    const year = new Date().getFullYear()
+    const dashboard = { ...DETAIL, year, expenses: [], months: [
+      { month: 2, income: '100.00', expense: '20.00', closing_balance: '80.00' }
+    ] }
+    http.get.mockImplementation(reportsRoutes({ '/ledger/entries': dashboard }))
+    const { wrapper } = await mountPage(Reports, { path: '/reports' })
+    await flushPromises()
+    await wrapper.get('.fund-plot button').trigger('click')
+    await flushPromises()
+    expect(http.get).toHaveBeenCalledWith('/ledger/entries', {params:{year, account_id:1, dashboard:1, quarter:1, detail:1}})
+    const dialog = document.querySelector('.report-dialog')
+    expect(dialog.querySelectorAll('.book-entry')).toHaveLength(2)
+    expect(dialog.querySelector('.book-entry').textContent).toContain('电梯维修')
+    expect(dialog.textContent).toContain('净额 80.00')
+    buttonByText(dialog, '支出').click()
+    await flushPromises()
+    expect(dialog.querySelectorAll('.book-entry')).toHaveLength(1)
+    buttonByText(dialog, '隐藏金额').click()
+    await flushPromises()
+    expect(dialog.textContent).not.toMatch(/20\.00|100\.00/)
+    expect(dialog.textContent).toContain('••••••')
+    wrapper.unmount()
+  })
+
   it('按缓存数量显示骨架，接口返回后填入账户，刷新期间重新显示骨架', async () => {
     writeAccountCount(3)
     let resolveSummary

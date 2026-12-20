@@ -197,6 +197,8 @@ describe('投票提交（CR-014）', () => {
     wrapper.vm.answers[4] = 5
     await flushPromises()
     await button(wrapper, '一键提交').trigger('click')
+    expect(http.post).not.toHaveBeenCalled()
+    await button(wrapper, '确认提交').trigger('click')
     await flushPromises()
     expect(http.post).toHaveBeenCalledWith('/polls/5/responses', {
       answers: [

@@ -19,6 +19,7 @@ import './brand/terminal-login.css'
 import './shared/typography.css'
 import './portal/portal.css'
 import './layout/dashboard.css'
+import './layout/community.css'
 import { detectLowEnd } from './theme/apply'
 
 const app = createApp(App)

@@ -1,0 +1,84 @@
+/* 财务、意见收集与决议共用门户主题变量，弹层使用根主题变量。 */
+.community-line { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px }
+.community-stack { display:grid; gap:16px; min-width:0 }
+.community-select, .community-tabs { padding:4px; border-radius:var(--radius-btn); background:var(--glass); color:var(--text); border:1px solid var(--line); font:inherit }
+.community-select { padding:8px 12px; max-width:100%; background:var(--surface) }
+.community-tabs { display:inline-flex; flex-wrap:wrap; gap:3px }
+.community-tabs button { background:none; border:0; padding:7px 13px; color:var(--muted); font:inherit; cursor:pointer; border-radius:var(--radius-btn) }
+.community-tabs button:hover { color:var(--accent-text) }
+.community-tabs button[aria-pressed=true] { background:var(--portal-action,var(--accent)); color:var(--portal-action-text,var(--bg)); font-weight:600 }
+.community-meter { height:8px; display:flex; overflow:hidden; border-radius:var(--radius-btn); background:var(--line); margin-block:6px 12px }
+.community-meter i { background:var(--success) }
+.fund-numbers, .fund-charts, .survey-grid, .survey-layout, .case-split { display:grid; gap:18px; grid-template-columns:repeat(2,minmax(0,1fr)); min-width:0 }
+.fund-numbers { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.fund-charts { grid-template-columns:minmax(0,1.55fr) minmax(295px,1fr) }
+.shell :is(.fund-numbers,.fund-charts,.survey-grid,.survey-layout,.case-split) .card {
+  padding:22px; margin:0; min-width:0; border:1px solid var(--panel-edge); border-radius:var(--panel-radius);
+  box-shadow:var(--panel-shadow); background:var(--panel-bg); overflow-wrap:anywhere;
+}
+.fund-numbers .card { display:grid; gap:10px; position:relative; overflow:hidden }
+html[data-theme] .portal-shell .layout-main.business-page .fund-numbers .card:first-child { background:var(--portal-action,var(--accent)); color:var(--portal-action-text) }
+.fund-numbers .card:first-child::after { content:""; position:absolute; bottom:-6%; right:-4%; background:currentColor; width:55%; height:70%; opacity:.15; clip-path:polygon(0 90%,17% 65%,32% 69%,47% 34%,66% 45%,85% 6%,100% 20%,100% 100%,0 100%) }
+.fund-numbers .mono { font-size:clamp(21px,2.15vw,36px); font-weight:750; letter-spacing:-.04em; line-height:1.25 }
+.community-line h2 { font-size:18px; margin:0 }
+.fund-plot { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); height:170px; background:repeating-linear-gradient(to top,transparent 0 24%,var(--line) 24% 24.5%); margin:16px 0 }
+.fund-plot button { cursor:pointer; background:none; border:0; color:var(--muted); font-size:12px; padding:0; min-width:0 }
+.fund-plot span { position:relative; height:135px; display:flex; gap:2px; justify-content:center; align-items:end; margin-bottom:6px }
+.fund-plot button:hover,.fund-plot button:focus-visible { background:var(--tint); color:var(--accent-text) }
+.fund-plot i { position:relative; bottom:var(--zero); background:var(--success); width:28%; border-radius:var(--radius-sm) var(--radius-sm) 0 0; transform-origin:bottom }
+.fund-plot i+i { background:var(--expense-color) }
+.fund-income { color:var(--success) }
+.fund-cost { color:var(--expense-color) }
+.fund-plot .negative { transform:translateY(100%); background:var(--danger); border-radius:0 0 var(--radius-sm) var(--radius-sm) }
+.fund-ring { width:146px; height:146px; border-radius:50%; margin:16px auto; display:grid; place-items:center }
+.fund-ring strong { display:grid; place-items:center; width:73%; height:73%; border-radius:50%; background:var(--surface) }
+.fund-dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:7px }
+.fund-charts .community-line { margin-top:6px }
+.report-dialog-modal .el-dialog.report-dialog { margin:0 0 0 auto; width:min(100vw,680px); height:100dvh; overflow:auto; border-radius:0; padding:24px }
+.report-dialog .el-dialog__footer { display:flex; align-items:center; justify-content:space-between }
+.book-tools { padding:14px 0; border-bottom:1px solid var(--line) }
+.book-entry { border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+.book-entry summary { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:12px; padding:15px 6px; cursor:pointer }
+.book-entry summary::after { content:"›"; font-size:19px }
+.book-entry[open] summary::after { transform:rotate(90deg) }
+.book-entry summary small { display:block; margin-top:4px }
+.book-entry p { padding:0 16px 12px }
+.book-entry[open],.book-entry:hover { background:var(--glass) }
+.survey-grid .is-open { color:var(--success) }
+.survey-grid .poll-link { font-weight:700; font-size:19px; color:var(--text) }
+.survey-grid .poll-item { grid-template-rows:auto 1fr auto auto }
+.survey-grid .community-line:last-child { padding-top:13px; border-top:1px solid var(--line); color:var(--accent-text) }
+.survey-layout { grid-template-columns:minmax(0,1fr) minmax(280px,32%); align-items:start }
+.survey-summary { position:sticky; top:90px; max-height:calc(100dvh - 115px); overflow:auto }
+.survey-summary .el-button { margin:0 }
+.survey-question .el-radio-group,.survey-question .el-checkbox-group { display:grid; gap:8px }
+.survey-question :is(.el-radio,.el-checkbox) { margin:0; padding:12px; border:1px solid var(--line); border-radius:var(--radius-md); height:auto; white-space:normal }
+.survey-question .is-checked { background:var(--tint); border-color:var(--accent) }
+.case-split { grid-template-columns:minmax(310px,34%) minmax(0,1fr); align-items:start }
+.case-split .res-grid { grid-template-columns:1fr }
+.case-split .case-list { max-height:calc(100dvh - 210px); overflow:auto; padding:5px }
+.case-split .res-card button.res-title { position:static; background:none; text-align:left; border:0; padding:0; font:inherit; font-weight:650; color:var(--text); cursor:pointer }
+html[data-theme] .shell .case-split .res-card.picked { border-color:var(--accent); box-shadow:inset 4px 0 var(--accent) }
+.case-reader { min-width:0; overflow-wrap:anywhere }
+.case-reader>.community-line { margin:6px 0 15px }
+.case-reader p { line-height:1.9 }
+@keyframes communityEnter { from { opacity:0; transform:translateX(18px) } }
+@keyframes fundRise { from { transform:scaleY(.01) } }
+@media(prefers-reduced-motion:no-preference) {
+  .case-reader,.report-dialog-modal .report-dialog,.survey-grid article { animation:communityEnter .24s ease-out }
+  .fund-plot i:not(.negative) { animation:fundRise .4s ease-out; transition:height .25s }
+  .community-meter i { transition:width .25s }
+}
+@media(max-width:980px) {
+  .fund-charts,.survey-layout,.survey-grid { grid-template-columns:minmax(0,1fr) }
+  .survey-summary { position:static; max-height:none }
+}
+@media(max-width:700px) {
+  .fund-numbers { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+  .fund-numbers .card:first-child { grid-column:1/-1 }
+  .shell :is(.fund-numbers,.fund-charts,.survey-grid,.survey-layout) .card,.report-dialog-modal .el-dialog.report-dialog { padding:14px }
+  .community-tabs button { padding:6px 8px; font-size:13px }
+  .fund-plot button { font-size:10px }
+  .book-entry summary { gap:6px }
+  .report-dialog .report-metric b { font-size:16px; overflow-wrap:anywhere }
+}

@@ -4,6 +4,7 @@ from ntpath import basename
 
 from django.db import transaction
 from django.db.models import Count, Q, Sum
+from django.db.models.functions import ExtractMonth
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
@@ -97,6 +98,50 @@ class PublicEntrySerializer:
                           account_id=row.account_id, account_name=row.account.name) for row in rows]
 
 
+def _dashboard(entries, params):
+    """启用账户的年度趋势。未出报表时也可按季度核对公开流水。"""
+    today = timezone.localdate()
+    try:
+        year = int(params.get("year", today.year))
+        quarter = int(params["quarter"]) if "quarter" in params else None
+        if not 2000 <= year <= today.year:
+            raise ValueError
+    except ValueError:
+        raise ApiError("INVALID_VALUE", "年份或季度无效") from None
+    start, end = _period_range("QUARTER" if quarter is not None else "YEAR", year, quarter)
+    if start > today:
+        raise ApiError("INVALID_VALUE", "该季度尚未开始")
+    end = min(end, today)
+    previous = entries.filter(occurred_on__lt=start).aggregate(
+        income=Sum("amount", filter=Q(direction="INCOME")),
+        expense=Sum("amount", filter=Q(direction="EXPENSE")))
+    opening = (previous["income"] or 0) - (previous["expense"] or 0)
+    period = entries.filter(occurred_on__range=(start, end))
+    months = {m: {"INCOME": 0, "EXPENSE": 0} for m in range(start.month, end.month + 1)}
+    expenses = {}
+    for row in period.annotate(month=ExtractMonth("occurred_on")).values(
+            "month", "direction", "entry_type").annotate(value=Sum("amount")).order_by():
+        months[row["month"]][row["direction"]] += row["value"]
+        if row["direction"] == "EXPENSE":
+            kind = row["entry_type"]
+            expenses[kind] = expenses.get(kind, 0) + row["value"]
+    balance = opening
+    trend = []
+    for month, totals in months.items():
+        balance += totals["INCOME"] - totals["EXPENSE"]
+        trend.append({"month": month, "income": money(totals["INCOME"]),
+                      "expense": money(totals["EXPENSE"]), "closing_balance": money(balance)})
+    data = {"year": year, "as_of": str(end), "months": trend, "quarter": quarter,
+            "period_type": "QUARTER" if quarter else "YEAR",
+            "opening_balance": money(opening), "closing_balance": money(balance),
+            "total_income": money(sum(m["INCOME"] for m in months.values())),
+            "total_expense": money(sum(m["EXPENSE"] for m in months.values())),
+            "expenses": [{"type": k, "amount": money(v)} for k, v in expenses.items()]}
+    if params.get("detail") == "1":
+        data["detail"] = PublicEntrySerializer(period.order_by("occurred_on", "id"), True, {}).data
+    return Response(data)
+
+
 class PublicEntryListView(APIView):
     """与账户概览共用字段白名单，不返回内部凭证、操作人和来源编号。"""
     permission_classes = [IsMember]
@@ -112,6 +157,8 @@ class PublicEntryListView(APIView):
             except ValueError:
                 raise ApiError("INVALID_VALUE", "账户无效") from None
             entries = entries.filter(account_id=account)
+        if params.get("dashboard") == "1":
+            return _dashboard(entries, params)
         if params.get("direction"):
             if params["direction"] not in dict(LedgerEntry.DIRECTIONS):
                 raise ApiError("INVALID_VALUE", "收支方向无效")

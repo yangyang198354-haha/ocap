@@ -140,6 +140,8 @@ def _mobile_polls(qs, request):
         can_respond=Case(When(allowed & Q(status="OPEN", deadline__gt=timezone.now()), then=Value(True)),
                          default=Value(False)),
     )
+    if request.query_params.get("responded") == "1":
+        qs = qs.filter(responded=True)
     pending = qs.filter(can_respond=True, responded=False).count()
     qs = qs.annotate(priority=Case(When(can_respond=True, responded=False, then=Value(0)), default=Value(1)),
                      question_total=Count("questions"))

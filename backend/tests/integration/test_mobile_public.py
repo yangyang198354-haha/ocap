@@ -25,6 +25,17 @@ class MobilePublicTests(SeatHolderBase):
         row = next(a for a in data["accounts"] if a["id"] == enabled.id)
         self.assertEqual((row["month_income"], row["month_expense"]), ("10.00", "11.00"))
         SystemConfig.set("report.show_expense_reason", False, None)
+        params = {"dashboard": 1, "account_id": enabled.id}
+        dashboard = self.assert_ok(self.api("get", "/ledger/entries", params, token=token)).json()
+        self.assertEqual(dashboard["months"][-1]["closing_balance"], "-1.00")
+        self.assertNotIn("detail", dashboard)
+        params.update(quarter=(today.month-1)//3+1, detail=1)
+        book = self.assert_ok(self.api("get", "/ledger/entries", params, token=token)).json()
+        self.assertEqual((book["total_income"], book["total_expense"]), ("10.00", "11.00"))
+        self.assertEqual(len(book["detail"]), 2)
+        self.assertIsNone(book["detail"][1]["summary"])
+        self.assertNotIn("source_id", book["detail"][1])
+        self.assertEqual(self.api("get", "/ledger/entries", dict(params, quarter=5), token=token).status_code, 400)
         page = self.assert_ok(self.api("get", "/ledger/entries", {
             "month": today.strftime("%Y-%m"), "page_size": 1}, token=token)).json()
         self.assertEqual((page["count"], page["net"]), (2, "-1.00"))
@@ -55,5 +66,7 @@ class MobilePublicTests(SeatHolderBase):
         self.assertNotIn("results", page["results"][0])
         second = self.api("get", "/polls", dict(params, page=2), token=token).json()["results"][0]
         self.assertTrue(second["responded"])
+        mine = self.api("get", "/polls", dict(params, responded=1), token=token).json()
+        self.assertEqual((mine["count"], mine["results"][0]["id"]), (1, second["id"]))
         self.assertFalse(second["can_respond"])
         self.assertFalse(self.api("get", "/polls", params, token=guest).json()["results"][0]["can_respond"])

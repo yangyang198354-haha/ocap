@@ -252,11 +252,11 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     for (const p of ['/', '/polls', '/info', '/tasks']) expect((await barItems(p)).items, p).toEqual([])
   }, 30000) // 同一用例内挂载布局 9 次，全量并发运行时需放宽默认 5s
 
-  it('TC-INT-889 / AC-229-03、AC-356-01、AC-368、AC-379-01：首页信息公开指向 /info；待我处理直达待审批；游客去认证指向 /units/pick', async () => {
+  it('TC-INT-889：首页保留信息公开和去认证入口，不加载同住人申请明细', () => {
     const home = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/portal/Home.vue'), 'utf8')
     expect(home).toContain('信息公开')
     expect(home).toContain("showResolutions ? '/resolutions' : '/info'")
-    expect(home).toContain("to: { path: '/units', query: { tab: 'review' } }")
+    expect(home).not.toContain('residentApplicationsToReview')
     expect(home).toContain('to="/units/pick"')
     expect(home).not.toContain('home-q')
   })

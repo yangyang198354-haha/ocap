@@ -63,20 +63,6 @@
               </li>
             </ul>
           </section>
-
-          <section v-if="review" class="home-review" aria-label="待我确认的同住人申请">
-            <router-link :to="review.to" class="home-review-link home-action">
-              <h3 class="housing-pending">
-                <UiIcon name="user" /> 待我确认的同住人申请 <b>{{ review.count }}</b> ›
-              </h3>
-              <ul v-if="reviewItems.length" class="home-summary">
-                <li v-for="item in reviewItems" :key="item.id" class="home-summary-row">
-                  <b>{{ item.applicant?.nickname || item.applicant_name || '同住人申请' }}</b>
-                  <span v-if="item.unit?.specific_part" class="muted">{{ item.unit.specific_part }}</span>
-                </li>
-              </ul>
-            </router-link>
-          </section>
         </div>
 
         <section v-else-if="m.key === 'pendingVotes'" class="panel home-half home-votes" aria-label="待我表决" :style="{ '--i': 0 }">
@@ -210,7 +196,7 @@
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { approvalApi, infoApi, meApi, pollApi, resolutionApi, unitApi } from '@/shared/api'
+import { approvalApi, infoApi, pollApi, resolutionApi } from '@/shared/api'
 import { remaining } from '@/shared/voteShare'
 import { formatDateTime } from '@/shared/format'
 import { FLOW_SCOPE_TEXT, textOf } from '@/shared/labels'
@@ -231,8 +217,6 @@ const tasks = ref(null)
 const tasksCount = ref(Number(identityCache?.counts?.tasks) || 0)
 const pendingVotesCount = ref(Number(identityCache?.counts?.votes) || 0)
 const polls = ref(null)
-const pendingReview = ref(Number(identityCache?.counts?.pendingReview) || 0)
-const reviewItems = ref([])
 const pendingVotes = ref([])
 const infoPosts = ref([])
 const meError = ref(false)
@@ -258,11 +242,6 @@ const taskModules = computed(() => {
   return list
 })
 
-const review = computed(() => auth.hasOwnerUnit && pendingReview.value > 0
-  ? { count: pendingReview.value, to: { path: '/units', query: { tab: 'review' } } }
-  : null)
-
-// 房屋和同住人确认共用卡片，另列角色专属的审批与表决任务。
 const bodyModules = computed(() => {
   const keys = ['feed', 'finance', 'polls']
   if (unitRows.value.length) keys.push('housing')
@@ -293,15 +272,6 @@ const publicFeed = computed(() => {
     .sort((a, b) => String(b.sortAt).localeCompare(String(a.sortAt)))
     .slice(0, 5)
 })
-
-async function loadReviewItems() {
-  try {
-    const data = await unitApi.residentApplicationsToReview()
-    reviewItems.value = (data?.results || data || []).slice(0, 3)
-  } catch {
-    reviewItems.value = []
-  }
-}
 
 // C-34 / ADR-080：单一最高身份取 identitySummary（与"我的"、管理端目录同口径）；加载中/失败不显示"游客"
 const identityText = computed(() => {
@@ -400,16 +370,6 @@ onMounted(async () => {
     polls.value = pollResult.status === 'fulfilled'
       ? (pollResult.value.results || pollResult.value || [])
       : null
-    // 产权业主：待确认同住人申请数量（失败静默，不影响首页其他区块）；同住人不请求
-    if (auth.hasOwnerUnit) {
-      try {
-        const data = await meApi.housing()
-        pendingReview.value = Number(data?.pending_review_count) || 0
-        if (pendingReview.value > 0 && auth.hasOwnerUnit) loadReviewItems()
-      } catch (e) {
-        pendingReview.value = 0
-      }
-    }
     // 仅业委会成员可访问审批待办（REQ-FUNC-157）；非委员不发起请求
     if (auth.isCommittee) {
       try {
@@ -427,7 +387,6 @@ onMounted(async () => {
     // 记录本次结构与计数，供下次刷新首帧直接渲染（5 分钟 TTL）
     if (meFresh && auth.token && auth.me?.identities) {
       writeIdentityCache(auth.me, {
-        pendingReview: pendingReview.value,
         tasks: tasksCount.value,
         votes: pendingVotesCount.value
       })
@@ -451,12 +410,10 @@ onMounted(async () => {
 .home .todo-item.is-link { padding-inline: 8px; }
 .home-poll-title { padding: 4px 6px; }
 .home-meta .home-action { color: var(--accent-text); padding: 2px 4px; }
-.home-housing, .home-review, .home-accounts { cursor: pointer; }
-.home :is(.home-housing, .home-review, .home-accounts):hover:not(:has(a:hover, button:hover)) {
+.home-housing, .home-accounts { cursor: pointer; }
+.home :is(.home-housing, .home-accounts):hover:not(:has(a:hover, button:hover)) {
   background: var(--surface-tint, var(--glass));
 }
-.home-review { display: flex; flex-direction: column; margin-top:10px }
-.home .home-review-link { flex: 1; padding: 8px; margin: -8px; }
 .home-summary { display: grid; list-style: none; margin: 0; padding: 0; }
 .home-summary-row {
   display: flex; flex-wrap: wrap; gap: 3px 10px; align-items: baseline;

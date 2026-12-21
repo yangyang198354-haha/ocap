@@ -109,14 +109,15 @@ describe('入口可见性与待审批提示', () => {
     expect(wrapper.findAll('button').some((b) => b.text().includes('新建申请'))).toBe(true)
   })
 
-  it('TC-UNIT-566 / AC-151-01、AC-151-04、AC-166-03：产权业主首页显示“待我确认的同住人申请 2”；非成员不请求待办；无待审时不显示', async () => {
+  it('TC-UNIT-566：产权业主首页不重复请求房屋待审数量，非成员不请求审批待办', async () => {
     const owner = me(null, [{ unit_id: 1, specific_part: 'A', role: 'OWNER' }], { code: 'OWNER', label: '产权业主' })
     http.get.mockImplementation(routeTable({
       '/me': owner, '/resolutions': { results: [] }, '/polls': { results: [] },
       '/me/housing': { pending_review_count: 2, units: [], summary: { code: 'OWNER', label: '产权业主' } }
     }))
     let { wrapper } = await mountPage(Home)
-    expect(wrapper.text()).toContain('待我确认的同住人申请 2')
+    expect(wrapper.text()).not.toContain('同住人申请')
+    expect(http.get.mock.calls.map(([url]) => url)).not.toContain('/me/housing')
     expect(wrapper.text()).toContain('当前身份：产权业主')
     expect(http.get.mock.calls.some((c) => c[0] === '/approval/tasks')).toBe(false)
     document.body.innerHTML = ''

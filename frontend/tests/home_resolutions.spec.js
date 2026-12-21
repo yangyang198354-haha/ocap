@@ -366,21 +366,23 @@ describe('e2e', () => {
     expect(calls('/ledger/reports').map(([, request]) => request.params.account_id)).toEqual([8, 8])
   })
 
-  it('TC-E2E-4201 / AC-378-01、AC-379-01 房屋和待办显示前三条，点击待办直达实际审批页签', async () => {
+  it('TC-E2E-4201 房屋显示前三套，点击顶部提醒后才加载同住人申请明细', async () => {
     installRoutes()
     const wrapper = await homeApp()
     const homes = wrapper.get('.home-housing')
-    const reviews = wrapper.get('.home-review')
+    expect(wrapper.find('.home-review').exists()).toBe(false)
     expect(homes.get('h3').text()).toMatch(/共\s*4\s*套/)
     expect(homes.findAll('li')).toHaveLength(3)
     expect(homes.get('a').attributes('href')).toBe('/units')
-    expect(reviews.get('h3').text()).toContain('4')
-    expect(reviews.findAll('li').map((row) => row.text())).toEqual(
-      applications.slice(0, 3).map((item) => item.applicant.nickname + item.unit.specific_part)
-    )
-    await reviews.get('li').trigger('click')
+    expect(wrapper.get('.home-property').text()).not.toContain('申请人')
+    expect(calls('/resident-applications/to-review')).toHaveLength(0)
+    expect(wrapper.get('.personal-links .side-badge').text()).toBe('4')
+    const alert = wrapper.get('header .pending-alert')
+    expect(alert.attributes('aria-label')).toContain('4 条')
+    await alert.trigger('click')
     await vi.waitFor(() => expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toContain('待我确认的同住人申请'))
     expect(router.currentRoute.value.fullPath).toBe('/units?tab=review')
+    expect(calls('/resident-applications/to-review').length).toBeGreaterThan(0)
     expect(wrapper.text()).toContain('申请人4')
   })
 

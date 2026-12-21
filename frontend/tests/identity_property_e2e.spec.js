@@ -237,13 +237,14 @@ describe('TC-E2E-912 游客：提醒、认证产权入口与同住人申请迁�
 })
 
 describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住人看不到', () => {
-  it('AC-379-01：产权业主点击主页待办直达审批页签，旧地址到达同页，审批后角标消失。同住人无待办入口', async () => {
+  it('AC-379-01：顶部提醒与旧地址直达审批页签，审批后红点和角标消失，同住人无待办入口', async () => {
     install({ owned: [POOL(1)[0]], pendingReviews: REVIEW })
     vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     localStorage.setItem('ocap_token', 'TOK')
     const wrapper = await mountApp()
     await go('/')
-    const link = wrapper.find('main').findAll('a').find((a) => a.text().includes('待我确认的同住人申请'))
+    expect(wrapper.get('.home-property').text()).not.toContain('同住人申请')
+    const link = wrapper.get('header .pending-alert')
     expect(link.attributes('href')).toBe('/units?tab=review')
     const badge = () => wrapper.find('.personal-links .side-badge')
     await vi.waitFor(() => {
@@ -264,6 +265,7 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     expect(http.post).toHaveBeenCalledWith('/resident-applications/8/decision', { decision: 'APPROVE' })
     expect(wrapper.find('#review').text()).toContain('暂无待确认的同住人申请')
     expect(badge().exists()).toBe(false)
+    expect(wrapper.find('.pending-alert').exists()).toBe(false)
     wrapper.unmount()
     document.body.innerHTML = ''
 

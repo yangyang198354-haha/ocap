@@ -244,16 +244,15 @@ describe('房屋信息页：待审批 Tab（US-234、US-235）', () => {
     expect(resident.wrapper.find('#review').exists()).toBe(false)
   })
 
-  it('TC-WEB-916 / AC-235-02、AC-235-04、AC-368、AC-379-01：主页“待我确认的同住人申请 2”直达待审批页签；游客与同住人不显示该卡', async () => {
+  it('TC-WEB-916：房屋卡片保留房屋明细入口，各身份均不在主页展示申请列表', async () => {
     const others = { results: [] }
     const homeTable = (units, pending) => routeTable({ '/me': ME(units), '/me/housing': housing(units, pending), '/resolutions': others, '/approval/tasks': others, '/polls': others })
     http.get.mockImplementation(homeTable([OWNED], 2))
     const owner = await mountPage(Home)
     await flush()
-    expect(owner.wrapper.text()).toContain('待我确认的同住人申请 2')
-    const link = owner.wrapper.findAll('a').find((a) => a.text().includes('待我确认的同住人申请'))
-    expect(link).toBeTruthy()
-    expect(link.attributes('href')).toBe('/units?tab=review')
+    expect(owner.wrapper.text()).not.toContain('同住人申请')
+    expect(owner.wrapper.get('.home-housing a').attributes('href')).toBe('/units')
+    expect(http.get.mock.calls.map(([url]) => url)).not.toContain('/resident-applications/to-review')
     owner.wrapper.unmount()
     for (const units of [[], [RESIDENT]]) {
       document.body.innerHTML = ''

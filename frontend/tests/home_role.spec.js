@@ -98,7 +98,7 @@ describe('角色化首页（Web）', () => {
     expect(text).toContain('业主代表决议')
   })
 
-  it('TC-WEB-603 委员兼户主：同住人确认并入房屋，审批独立显示', async () => {
+  it('TC-WEB-603 委员兼户主：房屋不重复展示申请，待办审批独立显示', async () => {
     http.get.mockImplementation(routeTable({
       '/me': ME({ position: 'MEMBER', units: [OWNER_UNIT], labels: ['户主', '业委会委员'] }),
       '/me/housing': { pending_review_count: 2, units: [] },
@@ -116,18 +116,16 @@ describe('角色化首页（Web）', () => {
     const { wrapper } = await mountPage(Home)
     const text = wrapper.text()
     expect(text).toContain('待办审批 · 4')
-    expect(text).toContain('待我确认的同住人申请 2')
+    expect(text).not.toContain('同住人申请')
     // AC-358-01：最多列出 3 条 + “全部”入口
     const taskSection = wrapper.findAll('section').find((s) => s.text().includes('待办审批'))
     expect(taskSection.findAll('.todo-item')).toHaveLength(3)
     expect(taskSection.text()).toContain('全部')
     expect(text).toContain('管理快捷')
-    expect(sectionIndex(wrapper, '待我确认的同住人申请')).toBeLessThan(sectionIndex(wrapper, '待办审批'))
-    expect(sectionIndex(wrapper, '财务公开')).toBeLessThan(sectionIndex(wrapper, '待我确认的同住人申请'))
+    expect(sectionIndex(wrapper, '我的房屋')).toBeLessThan(sectionIndex(wrapper, '待办审批'))
+    expect(sectionIndex(wrapper, '财务公开')).toBeLessThan(sectionIndex(wrapper, '我的房屋'))
     expect(sectionIndex(wrapper, '财务公开')).toBeLessThan(sectionIndex(wrapper, '管理快捷'))
-    const reviewCards = wrapper.findAll('section').filter((s) => s.text().includes('待我确认的同住人申请'))
-    expect(reviewCards).toHaveLength(1)
-    expect(wrapper.text()).toContain('待我确认的同住人申请 2')
+    expect(http.get.mock.calls.map(([url]) => url)).not.toContain('/resident-applications/to-review')
   })
 
   it('TC-WEB-604 同住人：与产权业主同版式，只读房屋，不请求 /me/housing，不显示待我确认的同住人申请', async () => {
@@ -173,7 +171,7 @@ describe('角色化首页（Web）', () => {
     expect(text).not.toContain('待我确认的同住人申请')
   })
 
-  it('TC-WEB-606 业主代表兼户主：公告决议→财务→意见收集→房屋（待确认申请）→待我表决，无待办审批与管理快捷', async () => {
+  it('TC-WEB-606 业主代表兼户主：公告决议→财务→意见收集→房屋→待我表决，无待办审批与管理快捷', async () => {
     http.get.mockImplementation(routeTable({
       '/me': ME({ position: 'REPRESENTATIVE', units: [OWNER_UNIT], labels: ['业主代表', '户主'] }),
       '/me/housing': { pending_review_count: 1, units: [] },
@@ -186,12 +184,12 @@ describe('角色化首页（Web）', () => {
     const { wrapper } = await mountPage(Home)
     const text = wrapper.text()
     expect(text).toContain('待我表决 · 1')
-    expect(text).toContain('待我确认的同住人申请 1')
-    expect(sectionIndex(wrapper, '待我确认的同住人申请')).toBeLessThan(sectionIndex(wrapper, '待我表决'))
+    expect(text).toContain('我的房屋')
+    expect(sectionIndex(wrapper, '我的房屋')).toBeLessThan(sectionIndex(wrapper, '待我表决'))
     expect(sectionIndex(wrapper, '意见收集')).toBeLessThan(sectionIndex(wrapper, '待我表决'))
     expect(sectionIndex(wrapper, '公开决议')).toBeLessThan(sectionIndex(wrapper, '财务公开'))
     expect(sectionIndex(wrapper, '公开决议')).toBe(sectionIndex(wrapper, '信息公开'))
-    expect(wrapper.findAll('section').filter((s) => s.text().includes('待我确认的同住人申请'))).toHaveLength(1)
+    expect(text).not.toContain('同住人申请')
     expect(text).not.toContain('待办审批')
     expect(text).not.toContain('管理快捷')
     expect(http.get.mock.calls.some((c) => c[0] === '/approval/tasks')).toBe(false)

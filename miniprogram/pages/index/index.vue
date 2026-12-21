@@ -5,7 +5,6 @@
         <view class="dashboard-brand" aria-label="赛博红枫" role="img">
           <image class="dashboard-name" :src="theme.current === 'bento' ? '/static/login/name-dark.png' : '/static/login/name-light.png'" mode="aspectFit" aria-hidden="true" />
         </view>
-        <view v-if="!meError && auth.isCommittee" class="desk-open" role="button" @click="sheet = 'desk'">业委会工作台</view>
         <view class="inbox-bell" role="button" :aria-label="'消息中心，待办 ' + inbox.total + ' 条'" @click="sheet = 'center'">
           <view class="bell-shape" />
           <text v-if="inbox.total" class="desk-badge">{{ inbox.total > 99 ? '99+' : inbox.total }}</text>
@@ -31,6 +30,19 @@
             <text v-else-if="auth.isGuest" class="link" @click="go('/pages/units/index')">去认证</text>
           </view>
         </HomeWeather>
+      </view>
+
+      <view v-if="!meError && auth.isCommittee" class="card home-management">
+        <view class="title">业委会工作台</view>
+        <view class="desk-grid">
+          <view v-for="tool in tools" :key="tool.key" class="desk-item" role="button" @click="go(tool.url)">
+            <view class="desk-tile" :class="'desk-' + tool.key">
+              <image class="desk-icon" :src="'/static/dashboard/' + tool.key + '.svg'" mode="aspectFit" />
+              <text v-if="tool.key === 'approval' && tasksCount" class="desk-badge">{{ tasksCount > 99 ? '99+' : tasksCount }}</text>
+            </view>
+            {{ tool.label }}
+          </view>
+        </view>
       </view>
 
       <view v-if="inbox.total || inboxError" class="card home-actions">
@@ -149,23 +161,6 @@
         </view>
       </view>
     </view>
-    <PortalDialog v-if="ready && !meError && auth.isCommittee && sheet === 'desk'" :open="true" label="业委会工作台" @close="sheet = ''">
-      <view class="inbox-sheet home-management">
-        <view class="card-head">
-          <view class="title">业委会工作台</view>
-          <text class="link" role="button" @click="sheet = ''">关闭</text>
-        </view>
-        <view class="desk-grid">
-          <view v-for="tool in tools" :key="tool.key" class="desk-item" role="button" @click="openItem(tool.url)">
-            <view class="desk-tile" :class="'desk-' + tool.key">
-              <image class="desk-icon" :src="'/static/dashboard/' + tool.key + '.svg'" mode="aspectFit" />
-              <text v-if="tool.key === 'approval' && tasksCount" class="desk-badge">{{ tasksCount > 99 ? '99+' : tasksCount }}</text>
-            </view>
-            {{ tool.label }}
-          </view>
-        </view>
-      </view>
-    </PortalDialog>
     <PortalDialog v-if="ready && (sheet === 'center' || sheet === 'list')" :open="true" label="消息中心" @close="sheet = ''">
       <view class="inbox-sheet">
         <view class="card-head">
@@ -469,8 +464,6 @@ const motion = usePortalMotion('/pages/index/index')
 
 <style src="../../theme/welcome-layout.css"></style>
 <style scoped>
-.desk-open { margin-left:auto; padding:10px 6px; font-size:13px; font-weight:600; color:var(--accent-text) }
-.desk-open + .inbox-bell { margin-left:6px }
 .inbox-bell { position:relative; margin-left:auto; width:40px; height:40px; display:flex; align-items:center; justify-content:center }
 .inbox-bell .desk-badge { position:absolute; top:0; right:-3px }
 .bell-shape { width:13px; height:14px; border:2px solid currentColor; border-radius:10px 10px 2px 2px; position:relative }

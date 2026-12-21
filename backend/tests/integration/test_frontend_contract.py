@@ -607,7 +607,13 @@ class ProductReviewFieldContractTests(ApiTestBase):
             self.assertLessEqual(reads(text, ["unit"]), set(unit), label)
             self.assertLessEqual(reads(text, ["r"]), set(res), label)
         self.assertLessEqual(reads(web_me, ["housing", "unit"]), top | set(unit), "Web Me")
-        self.assertIn("pending_review_count", web_home)
+        # Web 顶栏和侧栏共用房屋状态，首页卡片不再单独查询同住人申请。
+        web_housing = src("frontend/src/stores/housing.js")
+        web_layout = src("frontend/src/portal/PortalLayout.vue")
+        self.assertIn("housing.pending_review_count", web_housing)
+        self.assertIn("housing.pendingReviewCount", web_layout)
+        self.assertNotIn("residentApplicationsToReview", web_home)
+        self.assertNotIn("meApi.housing(", web_home)
         self.assertIn("pending_review_count", src("miniprogram/pages/index/index.vue"))
         for needed in ("role_label", "specific_part", "residents"):
             self.assertIn(needed, web_units + web_me)

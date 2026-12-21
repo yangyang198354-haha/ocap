@@ -247,6 +247,7 @@ def _task_page(data, request, page, size):
                 item["account_name"] = obj.account.name if obj.account else "默认账户"
                 if isinstance(obj, Claim):
                     item["claim_type"] = obj.type
+                    item["category"] = obj.category
     return Response({"count": len(data), "page": page, "page_size": size, "results": rows})
 
 

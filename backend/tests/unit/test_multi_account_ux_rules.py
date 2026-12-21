@@ -73,9 +73,9 @@ class HistoricalBatchUnitTests(ApiTestBase):
             account=account, flow_id=self.flow.id)
 
     def test_pending_batch_and_rows_without_ledger_and_account_isolated_dedupe(self):
-        rows = ("2025-01-05,100.00,维修,更换灯泡,",
-                "2025-01-06,200.00,保洁,楼道清洁,",
-                "2025-01-05,100.00,维修,更换灯泡,")
+        rows = ("2025-01-05,100.00,公共设施维修,更换灯泡,",
+                "2025-01-06,200.00,办公及日常费用,楼道清洁,",
+                "2025-01-05,100.00,公共设施维修,更换灯泡,")
         batch_a, errors_a, total = self._create(self.account_a, rows)
 
         self.assertEqual(total, 3)
@@ -94,7 +94,7 @@ class HistoricalBatchUnitTests(ApiTestBase):
         self.assertEqual(batch_b.imported_rows, 2, "不同账户的同额同日同类同用途记录不应被判重")
 
     def test_approve_posts_entries_to_batch_account(self):
-        batch, _, _ = self._create(self.account_a, ("2025-01-05,120.00,维修,更换灯泡,",))
+        batch, _, _ = self._create(self.account_a, ("2025-01-05,120.00,公共设施维修,更换灯泡,",))
 
         historical.on_approved(batch.id)
 
@@ -109,8 +109,8 @@ class HistoricalBatchUnitTests(ApiTestBase):
         self.assertEqual(AccountService.balance(self.account_a), Decimal("-120.00"))
 
     def test_reject_and_withdraw_keep_ledger_empty(self):
-        rejected, _, _ = self._create(self.account_a, ("2025-01-05,10.00,维修,甲,",))
-        withdrawn, _, _ = self._create(self.account_a, ("2025-01-06,20.00,维修,乙,",))
+        rejected, _, _ = self._create(self.account_a, ("2025-01-05,10.00,公共设施维修,甲,",))
+        withdrawn, _, _ = self._create(self.account_a, ("2025-01-06,20.00,公共设施维修,乙,",))
 
         historical.on_rejected(rejected.id)
         historical.on_withdrawn(withdrawn.id)
@@ -124,7 +124,7 @@ class HistoricalBatchUnitTests(ApiTestBase):
         self.assertEqual(AccountService.balance(self.account_a), Decimal("0.00"))
 
     def test_withdraw_batch_via_engine_and_void_guard(self):
-        batch, _, _ = self._create(self.account_a, ("2025-01-05,30.00,维修,丙,",))
+        batch, _, _ = self._create(self.account_a, ("2025-01-05,30.00,公共设施维修,丙,",))
 
         with self.assertRaises(ApiError) as ctx:
             historical.void_batch(batch.id, user=self.submitter, reason="误操作")

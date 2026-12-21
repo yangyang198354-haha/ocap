@@ -13,6 +13,7 @@ class Claim(models.Model):
     applicant_labels = models.CharField(max_length=128, blank=True, default="")
     amount = models.DecimalField(max_digits=14, decimal_places=2,
                                  validators=[MinValueValidator(0.01)])
+    category = models.CharField(max_length=32, blank=True, default="")
     reason = models.CharField(max_length=500)
     occurred_on = models.DateField(null=True, blank=True)
     expected_usage = models.CharField(max_length=200, blank=True, default="")

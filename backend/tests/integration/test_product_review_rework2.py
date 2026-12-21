@@ -44,7 +44,7 @@ class IncomeCanVoidContractTests(ApiTestBase):
 
     def _sheet(self, approve: bool):
         resp = self.api("post", "/admin/income/sheets", {"records": [
-            {"occurred_on": str(date.today()), "amount": "10.00", "category": "物业费"}]}, token=self.ctoken)
+            {"occurred_on": str(date.today()), "amount": "10.00", "category": "公共收益"}]}, token=self.ctoken)
         self.assert_ok(resp, 201)
         sid = resp.data["id"]
         self.assert_ok(self.api("post", f"/admin/income/sheets/{sid}/submit",
@@ -113,12 +113,12 @@ class AdminTextContractTests(ApiTestBase):
         # 造数据：一张报销（PENDING）、一张被拒绝的发起（DENIED 审计）与管理员登录等产生的审计行
         resp = self.api("post", "/claims/reimbursements", {
             "amount": "10.00", "reason": "打印", "occurred_on": str(date.today()),
-            "invoice_ids": [str(_invoice(self.member).id)], "approval_flow_id": self.flow.id}, token=self.mtoken)
+            "category": "办公及日常费用", "invoice_ids": [str(_invoice(self.member).id)], "approval_flow_id": self.flow.id}, token=self.mtoken)
         self.assert_ok(resp, 201)
         guest, gtoken = self.make_user()
         self.assert_error(self.api("post", "/claims/reimbursements", {
             "amount": "10.00", "reason": "x", "occurred_on": str(date.today()),
-            "invoice_ids": [str(_invoice(guest).id)], "approval_flow_id": self.flow.id}, token=gtoken), 403)
+            "category": "办公及日常费用", "invoice_ids": [str(_invoice(guest).id)], "approval_flow_id": self.flow.id}, token=gtoken), 403)
 
         claims = self.assert_ok(self.api("get", "/admin/claims", token=self.admin_token)).data
         self.assertGreaterEqual(claims["count"], 1)

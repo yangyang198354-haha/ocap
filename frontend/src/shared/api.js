@@ -102,6 +102,7 @@ export const approvalApi = {
   tasks: (scope, params) => get('/approval/tasks', scope || params ? { ...(scope ? { scope } : {}), ...params } : undefined),
   decide: (instanceId, action, comment, signature = {}) => post(`/approval/instances/${instanceId}/decision`, { action, comment, ...signature }),
   instance: (instanceId, options = {}) => (options.admin ? adminHttp : http).get(`/approval/instances/${instanceId}`),
+  document: (id, offset = 0) => get(`/approval/instances/${id}`, { document: 1, offset }),
   signatureTemplate: () => get('/approval/signature-template'),
   saveSignatureTemplate: (drawing, expectedVersion) => http.put('/approval/signature-template', { drawing, expected_version: expectedVersion }),
   deleteSignatureTemplate: (expectedVersion) => http.delete('/approval/signature-template', { data: { expected_version: expectedVersion } }),
@@ -134,15 +135,31 @@ export const claimApi = {
   resubmit: (id, data) => post(`/claims/${id}/resubmit`, data)
 }
 
+export const categoryApi = {
+  list: () => get('/ledger/categories'),
+  adminList: () => adminHttp.get('/admin/ledger/categories'),
+  create: (data) => adminHttp.post('/admin/ledger/categories', data),
+  update: (id, data) => adminHttp.patch(`/admin/ledger/categories/${id}`, data)
+}
+
+function importBody(file, accountId, options) {
+  const body = new FormData()
+  body.append('file', file)
+  if (accountId) body.append('account_id', accountId)
+  if (options?.mapping) body.append('category_map', JSON.stringify(options.mapping))
+  if (options?.previewId) body.append('preview_id', options.previewId)
+  return body
+}
+
 export const incomeApi = {
+  update: (id, data) => http.put(`/admin/income/sheets/${id}`, data),
+  preview: (file, account, options) => http.post('/admin/income/sheets/preview', importBody(file, account, options)),
   // 收入表的录入/提交类接口路径带 /admin 前缀，但权限为业委会成员（普通用户令牌）
   adminList: (params) => get('/admin/income/sheets', params),
   // 逐条录入：{ records: [{ occurred_on, amount, category, source_note, remark }], voucher_ids, title }
   create: (data) => post('/admin/income/sheets', data),
-  importFile: (file, accountId) => {
-    const body = new FormData()
-    body.append('file', file)
-    if (accountId) body.append('account_id', accountId)
+  importFile: (file, accountId, options) => {
+    const body = importBody(file, accountId, options)
     return http.post('/admin/income/sheets/import', body)
   },
   adminDetail: (id) => get(`/admin/income/sheets/${id}`),
@@ -163,10 +180,9 @@ export const historicalExpenseApi = {
     http.get('/admin/ledger/historical-expenses/template', {
       params: { file_type: fileType }, responseType: 'blob'
     }),
-  importFile: (file, { accountId, flowId } = {}) => {
-    const body = new FormData()
-    body.append('file', file)
-    if (accountId) body.append('account_id', accountId)
+  preview: (file, account, options) => http.post('/admin/ledger/historical-expenses/preview', importBody(file, account, options)),
+  importFile: (file, { accountId, flowId, ...options } = {}) => {
+    const body = importBody(file, accountId, options)
     if (flowId) body.append('approval_flow_id', flowId)
     return http.post('/admin/ledger/historical-expenses/import', body)
   },

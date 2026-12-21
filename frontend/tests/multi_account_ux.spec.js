@@ -101,6 +101,7 @@ describe('收入逐条录入与批量导入（US-340、US-341）', () => {
     '/admin/income/sheets': { count: 0, results: [] },
     '/system/limits': {},
     '/approval/flows': { results: [{ id: 7, name: '收入审批', mode: 'DESIGNATED' }] },
+    '/ledger/categories': [{direction:'EXPENSE',name:'办公及日常费用'},{direction:'INCOME',name:'公共收益'}],
     '/ledger/accounts/summary': summary
   })
 
@@ -117,7 +118,7 @@ describe('收入逐条录入与批量导入（US-340、US-341）', () => {
     })
     expect(wrapper.vm.createAccountId).toBe(1)
     Object.assign(wrapper.vm.form.records[0], {
-      occurred_on: '2025-06-01', amount: '88.00', category: '停车费', source_note: '临停'
+      occurred_on: '2025-06-01', amount: '88.00', category: '公共收益', source_note: '临停'
     })
     await wrapper.vm.create()
     await flush()
@@ -125,7 +126,7 @@ describe('收入逐条录入与批量导入（US-340、US-341）', () => {
     const post = http.post.mock.calls.find(([url]) => url === '/admin/income/sheets')
     expect(post[1]).toMatchObject({
       account_id: 1,
-      records: [expect.objectContaining({ amount: '88.00', category: '停车费' })]
+      records: [expect.objectContaining({ amount: '88.00', category: '公共收益' })]
     })
   })
 
@@ -156,7 +157,11 @@ describe('收入逐条录入与批量导入（US-340、US-341）', () => {
     const second = await mountPage(Income, { path: '/income' })
     await flush()
     expect(second.wrapper.vm.importAccountId).toBe(1)
+    http.post.mockResolvedValueOnce({ preview_id:'checked',valid_count:1,errors:[],records:[] })
     await second.wrapper.vm.importFile({ file: new File(['a,b'], 'a.csv') })
+    await flush()
+    expect(http.post.mock.calls.at(-1)[0]).toContain('/preview')
+    buttonByText(document.body,'保存有效记录为草稿').click()
     await flush()
     const upload = http.post.mock.calls.find(([url]) => url === '/admin/income/sheets/import')
     expect(upload).toBeTruthy()
@@ -171,6 +176,7 @@ describe('报销与备用金表单（US-342、US-343）', () => {
     '/claims': { count: 0, results: [] },
     '/system/limits': {},
     '/approval/flows': { results: [{ id: 7, name: '报销审批', mode: 'DESIGNATED' }] },
+    '/ledger/categories': [{direction:'EXPENSE',name:'办公及日常费用'},{direction:'INCOME',name:'公共收益'}],
     '/ledger/accounts/summary': summary
   })
 
@@ -183,7 +189,7 @@ describe('报销与备用金表单（US-342、US-343）', () => {
     await flush()
     expect(wrapper.vm.form.account_id).toBe(1)
 
-    Object.assign(wrapper.vm.form, {
+    Object.assign(wrapper.vm.form, { category:'办公及日常费用',
       amount: '300.50', reason: '打印费', occurred_on: '2025-06-02', approval_flow_id: 7
     })
     await wrapper.vm.create()
@@ -195,7 +201,7 @@ describe('报销与备用金表单（US-342、US-343）', () => {
     await flush()
     wrapper.vm.form.type = 'ADVANCE'
     wrapper.vm.form.account_id = 2
-    Object.assign(wrapper.vm.form, {
+    Object.assign(wrapper.vm.form, { category:'办公及日常费用',
       amount: '1000.00', reason: '活动', expected_usage: '小区活动',
       expected_settle_on: '2030-12-01', approval_flow_id: 7
     })
@@ -231,6 +237,7 @@ describe('历史支出导入（US-344、US-345）', () => {
     '/me': ME,
     '/admin/ledger/historical-expenses/batches': BATCHES,
     '/approval/flows': { results: [{ id: 9, name: '历史支出审批', mode: 'DESIGNATED' }] },
+    '/ledger/categories': [{direction:'EXPENSE',name:'办公及日常费用'},{direction:'INCOME',name:'公共收益'}],
     '/ledger/accounts/summary': summary
   })
 
@@ -248,7 +255,11 @@ describe('历史支出导入（US-344、US-345）', () => {
     await flush()
     expect(wrapper.vm.accountId).toBe(1)
     wrapper.vm.flowId = 9
+    http.post.mockResolvedValueOnce({ preview_id:'checked',valid_count:1,errors:[],records:[] })
     await wrapper.vm.uploadFile({ file: new File(['x'], 'h.csv') })
+    await flush()
+    expect(http.post.mock.calls.at(-1)[0]).toContain('/preview')
+    buttonByText(document.body,'提交审批').click()
     await flush()
     const upload = http.post.mock.calls.find(([url]) => url === '/admin/ledger/historical-expenses/import')
     expect(upload).toBeTruthy()
@@ -273,6 +284,7 @@ describe('历史支出导入（US-344、US-345）', () => {
 describe('财务报表多账户 UI（US-346~US-350）', () => {
   const reportsRoutes = (summary, detail = DETAIL) => routeTable({
     '/me': ME,
+    '/ledger/categories': [{direction:'EXPENSE',name:'办公及日常费用'},{direction:'INCOME',name:'公共收益'}],
     '/ledger/accounts/summary': summary,
     '/ledger/reports': REPORTS,
     '/ledger/reports/1': detail

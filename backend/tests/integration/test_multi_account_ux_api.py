@@ -77,7 +77,7 @@ class IncomeImportAccountTests(MultiAccountBase):
     """TC-INT-2001：AC-411-02、AC-412-01。"""
 
     def test_import_assigns_account_and_dedupe_is_per_account(self):
-        rows = [["2025-06-01", "88.00", "停车费", "临时停车", ""]]
+        rows = [["2025-06-01", "88.00", "公共收益", "临时停车", ""]]
         first = self.assert_ok(self.upload("/admin/income/sheets/import",
                                            {"file": income_csv(rows), "account_id": self.account_b.id},
                                            token=self.chair_token), 201).json()
@@ -120,7 +120,7 @@ class ClaimAccountTests(MultiAccountBase):
     def test_reimbursement_uses_selected_account_after_approval(self):
         payload = {"amount": "300.50", "reason": "打印费",
                    "occurred_on": str(date.today() - timedelta(days=1)),
-                   "invoice_ids": [str(invoice(self.chair).id)],
+                   "category": "办公及日常费用", "invoice_ids": [str(invoice(self.chair).id)],
                    "approval_flow_id": self.expense_flow.id,
                    "account_id": self.account_b.id}
         created = self.assert_ok(self.api("post", "/claims/reimbursements", payload,
@@ -155,9 +155,9 @@ class HistoricalAccountTests(MultiAccountBase):
                            token=self.chair_token)
 
     def test_pending_then_approved_posts_to_selected_account_only(self):
-        rows = [["2025-05-01", "100.00", "维修", "更换灯泡", ""],
-                ["2025-05-02", "50.00", "保洁", "楼道清洁", ""],
-                ["2025-05-01", "100.00", "维修", "更换灯泡", ""]]
+        rows = [["2025-05-01", "100.00", "公共设施维修", "更换灯泡", ""],
+                ["2025-05-02", "50.00", "办公及日常费用", "楼道清洁", ""],
+                ["2025-05-01", "100.00", "公共设施维修", "更换灯泡", ""]]
         body = self.assert_ok(self._import(rows), 201).json()
         batch_id = body["batch"]["id"]
         self.assertEqual(body["batch"]["account_id"], self.account_b.id)
@@ -186,7 +186,7 @@ class HistoricalAccountTests(MultiAccountBase):
         self.assertEqual(row["account_name"], "账户B")
 
     def test_reject_then_reimport_creates_new_batch_and_withdraw_blocks_ledger(self):
-        rows = [["2025-07-01", "66.00", "维修", "门禁维修", ""]]
+        rows = [["2025-07-01", "66.00", "公共设施维修", "门禁维修", ""]]
         first = self.assert_ok(self._import(rows), 201).json()["batch"]
 
         self.reject(first["approval_instance_id"])
@@ -210,7 +210,7 @@ class HistoricalAccountTests(MultiAccountBase):
         self.assertEqual(HistoricalExpenseRow.objects.filter(batch_id=first["id"],
                                                              status="IMPORTED").count(), 0)
 
-        third_rows = [["2025-07-02", "77.00", "维修", "门锁更换", ""]]
+        third_rows = [["2025-07-02", "77.00", "公共设施维修", "门锁更换", ""]]
         third = self.assert_ok(self._import(third_rows), 201).json()["batch"]
         withdrawn = self.assert_ok(self.api("post",
                                             f"{HISTORY_BASE}/batches/{third['id']}/withdraw",

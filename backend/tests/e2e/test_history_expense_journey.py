@@ -6,7 +6,7 @@ import io
 from django.core.files.uploadedfile import SimpleUploadedFile
 from openpyxl import Workbook
 
-from apps.ledger.models import HistoricalExpenseBatch, LedgerEntry
+from apps.ledger.models import HistoricalExpenseBatch, LedgerEntry, LedgerReport
 from tests.support import ApiTestBase
 BASE = "/admin/ledger/historical-expenses"
 HEADER = ["日期", "金额", "支出类别", "用途/事由", "备注"]
@@ -16,9 +16,9 @@ def expense_xlsx() -> SimpleUploadedFile:
     wb = Workbook()
     ws = wb.active
     ws.append(HEADER)
-    for row in (["2022-07-01", "100.00", "维修", "更换电梯钢丝绳", ""],
-                ["2022-08-15", "200.00", "保洁", "季度保洁", "含税"],
-                ["2022-09-30", "50.50", "绿化", "修剪树木", ""]):
+    for row in (["2022-07-01", "100.00", "公共设施维修", "更换电梯钢丝绳", ""],
+                ["2022-08-15", "200.00", "办公及日常费用", "季度保洁", "含税"],
+                ["2022-09-30", "50.50", "活动室建设", "修剪树木", ""]):
         ws.append(row)
     out = io.BytesIO()
     wb.save(out)
@@ -58,10 +58,11 @@ class HistoryExpenseJourneyTests(ApiTestBase):
         listing = self.assert_ok(self.api("get", f"{BASE}/batches", token=token)).json()
         self.assertEqual(listing["results"][0]["total_amount"], "350.50")
 
-        # 3) 生成 2022Q3 报表，包含三笔历史支出
-        report = self.assert_ok(self.api("post", "/ledger/reports/generate",
-                                         {"period_type": "QUARTER", "year": 2022, "quarter": 3},
-                                         token=token), 201).json()
+        # 3) 审批自动生成季报和年报，包含三笔历史支出
+        annual = LedgerReport.objects.get(period_type="YEAR", year=2022)
+        self.assertEqual(str(annual.closing_balance), "-350.50")
+        quarter = LedgerReport.objects.get(period_type="QUARTER", year=2022, quarter=3)
+        report = self.assert_ok(self.api("get", f"/ledger/reports/{quarter.id}", token=token)).json()
         self.assertEqual(report["total_expense"], "350.50")
         self.assertEqual(len([r for r in report["detail"] if r["source_type"] == "historical_expense"]), 3)
 
@@ -71,9 +72,14 @@ class HistoryExpenseJourneyTests(ApiTestBase):
         self.assertEqual([row["summary"] for row in owner_report["detail"]],
                          ["更换电梯钢丝绳", "季度保洁", "修剪树木"])
 
-        # 5) 整批作废 → 报表过期 → 重算为 0
+        # 5) 整批作废即重算，业主无需等待手动生成。
         self.assert_ok(self.api("post", f"{BASE}/batches/{batch_id}/void", {"reason": "科目错误"}, token=token))
-        self.assertTrue(self.assert_ok(self.api("get", f"/ledger/reports/{report['id']}", token=token)).json()["stale"])
+        updated = self.assert_ok(self.api("get", f"/ledger/reports/{report['id']}", token=owner_token)).json()
+        self.assertFalse(updated["stale"])
+        self.assertEqual(updated["total_expense"], "0.00")
+        self.assertEqual(updated["detail"], [])
+        annual.refresh_from_db()
+        self.assertEqual(annual.closing_balance, 0)
         regenerated = self.assert_ok(self.api("post", "/ledger/reports/generate",
                                               {"period_type": "QUARTER", "year": 2022, "quarter": 3},
                                               token=token), 201).json()
@@ -83,6 +89,8 @@ class HistoryExpenseJourneyTests(ApiTestBase):
         again = self.assert_ok(upload_import(), 201).json()
         self.assertEqual(again["batch"]["imported_rows"], 3)
         approve(again["batch"]["id"])
+        annual.refresh_from_db()
+        self.assertEqual(str(annual.closing_balance), "-350.50")
         self.assertEqual(HistoricalExpenseBatch.objects.filter(status="VOIDED").count(), 1)
         self.assertEqual(HistoricalExpenseBatch.objects.filter(status="IMPORTED").count(), 1)
 

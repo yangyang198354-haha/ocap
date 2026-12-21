@@ -16,6 +16,7 @@
             :value="f.id"
           />
         </el-select>
+        <ImportReview ref="review" expense @confirm="importReviewed" />
         <el-upload :show-file-list="false" :http-request="uploadFile" accept=".csv,.xlsx">
           <el-button type="primary">批量导入</el-button>
         </el-upload>
@@ -108,7 +109,7 @@
     </el-dialog>
 
     <el-dialog v-model="showVoid" title="整批作废" width="440px">
-      <p class="muted">作废后该批次写入的台账明细将失效，受影响的已生成报表会标记为过期；可重新导入同一批数据。</p>
+      <p class="muted">作废后本批支出将从台账中扣除，季报、年报和后续结余将自动更新。可重新导入同一批数据。</p>
       <el-input v-model="voidReason" type="textarea" :rows="3" maxlength="200" placeholder="作废原因（1~200 字，必填）" />
       <template #footer>
         <el-button @click="showVoid = false">取消</el-button>
@@ -122,6 +123,8 @@
 </template>
 
 <script setup>
+import ImportReview from './parts/ImportReview.vue'
+
 import ApprovalTimeline from './ApprovalTimeline.vue'
 import PageHead from '@/shared/PageHead.vue'
 import { onMounted, ref } from 'vue'
@@ -140,6 +143,7 @@ const { items, total, page, pageSize, reload, goto, setPageSize } = usePaging({
   fetch: (params) => historicalExpenseApi.batches(params)
 })
 const result = ref(null)
+const review = ref(null)
 const accountId = ref(null)
 const flowId = ref(null)
 const flows = ref([])
@@ -170,10 +174,11 @@ async function downloadTemplate(fileType) {
 async function uploadFile({ file }) {
   if (!accountId.value) return ElMessage.warning('请选择入账账户')
   if (!flowId.value) return ElMessage.warning('请选择审批流程')
+  return review.value.open(file, accountId.value, flowId.value)
+}
+async function importReviewed(file, options) {
   try {
-    result.value = await historicalExpenseApi.importFile(file, {
-      accountId: accountId.value, flowId: flowId.value
-    })
+    result.value = await historicalExpenseApi.importFile(file, options)
     if (result.value.batch) ElMessage.success('已导入并提交审批')
     else ElMessage.warning('没有可导入的有效行')
     reload()

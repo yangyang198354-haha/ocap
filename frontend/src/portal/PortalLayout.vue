@@ -14,6 +14,9 @@
         </router-link>
       </nav>
       <div v-if="isWide" class="side-section">常用功能</div>
+      <router-link v-if="auth.isCommittee" class="side-item" active-class="is-active" to="/workbench">
+        <UiIcon class="side-icon" name="task" />我的工作台
+      </router-link>
       <SideNav :menu="communityMenu" :badges="{ pendingReview: housing.pendingReviewCount }" />
       <div class="side-section">个人中心</div>
       <nav class="personal-links" aria-label="个人中心">
@@ -52,7 +55,7 @@
             <BrandMark :size="40" />
             <BrandWordmark />
           </router-link>
-          <strong class="shell-caption">{{ primary[primaryIndex]?.label || active.leaf?.label || active.node?.label || '个人中心' }}</strong>
+          <strong class="shell-caption">{{ workTitle || primary[primaryIndex]?.label || active.leaf?.label || active.node?.label || '个人中心' }}</strong>
           <ThemeSwitch />
           <router-link v-if="housing.pendingReviewCount" class="pending-alert" to="/units?tab=review"
                        :aria-label="'待我确认的同住人申请 ' + housing.pendingReviewCount + ' 条'"><UiIcon name="bell" /></router-link>
@@ -180,6 +183,10 @@ function onWindowResize() { sidebarWidth.value = clampWidth(sidebarWidth.value) 
 window.addEventListener('resize', onWindowResize)
 onBeforeUnmount(() => { stopResize(); window.removeEventListener('resize', onWindowResize) })
 // 菜单按身份显示，需要先取 /me；未加载时先显示全员项（AC-211-04）
+const workTitle = computed(() => ({
+  '/workbench':'我的工作台', '/tasks':'审批待办', '/historical-expenses':'历史支出导入',
+  '/claims':({ create:'新建申请', settle:'备用金核销' })[route.query?.action]
+})[route.path])
 const menu = computed(() => visibleMenu(PORTAL_MENU, { isCommittee: auth.isCommittee }))
 const communityMenu = computed(() => menu.value.filter(node => node.key !== 'cyber' && (!isWide.value || !['home', 'info'].includes(node.key))))
 const shortcutIcons = { 'me.units': 'home', 'me.applications': 'user', 'me.settings': 'settings' }

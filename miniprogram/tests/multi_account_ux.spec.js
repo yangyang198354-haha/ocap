@@ -23,6 +23,7 @@ function routes(accounts) {
   return {
     'GET /me': ME,
     'GET /approval/flows': { results: [FLOW] },
+    'GET /ledger/categories': [{direction:'EXPENSE',name:'公共设施维修'}],
     'GET /ledger/accounts/summary': { total_balance: '150.00', accounts },
     'GET /claims': claimsList,
     'GET /system/limits': { claim_amount_max: '5000.00' },
@@ -56,6 +57,7 @@ describe('小程序报销/备用金账户选择（US-352、US-353）', () => {
     wrapper.vm.pickAccount({ detail: { value: 1 } })
     wrapper.vm.pickFlow({ detail: { value: 0 } })
     wrapper.vm.amount = '300.50'
+    wrapper.vm.category = '公共设施维修'
     wrapper.vm.reason = '打印费'
     wrapper.vm.occurredOn = '2025-06-02'
     await wrapper.vm.create()
@@ -68,6 +70,7 @@ describe('小程序报销/备用金账户选择（US-352、US-353）', () => {
     wrapper.vm.pickAccount({ detail: { value: 0 } })
     wrapper.vm.amount = '1000.00'
     wrapper.vm.reason = '活动'
+    wrapper.vm.category = '公共设施维修'
     wrapper.vm.expectedUsage = '小区活动'
     wrapper.vm.expectedSettleOn = '2030-12-01'
     await wrapper.vm.create()

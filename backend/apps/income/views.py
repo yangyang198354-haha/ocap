@@ -24,6 +24,7 @@ from apps.core.limits import INCOME_IMPORT_MAX_ROWS, INCOME_MANUAL_MAX_RECORDS
 from apps.core.money import money
 from apps.core.permissions import IsIncomeMember, IsMember
 from apps.core.serializers import page_response
+from apps.ledger.categories import enabled_names, import_mapping
 from apps.ledger.services import AccountService
 
 from .models import IncomeRecord, IncomeSheet
@@ -81,7 +82,7 @@ def _record_row(values: dict, line_no: int = 1, *, limit: Decimal | None = None)
             "category": category, "source_note": source_note, "remark": remark}
 
 
-def _parse_rows(rows: list[list], *, limit: Decimal | None = None) -> dict:
+def _parse_rows(rows: list[list], *, allowed=None, mapping=None, limit: Decimal | None = None) -> dict:
     if limit is None:
         limit = SystemConfig.amount_max()
     if len(rows) > INCOME_IMPORT_MAX_ROWS + 1:
@@ -106,6 +107,11 @@ def _parse_rows(rows: list[list], *, limit: Decimal | None = None) -> dict:
         except ValueError as exc:
             # REQ-FUNC-059 / AC-059-03：错误行跳过并提示，其余有效行照常导入
             errors.append({"row": row_no, "reason": "INVALID_FIELD", "detail": str(exc)})
+            continue
+        name = parsed["category"]
+        parsed["category"] = (mapping or {}).get(name, name)
+        if allowed is not None and parsed["category"] not in allowed:
+            errors.append({"row": row_no, "reason": "CATEGORY", "category": name, "detail": "收入类型未匹配"})
             continue
         key = duplicate_key(parsed)
         if key in seen:  # AC-059-02：文件内四项全同的重复行跳过
@@ -163,7 +169,7 @@ class IncomeTemplateView(APIView):
             for line in (
                 "列顺序固定：日期、金额、收入类别、来源说明、备注；表头不可改名或删除。",
                 "日期格式 YYYY-MM-DD（也兼容 YYYY/MM/DD）；金额大于 0、最多两位小数。",
-                "收入类别 ≤32 字，来源说明 ≤200 字，备注 ≤200 字；日期、金额必填。",
+                "收入类别须匹配启用的收入类型；来源说明和备注各 ≤200 字；日期、金额必填。",
                 "支持 xlsx / CSV，文件 ≤5MB、数据行 ≤5000 行。",
                 "重复行（日期+金额+收入类别+来源说明全同）会被跳过；错误行跳过并提示行号。",
                 "导入后为草稿，需选择审批流程并提交，审批通过后才生效。",
@@ -204,7 +210,8 @@ class IncomeImportView(APIView):
             raise
         except Exception as exc:
             raise ApiError("IMPORT_FILE_INVALID", "文件无法解析") from exc
-        parsed = _parse_rows(rows, limit=SystemConfig.amount_max())
+        mapping = import_mapping(request, "INCOME")
+        parsed = _parse_rows(rows, allowed=enabled_names("INCOME"), mapping=mapping, limit=SystemConfig.amount_max())
         account = AccountService.resolve_account(request.data.get("account_id"))
         # AC-059-02：与同账户已有 PENDING/EFFECTIVE 记录四项全同的行同样跳过
         existing = _existing_duplicate_keys(account)
@@ -220,9 +227,11 @@ class IncomeImportView(APIView):
         from apps.core.import_preview import import_preview, verify_preview
 
         if self.preview:
-            return Response(import_preview(raw, account, kept, parsed["errors"]))
+            return Response(import_preview(raw, account, kept, parsed["errors"], mapping))
+        if any(e["reason"] == "CATEGORY" for e in parsed["errors"]):
+            raise ApiError("INVALID_VALUE", "存在未匹配的收入类型，请先预检并选择对应类型")
         if request.data.get("preview_id"):
-            verify_preview(request.data["preview_id"], raw, account, parsed["errors"])
+            verify_preview(request.data["preview_id"], raw, account, parsed["errors"], mapping)
         parsed["records"] = kept
         skipped = parsed["errors"][:100]
         if not kept:  # AC-059-05：全部行重复或错误，不创建收入表
@@ -308,10 +317,14 @@ class AdminSheetListView(APIView):
         if not isinstance(rows, list) or not (1 <= len(rows) <= INCOME_MANUAL_MAX_RECORDS):
             raise ApiError("INVALID_VALUE", "records 须为 1~500 条")
         limit = SystemConfig.amount_max()
+        allowed = enabled_names("INCOME")
         valid, errors = [], []
         for idx, raw in enumerate(rows, start=1):
             try:
-                valid.append(_record_row(raw, line_no=idx, limit=limit))
+                row = _record_row(raw, line_no=idx, limit=limit)
+                if row["category"] not in allowed:
+                    raise ValueError("请选择启用的收入类型")
+                valid.append(row)
             except ValueError as exc:
                 errors.append({"row": idx, "reason": "INVALID_FIELD", "detail": str(exc)})
         if errors:  # 逐条录入不跳过错误：整体拒绝，便于当场更正
@@ -376,10 +389,14 @@ class AdminSheetDetailView(APIView):
         if not isinstance(rows, list):
             raise ApiError("INVALID_VALUE", "records 须为列表")
         limit = SystemConfig.amount_max()
+        allowed = enabled_names("INCOME")
         valid, errors = [], []
         for idx, raw in enumerate(rows, start=1):
             try:
-                valid.append(_record_row(raw, line_no=len(valid) + 1, limit=limit))
+                row = _record_row(raw, line_no=len(valid) + 1, limit=limit)
+                if row["category"] not in allowed:
+                    raise ApiError("INCOME_RECORD_INVALID", f"第 {idx} 行请选择启用的收入类型")
+                valid.append(row)
             except ValueError as exc:
                 errors.append({"row": idx, "reason": "INVALID_FIELD", "detail": str(exc)})
         if strict and (errors or not valid):
@@ -408,6 +425,8 @@ class SheetSubmitView(APIView):
             flow = _flow(request.data or {})
             if not sheet.records.exists():
                 raise ApiError("INCOME_SHEET_EMPTY", "收入表没有记录", 409)
+            if not set(sheet.records.values_list("category", flat=True)) <= enabled_names("INCOME"):
+                raise ApiError("INVALID_VALUE", "收入类型已停用或未匹配，请先修改")
             recalculate(sheet)
             instance = ApprovalEngine.submit(scope="INCOME", subject_type="income_sheet",
                                              subject_id=sheet.id, flow_id=flow.id,
@@ -433,6 +452,8 @@ class SheetResubmitView(APIView):
             flow = _flow(request.data or {})
             if not sheet.records.exists():
                 raise ApiError("INCOME_SHEET_EMPTY", "收入表没有记录", 409)
+            if not set(sheet.records.values_list("category", flat=True)) <= enabled_names("INCOME"):
+                raise ApiError("INVALID_VALUE", "收入类型已停用或未匹配，请先修改")
             recalculate(sheet)
             sheet.status = "PENDING"
             sheet.revision += 1

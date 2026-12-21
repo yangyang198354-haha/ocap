@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .categories import AdminCategoryView, CategoryListView
 from .views import (AccountSummaryView, AdminAccountDetailView, AdminAccountListView,
                     HistoricalExpenseBatchDetailView, HistoricalExpenseBatchListView,
                     HistoricalExpenseBatchVoidView, HistoricalExpenseBatchWithdrawView,
@@ -7,6 +8,9 @@ from .views import (AccountSummaryView, AdminAccountDetailView, AdminAccountList
                     LedgerReportDetailView, LedgerReportGenerateView, LedgerReportListView, PublicEntryListView)
 
 urlpatterns = [
+    path("ledger/categories", CategoryListView.as_view()),
+    path("admin/ledger/categories", AdminCategoryView.as_view(http_method_names=["get", "post", "options"])),
+    path("admin/ledger/categories/<int:category_id>", AdminCategoryView.as_view(http_method_names=["patch", "options"])),
     path("ledger/entries", PublicEntryListView.as_view()),
     path("ledger/accounts/summary", AccountSummaryView.as_view()),
     path("ledger/reports", LedgerReportListView.as_view()),

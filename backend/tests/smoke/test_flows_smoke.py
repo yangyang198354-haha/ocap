@@ -149,7 +149,7 @@ class ApiSmokeTest(TestCase):
         self.auth(AccountService.issue_token(recorder))
         upload = SimpleUploadedFile(
             "income.csv",
-            "日期,金额,收入类别,来源说明,备注\n2026-11-01,100.50,停车费,停车,\n2026-11-02,200,场地费,场地,\n".encode("utf-8"),
+            "日期,金额,收入类别,来源说明,备注\n2026-11-01,100.50,公共收益,停车,\n2026-11-02,200,公共收益,场地,\n".encode("utf-8"),
             content_type="text/csv",
         )
         imported = self.client.post("/api/v1/admin/income/sheets/import", {"file": upload},

@@ -262,15 +262,17 @@ describe('列表、财务及决议流程', () => {
   it('收入逐条保存带入账账户并建立草稿，历史支出上传带入账账户和审批流', async () => {
     const dependencies = {
       'GET /me': user('MEMBER'), 'GET /ledger/accounts/summary': { accounts: [{ id: 2, name: '默认户', is_default: true }] },
+      'GET /ledger/categories': [{direction:'INCOME',name:'公共收益'}],
       'GET /approval/flows': [{ id: 9, name: '财务审批' }]
     }
     respondWith({ ...dependencies, 'GET /admin/income/sheets': empty, 'POST /admin/income/sheets': {} })
     const income = await mountPage(Finance)
     await click(income.wrapper, '新增收入')
     await input(income.wrapper, '金额（最多两位小数）', '12.30')
-    await input(income.wrapper, '收入类别', '停车费')
+    await income.wrapper.get('.category-field .wb-field').trigger('click')
+    await income.wrapper.get('.category-option').trigger('click')
     await click(income.wrapper, '保存草稿')
-    expect(request('POST', '/admin/income/sheets').data).toMatchObject({ account_id: 2, records: [{ category: '停车费', amount: '12.30' }] })
+    expect(request('POST', '/admin/income/sheets').data).toMatchObject({ account_id: 2, records: [{ category: '公共收益', amount: '12.30' }] })
     income.wrapper.unmount()
 
     respondWith({ ...dependencies, 'GET /admin/ledger/historical-expenses/batches': empty })

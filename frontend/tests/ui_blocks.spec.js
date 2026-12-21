@@ -155,6 +155,7 @@ describe('决议卡片三段比例（AC-087-02）', () => {
 
 describe('报销表单控件（AC-087-02 / AC-081-03）', () => {
   const claimsRoutes = routeTable({
+    '/ledger/categories': [{direction:'EXPENSE',name:'办公及日常费用'},{direction:'INCOME',name:'公共收益'}],
     '/me': ME,
     '/claims': { results: [] },
     '/approval/flows': { results: [{ id: 7, name: '日常支出', mode: 'DESIGNATED' }] },
@@ -191,6 +192,7 @@ describe('报销表单控件（AC-087-02 / AC-081-03）', () => {
     await flushPromises()
     expect(wrapper.vm.form.amount).toBe('300.50')
     expect(document.body.textContent).toContain('最多两位小数')
+    wrapper.vm.form.category = '办公及日常费用'
     wrapper.vm.form.reason = '购买灯泡'
     await flushPromises()
     expect(document.body.querySelector('.field-count').textContent).toContain('4 / 500')
@@ -201,7 +203,7 @@ describe('报销表单控件（AC-087-02 / AC-081-03）', () => {
     expect(document.body.querySelector('.file-row').textContent).toContain('inv.pdf')
     await wrapper.vm.create()
     expect(http.post).toHaveBeenLastCalledWith('/claims/reimbursements', {
-      amount: '300.50', reason: '购买灯泡', occurred_on: '2026-11-01',
+      category:'办公及日常费用', amount: '300.50', reason: '购买灯泡', occurred_on: '2026-11-01',
       invoice_ids: ['att-1'], approval_flow_id: 7, account_id: 1
     })
   })

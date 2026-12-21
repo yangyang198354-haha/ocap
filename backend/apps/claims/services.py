@@ -1,4 +1,5 @@
 """报销服务（IFC-103/104）：审批回调中入账/作废台账。"""
+from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import AuditActor, AuditService
@@ -7,6 +8,7 @@ from apps.ledger.services import LedgerService
 from .models import Claim
 
 
+@transaction.atomic
 def on_approved(subject_id: int) -> None:
     claim = Claim.objects.filter(id=subject_id, status="PENDING").first()
     if claim is None:
@@ -17,9 +19,12 @@ def on_approved(subject_id: int) -> None:
         _approve_settlement(claim)
     elif not claim.ledger_posted:
         occurred_on = claim.occurred_on or claim.decided_at.date()
+        changed_dates = set() if claim.type == "REIMBURSEMENT" else None
         LedgerService.post(direction="EXPENSE", amount=claim.amount, occurred_on=occurred_on,
-                           entry_type=claim.type, summary=claim.reason, source_type="claim",
-                           source_id=claim.id, seq=0, account=claim.account)
+                           entry_type=claim.category or claim.type, summary=claim.reason, source_type="claim",
+                           source_id=claim.id, seq=0, account=claim.account, changed_dates=changed_dates)
+        if changed_dates:
+            LedgerService.refresh_approved(changed_dates)
         claim.ledger_posted = True
     claim.save(update_fields=["status", "decided_at", "ledger_posted", "updated_at"])
     AuditService.record(actor=AuditActor("SYSTEM", None, "系统"), action="CLAIM_DECIDED",
@@ -35,9 +40,21 @@ def _approve_settlement(claim: Claim) -> None:
             LedgerService.void_by_source(source_type="claim", source_id=reimbursement.id)
             reimbursement.ledger_posted = False
             reimbursement.save(update_fields=["ledger_posted", "updated_at"])
-    if claim.amount != 0 and not claim.ledger_posted:
+    # 改类时按核销日冲回原分类，再计入实际支出。已发布期间的借款明细不改写。
+    advance = Claim.objects.filter(pk=claim.advance_id, type="ADVANCE").first()
+    if (advance and advance.ledger_posted and claim.category and claim.category != advance.category
+            and not claim.ledger_posted):
+        for seq, (value, category) in enumerate([
+            (-advance.amount, advance.category or advance.type),
+            (advance.amount + claim.amount, claim.category),
+        ]):
+            LedgerService.post(direction="EXPENSE", amount=value, occurred_on=claim.decided_at.date(),
+                               entry_type=category, summary=claim.reason, source_type="claim",
+                               source_id=claim.id, seq=seq, allow_negative=True, account=claim.account)
+        claim.ledger_posted = True
+    elif claim.amount != 0 and not claim.ledger_posted:
         LedgerService.post(direction="EXPENSE", amount=claim.amount,
-                           occurred_on=claim.decided_at.date(), entry_type=claim.type,
+                           occurred_on=claim.decided_at.date(), entry_type=claim.category or claim.type,
                            summary=claim.reason, source_type="claim", source_id=claim.id,
                            seq=0, allow_negative=True, account=claim.account)
         claim.ledger_posted = True

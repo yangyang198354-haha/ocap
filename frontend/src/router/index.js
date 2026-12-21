@@ -57,6 +57,7 @@ const routes = [
       { path: 'resolutions/mine', component: ResolutionsPage, props: { section: 'mine' } },
       { path: 'resolutions/todo', component: ResolutionsPage, props: { section: 'todo' } },
       { path: 'resolutions/:id(\\d+)', component: () => import('@/portal/ResolutionDetail.vue') },
+      { path: 'workbench', component: () => import('@/portal/Workbench.vue') },
       { path: 'tasks', component: () => import('@/portal/Tasks.vue') },
       // MOD-243 / REQ-FUNC-408、REQ-NFUNC-088：报销/备用金合并为双 Tab 页面；旧地址 /claims/todo 兼容重定向
       { path: 'claims', component: ClaimsPage },
@@ -89,6 +90,7 @@ const routes = [
       { path: 'flows', component: () => import('@/admin/AdminFlows.vue') },
       { path: 'finance', component: AdminFinancePage, props: { section: 'claims' } },
       { path: 'finance/limit', component: AdminFinancePage, props: { section: 'limit' } },
+      { path: 'finance/categories', component: () => import('@/admin/AdminCategories.vue') },
       { path: 'finance/accounts', component: () => import('@/admin/AdminAccounts.vue') },
       { path: 'users', component: AdminUsersPage, props: { section: 'admins' } },
       { path: 'users/registered', component: AdminUsersPage, props: { section: 'registered' } },

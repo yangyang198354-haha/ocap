@@ -16,7 +16,10 @@ from tests.integration.test_content_api import ContentTestBase, PNG
 class CoverThumbnailTests(ContentTestBase):
     def setUp(self):
         super().setUp()
-        files = tempfile.TemporaryDirectory(prefix="ocap-cover-test-")
+        # 缓存路径包含素材 UUID 和完整摘要，长系统临时目录可能超过 Windows 路径上限。
+        cache_root = settings.BASE_DIR / "var"
+        cache_root.mkdir(exist_ok=True)
+        files = tempfile.TemporaryDirectory(prefix="ocap-cover-test-", dir=cache_root)
         self.addCleanup(files.cleanup)
         override = override_settings(MEDIA_ROOT=files.name)
         override.enable()

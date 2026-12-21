@@ -203,10 +203,10 @@ class FieldContractTests(ApiTestBase):
             storage_path=f"tmp/{uuid4().hex}", status="TEMP")
         r = self.api("post", "/claims/reimbursements", {
             "amount": "300.50", "reason": "r", "occurred_on": str(date.today()),
-            "invoice_ids": [str(invoice.id)], "approval_flow_id": flow.id}, token=token)
+            "category": "办公及日常费用", "invoice_ids": [str(invoice.id)], "approval_flow_id": flow.id}, token=token)
         self.assert_ok(r, 201)
         a = self.api("post", "/claims/advances", {
-            "amount": "100.00", "reason": "a", "expected_usage": "u",
+            "amount": "100.00", "reason": "a", "category": "办公及日常费用", "expected_usage": "u",
             "expected_settle_on": str(date.today() + timedelta(days=3)),
             "approval_flow_id": flow.id}, token=token)
         self.assert_ok(a, 201)
@@ -312,7 +312,7 @@ class FieldContractTests(ApiTestBase):
         web = self._src("frontend/src/portal/Income.vue")
         self._assert_names_in(["records", "voucher_ids", "occurred_on", "amount", "category",
                                "source_note", "remark", "total_amount"], web, "Web Income.vue")
-        body = {"records": [{"occurred_on": "2026-06-01", "amount": "88.80", "category": "停车费",
+        body = {"records": [{"occurred_on": "2026-06-01", "amount": "88.80", "category": "公共收益",
                              "source_note": "6月", "remark": ""}], "voucher_ids": []}
         created = self.api("post", "/admin/income/sheets", body, token=token)
         self.assert_ok(created, 201)

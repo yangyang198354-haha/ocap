@@ -19,7 +19,7 @@ class IncomeSoftDeleteTests(ApiTestBase):
 
     def _create_draft(self) -> int:
         resp = self.api("post", "/admin/income/sheets",
-                        {"records": [{"日期": "2025-05-01", "金额": "66.00", "收入类别": "物业费",
+                        {"records": [{"日期": "2025-05-01", "金额": "66.00", "收入类别": "公共收益",
                                      "来源说明": "软删除测试"}]}, token=self.clerk_token)
         self.assert_ok(resp, 201)
         return resp.data["id"]
@@ -60,7 +60,7 @@ class IncomeSoftDeleteTests(ApiTestBase):
     def test_delete_withdrawn_csv_import(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
-        csv = "日期,金额,收入类别,来源说明,备注\n2026-06-01,300.50,物业费,软删除测试,\n"
+        csv = "日期,金额,收入类别,来源说明,备注\n2026-06-01,300.50,公共收益,软删除测试,\n"
         upload = SimpleUploadedFile("income.csv", csv.encode("utf-8-sig"), content_type="text/csv")
         created = self.upload("/admin/income/sheets/import", {"file": upload}, token=self.clerk_token)
         self.assert_ok(created, 201)

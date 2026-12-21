@@ -86,6 +86,7 @@ describe('报销与核销表单（CR-013）', () => {
   const routes = {
     'GET /me': MEMBER_ME,
     'GET /approval/flows': { results: [{ id: 7, name: '报销流程' }] },
+    'GET /ledger/categories': [{direction:'EXPENSE',name:'公共设施维修'}],
     'GET /ledger/accounts/summary': { accounts: [{ id: 5, name: '基本账户', is_default: true }] },
     'POST /attachments': {}
   }
@@ -122,6 +123,8 @@ describe('报销与核销表单（CR-013）', () => {
     await flushPromises()
     expect(uni.uploadFile.mock.calls[0][0]).toMatchObject({ formData: { purpose: 'INVOICE' } })
     wrapper.vm.amount = '300.50'
+    await wrapper.get('.category-field .wb-field').trigger('click')
+    await wrapper.get('.category-option').trigger('click')
     wrapper.vm.reason = '购买灯泡'
     wrapper.vm.occurredOn = '2026-11-01'
     wrapper.vm.pickFlow({ detail: { value: 0 } })
@@ -129,7 +132,7 @@ describe('报销与核销表单（CR-013）', () => {
     await flushPromises()
     const post = requests().find((r) => r.path === '/claims/reimbursements')
     expect(post.data).toEqual({
-      amount: '300.50', reason: '购买灯泡', occurred_on: '2026-11-01',
+      category: '公共设施维修', amount: '300.50', reason: '购买灯泡', occurred_on: '2026-11-01',
       invoice_ids: ['att-1'], approval_flow_id: 7, account_id: 5
     })
   })
@@ -150,11 +153,12 @@ describe('报销与核销表单（CR-013）', () => {
     wrapper.vm.pickFlow({ detail: { value: 0 } })
     wrapper.vm.amount = '1000.00'
     wrapper.vm.reason = '活动'
+    wrapper.vm.category = '公共设施维修'
     wrapper.vm.expectedUsage = '小区活动'
     wrapper.vm.expectedSettleOn = wrapper.vm.tomorrow
     await wrapper.vm.create()
     expect(requests().find((r) => r.path === '/claims/advances').data).toEqual({
-      amount: '1000.00', reason: '活动', expected_usage: '小区活动',
+      category: '公共设施维修', amount: '1000.00', reason: '活动', expected_usage: '小区活动',
       expected_settle_on: wrapper.vm.tomorrow, approval_flow_id: 7, account_id: 5
     })
   })
@@ -165,11 +169,12 @@ describe('报销与核销表单（CR-013）', () => {
     await byText(wrapper, 'view.wb-link', '去核销').trigger('click')
     wrapper.vm.pickFlow({ detail: { value: 0 } })
     wrapper.vm.settle.reimbursementIds = [12]
+    wrapper.vm.settle.category = '公共设施维修'
     wrapper.vm.settle.reason = '活动核销'
     expect(wrapper.vm.diffText).toBe('应补付 ¥200.00')
     await wrapper.vm.submitSettle()
     expect(requests().find((r) => r.path === '/claims/settlements').data).toEqual({
-      advance_id: 11, reimbursement_ids: [12], reason: '活动核销', approval_flow_id: 7, account_id: 5
+      category: '公共设施维修', advance_id: 11, reimbursement_ids: [12], reason: '活动核销', approval_flow_id: 7, account_id: 5
     })
   })
 })

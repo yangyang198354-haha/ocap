@@ -10,6 +10,7 @@ from apps.approval.models import ApprovalInstance
 from apps.claims.models import Claim
 from apps.core.models import Attachment
 from apps.income.models import IncomeSheet
+from apps.ledger.models import LedgerReport
 from apps.polls.models import Participant, Poll
 from tests.support import ApiTestBase
 
@@ -42,7 +43,7 @@ class ClaimTests(ApiTestBase):
         invoice = _make_invoice(self.submitter)
         payload = {"amount": "300.50", "reason": "打印费",
                    "occurred_on": str(date.today() - timedelta(days=1)),
-                   "invoice_ids": [str(invoice.id)],
+                   "category": "办公及日常费用", "invoice_ids": [str(invoice.id)],
                    "approval_flow_id": self.flow.id, **overrides}
         return self.api("post", "/claims/reimbursements", payload, token=self.submitter_token)
 
@@ -84,7 +85,7 @@ class ClaimTests(ApiTestBase):
         invoice = _make_invoice(self.submitter)
         resp = self.api("post", f"/claims/{claim_id}/resubmit",
                         {"amount": "280.00", "reason": "打印费（修订）",
-                         "invoice_ids": [str(invoice.id)],
+                         "category": "办公及日常费用", "invoice_ids": [str(invoice.id)],
                          "approval_flow_id": self.flow.id}, token=self.submitter_token)
         self.assert_ok(resp)
         self.assertEqual(resp.data["revision"], 2)
@@ -94,7 +95,7 @@ class ClaimTests(ApiTestBase):
         # 预借
         advance = self.api("post", "/claims/advances",
                            {"amount": "500.00", "reason": "出差预借",
-                            "expected_usage": "差旅",
+                            "category": "办公及日常费用", "expected_usage": "差旅",
                             "expected_settle_on": str(date.today() + timedelta(days=10)),
                             "approval_flow_id": self.flow.id}, token=self.submitter_token)
         self.assert_ok(advance, 201)
@@ -122,7 +123,7 @@ class ClaimTests(ApiTestBase):
     def test_settlement_requires_income_member(self):
         advance = self.api("post", "/claims/advances",
                            {"amount": "100.00", "reason": "备用金",
-                            "expected_usage": "备用",
+                            "category": "办公及日常费用", "expected_usage": "备用",
                             "expected_settle_on": str(date.today() + timedelta(days=5)),
                             "approval_flow_id": self.flow.id}, token=self.submitter_token)
         self.assert_ok(advance, 201)
@@ -167,7 +168,7 @@ class IncomeTests(ApiTestBase):
 
     def _csv(self, rows=None):
         rows = rows or ["日期,金额,收入类别,来源说明,备注",
-                        "2026-06-01,300.50,物业费,6月物业费,"]
+                        "2026-06-01,300.50,公共收益,6月物业费,"]
         return SimpleUploadedFile("income.csv", "\n".join(rows).encode("utf-8-sig"),
                                   content_type="text/csv")
 
@@ -214,9 +215,9 @@ class IncomeTests(ApiTestBase):
         """AC-059-03：错误率超过 2% 也不整体拒绝，错误行跳过、其余 40 行导入。"""
         rows = ["日期,金额,收入类别,来源说明,备注"]
         for i in range(40):
-            rows.append(f"2026-06-01,10.00,物业费,项目{i},")
-        rows += ["bad,10.00,物业费,,", "2026-06-01,-1,物业费,,",
-                 "2026-06-01,1.001,物业费,,"]
+            rows.append(f"2026-06-01,10.00,公共收益,项目{i},")
+        rows += ["bad,10.00,公共收益,,", "2026-06-01,-1,公共收益,,",
+                 "2026-06-01,1.001,公共收益,,"]
         resp = self.upload("/admin/income/sheets/import", {"file": self._csv(rows)},
                            token=self.clerk_token)
         self.assert_ok(resp, 201)
@@ -228,7 +229,7 @@ class IncomeTests(ApiTestBase):
     def test_import_all_rows_skipped_creates_nothing(self):
         """AC-059-05：全部行错误时导入 0 条、不创建收入表。"""
         before = IncomeSheet.objects.count()
-        rows = ["日期,金额,收入类别,来源说明,备注", "bad,10.00,物业费,,", "2026-06-01,-1,物业费,,"]
+        rows = ["日期,金额,收入类别,来源说明,备注", "bad,10.00,公共收益,,", "2026-06-01,-1,公共收益,,"]
         resp = self.upload("/admin/income/sheets/import", {"file": self._csv(rows)},
                            token=self.clerk_token)
         self.assert_ok(resp, 200)
@@ -305,7 +306,7 @@ class LedgerTests(ApiTestBase):
     def _seed(self):
         csv = SimpleUploadedFile("income.csv",
                                  "日期,金额,收入类别,来源说明,备注\n"
-                                 "2026-06-01,300.50,物业费,6月物业费,\n"
+                                 "2026-06-01,300.50,公共收益,6月物业费,\n"
                                  .encode("utf-8-sig"), content_type="text/csv")
         sheet_id = self.upload("/admin/income/sheets/import", {"file": csv},
                                token=self.clerk_token).data["id"]
@@ -317,8 +318,8 @@ class LedgerTests(ApiTestBase):
         invoice = _make_invoice(self.clerk)
         claim = self.api("post", "/claims/reimbursements",
                          {"amount": "100.00", "reason": "绿化",
-                          "occurred_on": str(date.today() - timedelta(days=1)),
-                          "invoice_ids": [str(invoice.id)],
+                          "occurred_on": "2026-07-02",
+                          "category": "办公及日常费用", "invoice_ids": [str(invoice.id)],
                           "approval_flow_id": self.expense_flow.id}, token=self.clerk_token)
         claim_instance = ApprovalInstance.objects.get(subject_type="claim",
                                                       subject_id=claim.data["id"])
@@ -329,6 +330,39 @@ class LedgerTests(ApiTestBase):
         return self.api("post", "/ledger/reports/generate",
                         {"period_type": "YEAR", "year": 2026},
                         token=token or self.clerk_token)
+
+    def test_approval_updates_reports_and_carries_prior_year_income(self):
+        def balances():
+            return {(r.year, r.quarter): (str(r.opening_balance), str(r.closing_balance))
+                    for r in LedgerReport.objects.filter(stale=False, generated_by_type="SYSTEM")}
+
+        self.assertEqual(balances(), {
+            (2026, 2): ("0.00", "300.50"), (2026, 3): ("300.50", "200.50"),
+            (2026, None): ("0.00", "200.50")})
+        csv = SimpleUploadedFile("income.csv", (
+            "日期,金额,收入类别,来源说明,备注\n"
+            "2025-12-01,10,公共收益,商铺,\n2025-12-02,20,公共收益,车库,\n"
+            "2025-03-01,30,公共收益,广告位,\n").encode("utf-8-sig"), content_type="text/csv")
+        sheet_id = self.upload("/admin/income/sheets/import", {"file": csv},
+                               token=self.clerk_token).data["id"]
+        self.assert_ok(self.api("post", f"/admin/income/sheets/{sheet_id}/submit",
+                                {"approval_flow_id": self.income_flow.id}, token=self.clerk_token))
+        self.assertFalse(LedgerReport.objects.filter(year=2025).exists())
+        instance = ApprovalInstance.objects.get(subject_type="income_sheet", subject_id=sheet_id)
+        self.assert_ok(self.api("post", f"/approval/instances/{instance.id}/decision",
+                                {"action": "APPROVE"}, token=self.approver_token))
+        self.assertEqual(balances(), {
+            (2025, 1): ("0.00", "30.00"), (2025, 4): ("30.00", "60.00"),
+            (2025, None): ("0.00", "60.00"), (2026, 2): ("60.00", "360.50"),
+            (2026, 3): ("360.50", "260.50"), (2026, None): ("60.00", "260.50")})
+        self.assertEqual(len(LedgerReport.objects.get(year=2025, period_type="YEAR").detail), 3)
+        self.assert_ok(self.api("post", f"/admin/income/sheets/{sheet_id}/void",
+                                {"reason": "重复导入"}, token=self.approver_token))
+        self.assertEqual(balances(), {
+            (2025, 1): ("0.00", "0.00"), (2025, 4): ("0.00", "0.00"),
+            (2025, None): ("0.00", "0.00"), (2026, 2): ("0.00", "300.50"),
+            (2026, 3): ("300.50", "200.50"), (2026, None): ("0.00", "200.50")})
+        self.assertEqual(LedgerReport.objects.get(year=2025, period_type="YEAR").detail, [])
 
     def test_generate_totals_and_precision(self):
         resp = self._generate()
@@ -342,7 +376,7 @@ class LedgerTests(ApiTestBase):
         _, owner_token, _ = self.make_owner()
         resp = self.api("get", "/ledger/reports", token=owner_token)
         self.assert_ok(resp)
-        self.assertEqual(resp.data["count"], 1)
+        self.assertEqual(resp.data["count"], 3)
 
     def test_regenerate_same_period(self):
         first = self._generate()

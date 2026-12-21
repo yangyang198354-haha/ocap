@@ -28,7 +28,7 @@ class IncomeVoidRework1Tests(ApiTestBase):
 
     def _sheet(self, amount="100.00"):
         resp = self.api("post", "/admin/income/sheets", {"records": [
-            {"occurred_on": str(date.today()), "amount": amount, "category": "物业费"}]}, token=self.clerk_token)
+            {"occurred_on": str(date.today()), "amount": amount, "category": "公共收益"}]}, token=self.clerk_token)
         self.assert_ok(resp, 201)
         sid = resp.data["id"]
         self.assert_ok(self.api("post", f"/admin/income/sheets/{sid}/submit", {"approval_flow_id": self.flow.id},

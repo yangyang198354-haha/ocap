@@ -143,7 +143,7 @@ class FinanceJourneyTests(ApiTestBase):
         _, admin_token = self.make_admin()
         flow = self.make_flow(scope="EXPENSE", approvers=[approver])
         body = lambda who, amount: {"amount": amount, "reason": "e2e_私人事由XYZ", "occurred_on": str(date.today()),
-                                    "invoice_ids": [str(_invoice(who).id)], "approval_flow_id": flow.id}
+                                    "category": "办公及日常费用", "invoice_ids": [str(_invoice(who).id)], "approval_flow_id": flow.id}
         self.assert_error(self.api("post", "/claims/reimbursements", body(plain, "10.00"), token=ptoken), 403)
         claim = self.assert_ok(self.api("post", "/claims/reimbursements", body(member, "800000.00"),
                                         token=mtoken), 201).data

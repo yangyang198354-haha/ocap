@@ -5,6 +5,7 @@ import Claims from '../pages/claims/index.vue'
 import Finance from '../pages/finance/index.vue'
 
 const routes = {
+  'GET /ledger/categories': [{ direction:'EXPENSE', name:'公共设施维修' }, { direction:'INCOME', name:'公共收益' }],
   'GET /me': { profile: { id: 1 }, identities: { committee: { position: 'MEMBER' }, labels: [] } },
   'GET /approval/flows': { results: [{ id: 7, name: '委员审批' }] },
   'GET /ledger/accounts/summary': { accounts: [
@@ -12,7 +13,7 @@ const routes = {
   ] },
   'GET /system/limits': {}
 }
-const advance = { id: 10, account_id: 2, type: 'ADVANCE', status: 'APPROVED', amount: '1000.00', reason: '照明维修' }
+const advance = { category:'公共设施维修', id: 10, account_id: 2, type: 'ADVANCE', status: 'APPROVED', amount: '1000.00', reason: '照明维修' }
 const receipts = ['860.05', '139.95', '0.01'].map((amount, i) => ({
   id: 21 + i, account_id: 2, type: 'REIMBURSEMENT', status: 'APPROVED', amount, reason: '材料' + i
 }))
@@ -62,7 +63,7 @@ describe('业委会工作台', () => {
     await byText(page, 'button', '提交核销审批').trigger('click')
     await flushPromises()
     expect(requests().filter(r => r.method === 'POST')).toMatchObject([{
-      path: '/claims/settlements', data: { account_id: 2, advance_id: 10, reimbursement_ids: [21, 22, 23] }
+      path: '/claims/settlements', data: { category:'公共设施维修', account_id: 2, advance_id: 10, reimbursement_ids: [21, 22, 23] }
     }])
   })
 
@@ -76,7 +77,8 @@ describe('业委会工作台', () => {
     const { wrapper } = await mountPage(Finance)
     await byText(wrapper, 'button', '新增收入').trigger('click')
     await wrapper.get('.wb-money').setValue('15.00')
-    await wrapper.get('input[placeholder="收入类别"]').setValue('停车费')
+    await wrapper.get('.category-field .wb-field').trigger('click')
+    await wrapper.get('.category-option').trigger('click')
     const submit = async () => {
       await byText(wrapper, 'button', '提交审批').trigger('click')
       await flushPromises()

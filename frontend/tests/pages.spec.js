@@ -75,9 +75,10 @@ describe('首页身份显示（CR-012）', () => {
 
 describe('报销与核销表单（CR-013）', () => {
   const claimsRoutes = (me) => routeTable({
+    '/ledger/categories': [{direction:'EXPENSE',name:'办公及日常费用'},{direction:'INCOME',name:'公共收益'}],
     '/me': me,
     '/claims': (arg) => ({ results: arg?.params?.type === 'ADVANCE'
-      ? [{ id: 11, type: 'ADVANCE', amount: '1000.00', reason: '活动备用金', status: 'APPROVED', settlement_id: null }]
+      ? [{ id: 11, category:'办公及日常费用', type: 'ADVANCE', amount: '1000.00', reason: '活动备用金', status: 'APPROVED', settlement_id: null }]
       : arg?.params?.type === 'REIMBURSEMENT'
         ? [{ id: 12, type: 'REIMBURSEMENT', amount: '800.00', reason: '购物', status: 'APPROVED', settlement_id: null }]
         : [] }),
@@ -107,13 +108,13 @@ describe('报销与核销表单（CR-013）', () => {
     const upload = http.post.mock.calls.find((c) => c[0] === '/attachments')
     expect(upload[1].get('purpose')).toBe('INVOICE')
     Object.assign(wrapper.vm.form, {
-      type: 'REIMBURSEMENT', amount: '300.50', reason: '购买灯泡', occurred_on: '2026-11-01',
+      type: 'REIMBURSEMENT', category:'办公及日常费用', amount: '300.50', reason: '购买灯泡', occurred_on: '2026-11-01',
       approval_flow_id: 7, account_id: 1
     })
     await wrapper.vm.create()
     await flushPromises()
     expect(http.post).toHaveBeenLastCalledWith('/claims/reimbursements', {
-      amount: '300.50', reason: '购买灯泡', occurred_on: '2026-11-01',
+      category:'办公及日常费用', amount: '300.50', reason: '购买灯泡', occurred_on: '2026-11-01',
       invoice_ids: ['att-1'], approval_flow_id: 7, account_id: 1
     })
   })
@@ -123,12 +124,12 @@ describe('报销与核销表单（CR-013）', () => {
     http.post.mockResolvedValue({ id: 5 })
     const { wrapper } = await mountPage(Claims)
     Object.assign(wrapper.vm.form, {
-      type: 'ADVANCE', amount: '1000.00', reason: '活动', expected_usage: '小区活动',
+      type: 'ADVANCE', category:'办公及日常费用', amount: '1000.00', reason: '活动', expected_usage: '小区活动',
       expected_settle_on: '2026-12-01', approval_flow_id: 7, account_id: 1
     })
     await wrapper.vm.create()
     expect(http.post).toHaveBeenLastCalledWith('/claims/advances', {
-      amount: '1000.00', reason: '活动', expected_usage: '小区活动',
+      category:'办公及日常费用', amount: '1000.00', reason: '活动', expected_usage: '小区活动',
       expected_settle_on: '2026-12-01', approval_flow_id: 7, account_id: 1
     })
   })
@@ -139,16 +140,16 @@ describe('报销与核销表单（CR-013）', () => {
     const { wrapper } = await mountPage(Claims)
     await wrapper.vm.openSettle()
     expect(http.get).toHaveBeenCalledWith('/claims', {
-      params: { scope: 'mine', type: 'ADVANCE', status: 'APPROVED', page_size: 100 } })
+      params: { scope: 'mine', type: 'ADVANCE', status: 'APPROVED', unsettled:1, page:1, page_size: 100 } })
     expect(http.get).toHaveBeenCalledWith('/claims', {
-      params: { scope: 'mine', type: 'REIMBURSEMENT', status: 'APPROVED', page_size: 100 } })
+      params: { scope: 'mine', type: 'REIMBURSEMENT', status: 'APPROVED', unsettled:1, page:1, page_size: 100 } })
     Object.assign(wrapper.vm.settle, {
-      advance_id: 11, reimbursement_ids: [12], reason: '活动核销', approval_flow_id: 7
+      category:'办公及日常费用', advance_id: 11, reimbursement_ids: [12], reason: '活动核销', approval_flow_id: 7
     })
     expect(wrapper.vm.diffText).toContain('多退 ¥200.00')
     await wrapper.vm.submitSettle()
     expect(http.post).toHaveBeenLastCalledWith('/claims/settlements', {
-      advance_id: 11, reimbursement_ids: [12], reason: '活动核销', approval_flow_id: 7
+      category:'办公及日常费用', advance_id: 11, reimbursement_ids: [12], reason: '活动核销', approval_flow_id: 7
     })
   })
 

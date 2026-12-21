@@ -20,6 +20,7 @@ from apps.core.permissions import IsAdmin, IsCommitteeMember, IsIncomeMember, Is
 from apps.core.serializers import page_response
 
 from . import historical
+from .categories import import_mapping
 from .models import HistoricalExpenseBatch, LedgerAccount, LedgerEntry, LedgerReport
 from .services import (AccountService, LedgerService, _aggregate, _opening_balance, _period_range,
                        _totals_by_period)
@@ -442,13 +443,14 @@ class HistoricalExpenseImportView(APIView):
         if self.preview and data.get("account_id") in (None, ""):
             raise ApiError("INVALID_VALUE", "预检请选择账户")
         account = AccountService.resolve_account(data.get("account_id"))
+        mapping = import_mapping(request, "EXPENSE")
         name = basename(str(data.get("file_name") or upload.name or "historical_expense"))
         if self.preview:
             from apps.core.import_preview import import_preview
 
             raw = upload.read()
-            _, valid, errors = historical.inspect_batch(name, raw, account)
-            return Response(import_preview(raw, account, [vars(row) for row in valid], errors))
+            _, valid, errors = historical.inspect_batch(name, raw, account, mapping)
+            return Response(import_preview(raw, account, [vars(row) for row in valid], errors, mapping))
         flow_id = data.get("approval_flow_id")
         if flow_id in (None, ""):
             raise ApiError("INVALID_VALUE", "请选择审批流程")
@@ -458,7 +460,7 @@ class HistoricalExpenseImportView(APIView):
             raise ApiError("INVALID_VALUE", "审批流程不合法") from None
         batch, errors, total_rows = historical.create_pending_batch(
             file_name=name, raw=upload.read(), user=request.user,
-            account=account, flow_id=flow_id, preview_id=data.get("preview_id"))
+            account=account, flow_id=flow_id, preview_id=data.get("preview_id"), mapping=mapping)
         payload = {"batch": _batch_view(batch) if batch else None, "errors": errors[:100],
                    "total_rows": total_rows}
         return Response(payload, status=status.HTTP_201_CREATED if batch else status.HTTP_200_OK)

@@ -95,14 +95,14 @@ class AdvanceSettlementJourneyTests(ApiTestBase):
                                     {"action": "APPROVE"}, token=approver_token))
 
         adv = self.api("post", "/claims/advances", {
-            "amount": "1000.00", "reason": "活动备用金", "expected_usage": "小区活动",
+            "amount": "1000.00", "reason": "活动备用金", "category": "办公及日常费用", "expected_usage": "小区活动",
             "expected_settle_on": str(date.today() + timedelta(days=7)), "approval_flow_id": flow.id},
             token=member_token)
         self.assert_ok(adv, 201)
         approve(adv.data["id"])
         reimb = self.api("post", "/claims/reimbursements", {
             "amount": "1200.00", "reason": "活动开销", "occurred_on": str(date.today()),
-            "invoice_ids": [str(_invoice(member).id)], "approval_flow_id": flow.id}, token=member_token)
+            "category": "办公及日常费用", "invoice_ids": [str(_invoice(member).id)], "approval_flow_id": flow.id}, token=member_token)
         self.assert_ok(reimb, 201)
         approve(reimb.data["id"])
         # 核销前（预借 + 报销各自入账）支出为 2200，核销后只按差额调整
@@ -143,8 +143,8 @@ class IncomeManualEntryJourneyTests(ApiTestBase):
         flow = self.make_flow(scope="INCOME", mode="DESIGNATED", approvers=[approver])
         today = date.today()
         sheet = self.api("post", "/admin/income/sheets", {"records": [
-            {"occurred_on": str(today), "amount": "120.50", "category": "停车费", "source_note": "11月", "remark": ""},
-            {"occurred_on": str(today), "amount": "79.50", "category": "广告费", "source_note": "电梯广告", "remark": ""}]},
+            {"occurred_on": str(today), "amount": "120.50", "category": "公共收益", "source_note": "11月", "remark": ""},
+            {"occurred_on": str(today), "amount": "79.50", "category": "公共收益", "source_note": "电梯广告", "remark": ""}]},
             token=clerk_token)
         self.assert_ok(sheet, 201)
         self.assertEqual(sheet.data["total_amount"], "200.00")

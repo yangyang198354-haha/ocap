@@ -1,5 +1,6 @@
 <template>
   <div class="page business-page">
+    <WorkNav />
     <PageHead title="审批待办" description="查看待处理事项、审批进度与已处理记录" />
     <section class="card business-panel business-summary business-enter task-toolbar">
       <el-tabs v-model="view" @tab-change="resetAndLoad">
@@ -12,7 +13,19 @@
         <el-option label="收入表" value="INCOME" />
       </el-select>
     </section>
+    <div class="approval-layout" :class="{split:wide && active}">
     <section class="card business-panel" aria-label="事项列表">
+      <template v-if="wide && tasks.length">
+        <button v-for="entry in tasks" :key="entry.instance_id" class="choice"
+                :aria-pressed="entry === active" @click="selectedId=entry.instance_id">
+          <small>{{ entry.category || textOf(FLOW_SCOPE_TEXT,entry.scope) }} · {{ formatDateTime(entry.submitted_at) }}</small>
+          <strong>{{ entry.title || entry.subject_title }}</strong>
+          <span class="community-line">{{ entry.submitter?.display_name || entry.submitter_label }}
+            <b v-if="entry.amount!=null">¥{{ entry.amount }}</b>
+          </span>
+        </button>
+      </template>
+      <template v-else>
       <h2 class="title title-flat">事项列表</h2>
       <el-empty v-if="!tasks.length" :description="view === 'handled' ? '暂无已处理记录' : '暂无待办'" />
       <div v-for="task in tasks" :key="task.instance_id" class="list-item business-record task-record">
@@ -40,11 +53,26 @@
           </div>
         </div>
       </div>
+      </template>
     </section>
+    <section v-if="wide && active" :key="active.instance_id" class="card personal-stack personal-enter task-detail">
+      <ApprovalDocument :id="active.instance_id" />
+      <h3>审批进度</h3>
+      <ApprovalTimeline :instance-id="active.instance_id" />
+      <div v-if="view==='handled'" class="personal-hint">
+        我的处理 · {{ textOf(APPROVAL_ACTION_LABELS, active.my_action) }}　{{ active.my_comment || '—' }}
+      </div>
+      <div v-else class="decision">
+        <el-input v-model="comment" maxlength="500" placeholder="审批意见，签字前可修改" />
+        <el-button type="danger" plain @click="openDecide(active,'REJECT')">拒绝</el-button>
+        <el-button type="primary" @click="openDecide(active,'APPROVE')">同意并签字</el-button>
+      </div>
+    </section>
+    </div>
     <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
     <el-dialog v-model="showDecide" :title="pendingAction === 'APPROVE' ? '通过审批并签字' : '拒绝审批并签字'" width="min(640px, 94vw)" :close-on-click-modal="!deciding" :close-on-press-escape="!deciding" :show-close="!deciding">
-      <ApprovalSignature v-if="showDecide && currentTask" :key="`${currentTask.instance_id}-${pendingAction}`" :instance-id="currentTask.instance_id" :action="pendingAction" @busy="deciding = $event" @cancel="showDecide = false" @done="decisionDone" />
+      <ApprovalSignature v-if="showDecide && currentTask" :key="`${currentTask.instance_id}-${pendingAction}`" :instance-id="currentTask.instance_id" :initial-comment="comment" :action="pendingAction" @busy="deciding = $event" @cancel="showDecide = false" @done="decisionDone" />
     </el-dialog>
 
     <el-dialog v-model="showTimeline" title="审批过程" width="640px">
@@ -54,6 +82,11 @@
 </template>
 
 <script setup>
+import { useRoute } from 'vue-router'
+import { watch } from 'vue'
+import { useIsWide } from '@/layout/useBreakpoint'
+import WorkNav from './parts/WorkNav.vue'
+import ApprovalDocument from './parts/ApprovalDocument.vue'
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -67,12 +100,18 @@ import { APPROVAL_ACTION_LABELS, APPROVAL_STATUS_LABELS, FLOW_SCOPE_TEXT, STEP_S
 import { usePaging } from '@/shared/usePaging'
 
 const scope = ref('')
-const view = ref('todo')
+const route=useRoute()
+const wide=useIsWide('(min-width: 1100px)')
+const selectedId=ref(Number(route?.query?.id))
+const comment=ref('')
+const view = ref(route?.query?.view==='handled'?'handled':'todo')
 const filters = computed(() => ({ scope: scope.value || undefined, view: view.value }))
 const { items: tasks, total, page, pageSize, reload, goto, setPageSize, resetAndLoad: pagingReset } = usePaging({
-  fetch: ({ scope: s, view: v, ...params }) => approvalApi.tasks(s, { ...params, view: v }), filters
+  fetch: ({ scope: s, view: v, ...params }) => approvalApi.tasks(s, { ...params, view: v, ...(wide.value?{summary:1}:{}) }), filters
 })
 
+const active=computed(()=>tasks.value.find(t=>t.instance_id===selectedId.value) || tasks.value[0])
+watch(active,()=>{comment.value=''})
 const showDecide = ref(false)
 const showTimeline = ref(false)
 const currentTask = ref(null)
@@ -115,16 +154,27 @@ function openTimeline(task) {
   showTimeline.value = true
 }
 
-function decisionDone() {
-    showDecide.value = false
-    ElMessage.success('已处理')
-    load()
+async function decisionDone() {
+  showDecide.value = false
+  const i=tasks.value.indexOf(currentTask.value)
+  selectedId.value=tasks.value[i+1]?.instance_id
+  ElMessage.success('已处理')
+  await load()
+  if(!tasks.value.length && page.value>1) await gotoPage(page.value-1)
 }
 
 onMounted(load)
 </script>
 
 <style scoped>
+.split { display:grid;grid-template-columns:minmax(260px,32%) minmax(0,1fr);gap:18px;align-items:start }
+.split > section { max-height:max(400px,calc(100dvh - 360px));overflow:auto }
+.choice { display:grid;gap:9px;width:100%;text-align:left;padding:16px 12px;margin-bottom:6px;background:none;color:var(--text);border:1px solid transparent;border-radius:var(--radius-sm);font:inherit;cursor:pointer;overflow-wrap:anywhere }
+.choice small { color:var(--muted) }
+.choice:hover,.choice[aria-pressed=true]{background:var(--glass);border-color:var(--accent)}
+.decision { position:sticky;bottom:0;background:var(--surface);padding:14px 0;display:flex;gap:10px;border-top:1px solid var(--line) }
+.task-detail { min-width:0;scrollbar-width:thin }
+
 .task-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .task-record { padding-inline: 10px; border-radius: var(--radius-sm); }
 .person-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; }

@@ -214,7 +214,7 @@ class PostingAccountApiTests(ApiTestBase):
         """TC-INT-1414 / AC-407-01、AC-407-02：收入表提交时选定账户，审批生效后流水归属该账户。"""
         flow = self.make_flow(scope="INCOME", mode="DESIGNATED", approvers=[self.approver])
         resp = self.api("post", "/admin/income/sheets",
-                        {"records": [{"日期": "2025-05-01", "金额": "66.00", "收入类别": "物业费",
+                        {"records": [{"日期": "2025-05-01", "金额": "66.00", "收入类别": "公共收益",
                                      "来源说明": "停车费"}],
                          "account_id": self.account.id}, token=self.clerk_token)
         self.assert_ok(resp, 201)
@@ -231,7 +231,7 @@ class PostingAccountApiTests(ApiTestBase):
         self.account.status = "DISABLED"
         self.account.save(update_fields=["status"])
         resp = self.api("post", "/admin/income/sheets",
-                        {"records": [{"日期": "2025-05-01", "金额": "1.00", "收入类别": "物业费"}],
+                        {"records": [{"日期": "2025-05-01", "金额": "1.00", "收入类别": "公共收益"}],
                          "account_id": self.account.id}, token=self.clerk_token)
         self.assert_error(resp, 409, "ACCOUNT_UNAVAILABLE")
         self.assertFalse(LedgerEntry.objects.exists())
@@ -240,7 +240,7 @@ class PostingAccountApiTests(ApiTestBase):
         """TC-INT-1416 / AC-407-03：备用金申请选定账户，审批通过后支出归属该账户。"""
         flow = self.make_flow(scope="EXPENSE", mode="DESIGNATED", approvers=[self.approver])
         resp = self.api("post", "/claims/advances",
-                        {"amount": "50.00", "reason": "购买清洁用品", "expected_usage": "公共区域清洁",
+                        {"amount": "50.00", "reason": "购买清洁用品", "category": "办公及日常费用", "expected_usage": "公共区域清洁",
                          "expected_settle_on": "2099-01-01", "approval_flow_id": flow.id,
                          "account_id": self.account.id}, token=self.clerk_token)
         self.assert_ok(resp, 201)

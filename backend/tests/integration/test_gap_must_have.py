@@ -562,7 +562,7 @@ class InFlightIdentityInvalidationTests(ApiTestBase):
         resp = self.api("post", "/claims/reimbursements",
                         {"amount": "100.00", "reason": "打印费",
                          "occurred_on": str(date.today() - timedelta(days=1)),
-                         "invoice_ids": [str(_invoice(submitter).id)],
+                         "category": "办公及日常费用", "invoice_ids": [str(_invoice(submitter).id)],
                          "approval_flow_id": flow.id}, token=token)
         self.assert_ok(resp, 201)
         return resp.data["id"]
@@ -610,7 +610,7 @@ class InFlightIdentityInvalidationTests(ApiTestBase):
         new_flow = self.make_flow(scope="EXPENSE", mode="DESIGNATED", approvers=[new_approver])
         resp = self.api("post", f"/claims/{claim_id}/resubmit",
                         {"amount": "100.00", "reason": "打印费",
-                         "invoice_ids": [str(_invoice(member).id)],
+                         "category": "办公及日常费用", "invoice_ids": [str(_invoice(member).id)],
                          "approval_flow_id": new_flow.id}, token=member_token)
         self.assert_ok(resp)
         self.assertEqual(resp.data["status"], "PENDING")
@@ -710,7 +710,7 @@ class MultiApproverTests(ApiTestBase):
         return self.api("post", "/claims/reimbursements",
                         {"amount": "200.00", "reason": "耗材",
                          "occurred_on": str(date.today() - timedelta(days=1)),
-                         "invoice_ids": [str(_invoice(self.m).id)],
+                         "category": "办公及日常费用", "invoice_ids": [str(_invoice(self.m).id)],
                          "approval_flow_id": flow.id, **extra}, token=self.m_token)
 
     def _decide(self, claim_id, token, action="APPROVE"):
@@ -743,7 +743,7 @@ class MultiApproverTests(ApiTestBase):
         resp = self._claim(expense_flow)
         self.assert_error(resp, 422, "NO_ELIGIBLE_APPROVER")
         resp = self.api("post", "/claims/advances",
-                        {"amount": "500.00", "reason": "预借", "expected_usage": "差旅",
+                        {"amount": "500.00", "reason": "预借", "category": "办公及日常费用", "expected_usage": "差旅",
                          "expected_settle_on": str(date.today() + timedelta(days=10)),
                          "approval_flow_id": expense_flow.id}, token=self.m_token)
         self.assert_error(resp, 422, "NO_ELIGIBLE_APPROVER")

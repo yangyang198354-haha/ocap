@@ -160,6 +160,7 @@
               <span class="card-icon"><UiIcon name="chart" /></span>
               <h3 class="title title-flat">管理快捷</h3>
             </div>
+            <router-link to="/workbench" class="link card-link">我的工作台 ›</router-link>
           </div>
           <div class="home-manage">
             <router-link to="/income" class="home-manage-item home-action">

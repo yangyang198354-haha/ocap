@@ -72,7 +72,7 @@
             <text class="wb-label">收入金额（元）</text>
             <input v-model="record.amount" type="digit" class="wb-money" placeholder="金额（最多两位小数）" />
             <picker mode="date" :value="record.occurred_on" @change="record.occurred_on=$event.detail.value"><view class="wb-field">收入日期 · {{ record.occurred_on }} ›</view></picker>
-            <input v-model="record.category" maxlength="32" class="wb-field" placeholder="收入类别" />
+            <FinanceCategory v-model="record.category" label="收入类型" :options="categories" />
             <input v-model="record.source_note" maxlength="200" class="wb-field" placeholder="来源说明（勿含个人姓名/手机号）" />
             <input v-model="record.remark" maxlength="200" class="wb-field" placeholder="备注（选填）" />
           </view>
@@ -89,7 +89,11 @@
             <view class="wb-total">{{ cash(preview.total_amount) }}</view>
             <view class="wb-stats"><view><text>{{ preview.valid_count }}</text>有效</view><view><text>{{ preview.duplicate_count }}</text>重复</view><view><text>{{ preview.error_count }}</text>错误</view></view>
           </view>
-          <view v-if="preview.errors.length" class="wb-card">
+          <view v-if="preview.unmatched?.length" class="wb-card">
+            <view class="wb-title">请匹配类型后重新预检</view>
+            <FinanceCategory v-for="(name,i) in preview.unmatched" :key="name" v-model="selectedTypes[i]" :label="name || '空白类型'" :options="categories" />
+          </view>
+          <view v-if="preview.errors.length && !preview.unmatched?.length" class="wb-card">
             <view class="wb-title">{{ preview.valid_count?'以下异常行将跳过':'无有效记录，请更换文件' }}</view>
             <view v-for="issue in preview.errors" :key="issue.row" class="wb-alert">第 {{ issue.row }} 行 · {{ issue.detail }}</view>
             <view v-if="preview.errors.length < preview.duplicate_count+preview.error_count" class="wb-note">仅展示前 100 条异常</view>
@@ -128,7 +132,7 @@
         </view>
         <view v-if="screen==='void'" class="wb-card">
           <view class="wb-title">{{ titleOf(detail) }}</view>
-          <view class="wb-alert">{{ detail.account_name }} · {{ cash(detail.total_amount) }} · {{ lines.length }} 行。作废将使对应台账失效，关联报表可能需要重新生成。</view>
+          <view class="wb-alert">{{ detail.account_name }} · {{ cash(detail.total_amount) }} · {{ lines.length }} 行。作废后对应台账明细将失效，季报、年报和后续结余将自动更新。</view>
           <textarea class="wb-field" v-model="voidReason" maxlength="200" placeholder="作废原因（必填）" />
         </view>
         <view class="wb-dock">
@@ -136,7 +140,8 @@
           <button v-if="screen==='draft'" class="wb-button" :disabled="saving" @click="saveDraft(false)">保存草稿</button>
           <button v-if="screen==='draft'" class="wb-button main" :disabled="saving" @click="saveDraft(true)">提交审批</button>
           <button v-if="screen==='file'" class="wb-button main" :disabled="saving" @click="precheck">开始预检</button>
-          <button v-if="screen==='preview'" class="wb-button main" :disabled="saving || !preview.valid_count" @click="confirmImport">{{ historical?'确认提交审批':'保存为草稿' }}</button>
+          <button v-if="screen==='preview' && preview.unmatched?.length" class="wb-button main" :disabled="saving" @click="rematch">重新预检</button>
+          <button v-else-if="screen==='preview'" class="wb-button main" :disabled="saving || !preview.valid_count" @click="confirmImport">{{ historical?'确认提交审批':'保存为草稿' }}</button>
           <button v-if="screen==='result'" class="wb-button main" :disabled="saving" @click="open(detail)">查看详情</button>
           <button v-if="screen==='detail' && operation" class="wb-button" :disabled="saving" @click="more">更多</button>
           <button v-if="screen==='detail' && editable" class="wb-button" :disabled="saving" @click="startDraft(detail)">编辑</button>
@@ -155,6 +160,7 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import WorkFiles from '@/components/WorkFiles.vue'
 import { api } from '@/utils/api'
+import FinanceCategory from '@/components/FinanceCategory.vue'
 import { apiUrl, getToken } from '@/utils/http'
 import { useAuthStore } from '@/store/auth'
 import { useThemeStore } from '@/store/theme'
@@ -162,6 +168,13 @@ import { formatDateTime } from '@/utils/labels'
 import { cash, cents, localDate, statusText, toast, useWorkList } from '@/utils/workbench'
 
 const auth = useAuthStore(), theme = useThemeStore(), historical = ref(false)
+const categories = ref([]), selectedTypes = ref([]), mapping = ref(null)
+function rematch() {
+  const pairs = preview.value.unmatched.map((name,i) => [name,selectedTypes.value[i]])
+  if (pairs.some(([,value]) => !categories.value.includes(value))) return toast('请匹配全部类型')
+  mapping.value = { ...mapping.value, ...Object.fromEntries(pairs) }
+  return precheck()
+}
 const screen = ref('list'), saving = ref(false), accounts = ref([]), flows = ref([])
 const accountIndex = ref(-1), flowIndex = ref(-1), filterIndex = ref(0)
 const thisMonth = localDate().slice(0,7), month = ref(thisMonth), status = ref('all')
@@ -243,6 +256,7 @@ function saveDraft(send) {
   const id=accounts.value[accountIndex.value]?.id
   if(!editing.value && !id) return toast('请选择入账账户')
   if(send && !flows.value[flowIndex.value]) return toast('请选择审批流程')
+  if(draft.value.some(r=>!categories.value.includes(r.category))) return toast('请为每一笔选择收入类型')
   if(draft.value.some(r=>!r.occurred_on || !/^\d+(\.\d{1,2})?$/.test(r.amount) || !cents(r.amount))) return toast('请检查日期和金额')
   return save(async()=>{
     const body={records:draft.value, voucher_ids:files.value.filter(f=>f.tempPath).map(f=>f.id)}
@@ -264,9 +278,9 @@ async function sendSheet(row){
   toast('已提交审批')
 }
 function submit(){return save(async()=>{await sendSheet(detail.value);await back(true)})}
-function beginImport(){defaults();file.value=preview.value=null;editing.value=false;show('file')}
+function beginImport(){mapping.value=null;defaults();file.value=preview.value=null;editing.value=false;show('file')}
 function chooseImport(){
-  uni.chooseMessageFile({count:1,type:'file',extension:['csv','xlsx'],success:res=>{file.value=res.tempFiles[0];preview.value=null}})
+  uni.chooseMessageFile({count:1,type:'file',extension:['csv','xlsx'],success:res=>{mapping.value=null;file.value=res.tempFiles[0];preview.value=null}})
 }
 function precheck(){
   const account=accounts.value[accountIndex.value]
@@ -275,7 +289,8 @@ function precheck(){
   if(file.value.size>5242880) return toast('文件超过 5 MB')
   return save(async()=>{
     const apiCall=historical.value?api.previewHistory:api.previewIncome
-    preview.value=await apiCall(file.value.path,account.id,file.value.name)
+    preview.value=await apiCall(file.value.path,account.id,file.value.name,mapping.value)
+    selectedTypes.value=[]
     if(!preview.value?.preview_id) throw new Error('预检未完成，请重试')
     show('preview')
   })
@@ -287,8 +302,8 @@ function confirmImport(){
   return save(async()=>{
     try {
       const result=historical.value?
-        await api.importHistoricalExpenses(file.value.path,account.id,flow.id,preview.value.preview_id,file.value.name):
-        await api.importIncomeSheet(file.value.path,account.id,preview.value.preview_id,file.value.name)
+        await api.importHistoricalExpenses(file.value.path,account.id,flow.id,preview.value.preview_id,file.value.name,mapping.value):
+        await api.importIncomeSheet(file.value.path,account.id,preview.value.preview_id,file.value.name,mapping.value)
       detail.value=historical.value?result.batch:result
       if(!detail.value?.id) throw new Error('没有可导入的有效记录，请重新预检')
       show('result')
@@ -334,11 +349,12 @@ onShow(async()=>{
   if(screen.value!=='list') return
   await auth.fetchMe().catch(()=>null)
   if(!auth.isCommittee)return
-  const [a,b]=await Promise.allSettled([api.accounts({status:'ENABLED',recent:0}),api.flows('INCOME')])
+  const [a,b,c]=await Promise.allSettled([api.accounts({status:'ENABLED',recent:0}),api.flows('INCOME'),api.categories()])
+  categories.value=(Array.isArray(c.value)?c.value:[]).filter(r=>r.direction===(historical.value?'EXPENSE':'INCOME')).map(r=>r.name)
   accounts.value=a.value?.accounts || []
   flows.value=b.value?.results || b.value || []
   if(!accountFilters.value[filterIndex.value])filterIndex.value=0
-  if(a.status==='rejected'||b.status==='rejected')toast('账户或审批流程暂不可用')
+  if([a,b,c].some(r=>r.status==='rejected'))toast('账户、收支类型或审批流程暂不可用')
   await load()
 })
 </script>

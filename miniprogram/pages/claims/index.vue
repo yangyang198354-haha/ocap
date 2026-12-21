@@ -24,7 +24,7 @@
         <view v-for="item in items" :key="item.id" class="wb-card">
           <view role="button" @click="openDetail(item)">
             <view class="wb-pair"><text class="wb-title">{{ item.reason || filters[item.type] }}</text><text class="wb-tag" :class="isDue(item)?'due':item.status">{{ state(item) }}</text></view>
-            <view class="wb-pair"><text class="wb-num">{{ displayAmount(item) }}</text><text class="wb-note">{{ item.account_name || '默认账户' }} ›</text></view>
+            <view class="wb-pair"><text class="wb-num">{{ displayAmount(item) }}</text><text class="wb-note">{{ item.category }} · {{ item.account_name || '默认账户' }} ›</text></view>
             <view class="wb-note">{{ formatDateTime(item.created_at) }} · {{ filters[item.type] }}</view>
           </view>
           <view v-if="isDue(item) && canCreate" class="wb-tail">
@@ -41,6 +41,7 @@
         <view class="wb-card">
           <view class="wb-pair"><text class="wb-title">{{ filters[current.type] }}</text><text class="wb-tag" :class="current.status">{{ state(current) }}</text></view>
           <view class="wb-total">{{ displayAmount(current) }}</view>
+          <view class="wb-label">支出类型</view>{{ current.category || '—' }}
           <view class="wb-label">事由</view>{{ current.reason }}
           <view class="wb-label">入账账户</view>{{ current.account_name || '默认账户' }}
           <view v-if="current.expected_usage">用途 · {{ current.expected_usage }}</view>
@@ -64,6 +65,7 @@
           <view class="wb-card">
             <view class="wb-title">{{ current.reason }}</view>
             <view class="wb-note">{{ current.account_name || '默认账户' }} · 原预借账户</view>
+          <FinanceCategory v-model="settle.category" label="核销支出类型" :options="categories" />
             <view class="wb-tail">预借金额 <text>{{ cash(current.amount) }}</text></view>
             <view class="wb-pair">实际费用 <text>{{ cash((selectedTotal / 100).toFixed(2)) }}</text></view>
             <view class="wb-info">{{ diffText }}</view>
@@ -87,7 +89,8 @@
             <text class="wb-label">{{ typeIndex ? '预借' : '报销' }}金额（元）</text>
             <input v-model="amount" class="wb-money" type="digit" placeholder="0.00" />
             <view v-if="limits" class="wb-note">单笔上限 {{ cash(limits.claim_amount_max) }}</view>
-            <picker :range="accountLabels" :value="accountIndex" @change="pickAccount"><view class="wb-field">入账账户：{{ accountLabels[accountIndex] || '请选择' }} ›</view></picker>
+            <FinanceCategory v-model="category" :label="typeIndex ? '预计支出类型' : '支出类型'" :options="categories" />
+          <picker :range="accountLabels" :value="accountIndex" @change="pickAccount"><view class="wb-field">入账账户：{{ accountLabels[accountIndex] || '请选择' }} ›</view></picker>
             <picker v-if="!typeIndex" mode="date" :end="today" :value="occurredOn" @change="occurredOn=$event.detail.value"><view class="wb-field">费用发生日期 · {{ occurredOn || '请选择' }} ›</view></picker>
             <textarea v-model="reason" class="wb-field" auto-height maxlength="500" placeholder="请填写事由" />
             <template v-if="typeIndex">
@@ -118,6 +121,7 @@ import WorkFiles from '@/components/WorkFiles.vue'
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { api } from '@/utils/api'
+import FinanceCategory from '@/components/FinanceCategory.vue'
 import { formatDateTime } from '@/utils/labels'
 import { useAuthStore } from '@/store/auth'
 import { useThemeStore } from '@/store/theme'
@@ -132,7 +136,8 @@ const typeIndex = ref(0), flows = ref([]), flowIndex = ref(-1), accounts = ref([
 const amount = ref(''), reason = ref(''), occurredOn = ref(''), expectedUsage = ref(''), expectedSettleOn = ref('')
 const files = ref([]), originId = ref(null), limits = ref(null)
 const advances = ref([]), reimbursements = ref([]), advanceError = ref(false)
-const settle = reactive({ reimbursementIds: [], reason: '' })
+const categories = ref([]), category = ref('')
+const settle = reactive({ category:'', reimbursementIds: [], reason: '' })
 const canCreate = computed(() => auth.isCommittee)
 const flowLabels = computed(() => flows.value.map(x => x.name))
 const accountLabels = computed(() => accounts.value.map(a => a.name + (a.is_default ? '（默认）' : '')))
@@ -167,6 +172,7 @@ function resetForm() {
   originId.value = null
   flowIndex.value = flows.value.length === 1 ? 0 : -1
   settle.reimbursementIds = []
+  category.value = settle.category = ''
   settle.reason = ''
 }
 function back() {
@@ -194,6 +200,7 @@ function openCreate(index) {
 function reissue() {
   const row = current.value
   openCreate(row.type === 'ADVANCE' ? 1 : 0)
+  category.value = categories.value.includes(row.category) ? row.category : ''
   originId.value = row.id
   amount.value = row.amount
   reason.value = row.reason || ''
@@ -206,6 +213,7 @@ function startSettle(row) {
   if (advanceError.value) return toast('请先重新加载待核销数据')
   resetForm()
   current.value = row
+  settle.category = categories.value.includes(row.category) ? row.category : ''
   show('settle','备用金核销')
 }
 async function unsettled(type) {
@@ -232,6 +240,7 @@ async function refresh() {
   if (!auth.me) await auth.fetchMe().catch(() => {})
   const requests = [load()]
   if (canCreate.value) requests.push(loadOptions(),
+    api.categories().then(rows => { categories.value = rows.filter(r=>r.direction==='EXPENSE').map(r=>r.name) }),
     api.limits().then(x => { limits.value = x }),
     api.flows('EXPENSE').then(x => { flows.value = x.results || x }),
     api.accounts({ status: 'ENABLED', recent: 0 }).then(data => {
@@ -260,7 +269,8 @@ function create() {
   if (!account) return toast('请选择入账账户')
   if (!/^\d+(\.\d{1,2})?$/.test(amount.value) || !cents(amount.value)) return toast('请填写有效金额，最多两位小数')
   if (!reason.value.trim()) return toast('请填写事由')
-  const data = { amount: amount.value, reason: reason.value.trim(), approval_flow_id: flow.id, account_id: account.id,
+  if (!categories.value.includes(category.value)) return toast('请选择支出类型')
+  const data = { category:category.value, amount: amount.value, reason: reason.value.trim(), approval_flow_id: flow.id, account_id: account.id,
     ...(originId.value ? {origin_id:originId.value} : {}) }
   if (typeIndex.value) {
     if (!expectedUsage.value.trim() || expectedSettleOn.value <= today) return toast('请填写用途并选择晚于今天的核销日期')
@@ -275,7 +285,8 @@ function submitSettle() {
   if (!accountId) return toast('原预借账户不可用')
   if (!selected.value.length || selected.value.length > 50 || selected.value.length !== settle.reimbursementIds.length) return toast('请选择同一账户下的 1 至 50 笔报销单')
   if (!settle.reason.trim()) return toast('请填写核销说明')
-  return save(() => api.createSettlement({ advance_id:current.value.id, reimbursement_ids:settle.reimbursementIds,
+  if (!categories.value.includes(settle.category)) return toast('请选择核销支出类型')
+  return save(() => api.createSettlement({ category:settle.category, advance_id:current.value.id, reimbursement_ids:settle.reimbursementIds,
     reason:settle.reason.trim(), approval_flow_id:flow.id, account_id: accountId }))
 }
 function withdraw() {

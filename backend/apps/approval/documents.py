@@ -21,7 +21,7 @@ def capture_subject_document(instance) -> dict:
         row = Claim.objects.select_related("account").filter(id=subject_id).first()
         if row is not None:
             title, label = row.reason, row.get_type_display()
-            fields = [("金额", row.amount), ("事由", row.reason), ("发生日期", row.occurred_on),
+            fields = [("金额", row.amount), ("支出类型", row.category), ("事由", row.reason), ("发生日期", row.occurred_on),
                       ("用途", row.expected_usage), ("预计结算日期", row.expected_settle_on),
                       ("申请人", row.applicant_labels), ("账户", row.account.name if row.account else "默认账户")]
             if row.type == "SETTLEMENT":
@@ -31,7 +31,7 @@ def capture_subject_document(instance) -> dict:
                            ("借款金额", advance.amount if advance else ""),
                            ("报销合计", sum((r.amount for r in reimbursements), 0)),
                            ("结算差额", row.amount)]
-                details = [[("报销单编号", r.id), ("金额", r.amount), ("事由", r.reason)]
+                details = [[("报销单编号", r.id), ("支出类型", r.category), ("金额", r.amount), ("事由", r.reason)]
                            for r in reimbursements]
     elif kind == "income_sheet":
         from apps.income.models import IncomeSheet

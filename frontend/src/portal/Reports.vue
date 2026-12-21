@@ -23,7 +23,7 @@
           <el-button type="primary" @click="generate">重新生成</el-button>
         </div></details>
       </div>
-      <p class="muted">季度和年度结束后自动生成报表。点击报表名称查看汇总。</p>
+      <p class="muted">收入表、历史支出和报销单审批通过后，系统按发生日期自动更新季报、年报和后续结余。作废收入表或历史支出时也会自动更新。</p>
       <div class="reports-filter" role="group" aria-label="周期筛选">
         <button
           v-for="option in PERIOD_OPTIONS"

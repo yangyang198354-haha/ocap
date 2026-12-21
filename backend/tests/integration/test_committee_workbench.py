@@ -17,7 +17,7 @@ class WorkbenchTests(MultiAccountBase):
         self.receipt = self.claim("REIMBURSEMENT", 860)
 
     def claim(self, kind, amount, account=None):
-        return Claim.objects.create(type=kind, status="APPROVED", amount=amount, reason="维修",
+        return Claim.objects.create(type=kind, category="公共设施维修", status="APPROVED", amount=amount, reason="维修",
                                     submitter=self.chair, account=account or self.account_b)
 
     def settle(self, **extra):
@@ -40,6 +40,16 @@ class WorkbenchTests(MultiAccountBase):
         entry = LedgerEntry.objects.get(source_type="claim", source_id=body["id"])
         self.assertEqual((entry.account_id, entry.amount), (self.account_b.pk, -140))
 
+    def test_settlement_changes_category_without_double_counting(self):
+        self.advance.ledger_posted = True
+        self.advance.save(update_fields=["ledger_posted"])
+        body = self.assert_ok(self.settle(category="宣传物料"), 201).json()
+        self.approve(body["approval_instance_id"])
+        entries = LedgerEntry.objects.filter(source_type="claim", source_id=body["id"]).order_by("seq")
+        self.assertEqual(list(entries.values_list("entry_type", "amount")), [
+            ("公共设施维修", -1000), ("宣传物料", 860),
+        ])
+
     def test_mismatch_and_duplicate_rejected_before_linking(self):
         bad = self.claim("REIMBURSEMENT", 50, self.account_a)
         self.assert_error(self.settle(account_id=self.account_a.id), 400, "ACCOUNT_MISMATCH")
@@ -50,7 +60,7 @@ class WorkbenchTests(MultiAccountBase):
 
     def test_history_preview_then_submit(self):
         def post(path, **extra):
-            rows = [["2025-01-02", "120.25", "维修", "照明", ""]]*2 + [["", "8", "x", "y", ""]]
+            rows = [["2025-01-02", "120.25", "公共设施维修", "照明", ""]]*2 + [["", "8", "x", "y", ""]]
             return self.upload(HISTORY_BASE + path, {"file": history_csv(rows),
                                "account_id": self.account_b.id, **extra}, token=self.chair_token)
 
@@ -74,7 +84,7 @@ class WorkbenchTests(MultiAccountBase):
     def test_income_preview_draft_and_summary(self):
         url = "/admin/income/sheets"
         def post(action, **extra):
-            rows = [["2025-01-01", "123.45", "停车费", "月结", ""]]
+            rows = [["2025-01-01", "123.45", "公共收益", "月结", ""]]
             return self.upload(url + action, {"file": income_csv(rows),
                                "account_id": self.account_b.id, **extra}, token=self.chair_token)
 
@@ -84,7 +94,7 @@ class WorkbenchTests(MultiAccountBase):
         sheet = self.assert_ok(post("/import", preview_id=preview["preview_id"]), 201).json()
         self.assertEqual(sheet["status"], "DRAFT")
         detail_url = f"{url}/{sheet['id']}"
-        row = {"amount": "22.50", "category": "车位费", "occurred_on": "2025-01-01", "source_note": "月结"}
+        row = {"amount": "22.50", "category": "公共收益", "occurred_on": "2025-01-01", "source_note": "月结"}
         bad = self.api("put", detail_url, {"records": [row, {**row, "amount": "错误"}]}, token=self.chair_token)
         self.assert_error(bad, 400, "INCOME_RECORD_INVALID")
         self.assertEqual(IncomeSheet.objects.get(pk=sheet["id"]).total_amount, Decimal("123.45"))

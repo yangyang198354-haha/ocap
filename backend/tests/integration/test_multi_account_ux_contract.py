@@ -75,8 +75,11 @@ class MultiAccountFieldContractTests(ApiTestBase):
     def test_web_client_appends_account_and_flow_fields(self):
         web = test_source("frontend/src/shared/api.js")
         self.assertIn("body.append('account_id', accountId)", web)
-        self.assertEqual(web.count("body.append('account_id', accountId)"), 2,
-                         "收入导入与历史支出导入都应提交 account_id")
+        self.assertIn("const body = importBody(file, accountId, options)", web)
+        for endpoint in ("income/sheets", "ledger/historical-expenses"):
+            self.assertIn(f"post('/admin/{endpoint}/preview', importBody(file, account, options))", web)
+            self.assertIn(f"post('/admin/{endpoint}/import', body)", web)
+        self.assertIn("body.append('preview_id', options.previewId)", web)
         self.assertIn("body.append('approval_flow_id', flowId)", web)
         self.assertIn("withdrawBatch", web)
 
@@ -85,7 +88,9 @@ class MultiAccountFieldContractTests(ApiTestBase):
         self.assertIn("AccountSelect", test_source("frontend/src/portal/Claims.vue"))
         historical = test_source("frontend/src/portal/HistoricalExpenses.vue")
         self.assertIn("AccountSelect", historical)
-        self.assertIn("accountId: accountId.value, flowId: flowId.value", historical)
+        self.assertIn("review.value.open(file, accountId.value, flowId.value)", historical)
+        self.assertIn("historicalExpenseApi.importFile(file, options)", historical)
+        self.assertIn("accountId:account,flowId:flow", test_source("frontend/src/portal/parts/ImportReview.vue"))
 
         reports = test_source("frontend/src/portal/Reports.vue")
         self.assertIn("reports-account-grid", reports)
@@ -115,7 +120,7 @@ class MultiAccountFieldContractTests(ApiTestBase):
         buffer = io.StringIO()
         writer = csv.writer(buffer)
         writer.writerow(["日期", "金额", "收入类别", "来源说明", "备注"])
-        writer.writerow(["2025-08-01", "12.00", "停车费", "临停", ""])
+        writer.writerow(["2025-08-01", "12.00", "公共收益", "临停", ""])
         upload = SimpleUploadedFile("income.csv", ("\ufeff" + buffer.getvalue()).encode("utf-8"),
                                     content_type="text/csv")
         sheet = self.assert_ok(self.upload("/admin/income/sheets/import",
@@ -128,7 +133,7 @@ class MultiAccountFieldContractTests(ApiTestBase):
         buffer = io.StringIO()
         writer = csv.writer(buffer)
         writer.writerow(["日期", "金额", "支出类别", "用途/事由", "备注"])
-        writer.writerow(["2025-08-02", "9.00", "维修", "门把手", ""])
+        writer.writerow(["2025-08-02", "9.00", "公共设施维修", "门把手", ""])
         upload = SimpleUploadedFile("历史支出.csv", ("\ufeff" + buffer.getvalue()).encode("utf-8"),
                                     content_type="text/csv")
         batch = self.assert_ok(self.upload("/admin/ledger/historical-expenses/import",
@@ -150,7 +155,7 @@ class MultiAccountFieldContractTests(ApiTestBase):
         claim = self.assert_ok(self.api(
             "post", "/claims/reimbursements",
             {"amount": "20.00", "reason": "契约", "occurred_on": str(date.today() - timedelta(days=1)),
-             "invoice_ids": [str(invoice.id)], "approval_flow_id": self.expense_flow.id,
+             "category": "办公及日常费用", "invoice_ids": [str(invoice.id)], "approval_flow_id": self.expense_flow.id,
              "account_id": self.account.id}, token=self.token), 201).json()
         self.assertEqual(claim["account_id"], self.account.id)
         self.assertEqual(claim["account_name"], "契约账户")

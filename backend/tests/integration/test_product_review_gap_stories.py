@@ -390,8 +390,8 @@ class FinanceStoryTests(ApiTestBase):
 
     def _sheet(self, amount="100.00", flow=None, token=None):
         resp = self.api("post", "/admin/income/sheets", {"records": [
-            {"occurred_on": str(date.today()), "amount": amount, "category": "物业费"},
-            {"occurred_on": str(date.today()), "amount": "5.00", "category": "停车费"}]}, token=token or self.clerk_token)
+            {"occurred_on": str(date.today()), "amount": amount, "category": "公共收益"},
+            {"occurred_on": str(date.today()), "amount": "5.00", "category": "公共收益"}]}, token=token or self.clerk_token)
         self.assert_ok(resp, 201)
         sheet_id = resp.data["id"]
         sub = self.api("post", f"/admin/income/sheets/{sheet_id}/submit", {"approval_flow_id": (flow or self.flow).id},
@@ -464,4 +464,4 @@ class FinanceStoryTests(ApiTestBase):
         self.make_seat(rep, "REPRESENTATIVE")
         self.assertEqual(self._generate(reptoken).status_code, 403)
         self.assertGreaterEqual(AuditLog.objects.filter(action__icontains="REPORT").count(), 1)
-        self.assertEqual(LedgerReport.objects.count(), 1)
+        self.assertCountEqual(LedgerReport.objects.values_list("period_type", flat=True), ["QUARTER", "YEAR"])

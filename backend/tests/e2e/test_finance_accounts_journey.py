@@ -37,7 +37,7 @@ class FinanceAccountJourneyTests(ApiTestBase):
         # 2. 录入收入表并按所选账户生效（US-328 / AC-407-01、02）
         sheet = self.api("post", "/admin/income/sheets",
                          {"records": [{"日期": "2025-02-01", "金额": "100.00",
-                                      "收入类别": "停车费", "来源说明": "2 月停车费"}],
+                                      "收入类别": "公共收益", "来源说明": "2 月停车费"}],
                           "account_id": account_id}, token=self.clerk_token)
         self.assert_ok(sheet, 201)
         sheet_id = sheet.data["id"]
@@ -83,10 +83,15 @@ class FinanceAccountJourneyTests(ApiTestBase):
         self.assert_ok(view)
         self.assertEqual(view.data["closing_balance"], "100.00")
 
-        # 6. 作废收入表 → 报表过期 → 重新生成 → 级联后续期间（US-324 / AC-403-05）
+        # 6. 作废收入表即更新后续期间，手动重算仍可用。
         voided = self.api("post", f"/admin/income/sheets/{sheet_id}/void", token=self.approver_token)
         self.assert_ok(voided)
-        self.assertTrue(LedgerReport.objects.filter(stale=True).count() >= 1)
+        self.assertFalse(LedgerReport.objects.filter(stale=True).exists())
+        q1.refresh_from_db()
+        q2.refresh_from_db()
+        self.assertEqual(q1.total_income, 0)
+        self.assertEqual(q2.opening_balance, 0)
+        self.assertEqual(LedgerReport.objects.get(pk=year.data["id"]).closing_balance, 0)
         regen = self.api("post", "/ledger/reports/generate",
                          {"period_type": "QUARTER", "year": 2025, "quarter": 1},
                          token=self.clerk_token)

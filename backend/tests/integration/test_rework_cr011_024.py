@@ -178,7 +178,7 @@ class SettlementLedgerTests(ApiTestBase):
 
     def _advance(self, amount="1000.00"):
         resp = self.api("post", "/claims/advances", {
-            "amount": amount, "reason": "活动备用金", "expected_usage": "小区活动",
+            "amount": amount, "reason": "活动备用金", "category": "办公及日常费用", "expected_usage": "小区活动",
             "expected_settle_on": str(date.today() + timedelta(days=10)),
             "approval_flow_id": self.flow.id}, token=self.member_token)
         self.assert_ok(resp, 201)
@@ -189,7 +189,7 @@ class SettlementLedgerTests(ApiTestBase):
         invoice = _invoice(self.member)
         resp = self.api("post", "/claims/reimbursements", {
             "amount": amount, "reason": "活动开销", "occurred_on": str(date.today()),
-            "invoice_ids": [str(invoice.id)], "approval_flow_id": self.flow.id},
+            "category": "办公及日常费用", "invoice_ids": [str(invoice.id)], "approval_flow_id": self.flow.id},
             token=self.member_token)
         self.assert_ok(resp, 201)
         self._approve(resp.data["id"])
@@ -286,7 +286,7 @@ class IncomeEntryTests(ApiTestBase):
         self.flow = self.make_flow(scope="INCOME", mode="DESIGNATED", approvers=[self.approver])
 
     def _record(self, **overrides):
-        return {"occurred_on": "2026-06-01", "amount": "120.50", "category": "物业费",
+        return {"occurred_on": "2026-06-01", "amount": "120.50", "category": "公共收益",
                 "source_note": "6月", "remark": "", **overrides}
 
     def test_single_entry_creates_one_sheet(self):
@@ -324,7 +324,7 @@ class IncomeEntryTests(ApiTestBase):
 
     def test_import_skips_duplicate_rows_in_file(self):
         """AC-059-02：文件内重复行被跳过并给出行号，其余行导入。"""
-        rows = ["2026-06-01,10.00,物业费,A,", "2026-06-01,10.00,物业费,A,", "2026-06-01,10.00,物业费,B,"]
+        rows = ["2026-06-01,10.00,公共收益,A,", "2026-06-01,10.00,公共收益,A,", "2026-06-01,10.00,公共收益,B,"]
         resp = self.upload("/admin/income/sheets/import", {"file": self._csv(rows)}, token=self.clerk_token)
         self.assert_ok(resp, 201)
         summary = resp.data["import_summary"]
@@ -334,7 +334,7 @@ class IncomeEntryTests(ApiTestBase):
 
     def test_import_skips_rows_duplicating_pending_sheet(self):
         """AC-059-02 / 059-05：与已提交（PENDING）收入表四项全同的行跳过；全部重复则导入 0 条、不建表。"""
-        rows = ["2026-06-01,10.00,物业费,A,"]
+        rows = ["2026-06-01,10.00,公共收益,A,"]
         first = self.upload("/admin/income/sheets/import", {"file": self._csv(rows)}, token=self.clerk_token)
         self.assert_ok(first, 201)
         self.assert_ok(self.api("post", f"/admin/income/sheets/{first.data['id']}/submit",

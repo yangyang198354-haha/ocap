@@ -27,10 +27,10 @@ import { onMounted, ref } from 'vue'
 import { approvalApi } from '@/shared/api'
 import { errorText } from '@/shared/format'
 import SignaturePad from '@/shared/SignaturePad.vue'
-const props = defineProps({ instanceId: { type: Number, required: true }, action: { type: String, required: true } })
+const props = defineProps({ initialComment:{type:String,default:''}, instanceId: { type: Number, required: true }, action: { type: String, required: true } })
 const emit = defineEmits(['done', 'cancel', 'busy'])
 const timeline = ref(null), saved = ref(null), loading = ref(true), busy = ref(false), error = ref('')
-const drawing = ref(null), mode = ref('draw'), confirmed = ref(false), saveForLater = ref(false), comment = ref(''), templateReady = ref(false)
+const drawing = ref(null), mode = ref('draw'), confirmed = ref(false), saveForLater = ref(false), comment = ref(props.initialComment), templateReady = ref(false)
 async function load() {
   loading.value = true
   try { timeline.value = await approvalApi.instance(props.instanceId) } catch (e) { error.value = errorText(e) }

@@ -210,7 +210,7 @@ class ClaimsAndSessionTests(PRBase):
         """TC-INT-435 / AC-154-02：现任委员发起报销 → 201，状态审批中（PENDING），申请人为本人。"""
         resp = self.api("post", "/claims/reimbursements", {
             "amount": "10.00", "reason": "打印", "occurred_on": str(date.today()),
-            "invoice_ids": [str(_invoice(self.member).id)], "approval_flow_id": self.flow.id},
+            "category": "办公及日常费用", "invoice_ids": [str(_invoice(self.member).id)], "approval_flow_id": self.flow.id},
             token=self.mtoken)
         self.assert_ok(resp, 201)
         self.assertEqual(resp.data["status"], "PENDING")
@@ -222,7 +222,7 @@ class ClaimsAndSessionTests(PRBase):
         guest, gtoken = self.make_user()
         resp = self.api("post", "/claims/reimbursements", {
             "amount": "10.00", "reason": "x", "occurred_on": str(date.today()),
-            "invoice_ids": [str(_invoice(guest).id)], "approval_flow_id": self.flow.id}, token=gtoken)
+            "category": "办公及日常费用", "invoice_ids": [str(_invoice(guest).id)], "approval_flow_id": self.flow.id}, token=gtoken)
         body = self.assert_error(resp, 403, "FORBIDDEN")
         self.assertIn("业委会成员", body["message"])
         from apps.claims.models import Claim
@@ -711,7 +711,7 @@ class RuleLimitTests(PRBase):
 
     def _reimb(self, **kw):
         body = {"amount": "1.00", "reason": "r", "occurred_on": str(date.today()),
-                "invoice_ids": [str(_invoice(self.chair).id)], "approval_flow_id": self.flow.id}
+                "category": "办公及日常费用", "invoice_ids": [str(_invoice(self.chair).id)], "approval_flow_id": self.flow.id}
         body.update(kw)
         return self.api("post", "/claims/reimbursements", body, token=self.ctoken)
 
@@ -803,7 +803,7 @@ class RuleLimitTests(PRBase):
         header = "日期,金额,收入类别,来源说明,备注\n"
 
         def csv(n):
-            body = header + "".join(f"2026-01-01,1.00,类{i},,\n" for i in range(n))
+            body = header + "".join(f"2026-01-01,1.00,公共收益,类{i},\n" for i in range(n))
             return SimpleUploadedFile("i.csv", body.encode("utf-8-sig"), content_type="text/csv")
 
         ok = self.upload("/admin/income/sheets/import", {"file": csv(5000)}, token=self.mtoken)
@@ -811,7 +811,7 @@ class RuleLimitTests(PRBase):
         bad = self.upload("/admin/income/sheets/import", {"file": csv(5001)}, token=self.mtoken)
         body = self.assert_error(bad, 400, "IMPORT_FILE_INVALID")
         self.assertIn("5000", body["message"])
-        rec = lambda n: [{"occurred_on": "2026-01-01", "amount": "1.00", "category": f"c{i}"} for i in range(n)]
+        rec = lambda n: [{"occurred_on": "2026-01-01", "amount": "1.00", "category": "公共收益", "source_note": f"c{i}"} for i in range(n)]
         self.assert_ok(self.api("post", "/admin/income/sheets", {"records": rec(500)}, token=self.mtoken), 201)
         over = self.api("post", "/admin/income/sheets", {"records": rec(501)}, token=self.mtoken)
         self.assertIn("500", self.assert_error(over, 400, "INVALID_VALUE")["message"])
@@ -819,7 +819,7 @@ class RuleLimitTests(PRBase):
     def test_tc_int_471_ac_170_05_income_amount_over_limit_refused(self):
         """TC-INT-471 / AC-170-05：上限 500000.00 时逐条录入 500000.01 被拒并提示当前上限；500000.00 成功。"""
         SystemConfig.set("claim.amount_max", "500000.00", None)
-        r = {"occurred_on": "2026-01-01", "amount": "500000.01", "category": "c"}
+        r = {"occurred_on": "2026-01-01", "amount": "500000.01", "category": "公共收益"}
         resp = self.api("post", "/admin/income/sheets", {"records": [r]}, token=self.mtoken)
         self.assert_error(resp, 400, "INCOME_RECORD_INVALID")
         self.assertIn("500000.00", str(resp.json()))
@@ -850,7 +850,7 @@ class RuleLimitTests(PRBase):
                                                     "INVALID_VALUE")["message"])
         self.assert_ok(self._reimb(occurred_on=str(date.today())), 201)
         adv = lambda d: self.api("post", "/claims/advances", {
-            "amount": "1.00", "reason": "r", "expected_usage": "u", "expected_settle_on": str(d),
+            "amount": "1.00", "reason": "r", "category": "办公及日常费用", "expected_usage": "u", "expected_settle_on": str(d),
             "approval_flow_id": self.flow.id}, token=self.ctoken)
         for d in (date.today(), date.today() - timedelta(days=1)):
             self.assertIn("须晚于今日", self.assert_error(adv(d), 400, "INVALID_VALUE")["message"])

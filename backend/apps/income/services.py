@@ -11,6 +11,7 @@ from apps.ledger.services import LedgerService
 from .models import IncomeSheet
 
 
+@transaction.atomic
 def on_approved(subject_id: int) -> None:
     sheet = IncomeSheet.objects.filter(id=subject_id, status="PENDING").first()
     if sheet is None:
@@ -19,11 +20,13 @@ def on_approved(subject_id: int) -> None:
     sheet.decided_at = timezone.now()
     sheet.effective_at = timezone.now()
     sheet.save(update_fields=["status", "decided_at", "effective_at", "updated_at"])
+    changed_dates = set()
     for record in sheet.records.all():
         LedgerService.post(direction="INCOME", amount=record.amount,
                            occurred_on=record.occurred_on, entry_type=record.category or "INCOME",
                            summary=record.source_note, source_type="income_record",
-                           source_id=record.id, seq=0, account=sheet.account)
+                           source_id=record.id, seq=0, account=sheet.account, changed_dates=changed_dates)
+    LedgerService.refresh_approved(changed_dates)
     AuditService.record(actor=AuditActor("SYSTEM", None, "系统"), action="INCOME_DECIDED",
                         object_type="income_sheet", object_id=str(subject_id), result="SUCCESS",
                         detail={"status": "EFFECTIVE"})
@@ -71,13 +74,17 @@ def void_sheet(sheet_id: int, by_user, reason="") -> IncomeSheet:
                             action="INCOME_VOIDED", object_type="income_sheet",
                             object_id=str(sheet.id), result="DENIED")
         raise ApiError("FORBIDDEN", "仅原审批流程指定的审批人可作废", 403)
-    for record in sheet.records.all():
-        LedgerService.void_by_source(source_type="income_record", source_id=record.id)
-    sheet.status = "VOID"
-    sheet.void_reason = reason
-    sheet.voided_by_id = by_user.id
-    sheet.voided_at = timezone.now()
-    sheet.save(update_fields=["status", "void_reason", "voided_by_id", "voided_at", "updated_at"])
+    with transaction.atomic():
+        sheet = IncomeSheet.objects.select_for_update().get(pk=sheet_id)
+        if sheet.status != "EFFECTIVE":
+            from apps.core.errors import ApiError
+            raise ApiError("IMMUTABLE", "仅已生效收入表可作废", 409)
+        LedgerService.void_import("income_record", sheet.records.values_list("pk", flat=True))
+        sheet.status = "VOID"
+        sheet.void_reason = reason
+        sheet.voided_by_id = by_user.id
+        sheet.voided_at = timezone.now()
+        sheet.save(update_fields=["status", "void_reason", "voided_by_id", "voided_at", "updated_at"])
     AuditService.record(actor=AuditActor("MEMBER", by_user.id, by_user.identity_label),
                         action="INCOME_VOIDED", object_type="income_sheet",
                         object_id=str(sheet.id), result="SUCCESS")

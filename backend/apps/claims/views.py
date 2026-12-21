@@ -19,6 +19,7 @@ from apps.core.errors import ApiError
 from apps.core.money import money
 from apps.core.permissions import IsAdmin, IsCommitteeMember, IsIncomeMember, IsMember
 from apps.core.serializers import page_response
+from apps.ledger.categories import expense_name
 from apps.ledger.services import AccountService
 
 from .models import Claim
@@ -27,7 +28,7 @@ from .models import Claim
 
 def claim_view(claim: Claim, *, with_approval: bool = True) -> dict:
     data = {
-        "id": claim.id, "type": claim.type, "amount": money(claim.amount), "reason": claim.reason,
+        "id": claim.id, "type": claim.type, "category": claim.category, "amount": money(claim.amount), "reason": claim.reason,
         "occurred_on": claim.occurred_on, "expected_usage": claim.expected_usage,
         "expected_settle_on": claim.expected_settle_on, "advance_id": claim.advance_id,
         "settlement_id": claim.settlement_id, "status": claim.status, "revision": claim.revision,
@@ -131,7 +132,7 @@ class ReimbursementCreateView(APIView):
         with transaction.atomic():
             claim = Claim.objects.create(type="REIMBURSEMENT", submitter=request.user,
                                          applicant_labels=_applicant_labels(request.user),
-                                         amount=amount, reason=reason, occurred_on=occurred_on,
+                                         category=expense_name(data.get("category")), amount=amount, reason=reason, occurred_on=occurred_on,
                                          account=account, origin=origin)
             AttachmentService.link(invoice_ids, linked_type="claim", linked_id=str(claim.id),
                                    purpose="INVOICE", owner=request.user)
@@ -170,7 +171,7 @@ class AdvanceCreateView(APIView):
         with transaction.atomic():
             claim = Claim.objects.create(type="ADVANCE", submitter=request.user,
                                          applicant_labels=_applicant_labels(request.user),
-                                         amount=amount, reason=reason,
+                                         category=expense_name(data.get("category")), amount=amount, reason=reason,
                                          expected_usage=expected_usage,
                                          expected_settle_on=expected_settle_on,
                                          account=account, origin=origin)
@@ -227,8 +228,8 @@ class SettlementCreateView(APIView):
             amount = total_reimburse - advance.amount
             settlement = Claim.objects.create(type="SETTLEMENT", submitter=request.user,
                                               applicant_labels=_applicant_labels(request.user),
-                                              amount=amount, reason=reason,
-                                              advance_id=advance_id, account=account)
+                                              category=expense_name(data.get("category", advance.category)),
+                                              amount=amount, reason=reason, advance_id=advance_id, account=account)
             advance.settlement_id = settlement.id
             advance.save(update_fields=["settlement_id", "updated_at"])
             Claim.objects.filter(id__in=[r.id for r in reimbursements]).update(
@@ -326,6 +327,7 @@ class ClaimResubmitView(APIView):
         invoice_ids = _parse_invoice_ids(data.get("invoice_ids") or [])
         flow = _flow(data, "EXPENSE")
         with transaction.atomic():
+            claim.category = expense_name(data.get("category", claim.category))
             claim.amount = amount
             claim.reason = reason
             claim.status = "PENDING"

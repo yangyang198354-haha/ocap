@@ -1,7 +1,9 @@
 <template>
   <div class="page">
+    <WorkNav />
+    <ImportReview ref="review" @confirm="importReviewed" />
     <PageHead :title="PORTAL_TITLES.income" />
-    <div class="card business-panel income-entry">
+    <div v-show="!showCreate" class="card business-panel income-entry">
       <h2 class="title title-flat">录入收入</h2>
       <div class="row income-toolbar">
         <AccountSelect v-model="importAccountId" placeholder="入账账户（批量导入）" style="width: 220px" />
@@ -23,7 +25,7 @@
         <div v-for="(s, i) in skipped" :key="i" class="muted">第 {{ s.row }} 行：{{ s.reason === 'DUPLICATE' ? '重复' : '错误' }}（{{ s.detail }}）</div>
       </div>
     </div>
-    <div class="card business-panel">
+    <div v-show="!showCreate" class="card business-panel">
       <h2 class="title title-flat">收入记录</h2>
       <el-empty v-if="!items.length" description="暂无收入表" />
       <div v-for="item in items" :key="item.id" class="list-item business-record income-record">
@@ -40,6 +42,7 @@
           </div>
           <div class="row income-record-actions">
             <el-button link size="small" @click="showDetail(item.id)">明细</el-button>
+            <el-button v-if="['DRAFT','WITHDRAWN'].includes(item.status)" size="small" @click="openReissue(item,true)">编辑</el-button>
             <el-button v-if="item.status === 'DRAFT'" size="small" type="primary" @click="submit(item)">提交</el-button>
             <el-button v-if="item.status === 'WITHDRAWN'" size="small" type="primary" @click="submit(item)">重新提交</el-button>
             <el-button v-if="item.status === 'REJECTED'" size="small" type="primary" @click="openReissue(item)">重新发起</el-button>
@@ -55,37 +58,58 @@
         </div>
       </div>
     </div>
-    <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
+    <PagerBar v-show="!showCreate" panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
-    <el-dialog v-model="showCreate" title="逐条录入收入" width="560px">
+    <section v-if="showCreate" class="card personal-stack personal-enter">
+      <h2>{{ editing ? '编辑收入表' : '逐条录入收入' }}</h2>
       <p v-if="originId" class="muted">重新发起自 #{{ originId }}（原收入表已结束，本表独立审批）</p>
       <div class="field-block">
         <label class="field-label">入账账户</label>
-        <AccountSelect v-model="createAccountId" placeholder="请选择入账账户" @loaded="onAccountsLoaded" />
+        <AccountSelect v-model="createAccountId" :disabled="!!editing" placeholder="请选择入账账户" @loaded="onAccountsLoaded" />
         <p v-if="noAccounts" class="muted">暂无可用账户</p>
       </div>
-      <div v-for="(r, i) in form.records" :key="i" class="list-item" style="padding-top: 0; margin-bottom: 8px">
-        <el-date-picker v-model="r.occurred_on" type="date" value-format="YYYY-MM-DD" placeholder="日期" style="width: 100%" />
-        <el-input v-model="r.amount" placeholder="金额（最多两位小数）" style="margin-top: 6px" />
-        <el-input v-model="r.category" placeholder="收入类别" maxlength="32" style="margin-top: 6px" />
-        <el-input v-model="r.source_note" placeholder="来源说明（勿含个人姓名/手机号）" maxlength="200" style="margin-top: 6px" />
-        <el-input v-model="r.remark" placeholder="备注（选填）" maxlength="200" style="margin-top: 6px" />
-        <el-button v-if="form.records.length > 1" size="small" style="margin-top: 6px" @click="form.records.splice(i, 1)">删除此条</el-button>
+      <p v-if="categoryError">分类加载失败 <el-button @click="refreshCategories">重试</el-button></p>
+      <p class="muted">从 Excel 粘贴四列（日期、收入类型、来源说明、金额），可附第 5 列备注。Enter 向下录入。</p>
+      <div class="entry-box" @paste="paste">
+        <table class="entry-grid">
+          <thead><tr><th>#</th><th>日期</th><th>收入类型 *</th><th>来源说明</th><th>金额（元）</th><th>备注</th><th>校验</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr v-for="(r,i) in form.records" :key="i" :data-index="i">
+              <td>{{ i+1 }}</td>
+              <td><input v-model="r.occurred_on" type="date" aria-label="日期" @keydown.enter.prevent="down(i,0)" /></td>
+              <td><el-select v-model="r.category" filterable placeholder="搜索类型">
+                <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
+              </el-select></td>
+              <td><input v-model="r.source_note" maxlength="200" placeholder="勿含个人信息" @keydown.enter.prevent="down(i,2)" /></td>
+              <td><input v-model="r.amount" inputmode="decimal" placeholder="0.00" @keydown.enter.prevent="down(i,3)" /></td>
+              <td><input v-model="r.remark" placeholder="选填" maxlength="200" @keydown.enter.prevent="down(i,4)" /></td>
+              <td><span :class="{'invalid':stats.errors[i]}">{{ stats.errors[i] || '正常' }}</span></td>
+              <td><el-button link :disabled="form.records.length===1" @click="form.records.splice(i,1)">删除此条</el-button></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <el-button size="small" @click="form.records.push(newRecord())">再加一条</el-button>
+      <div class="community-line">
+        <el-button :disabled="form.records.length>=limit" @click="form.records.push(newRecord())">再加一条</el-button>
+        <b>有效 {{ stats.count }} 笔 · 合计 ¥{{ (stats.total/100).toFixed(2) }}</b>
+      </div>
       <div class="row" style="margin-top: 10px">
         <el-upload :show-file-list="false" :http-request="uploadVoucher" accept="image/*,application/pdf">
           <el-button>上传凭证附件</el-button>
         </el-upload>
         <span class="muted">{{ voucherIds.length }} 个附件</span>
       </div>
-      <template #footer>
-        <el-button @click="showCreate = false">取消</el-button>
-        <el-button type="primary" :disabled="!createAccountId" @click="create">保存为草稿</el-button>
-      </template>
-    </el-dialog>
+      <div class="row">
+        <el-select v-model="flowId" placeholder="选择审批流程" style="max-width:260px">
+          <el-option v-for="flow in flows" :key="flow.id" :label="flow.name" :value="flow.id" />
+        </el-select>
+        <el-button @click="closeForm">取消</el-button>
+        <el-button type="primary" :loading="saving" :disabled="!createAccountId" @click="create()">保存为草稿</el-button>
+        <el-button :loading="saving" :disabled="!flowId || !createAccountId" @click="create(true)">保存并提交审批</el-button>
+      </div>
+    </section>
 
-    <el-dialog v-model="showDetailDialog" title="收入表明细" width="640px">
+    <el-dialog v-model="showDetailDialog" title="收入表明细" width="min(850px,94vw)">
       <ApprovalTimeline v-if="detail?.approval_instance_id" :key="detail.approval_instance_id" :instance-id="detail.approval_instance_id" />
       <p v-if="detail?.status === 'REJECTED'" class="muted">该收入表已结束（审批未通过），如需再次提交请新建。</p>
       <p v-if="detail?.origin_id" class="muted">重新发起自 #{{ detail.origin_id }}</p>
@@ -94,7 +118,7 @@
         <el-table-column class-name="data-number" prop="line_no" label="#" width="50" />
         <el-table-column class-name="data-number" prop="occurred_on" label="日期" width="110" />
         <el-table-column prop="amount" label="金额" min-width="115" align="right" class-name="business-money" />
-        <el-table-column prop="category" label="类别" width="100" />
+        <el-table-column prop="category" label="收入类型" min-width="140" />
         <el-table-column prop="source_note" label="来源说明" min-width="120" />
       </el-table>
       <div class="row" v-if="detail?.attachments?.length" style="margin-top: 8px">
@@ -105,9 +129,13 @@
 </template>
 
 <script setup>
+import { useRoute, useRouter } from 'vue-router'
+import WorkNav from './parts/WorkNav.vue'
+import ImportReview from './parts/ImportReview.vue'
+import { useCategories } from './parts/useCategories'
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { approvalApi, attachmentApi, incomeApi, meApi } from '@/shared/api'
 import { apiUrl } from '@/shared/http'
@@ -120,6 +148,9 @@ import { confirmDanger } from '@/shared/confirm'
 import { usePaging } from '@/shared/usePaging'
 
 const { items, total, page, pageSize, reload, goto, setPageSize } = usePaging({ fetch: (params) => incomeApi.adminList(params) })
+const route=useRoute(), router=useRouter()
+const review=ref(null), editing=ref(null), saving=ref(false)
+const { categories,categoryError,refreshCategories }=useCategories('INCOME')
 const limits = ref({})
 const amountMax = ref('')
 const flows = ref([])
@@ -166,7 +197,13 @@ async function loadLimits() {
   }
 }
 
+watch(()=>route?.query?.action,action=>{ if(action==='create') openCreate(); else showCreate.value=false })
+function closeForm() {
+  showCreate.value=false
+  if(route?.query?.action) router.replace('/income')
+}
 function openCreate() {
+  editing.value=null
   form.records = [newRecord()]
   voucherIds.value = []
   originId.value = null
@@ -174,7 +211,7 @@ function openCreate() {
 }
 
 // 失败收入表只能新建：复制原表明细作为新表初始内容（REQ-FUNC-271/273）
-async function openReissue(item) {
+async function openReissue(item,edit=false) {
   try {
     const origin = await incomeApi.adminDetail(item.id)
     form.records = (origin.records || []).map((r) => ({
@@ -183,7 +220,8 @@ async function openReissue(item) {
     }))
     if (!form.records.length) form.records = [newRecord()]
     voucherIds.value = []
-    originId.value = item.id
+    originId.value = edit ? null : item.id
+    editing.value = edit ? item : null
     createAccountId.value = origin.account_id || createAccountId.value
     showCreate.value = true
   } catch (e) {
@@ -219,25 +257,71 @@ async function uploadVoucher({ file }) {
   }
 }
 
-async function create() {
+const limit=computed(()=>limits.value.income_manual_max_records || 500)
+const stats=computed(()=>{
+  const seen=new Set()
+  let count=0,total=0
+  const errors=form.records.map(r=>{
+    const date=r.occurred_on
+    if(!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(Date.parse(date)) ||
+       !new Date(date).toISOString().startsWith(date)) return '日期错误'
+    if(!categories.value.includes(r.category)) return '类型未匹配'
+    const amount=Math.round(Number(r.amount)*100)
+    if(!/^\d+(\.\d{1,2})?$/.test(r.amount) || amount<=0 || !Number.isSafeInteger(amount)) return '金额错误'
+    const key=JSON.stringify([date,r.category,r.source_note?.trim(),amount])
+    if(seen.has(key)) return '重复'
+    seen.add(key)
+    count++;total+=amount
+    return ''
+  })
+  return {errors,count,total}
+})
+function paste(event) {
+  const text=event.clipboardData?.getData('text/plain')
+  const target=event.target.closest('tr[data-index]')
+  if(!target || !text?.includes('\t')) return
+  event.preventDefault()
+  const offset=Number(target.dataset.index)
+  const rows=text.trimEnd().split(/\r?\n/).map(line=>line.split('\t').map(x=>x.trim()))
+  if(rows.length+offset>limit.value || rows.some(r=>r.length<4 || r.length>5))
+    return ElMessage.warning('请按表头顺序粘贴 4 至 5 列，并检查行数限制')
+  form.records.splice(offset,rows.length,...rows.map(([occurred_on,category,source_note,amount,remark=''])=>
+    ({occurred_on,category,source_note,amount,remark})))
+}
+async function down(i,column) {
+  if(i+1===form.records.length && form.records.length<limit.value) form.records.push(newRecord())
+  await nextTick()
+  document.querySelectorAll('.entry-grid tbody tr')[i+1]?.querySelectorAll('input')[column]?.focus()
+}
+async function create(send=false) {
+  if(saving.value) return
   if (!createAccountId.value) return ElMessage.warning('请选择入账账户')
+  const invalid=stats.value.errors.findIndex(Boolean)
+  if(invalid>=0) return ElMessage.warning(`第 ${invalid+1} 行：${stats.value.errors[invalid]}`)
+  saving.value=true
   try {
-    await incomeApi.create({ records: form.records, voucher_ids: voucherIds.value,
-      account_id: createAccountId.value, origin_id: originId.value || undefined })
-    showCreate.value = false
+    const body={ records:form.records, voucher_ids:voucherIds.value }
+    const saved=editing.value
+      ? await incomeApi.update(editing.value.id, body)
+      : await incomeApi.create({...body,account_id:createAccountId.value,origin_id:originId.value || undefined})
+    closeForm()
     originId.value = null
-    ElMessage.success('已保存为草稿，请选择审批流程后提交')
+    if(send) await submit(saved)
+    else ElMessage.success('已保存，请选择审批流程后提交')
     load()
   } catch (e) {
     const rows = e.details?.errors
     ElMessage.error(rows?.length ? `第 ${rows[0].row} 条：${rows[0].detail}` : errorText(e))
-  }
+  } finally { saving.value=false }
 }
 
 async function importFile({ file }) {
   if (!importAccountId.value) return ElMessage.warning('请先选择入账账户')
+  return review.value.open(file, importAccountId.value)
+}
+async function importReviewed(file, options) {
   try {
-    const data = await incomeApi.importFile(file, importAccountId.value)
+    const data = await incomeApi.importFile(file, options.accountId, options)
     const summary = data.import_summary || {}
     skipped.value = summary.errors || []
     if (!summary.imported) ElMessage.warning('全部行均被跳过，未创建收入表')
@@ -303,6 +387,7 @@ async function deleteSheet(id) {
 }
 
 onMounted(async () => {
+  if(route?.query?.action==='create') openCreate()
   load()
   loadLimits()
   try {
@@ -315,6 +400,18 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.entry-box { overflow:auto; max-height:50vh }
+.entry-grid { min-width:870px; width:100%; border-collapse:collapse; table-layout:fixed }
+.entry-grid th,.entry-grid td { padding:7px; border:1px solid var(--line); text-align:left }
+.entry-grid th { background:var(--surface); position:sticky; top:0; z-index:1 }
+.entry-grid th:first-child { width:48px }
+.entry-grid th:nth-child(2) { width:160px }
+.entry-grid th:nth-child(3) { width:190px }
+.entry-grid th:nth-child(7) { width:92px }
+.entry-grid th:last-child { width:78px }
+.entry-grid input { width:100%; min-width:0; color:var(--text); background:transparent; font:inherit; border:0; padding:6px 0 }
+.entry-grid td:focus-within { outline:2px solid var(--accent); outline-offset:-2px }
+.invalid { color:var(--danger) }
 .income-entry { display: grid; gap: 12px; }
 .income-guide { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
 .income-guide p { margin: 0; }

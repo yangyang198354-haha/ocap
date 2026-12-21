@@ -92,6 +92,7 @@ export const api = {
   // 报销 / 备用金 / 核销（与 Web 相同的后端接口）
   claims: (params) => http.get('/claims', params),
   // 启用账户（默认账户与余额；小程序报销/备用金选择入账账户）
+  categories: () => http.get('/ledger/categories'),
   accounts: (params) => http.get('/ledger/accounts/summary', params),
   flows: (scope) => http.get('/approval/flows', { scope }),
   createReimbursement: (data) => http.post('/claims/reimbursements', data),
@@ -113,10 +114,10 @@ export const api = {
   incomeSheet: (id) => http.get(`/admin/income/sheets/${id}`),
   createIncomeSheet: (data) => http.post('/admin/income/sheets', data),
   updateIncomeSheet: (id, data) => http.put(`/admin/income/sheets/${id}`, data),
-  previewIncome: (file, accountId, fileName) => uploadForm('/admin/income/sheets/preview', file, { account_id: accountId, ...(fileName ? { file_name: fileName } : {}) }),
-  previewHistory: (file, accountId, fileName) => uploadForm('/admin/ledger/historical-expenses/preview', file, { account_id: accountId, ...(fileName ? { file_name: fileName } : {}) }),
-  importIncomeSheet: (file, accountId, previewId, fileName) => uploadForm('/admin/income/sheets/import', file,
-    { account_id: accountId, ...(fileName ? { file_name: fileName } : {}), ...(previewId ? { preview_id: previewId } : {}) }),
+  previewIncome: (file, accountId, fileName, mapping) => uploadForm('/admin/income/sheets/preview', file, { account_id: accountId, ...(fileName ? { file_name: fileName } : {}), ...(mapping ? { category_map: JSON.stringify(mapping) } : {}) }),
+  previewHistory: (file, accountId, fileName, mapping) => uploadForm('/admin/ledger/historical-expenses/preview', file, { account_id: accountId, ...(fileName ? { file_name: fileName } : {}), ...(mapping ? { category_map: JSON.stringify(mapping) } : {}) }),
+  importIncomeSheet: (file, accountId, previewId, fileName, mapping) => uploadForm('/admin/income/sheets/import', file,
+    { account_id: accountId, ...(fileName ? { file_name: fileName } : {}), ...(mapping ? { category_map: JSON.stringify(mapping) } : {}), ...(previewId ? { preview_id: previewId } : {}) }),
   changeIncomeSheet: (id, action, data = {}) => ({
     submit: () => http.post(`/admin/income/sheets/${id}/submit`, data),
     resubmit: () => http.post(`/admin/income/sheets/${id}/resubmit`, data),
@@ -126,8 +127,8 @@ export const api = {
   }[action]()),
   historicalExpenses: (params) => http.get('/admin/ledger/historical-expenses/batches', params),
   historicalExpense: (id) => http.get(`/admin/ledger/historical-expenses/batches/${id}`),
-  importHistoricalExpenses: (file, accountId, flowId, previewId, fileName) =>
-    uploadForm('/admin/ledger/historical-expenses/import', file, { account_id: accountId, ...(fileName ? { file_name: fileName } : {}), approval_flow_id: flowId, ...(previewId ? { preview_id: previewId } : {}) }),
+  importHistoricalExpenses: (file, accountId, flowId, previewId, fileName, mapping) =>
+    uploadForm('/admin/ledger/historical-expenses/import', file, { account_id: accountId, ...(fileName ? { file_name: fileName } : {}), ...(mapping ? { category_map: JSON.stringify(mapping) } : {}), approval_flow_id: flowId, ...(previewId ? { preview_id: previewId } : {}) }),
   changeHistoricalExpense: (id, action, data = {}) => ({
     withdraw: () => http.post(`/admin/ledger/historical-expenses/batches/${id}/withdraw`, data),
     void: () => http.post(`/admin/ledger/historical-expenses/batches/${id}/void`, data)

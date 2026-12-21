@@ -66,6 +66,7 @@ export const ADMIN_MENU = [
     children: [
       { key: 'finance.claims', label: '报销/备用金记录', to: '/admin/finance' },
       { key: 'finance.limit', label: '金额上限', to: '/admin/finance/limit' },
+      { key: 'finance.categories', label: '收支类型管理', to: '/admin/finance/categories' },
       { key: 'finance.accounts', label: '账户管理', to: '/admin/finance/accounts' }
     ]
   },

@@ -126,7 +126,7 @@ class GrantBackfillTests(SeatBase):
                                         original_name="i.pdf", content_type="application/pdf", size=10,
                                         sha256="x" * 64, storage_path=f"tmp/{uuid4().hex}", status="TEMP")
         resp = self.api("post", "/claims/reimbursements", {
-            "amount": "10.00", "reason": "r", "occurred_on": str(today()), "invoice_ids": [str(inv.id)],
+            "amount": "10.00", "reason": "r", "occurred_on": str(today()), "category": "办公及日常费用", "invoice_ids": [str(inv.id)],
             "approval_flow_id": flow.id}, token=mtoken)
         self.assert_ok(resp, 201)
 

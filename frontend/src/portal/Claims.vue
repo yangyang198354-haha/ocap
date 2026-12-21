@@ -1,8 +1,10 @@
 <template>
   <div class="page">
+    <WorkNav v-if="auth.isCommittee" />
+    <template v-if="!showCreate && !showSettle">
     <PageHead :title="PORTAL_TITLES.claims">
-      <el-button v-if="auth.isCommittee" type="primary" @click="openCreate">新建申请</el-button>
-      <el-button v-if="auth.isCommittee" @click="openSettle">备用金核销</el-button>
+      <el-button v-if="auth.isCommittee" type="primary" @click="openCreate()">新建申请</el-button>
+      <el-button v-if="auth.isCommittee" @click="openSettle()">备用金核销</el-button>
     </PageHead>
     <div class="card">
       <p class="muted">报销凭发票；备用金为预借现金，办完后核销，实际支出再凭票报销；核销按差额调整支出，多退少补。</p>
@@ -19,22 +21,32 @@
       </el-tabs>
     </div>
     <div class="card">
+      <div class="row">
+        <div v-if="scope === 'mine'" class="community-tabs" style="flex-wrap:wrap">
+          <button v-for="(label,key) in states" :key="key" :aria-pressed="stateFilter===key"
+                  @click="stateFilter=key;resetAndLoad()">{{ label }}</button>
+        </div>
+      </div>
       <el-empty v-if="!items.length" description="暂无申请" />
+      <div v-if="items.length" class="claim-record claim-heading muted">
+        <span>申请事由</span><span>申请类型</span><span>支出类型</span><span>金额</span><span>状态</span><span>操作</span>
+      </div>
       <div v-for="item in items" :key="item.id" class="list-item">
-        <div class="row" style="justify-content: space-between">
-          <div>
-            <strong>{{ typeLabel(item.type) }} ¥{{ item.amount }}</strong>
-            <span v-if="item.type === 'SETTLEMENT'" class="muted" style="margin-left: 8px">
-              {{ Number(item.amount) < 0 ? '多退（退回现金）' : '差额补发' }}
-            </span>
-            <span class="muted" style="margin-left: 8px">{{ item.reason }}</span>
-            <span v-if="item.account_name" class="muted" style="margin-left: 8px">{{ item.account_name }}</span>
-            <span v-if="item.type === 'ADVANCE'" class="muted" style="margin-left: 8px">
-              {{ item.settlement_id ? '已核销' : '未核销' }}
-            </span>
+        <div class="claim-record">
+          <div class="reason">
+            <strong>{{ item.reason }}</strong>
+            <small>{{ item.account_name || '默认账户' }} · {{ item.created_at?.slice(0,10) }}</small>
+          </div>
+          <span>{{ typeLabel(item.type) }}</span>
+          <span>{{ item.category || '—' }}</span>
+          <strong class="mono">¥{{ item.amount }}
+            <small v-if="item.type==='SETTLEMENT'">{{ Number(item.amount)<0?'多退（退回现金）':Number(item.amount)?'差额补发':'无需补退' }}</small>
+          </strong>
+          <div><StatusTag :status="item.status" />
+            <small v-if="item.type==='ADVANCE' && item.status==='APPROVED'">{{ item.settlement_id?'已关联核销':'未核销' }}</small>
           </div>
           <div class="row">
-            <StatusTag :status="item.status" />
+            <el-button v-if="scope==='mine' && item.type==='ADVANCE' && item.status==='APPROVED' && !item.settlement_id" size="small" @click="openSettle(item.id)">核销</el-button>
             <el-button size="small" @click="openApproval(item)">审批过程</el-button>
             <el-button type="danger" v-if="scope === 'mine' && item.status === 'PENDING'" size="small" @click="withdraw(item.id)">撤回</el-button>
             <el-button v-if="scope === 'mine' && item.status === 'REJECTED' && item.type !== 'SETTLEMENT'" size="small" @click="openReissue(item)">重新发起</el-button>
@@ -49,7 +61,9 @@
     </div>
     <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
-    <el-dialog v-model="showCreate" title="新建申请" width="760px">
+    </template>
+    <section v-if="showCreate && auth.isCommittee" class="card personal-enter">
+      <PageHead title="新建申请"><el-button @click="closeForm">返回列表</el-button></PageHead>
       <p v-if="originId" class="muted">重新发起自 #{{ originId }}（原申请已结束，本申请独立审批）</p>
       <div class="claim-form-wrap">
         <div class="claim-form">
@@ -68,6 +82,12 @@
           <div class="field-block">
             <label class="field-label">入账账户</label>
             <AccountSelect v-model="form.account_id" placeholder="请选择入账账户" />
+          </div>
+          <div class="field-block">
+            <label class="field-label">{{ form.type === 'ADVANCE' ? '预计支出类型' : '支出类型' }} *</label>
+            <el-select v-model="form.category" filterable placeholder="搜索并选择支出类型">
+              <el-option v-for="name in categories" :key="name" :label="name" :value="name" />
+            </el-select>
           </div>
           <div class="field-block">
             <label class="field-label" for="claim-amount">金额</label>
@@ -141,48 +161,90 @@
             </ol>
           </div>
           <div class="claim-summary">
-            <div class="label">本次申请</div>
+            <div class="label">本次申请 · {{ form.category || '待选择类型' }}</div>
             <div class="claim-summary-amount mono grad-text">¥{{ form.amount || '0.00' }}</div>
             <div class="muted">{{ typeLabel(form.type) }}<template v-if="form.type === 'REIMBURSEMENT'"> · {{ invoiceIds.length }} 个附件</template><template v-if="selectedFlow"> · {{ selectedFlow.name }}</template></div>
           </div>
+          <div class="personal-panel">
+            <h3>提交前检查</h3>
+            <div class="community-line" v-for="[label,ok] in checks" :key="label">
+              {{ label }}<small>{{ ok?'✓ 已填写':'待补充' }}</small>
+            </div>
+          </div>
         </aside>
       </div>
-      <template #footer>
         <div class="form-actions-sticky">
-          <el-button @click="showCreate = false">取消</el-button>
-          <el-button type="primary" @click="create">提交</el-button>
+          <el-button @click="closeForm">取消</el-button>
+          <el-button type="primary" :loading="saving" @click="reviewForm(false)">核对并提交</el-button>
         </div>
-      </template>
-    </el-dialog>
+    </section>
 
-    <el-dialog v-model="showSettle" title="备用金核销" width="600px">
+    <section v-if="showSettle && auth.isCommittee" class="card personal-enter">
+      <PageHead title="备用金核销"><el-button @click="closeForm">返回列表</el-button></PageHead>
+      <p v-if="!advances.length" class="personal-hint">当前没有待核销的备用金。</p>
+      <div class="claim-form-wrap">
+      <div class="personal-stack">
+      <b>原备用金申请</b>
       <el-select v-model="settle.advance_id" placeholder="选择已通过且未核销的备用金" style="width: 100%">
         <el-option v-for="a in advances" :key="a.id" :label="`#${a.id} ¥${a.amount} ${a.reason}`" :value="a.id" />
       </el-select>
-      <el-select v-model="settle.reimbursement_ids" multiple placeholder="选择关联的凭票报销单（已通过、未核销）" style="margin-top: 10px; width: 100%">
-        <el-option v-for="r in reimbursements" :key="r.id" :label="`#${r.id} ¥${r.amount} ${r.reason}`" :value="r.id" />
+      <b>核销支出类型 *</b>
+      <el-select v-model="settle.category" filterable placeholder="请选择支出类型">
+        <el-option v-for="name in categories" :key="name" :label="name" :value="name" />
       </el-select>
-      <p class="muted" style="margin: 10px 0 0">
-        差额 = 关联报销合计 − 预借额：{{ diffText }}
-      </p>
+      <small>原类型 · {{ selectedAdvance?.category || '未分类' }}　可按实际用途调整</small>
+      <b>关联已审批报销单</b>
+      <el-select v-model="settle.reimbursement_ids" multiple placeholder="选择关联的凭票报销单（已通过、未核销）" style="margin-top: 10px; width: 100%">
+        <el-option v-for="r in eligible" :key="r.id" :label="`#${r.id} ¥${r.amount} ${r.reason}`" :value="r.id" />
+      </el-select>
+
       <el-input v-model="settle.reason" type="textarea" :rows="2" placeholder="核销说明（1~500 字）" style="margin-top: 10px" />
       <el-select v-model="settle.approval_flow_id" placeholder="审批流程" style="margin-top: 10px; width: 100%">
         <el-option v-for="f in flows" :key="f.id" :label="`${f.name}（${f.mode === 'HALF_MAJORITY' ? '半数以上参与者同意' : '指定负责人'}）`" :value="f.id" />
       </el-select>
-      <template #footer>
+      </div>
+      <aside class="personal-panel personal-stack">
+        <h2>核销试算</h2>
+        <div class="community-line">原备用金 <b>¥{{ selectedAdvance?.amount || '0.00' }}</b></div>
+        <div class="community-line">关联报销合计 <b>¥{{ (receiptTotal / 100).toFixed(2) }}</b></div>
+        <div class="personal-hint">{{ diffText }}</div>
+        <small v-if="settle.category && selectedAdvance?.category !== settle.category">核销通过后冲回原类型的预借额，按新类型记录实际支出。</small>
+      </aside>
+      </div>
         <div class="form-actions-sticky">
-          <el-button @click="showSettle = false">取消</el-button>
-          <el-button type="primary" @click="submitSettle">提交核销</el-button>
+          <el-button @click="closeForm">取消</el-button>
+          <el-button type="primary" :loading="saving" :disabled="!selectedAdvance" @click="reviewForm(true)">提交核销</el-button>
         </div>
+    </section>
+    <el-empty v-if="(showCreate || showSettle) && !auth.isCommittee" description="仅业委会成员可办理" />
+    <p v-if="categoryError" class="muted">分类加载失败 <el-button @click="refreshCategories">重试</el-button></p>
+    <el-dialog v-model="reviewing" title="确认提交审批" width="min(490px,94vw)">
+      <div class="personal-stack" v-if="showSettle">
+        <b>{{ selectedAdvance?.reason }} · {{ settle.category }}</b>
+        <p>{{ diffText }}</p><p>{{ settle.reason }}</p>
+      </div>
+      <div class="personal-stack" v-else>
+        <b>{{ typeLabel(form.type) }} · {{ form.category }} · ¥{{ form.amount }}</b>
+        <p>{{ form.reason }}</p>
+        <p>{{ selectedFlow?.name }} · {{ form.type==='ADVANCE' ? form.expected_settle_on : form.occurred_on }}</p>
+      </div>
+      <template #footer>
+        <el-button @click="reviewing=false">返回修改</el-button>
+        <el-button type="primary" @click="reviewing=false;showSettle?submitSettle():create()">确认提交</el-button>
       </template>
     </el-dialog>
     <el-dialog v-model="showApproval" title="审批过程" width="min(700px, 94vw)">
+      <ApprovalDocument v-if="approvalId" :key="approvalId" :id="approvalId" />
       <ApprovalTimeline v-if="approvalId" :instance-id="approvalId" />
     </el-dialog>
   </div>
 </template>
 
 <script setup>
+import ApprovalDocument from './parts/ApprovalDocument.vue'
+import WorkNav from './parts/WorkNav.vue'
+import { useCategories } from './parts/useCategories'
+const { categories, categoryError, refreshCategories } = useCategories('EXPENSE')
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -219,13 +281,19 @@ const activeTab = computed({
   }
 })
 const scope = computed(() => activeTab.value)
-const filters = computed(() => ({ scope: scope.value }))
+const states = {'':'全部申请',PENDING:'审批中',due:'待核销',APPROVED:'已通过',REJECTED:'已拒绝',WITHDRAWN:'已撤回'}
+const stateFilter = ref('')
+const filters = computed(() => ({
+  scope: scope.value,
+  ...(stateFilter.value==='due' ? {status:'APPROVED',type:'ADVANCE',unsettled:1}
+    : stateFilter.value ? {status:stateFilter.value} : {})
+}))
 // IFC-472 / REQ-FUNC-409：待我审批角标数量复用列表 total，失败静默按 0（REQ-NFUNC-090）
 const pendingTodoCount = ref(0)
 async function loadPendingTodoCount() {
   try {
     const data = await claimApi.list({ scope: 'todo', page_size: 1 })
-    pendingTodoCount.value = Number(data?.total) || 0
+    pendingTodoCount.value = Number(data?.count ?? data?.total) || 0
   } catch (e) {
     pendingTodoCount.value = 0
   }
@@ -256,11 +324,12 @@ async function openApproval(item) {
   } catch (e) { ElMessage.error(errorText(e)) }
 }
 const originId = ref(null)
+const saving=ref(false)
 const form = reactive({
-  type: 'REIMBURSEMENT', amount: '', reason: '', occurred_on: '',
+  type: 'REIMBURSEMENT', category:'', amount: '', reason: '', occurred_on: '',
   expected_usage: '', expected_settle_on: '', approval_flow_id: null, account_id: null
 })
-const settle = reactive({ advance_id: null, reimbursement_ids: [], reason: '', approval_flow_id: null })
+const settle = reactive({ category:'', advance_id: null, reimbursement_ids: [], reason: '', approval_flow_id: null })
 
 const typeLabel = (t) => ({ REIMBURSEMENT: '报销', ADVANCE: '备用金', SETTLEMENT: '核销' }[t] || t)
 const selectedFlow = computed(() => flows.value.find((f) => f.id === form.approval_flow_id) || null)
@@ -269,13 +338,22 @@ const fileSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Ma
 
 // 金额均为后端返回的两位小数字符串，这里仅做展示用的分（整数）运算，避免浮点误差
 const cents = (v) => Math.round(Number(v) * 100)
+const checks = computed(()=>[
+  ['账户与支出类型',form.account_id && form.category],['金额与事由',Number(form.amount)>0 && form.reason.trim()],
+  form.type==='ADVANCE'?['用途与核销日期',form.expected_usage && form.expected_settle_on]:['发生日期与发票',form.occurred_on && invoiceIds.value.length],
+  ['审批流程',form.approval_flow_id]
+])
+const selectedAdvance = computed(()=>advances.value.find(a=>a.id===settle.advance_id))
+const eligible = computed(()=>reimbursements.value.filter(r=>r.account_id===selectedAdvance.value?.account_id))
+const receiptTotal = computed(()=>eligible.value.filter(r=>settle.reimbursement_ids.includes(r.id)).reduce((sum,r)=>sum+cents(r.amount),0))
+watch(selectedAdvance,a=>{
+  settle.category=categories.value.includes(a?.category)?a.category:''
+  settle.reimbursement_ids=[]
+})
 const diffText = computed(() => {
   const advance = advances.value.find((a) => a.id === settle.advance_id)
   if (!advance || !settle.reimbursement_ids.length) return '-'
-  const total = reimbursements.value
-    .filter((r) => settle.reimbursement_ids.includes(r.id))
-    .reduce((sum, r) => sum + cents(r.amount), 0)
-  const diff = total - cents(advance.amount)
+  const diff = receiptTotal.value - cents(advance.amount)
   const text = (Math.abs(diff) / 100).toFixed(2)
   if (diff < 0) return `多退 ¥${text}（登记退回现金，冲减支出）`
   if (diff > 0) return `少补 ¥${text}（不足部分补发，计入支出）`
@@ -327,7 +405,16 @@ async function loadFlows() {
   }
 }
 
+function closeForm() {
+  showCreate.value=showSettle.value=false
+  if(route?.query?.action) router.replace('/claims')
+}
 function openCreate() {
+  if(router && route?.path==='/claims' && !route.query?.action) return router.push('/claims?action=create')
+  Object.assign(form,{type:route?.query?.type==='ADVANCE'?'ADVANCE':'REIMBURSEMENT', category:'',
+    amount:'',reason:'',occurred_on:'',expected_usage:'',expected_settle_on:'',approval_flow_id:null})
+  invoiceFiles.value=[]
+  invoiceIds.value=[]
   originId.value = null
   showCreate.value = true
 }
@@ -335,7 +422,7 @@ function openCreate() {
 // 失败申请只能新建：预填原申请内容，发票需重新上传（REQ-FUNC-271/273）
 function openReissue(item) {
   Object.assign(form, {
-    type: item.type, amount: item.amount, reason: item.reason,
+    type: item.type, category: categories.value.includes(item.category)?item.category:'', amount: item.amount, reason: item.reason,
     occurred_on: item.occurred_on || '',
     expected_usage: item.expected_usage || '',
     expected_settle_on: item.expected_settle_on || '',
@@ -364,23 +451,37 @@ function removeInvoice(id) {
   invoiceFiles.value = invoiceFiles.value.filter((f) => f.id !== id)
 }
 
+const reviewing=ref(false)
+function reviewForm(isSettlement) {
+  if(isSettlement){
+    if(!settle.category || !settle.reimbursement_ids.length || !settle.reason.trim() || !settle.approval_flow_id)
+      return ElMessage.warning('请选择支出类型、报销单和审批流程，并填写核销说明')
+  } else {
+    const missing=checks.value.find(([,ok])=>!ok)
+    if(missing) return ElMessage.warning('请补充'+missing[0])
+  }
+  reviewing.value=true
+}
 async function create() {
   if (!form.account_id) return ElMessage.warning('请选择入账账户')
+  if (!categories.value.includes(form.category)) return ElMessage.warning('请选择支出类型')
+  if (saving.value) return
+  saving.value=true
   try {
     if (form.type === 'REIMBURSEMENT') {
       await claimApi.createReimbursement({
-        amount: form.amount, reason: form.reason, occurred_on: form.occurred_on,
+        category: form.category, amount: form.amount, reason: form.reason, occurred_on: form.occurred_on,
         invoice_ids: invoiceIds.value, approval_flow_id: form.approval_flow_id,
         account_id: form.account_id, origin_id: originId.value || undefined
       })
     } else {
       await claimApi.createAdvance({
-        amount: form.amount, reason: form.reason, expected_usage: form.expected_usage,
+        category: form.category, amount: form.amount, reason: form.reason, expected_usage: form.expected_usage,
         expected_settle_on: form.expected_settle_on, approval_flow_id: form.approval_flow_id,
         account_id: form.account_id, origin_id: originId.value || undefined
       })
     }
-    showCreate.value = false
+    closeForm()
     originId.value = null
     invoiceIds.value = []
     invoiceFiles.value = []
@@ -388,18 +489,29 @@ async function create() {
     load()
   } catch (e) {
     ElMessage.error(errorText(e))
-  }
+  } finally { saving.value=false }
 }
 
-async function openSettle() {
+async function unsettled(type) {
+  const rows=[]
+  for(let page=1;;page++){
+    const data=await claimApi.list({scope:'mine',type,status:'APPROVED',unsettled:1,page_size:100,page})
+    rows.push(...data.results)
+    if(!data.results.length || rows.length >= (data.count ?? 0)) return rows
+  }
+}
+let request=0
+async function openSettle(id) {
+  if(router && route?.path==='/claims' && !route.query?.action) return router.push({path:'/claims',query:{action:'settle',id}})
+  const seq=++request
   try {
     const [adv, reimb] = await Promise.all([
-      claimApi.list({ scope: 'mine', type: 'ADVANCE', status: 'APPROVED', page_size: 100 }),
-      claimApi.list({ scope: 'mine', type: 'REIMBURSEMENT', status: 'APPROVED', page_size: 100 })
+      unsettled('ADVANCE'), unsettled('REIMBURSEMENT')
     ])
-    advances.value = (adv.results || []).filter((a) => !a.settlement_id)
-    reimbursements.value = (reimb.results || []).filter((r) => !r.settlement_id)
-    Object.assign(settle, { advance_id: null, reimbursement_ids: [], reason: '', approval_flow_id: null })
+    if(seq!==request) return
+    advances.value = adv.filter(a=>!a.settlement_id)
+    reimbursements.value = reimb.filter(r=>!r.settlement_id)
+    Object.assign(settle, { advance_id: Number(id) || advances.value[0]?.id || null, reimbursement_ids: [], reason: '', approval_flow_id: null })
     showSettle.value = true
   } catch (e) {
     ElMessage.error(errorText(e))
@@ -407,14 +519,18 @@ async function openSettle() {
 }
 
 async function submitSettle() {
+  if (!categories.value.includes(settle.category)) return ElMessage.warning('请选择核销支出类型')
+  if (!settle.reimbursement_ids.length) return ElMessage.warning('请选择关联报销单')
+  if(saving.value) return
+  saving.value=true
   try {
     await claimApi.createSettlement({ ...settle })
-    showSettle.value = false
+    closeForm()
     ElMessage.success('核销已提交审批')
     load()
   } catch (e) {
     ElMessage.error(errorText(e))
-  }
+  } finally { saving.value=false }
 }
 
 async function withdraw(id) {
@@ -429,7 +545,17 @@ async function withdraw(id) {
 }
 
 // 兄弟路由复用同一实例，分区变化时重新加载
-watch(scope, resetAndLoad)
+watch(scope, () => { stateFilter.value=''; resetAndLoad() })
+watch(()=>route?.fullPath,()=>{
+  request++
+  reviewing.value=false
+  showCreate.value=showSettle.value=false
+  if(route?.query?.action==='create') openCreate()
+  if(route?.query?.action==='settle') openSettle(route.query.id)
+},{immediate:true})
+watch(categories,names=>{
+  if(!settle.category && names.includes(selectedAdvance.value?.category)) settle.category=selectedAdvance.value.category
+})
 
 onMounted(async () => {
   await auth.fetchMe().catch(() => null)
@@ -438,3 +564,21 @@ onMounted(async () => {
   loadLimits()
 })
 </script>
+
+<style scoped>
+.claim-record { display:grid; grid-template-columns:minmax(150px,1.6fr) .7fr 1fr 1fr .8fr minmax(175px,1fr); gap:12px; align-items:center; overflow-wrap:anywhere }
+.claim-record small { display:block; color:var(--muted); font-weight:400; margin-top:5px }
+.claim-heading { padding:14px 0; border-bottom:1px solid var(--line) }
+.claim-record .row { gap:5px }
+.claim-record :deep(.el-button + .el-button) { margin:0 }
+@media(min-width:1100px){
+  .claim-aside { position:sticky; top:88px }
+  .claim-form { display:grid;column-gap:18px; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start }
+  .field-block:first-child,.field-block:has(textarea,.drop-zone),.field-block:last-child { grid-column:1/-1 }
+}
+@media(max-width:1080px){
+  .claim-heading { display:none }
+  .claim-record:not(.claim-heading){ grid-template-columns:1fr 1fr }
+  .reason,.claim-record .row{ grid-column:1/-1 }
+}
+</style>

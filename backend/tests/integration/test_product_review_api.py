@@ -157,7 +157,7 @@ class ClaimPermissionAndLimitTests(ApiTestBase):
         invoice = _invoice(member or self.member)
         return self.api("post", "/claims/reimbursements", {
             "amount": amount, "reason": "r", "occurred_on": str(date.today()),
-            "invoice_ids": [str(invoice.id)], "approval_flow_id": self.flow.id}, token=token)
+            "category": "办公及日常费用", "invoice_ids": [str(invoice.id)], "approval_flow_id": self.flow.id}, token=token)
 
     def test_only_active_committee_members_can_create(self):
         """TC-INT-522 / AC-154-01、AC-154-03（GROUP_C 自验证，GROUP_D 接管）：仅现任委员可发起报销/备用金；非成员/业主代表/到期席位 403；管理员令牌 401。"""
@@ -221,7 +221,7 @@ class ClaimPermissionAndLimitTests(ApiTestBase):
         from apps.income.views import _parse_amount, _parse_rows
 
         SystemConfig.set("claim.amount_max", "500.00", None)
-        record = {"occurred_on": "2026-01-01", "amount": "500.01", "category": "a"}
+        record = {"occurred_on": "2026-01-01", "amount": "500.01", "category": "公共收益"}
         resp = self.api("post", "/admin/income/sheets", {"records": [record]}, token=self.mtoken)
         self.assert_error(resp, 400, "INCOME_RECORD_INVALID")
         self.assertIn("500.00", str(resp.json()["details"]))

@@ -76,7 +76,8 @@ describe('报销类型卡片', () => {
     respondWith({
       'GET /me': ME,
       'GET /approval/flows': { results: [{ id: 7, name: '报销流程' }] },
-      'GET /ledger/accounts/summary': { accounts: [{ id: 5, name: '基本账户', is_default: true }] },
+      'GET /ledger/categories': [{direction:'EXPENSE',name:'公共设施维修'}],
+    'GET /ledger/accounts/summary': { accounts: [{ id: 5, name: '基本账户', is_default: true }] },
       'GET /claims': { results: [] },
       'POST /claims/advances': { id: 2 }
     })
@@ -87,11 +88,11 @@ describe('报销类型卡片', () => {
     expect(wrapper.vm.typeIndex).toBe(1)
     expect(wrapper.get('[placeholder=预计用途]').exists()).toBe(true)
     wrapper.vm.pickFlow({ detail: { value: 0 } })
-    Object.assign(wrapper.vm, { amount: '1000.00', reason: '活动', expectedUsage: '小区活动', expectedSettleOn: wrapper.vm.tomorrow })
+    Object.assign(wrapper.vm, { category:'公共设施维修', amount: '1000.00', reason: '活动', expectedUsage: '小区活动', expectedSettleOn: wrapper.vm.tomorrow })
     await wrapper.vm.create()
     await flushPromises()
     expect(requests().find((r) => r.path === '/claims/advances').data).toEqual({
-      amount: '1000.00', reason: '活动', expected_usage: '小区活动',
+      category: '公共设施维修', amount: '1000.00', reason: '活动', expected_usage: '小区活动',
       expected_settle_on: wrapper.vm.tomorrow, approval_flow_id: 7, account_id: 5
     })
   })

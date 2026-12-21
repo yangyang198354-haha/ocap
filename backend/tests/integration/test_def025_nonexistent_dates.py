@@ -46,7 +46,7 @@ class Def025NonexistentDateTests(ApiTestBase):
     # ---- claims
     def _reimb(self, **kw):
         body = {"amount": "1.00", "reason": "r", "occurred_on": str(date.today()),
-                "invoice_ids": [str(_invoice(self.chair).id)], "approval_flow_id": self.expense_flow.id}
+                "category": "办公及日常费用", "invoice_ids": [str(_invoice(self.chair).id)], "approval_flow_id": self.expense_flow.id}
         body.update(kw)
         return self.api("post", "/claims/reimbursements", body, token=self.ctoken)
 
@@ -60,7 +60,7 @@ class Def025NonexistentDateTests(ApiTestBase):
         self.assert_ok(self._reimb(), 201)
 
     def _advance(self, **kw):
-        body = {"amount": "500.00", "reason": "预借", "expected_usage": "差旅",
+        body = {"amount": "500.00", "reason": "预借", "category": "办公及日常费用", "expected_usage": "差旅",
                 "expected_settle_on": str(date.today() + timedelta(days=10)),
                 "approval_flow_id": self.expense_flow.id}
         body.update(kw)

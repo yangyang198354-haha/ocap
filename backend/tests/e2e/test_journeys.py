@@ -171,7 +171,7 @@ class FinanceCommitteeJourneyTests(ApiTestBase):
         expense_flow = self.make_flow(scope="EXPENSE", mode="DESIGNATED", approvers=[approver])
         file = SimpleUploadedFile("income.csv",
                                   "日期,金额,收入类别,来源说明,备注\n"
-                                  "2026-06-01,300.50,物业费,6月物业费,\n"
+                                  "2026-06-01,300.50,公共收益,6月物业费,\n"
                                   .encode("utf-8-sig"), content_type="text/csv")
         sheet = self.upload("/admin/income/sheets/import", {"file": file}, token=clerk_token)
         self.assert_ok(sheet, 201)
@@ -187,7 +187,7 @@ class FinanceCommitteeJourneyTests(ApiTestBase):
         claim = self.api("post", "/claims/reimbursements",
                          {"amount": "100.00", "reason": "绿化养护",
                           "occurred_on": str(date.today() - timedelta(days=1)),
-                          "invoice_ids": [str(invoice.id)],
+                          "category": "办公及日常费用", "invoice_ids": [str(invoice.id)],
                           "approval_flow_id": expense_flow.id}, token=clerk_token)
         self.assert_ok(claim, 201)
         claim_instance = ApprovalInstance.objects.get(subject_type="claim",

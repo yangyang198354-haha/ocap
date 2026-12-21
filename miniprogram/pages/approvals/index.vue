@@ -12,7 +12,7 @@
         <view class="wb-pair">
           <view class="wb-row">
             <image :src="'/static/dashboard/' + (icons[task.subject_type] || 'approval') + '.svg'" class="wb-icon" />
-            {{ labels[task.claim_type || task.subject_type] || '审批事项' }}
+            <text v-if="task.category">{{ task.category }} · </text>{{ labels[task.claim_type || task.subject_type] || '审批事项' }}
           </view>
           <text class="wb-tag" :class="task.status || 'PENDING'">{{ view === 'todo' ? '待我审批' : APPROVAL_STATUS_LABELS[task.status] }}</text>
         </view>

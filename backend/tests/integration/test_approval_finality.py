@@ -182,12 +182,12 @@ class ClaimFinalityTests(_TokenMixin, ApiTestBase):
     def _reimbursement(self, **overrides):
         payload = {"amount": "300.50", "reason": "打印费",
                    "occurred_on": str(date.today() - timedelta(days=1)),
-                   "invoice_ids": [str(_invoice(self.submitter).id)],
+                   "category": "办公及日常费用", "invoice_ids": [str(_invoice(self.submitter).id)],
                    "approval_flow_id": self.flow.id, **overrides}
         return self.api("post", "/claims/reimbursements", payload, token=self.submitter_token)
 
     def _advance(self, **overrides):
-        payload = {"amount": "500.00", "reason": "出差预借", "expected_usage": "差旅",
+        payload = {"amount": "500.00", "reason": "出差预借", "category": "办公及日常费用", "expected_usage": "差旅",
                    "expected_settle_on": str(date.today() + timedelta(days=10)),
                    "approval_flow_id": self.flow.id, **overrides}
         return self.api("post", "/claims/advances", payload, token=self.submitter_token)
@@ -204,7 +204,7 @@ class ClaimFinalityTests(_TokenMixin, ApiTestBase):
         self._reject(old_id)
         resp = self.api("post", f"/claims/{old_id}/resubmit",
                         {"amount": "300.50", "reason": "打印费",
-                         "invoice_ids": [str(_invoice(self.submitter).id)],
+                         "category": "办公及日常费用", "invoice_ids": [str(_invoice(self.submitter).id)],
                          "approval_flow_id": self.flow.id}, token=self.submitter_token)
         self.assert_error(resp, 409, "NOT_RESUBMITTABLE")
 
@@ -236,7 +236,7 @@ class ClaimFinalityTests(_TokenMixin, ApiTestBase):
                                 token=self.submitter_token))
         resp = self.api("post", f"/claims/{claim_id}/resubmit",
                         {"amount": "280.00", "reason": "打印费（修订）",
-                         "invoice_ids": [str(_invoice(self.submitter).id)],
+                         "category": "办公及日常费用", "invoice_ids": [str(_invoice(self.submitter).id)],
                          "approval_flow_id": self.flow.id}, token=self.submitter_token)
         self.assert_ok(resp)
         self.assertEqual(resp.data["revision"], 2)
@@ -258,7 +258,7 @@ class IncomeFinalityTests(_TokenMixin, ApiTestBase):
     def _csv(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
-        rows = ["日期,金额,收入类别,来源说明,备注", "2026-06-01,300.50,物业费,6月物业费,"]
+        rows = ["日期,金额,收入类别,来源说明,备注", "2026-06-01,300.50,公共收益,6月物业费,"]
         return SimpleUploadedFile("income.csv", "\n".join(rows).encode("utf-8-sig"),
                                   content_type="text/csv")
 

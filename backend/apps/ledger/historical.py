@@ -147,7 +147,7 @@ def build_template(file_type: str = "xlsx") -> tuple[bytes, str]:
     return out.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def inspect_batch(file_name, raw, account):
+def inspect_batch(file_name, raw, account, mapping=None):
     """预检与正式提交复用同一份逐行校验与同账户去重规则。"""
     if len(raw) > MAX_FILE_BYTES:
         raise ApiError("FILE_TOO_LARGE", "文件超过 5 MB", 413)
@@ -168,11 +168,18 @@ def inspect_batch(file_name, raw, account):
     if len(data_rows) > MAX_ROWS:
         raise ApiError("IMPORT_FILE_INVALID", f"数据行超过 {MAX_ROWS} 行")
 
+    from .categories import enabled_names
+
+    allowed = enabled_names("EXPENSE")
     parsed, errors = [], []
     for line_no, values in data_rows:
+        name = str(values.get("支出类别") or "").strip()
+        values["支出类别"] = (mapping or {}).get(name, name)
         result = _validate(values, line_no)
         if isinstance(result, str):
             errors.append({"row": line_no, "reason": "INVALID_FIELD", "detail": result})
+        elif result.category not in allowed:
+            errors.append({"row": line_no, "reason": "CATEGORY", "category": name, "detail": "支出类型未匹配"})
         else:
             parsed.append(result)
 
@@ -196,13 +203,15 @@ def inspect_batch(file_name, raw, account):
 
 
 def create_pending_batch(*, file_name: str, raw: bytes, user, account=None,
-                         flow_id: int, preview_id=None) -> tuple[HistoricalExpenseBatch | None, list[dict], int]:
+                         flow_id: int, preview_id=None, mapping=None) -> tuple[HistoricalExpenseBatch | None, list[dict], int]:
     """IFC-424：解析文件并创建待审批批次，审批通过后才入账（MOD-208）。"""
     from apps.core.import_preview import verify_preview
 
-    data_rows, valid, errors = inspect_batch(file_name, raw, account)
+    data_rows, valid, errors = inspect_batch(file_name, raw, account, mapping)
+    if any(e["reason"] == "CATEGORY" for e in errors):
+        raise ApiError("INVALID_VALUE", "请先匹配历史支出类型")
     if preview_id:
-        verify_preview(preview_id, raw, account, errors)
+        verify_preview(preview_id, raw, account, errors, mapping)
     if not valid:
         return None, errors, len(data_rows)
 
@@ -263,16 +272,18 @@ def on_approved(subject_id: int) -> None:
         batch = HistoricalExpenseBatch.objects.select_for_update().filter(id=subject_id).first()
         if batch is None or batch.status != "PENDING":
             return
+        changed_dates = set()
         for row in batch.rows.filter(status="PENDING").order_by("line_no", "id"):
             entry = LedgerService.post(
                 direction="EXPENSE", amount=row.amount, occurred_on=row.occurred_on,
                 entry_type=row.category or "历史支出", summary=row.purpose or None,
                 source_type=SOURCE_TYPE, source_id=batch.id, seq=row.line_no,
-                account=batch.account,
+                account=batch.account, changed_dates=changed_dates,
             )
             row.status = "IMPORTED"
             row.ledger_entry = entry
             row.save(update_fields=["status", "ledger_entry"])
+        LedgerService.refresh_approved(changed_dates)
         batch.status = "IMPORTED"
         batch.decided_at = timezone.now()
         batch.save(update_fields=["status", "decided_at"])
@@ -321,24 +332,24 @@ def withdraw_batch(batch_id: int, *, user) -> HistoricalExpenseBatch:
     return batch
 
 
+@transaction.atomic
 def void_batch(batch_id: int, *, user, reason: str) -> HistoricalExpenseBatch:
     reason = str(reason or "").strip()
     if not (1 <= len(reason) <= 200):
         raise ApiError("INVALID_VALUE", "作废原因须为 1~200 字符")
-    batch = HistoricalExpenseBatch.objects.filter(id=batch_id).first()
+    batch = HistoricalExpenseBatch.objects.select_for_update().filter(id=batch_id).first()
     if batch is None:
         raise ApiError("NOT_FOUND", "导入批次不存在", 404)
     if batch.status == "VOIDED":
         raise ApiError("ALREADY_VOIDED", "该批次已作废", 409)
     if batch.status != "IMPORTED":
         raise ApiError("INVALID_STATE", "审批中的批次请先撤回", 409)
-    with transaction.atomic():
-        LedgerService.void_by_source(SOURCE_TYPE, batch.id)
-        batch.status = "VOIDED"
-        batch.voided_by = user
-        batch.voided_at = timezone.now()
-        batch.void_reason = reason
-        batch.save(update_fields=["status", "voided_by", "voided_at", "void_reason"])
+    LedgerService.void_import(SOURCE_TYPE, [batch.id])
+    batch.status = "VOIDED"
+    batch.voided_by = user
+    batch.voided_at = timezone.now()
+    batch.void_reason = reason
+    batch.save(update_fields=["status", "voided_by", "voided_at", "void_reason"])
     AuditService.record(
         actor=AuditActor("MEMBER", user.id, getattr(user, "identity_label", "")),
         action="HISTORICAL_EXPENSE_VOIDED", object_type="historical_expense_batch",

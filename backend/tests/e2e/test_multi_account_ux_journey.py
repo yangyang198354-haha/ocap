@@ -58,7 +58,7 @@ class MultiAccountFinanceJourneyTests(ApiTestBase):
         income = self.assert_ok(self.upload(
             "/admin/income/sheets/import",
             {"file": csv_upload("income.csv", ["日期", "金额", "收入类别", "来源说明", "备注"],
-                                [[str(self.today), "500.00", "停车费", "地面临时停车", ""]]),
+                                [[str(self.today), "500.00", "公共收益", "地面临时停车", ""]]),
              "account_id": self.account_b.id}, token=self.chair_token), 201).json()
         self.assertEqual(income["account_id"], self.account_b.id)
         self.assert_ok(self.api("post", f"/admin/income/sheets/{income['id']}/submit",
@@ -72,7 +72,7 @@ class MultiAccountFinanceJourneyTests(ApiTestBase):
             "post", "/claims/reimbursements",
             {"amount": "300.50", "reason": "打印费",
              "occurred_on": str(self.today - timedelta(days=1)),
-             "invoice_ids": [str(invoice(self.chair).id)],
+             "category": "办公及日常费用", "invoice_ids": [str(invoice(self.chair).id)],
              "approval_flow_id": self.expense_flow.id,
              "account_id": self.account_b.id}, token=self.chair_token), 201).json()
         self.assertEqual(claim["account_name"], "公共收益账户")
@@ -83,7 +83,7 @@ class MultiAccountFinanceJourneyTests(ApiTestBase):
         batch = self.assert_ok(self.upload(
             "/admin/ledger/historical-expenses/import",
             {"file": csv_upload("历史支出.csv", ["日期", "金额", "支出类别", "用途/事由", "备注"],
-                                [[str(self.today - timedelta(days=2)), "100.00", "维修",
+                                [[str(self.today - timedelta(days=2)), "100.00", "公共设施维修",
                                   "更换门禁", ""]]),
              "account_id": self.account_b.id,
              "approval_flow_id": self.income_flow.id}, token=self.chair_token), 201).json()["batch"]

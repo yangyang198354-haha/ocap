@@ -139,3 +139,14 @@ class HistoricalExpenseRow(models.Model):
             models.UniqueConstraint(fields=["batch", "line_no"], name="uniq_hist_expense_line"),
         ]
         indexes = [models.Index(fields=["batch", "status"], name="ledger_hist_batch_status_idx")]
+
+
+class LedgerCategory(models.Model):
+    direction = models.CharField(max_length=8, choices=LedgerEntry.DIRECTIONS)
+    name = models.CharField(max_length=32)
+    position = models.PositiveIntegerField()
+    enabled = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["direction", "position", "id"]
+        constraints = [models.UniqueConstraint(fields=["direction", "name"], name="ledger_category_name")]

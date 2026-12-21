@@ -26,7 +26,9 @@ const showTabs = computed(() => Boolean(MP_BOTTOM_TABS.some(tab => tab.path === 
 
 onMounted(() => {
   theme.applyNative(theme.current)
+  // #ifndef MP-WEIXIN
   if (MP_BOTTOM_TABS.some(tab => tab.path === path)) uni.hideTabBar?.({ animation: false })
+  // #endif
 })
 watch(() => theme.current, (key) => theme.applyNative(key))
 </script>

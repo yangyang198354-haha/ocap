@@ -18,7 +18,7 @@ function checkComponentScripts(dir) {
     if (!config.component) continue
     const script = base + '.js'
     const target = path.join(dir, script)
-    if (!names.has(script) || !/\bcreateComponent\s*\(/.test(fs.readFileSync(target, 'utf8'))) {
+    if (!names.has(script) || !/(?:\bcreateComponent|^\s*Component)\s*\(/m.test(fs.readFileSync(target, 'utf8'))) {
       throw new Error('微信组件缺少注册入口，请检查同名脚本和大小写冲突 ' + target)
     }
   }

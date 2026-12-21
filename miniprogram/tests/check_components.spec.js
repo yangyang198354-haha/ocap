@@ -3,6 +3,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { checkComponentScripts } from '../scripts/check-components.cjs'
+import { fileURLToPath } from 'node:url'
+
+it('微信自定义底栏包含原生组件入口和模板', () => {
+  const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../custom-tab-bar')
+  expect(JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')).component).toBe(true)
+  expect(fs.existsSync(path.join(dir, 'index.wxml'))).toBe(true)
+  expect(() => checkComponentScripts(dir)).not.toThrow()
+})
 
 it('微信构建发现被同名工具脚本占用的组件入口', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocap-component-'))

@@ -80,12 +80,13 @@ describe('窄屏导航与主题契约', () => {
     expect(wrapper.find('textarea').exists()).toBe(true)
   })
 
-  it('底栏首页隐藏原生重复栏，首页公开信息用 switchTab，非底栏按页面堆栈跳转', async () => {
+  it('微信首页使用自定义底栏，首页公开信息用 switchTab，非底栏按页面堆栈跳转', async () => {
+    expect(config.tabBar.custom).toBe(true)
     vi.stubGlobal('getCurrentPages', () => [{ route: 'pages/index/index' }])
     uni.hideTabBar = vi.fn()
     respondWith({ 'GET /me': user(), 'GET /polls': empty, 'GET /resolutions': empty, 'GET /info/posts': empty })
     const { wrapper } = await mountPage(Home)
-    expect(uni.hideTabBar).toHaveBeenCalledOnce()
+    expect(wrapper.findAll('.portal-tabs')).toHaveLength(1)
     await click(wrapper.find('.home-feed'), '查看全部', '.link')
     expect(uni.switchTab).toHaveBeenCalledWith({ url: '/pages/info/index' })
     navigatePortal('/pages/polls/detail?id=4')

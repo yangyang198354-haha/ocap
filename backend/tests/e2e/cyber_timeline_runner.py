@@ -3,7 +3,7 @@ import os,sys,tempfile,subprocess,json,time
 from pathlib import Path
 with tempfile.TemporaryDirectory(prefix='ocap-cyber-timeline-') as directory:
     os.environ['CYBER_FIXTURE_ROOT']=directory
-    subprocess.run([sys.executable,'-m','tests.e2e.cyber_fixture_server','--seed'],check=True,stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable,'-m','tests.e2e.cyber_fixture_server','--seed'],check=True,stdout=subprocess.PIPE)
     os.environ['DJANGO_SETTINGS_MODULE']='tests.e2e.cyber_fixture_settings'
     import django
     django.setup()
@@ -13,7 +13,8 @@ with tempfile.TemporaryDirectory(prefix='ocap-cyber-timeline-') as directory:
     from apps.cyber.models import CyberQuestion
     client=APIClient(HTTP_HOST='127.0.0.1'); client.credentials(HTTP_AUTHORIZATION='Bearer '+AccountService.issue_token(User.objects.get(phone='13990000000')))
     Path(directory,'control.json').write_text(json.dumps({'risk_delay':15,'delay':1,'embed_delay':.3}))
-    worker=subprocess.Popen([sys.executable,'-m','tests.e2e.cyber_fixture_server','--worker'],stdout=subprocess.DEVNULL)
+    # 继承外层测试已捕获的标准输出，Windows 的 NUL 会被 Django 误判为终端。
+    worker=subprocess.Popen([sys.executable,'-m','tests.e2e.cyber_fixture_server','--worker'])
     def ask(text):
         import uuid
         response=client.post('/api/v1/cyber/questions',{'question':text,'client_request_id':str(uuid.uuid4())},format='json')

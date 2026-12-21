@@ -52,7 +52,8 @@ def write_signed(name, body, *, salt):
     target = root/name
     if target.is_symlink(): raise OSError('AUDIT_SPOOL_UNSAFE')
     if not target.exists():
-        temp = root/(name+'.'+uuid.uuid4().hex+'.tmp')
+        # 独立随机文件名，避免叠加完整批次名后超出 Windows 路径限制。
+        temp = root/(uuid.uuid4().hex+'.tmp')
         try:
             with temp.open('x', encoding='utf-8') as stream:
                 os.chmod(temp, 0o600)

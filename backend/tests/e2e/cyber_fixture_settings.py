@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 FIXTURE_ROOT = Path(os.environ.get('CYBER_FIXTURE_ROOT', str(Path(tempfile.gettempdir()) / 'ocap-cyber-browser')))
 FIXTURE_ROOT.mkdir(exist_ok=True)
+os.environ['CYBER_PRIVATE_ROOT'] = str(FIXTURE_ROOT / 'private')
 DATABASES['default']['NAME'] = str(FIXTURE_ROOT / 'fixture.sqlite3')
 DATABASES['default']['OPTIONS'] = {'timeout': 30, 'transaction_mode': 'IMMEDIATE'}
 ALLOWED_HOSTS = ['127.0.0.1', 'localhost']

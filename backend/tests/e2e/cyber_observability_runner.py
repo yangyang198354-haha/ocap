@@ -5,7 +5,7 @@ from pathlib import Path
 def main():
     with tempfile.TemporaryDirectory(prefix='ocap-lg-d003-') as directory:
         os.environ['CYBER_FIXTURE_ROOT']=directory
-        subprocess.run([sys.executable,'-m','tests.e2e.cyber_fixture_server','--seed'],check=True,stdout=subprocess.DEVNULL)
+        subprocess.run([sys.executable,'-m','tests.e2e.cyber_fixture_server','--seed'],check=True,stdout=subprocess.PIPE)
         os.environ['DJANGO_SETTINGS_MODULE']='tests.e2e.cyber_fixture_settings'
         import django
         django.setup()

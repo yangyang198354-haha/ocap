@@ -252,10 +252,12 @@ class ResidentWorker:
                     job = await try_claim(claim_job, kind)
                     if job is None:
                         continue
+                    # Windows 的 NUL 会被 Django 识别成终端并触发控制台注册表读取。
+                    # 单任务命令无正常输出，Windows 下沿用父进程的输出流。
                     process = subprocess.Popen([
                         sys.executable, 'manage.py', 'run_cyber_worker', '--job-id', str(job.pk),
                         '--settings=' + os.environ['DJANGO_SETTINGS_MODULE'],
-                    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    ], stdout=None if os.name == 'nt' else subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     self.children[kind] = (job, process, time.monotonic() + (300 if kind == 'INGEST' else 30))
                 if time.monotonic() >= self.next_maintenance and (maintenance is None or maintenance.done()):
                     if maintenance is not None:

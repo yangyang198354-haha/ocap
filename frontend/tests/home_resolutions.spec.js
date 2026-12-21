@@ -184,6 +184,73 @@ describe('unit', () => {
 })
 
 describe('integration', () => {
+  it('首页按分合计本月收支，最近三笔跨账户按日期和编号排序，两个年度视图复用一次请求', async () => {
+    const entry = (id, day, summary) => ({
+      id, occurred_on: '2026-03-' + day, summary, direction: 'EXPENSE', amount: '0.10'
+    })
+    installRoutes({
+      '/ledger/accounts/summary': {
+        as_of: '2026-03-19', total_balance: '579.00',
+        accounts: [
+          { ...accounts[0], month_income: '0.10', month_expense: '0.30',
+            recent_entries: [entry(9, '17', '维护'), entry(5, '14', '清洁')] },
+          { ...accounts[1], month_income: '0.20', month_expense: '0.00',
+            recent_entries: [entry(3, '18', null), entry(8, '17', '绿化')] }
+        ]
+      },
+      '/ledger/entries': { total_income: '1000.00', total_expense: '1250.00', expenses: [
+        { type: 'ADVANCE', amount: '250.00' }, { type: '设施维修', amount: '1000.00' }
+      ] }
+    })
+    const { wrapper, router: pageRouter } = await mountPage(Home)
+    track(wrapper)
+    const panel = wrapper.get('.home-accounts')
+    expect(panel.text()).toContain('截至 2026-03-19')
+    expect(panel.findAll('.cash b').map(b => b.text())).toEqual(['+0.30', '−0.30', '0.00'])
+    expect(panel.findAll('.entry span').map(s => s.text())).toEqual(['维修资金', '维护', '绿化'])
+    expect(panel.get('.entry').attributes('href')).toBe('/reports?account_id=8')
+    expect(panel.findAll('.track a')).toHaveLength(2)
+    await panel.get('.track a').trigger('mouseenter')
+    expect(panel.get('.home-account-row.lit').text()).toContain('公共收益')
+    expect(calls('/ledger/entries')).toHaveLength(0)
+    await panel.get('.tabs button:last-child').trigger('click')
+    await flushPromises()
+    expect(panel.get('.category').text()).toContain('设施维修80%¥1,000.00')
+    expect(panel.text()).toContain('备用金20%')
+    expect(panel.get('.cash').text()).toContain('结余0.00')
+    await panel.get('.period button:last-child').trigger('click')
+    expect(panel.get('.cash').text()).toContain('结余−250.00')
+    expect(calls('/ledger/entries')).toHaveLength(1)
+    expect(calls('/ledger/entries')[0][1].params).toEqual({ dashboard: 1, year: 2026 })
+    expect(pageRouter.currentRoute.value.path).toBe('/')
+  })
+
+  it('负余额不画占比，年度请求失败可单独重试，零支出不显示虚构分类', async () => {
+    let attempts = 0
+    installRoutes({
+      '/ledger/accounts/summary': { as_of: '2026-01-02', total_balance: '455.00', accounts: [
+        { ...accounts[0], balance: '-1.00', month_income: '0.00', month_expense: '0.00' },
+        { ...accounts[1], month_income: '0.00', month_expense: '0.00' }
+      ] },
+      '/ledger/entries': () => {
+        if (!attempts++) throw new Error('offline')
+        return { total_income: '0.00', total_expense: '0.00', expenses: [] }
+      }
+    })
+    const { wrapper } = await mountPage(Home)
+    track(wrapper)
+    const panel = wrapper.get('.home-accounts')
+    expect(panel.find('.track').exists()).toBe(false)
+    expect(panel.text()).toContain('暂无收支记录')
+    await panel.get('.tabs button:last-child').trigger('click')
+    await flushPromises()
+    expect(panel.get('.total').text()).toBe('¥455.00')
+    await panel.get('.activity .retry').trigger('click')
+    await flushPromises()
+    expect(panel.text()).toContain('本年暂无支出')
+    expect(calls('/ledger/accounts/summary')).toHaveLength(1)
+  })
+
   it('TC-INT-4200 / AC-376-01、AC-376-02、AC-377-01 首页账户以户名、账号及余额的顺序提供单行入口', async () => {
     const noNumber = { ...accounts[1], account_no: '' }
     installRoutes({ '/ledger/accounts/summary': { accounts: [accounts[0], noNumber], total_balance: '579.00' } })
@@ -193,7 +260,10 @@ describe('integration', () => {
     expect(first.text()).toMatch(/公共收益.*000123.*123.00/)
     expect(second.text()).toMatch(/维修资金.*456.00/)
     expect(second.find('.home-account-number').exists()).toBe(false)
-    expect(calls('/ledger/accounts/summary')[0][1].params).toMatchObject({ status: 'ENABLED', recent: 0 })
+    expect(calls('/ledger/accounts/summary')[0][1].params).toEqual({ status: 'ENABLED', recent: 3, monthly: 1 })
+    expect(first.get('.home-account-number').isVisible()).toBe(false)
+    await wrapper.get('.home-accounts button[aria-expanded]').trigger('click')
+    expect(first.get('.home-account-number').isVisible()).toBe(true)
     await second.get('.home-account-balance').trigger('click')
     await flushPromises()
     expect(pageRouter.currentRoute.value.fullPath).toBe('/reports?account_id=8')
@@ -206,6 +276,8 @@ describe('integration', () => {
     expect(wrapper.find('.home-housing').exists()).toBe(false)
     expect(wrapper.find('.home-review').exists()).toBe(false)
     expect(wrapper.find('.home-account-row').exists()).toBe(false)
+    expect(calls('/ledger/accounts/summary')[0][1].params).toEqual({ status: 'ENABLED', recent: 0 })
+    expect(calls('/ledger/entries')).toHaveLength(0)
     expect(wrapper.text()).not.toContain('000123')
     expect(calls('/resident-applications/to-review')).toHaveLength(0)
   })
@@ -277,6 +349,7 @@ describe('e2e', () => {
     const style = readPortal('Home.vue')
     expect(style).toMatch(/\.home-action:is\(:hover,\s*:focus-visible\)[^{]*\{[^}]*background:\s*var\(--surface-tint/)
     for (const field of ['number', 'balance']) {
+      if (field === 'number') await wrapper.get('.home-accounts button[aria-expanded]').trigger('click')
       const row = wrapper.findAll('a.home-account-row')[1]
       expect(row.text()).toMatch(/维修资金.*000456.*456.00/)
       row.element.focus()

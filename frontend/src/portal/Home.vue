@@ -125,33 +125,7 @@
             </div>
             <router-link to="/reports" class="link card-link" @click.stop>财务报表<span class="card-link-arrow">→</span></router-link>
           </div>
-          <template v-if="!accountsError">
-            <div class="label">启用账户合计</div>
-            <AnimatedNumber class="home-accounts-total mono" :value="accountsTotal" :decimals="2" prefix="¥" />
-            <BalanceTrend v-if="trend?.daily?.length >= 2 && accounts.length && showAccountDetails" :trend="trend" />
-            <details v-if="showAccountDetails && accounts.length" class="home-account-list" @click.stop>
-              <summary>查看 {{ accounts.length }} 个账户</summary>
-              <router-link
-                v-for="account in accounts"
-                :key="account.id"
-                :to="{ path: '/reports', query: { account_id: String(account.id) } }"
-                class="home-account-row home-action"
-                @click.stop
-              >
-                <span class="home-account-label">
-                  <span class="home-account-name">{{ account.name }}</span>
-                  <span v-if="account.account_no" class="home-account-number mono">{{ account.account_no }}</span>
-                </span>
-                <b class="home-account-balance mono">¥{{ account.balance }}</b>
-              </router-link>
-            </details>
-            <p v-else-if="!showAccountDetails" class="muted">明细请查看财务报表</p>
-            <p v-else class="muted">暂无账户</p>
-          </template>
-          <p v-else class="muted">
-            加载失败
-            <el-button link type="primary" size="small" @click.stop="loadAccounts">重试</el-button>
-          </p>
+          <HomeFinance :key="showAccountDetails" :details="showAccountDetails" />
         </section>
 
         <section v-else-if="m.key === 'management'" class="panel home-half home-management" aria-label="管理快捷" :style="{ '--i': 0 }">
@@ -236,7 +210,7 @@
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { approvalApi, accountApi, infoApi, meApi, pollApi, resolutionApi, unitApi } from '@/shared/api'
+import { approvalApi, infoApi, meApi, pollApi, resolutionApi, unitApi } from '@/shared/api'
 import { remaining } from '@/shared/voteShare'
 import { formatDateTime } from '@/shared/format'
 import { FLOW_SCOPE_TEXT, textOf } from '@/shared/labels'
@@ -245,7 +219,7 @@ import { useAuthStore } from '@/stores/auth'
 import AnimatedNumber from './AnimatedNumber.vue'
 import CityBanner from '@/layout/CityBanner.vue'
 import CoverImage from '@/shared/CoverImage.vue'
-import BalanceTrend from './BalanceTrend.vue'
+import HomeFinance from './HomeFinance.vue'
 import UiIcon from './UiIcon.vue'
 
 const auth = useAuthStore()
@@ -262,12 +236,7 @@ const reviewItems = ref([])
 const pendingVotes = ref([])
 const infoPosts = ref([])
 const meError = ref(false)
-const accounts = ref([])
-const accountsTotal = ref('0.00')
-const accountsError = ref(false)
-
 const showAccountDetails = computed(() => Boolean(auth.me?.identities) && !auth.isGuest)
-const trend = ref(null)
 const infoError = ref(false)
 const showResolutions = ref(false)
 async function reloadInfo() {
@@ -324,20 +293,6 @@ const publicFeed = computed(() => {
     .sort((a, b) => String(b.sortAt).localeCompare(String(a.sortAt)))
     .slice(0, 5)
 })
-
-async function loadAccounts() {
-  try {
-    const data = await accountApi.summary({ status: 'ENABLED', recent: 0, trend: 1 })
-    trend.value = data?.trend || null
-    accounts.value = data?.accounts || []
-    accountsTotal.value = data?.total_balance ?? '0.00'
-    accountsError.value = false
-  } catch (e) {
-    accounts.value = []
-    accountsTotal.value = '0.00'
-    accountsError.value = true
-  }
-}
 
 async function loadReviewItems() {
   try {
@@ -416,7 +371,6 @@ async function retryMe() {
 }
 
 onMounted(async () => {
-  loadAccounts()
   // 兜底：各请求均有独立 catch，正常不会走到这里；仅在极端挂起时 8s 后强制放行
   timer = setInterval(() => { now.value = Date.now() }, 30000)
   guard = setTimeout(() => { layoutReady.value = true }, 8000)
@@ -509,21 +463,6 @@ onMounted(async () => {
   padding: 9px 4px; border-top: 1px solid var(--line); overflow-wrap: anywhere;
 }
 .home-summary-row .muted { font-size: 13px; }
-@container (min-width:951px) {
-  .home-accounts-total:has(+ .balance-trend) { padding-right:88px }
-}
-.home-accounts-total { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 6px; }
-
-.home-account-list { margin-top:12px; font-size:13px; color:var(--muted) }
-.home-account-list summary { cursor:pointer }
-.home-account-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px;
-  padding: 10px 8px; border-top: 1px solid var(--line);
-}
-.home-account-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
-.home-account-name { font-size: clamp(17px, 1.02vw, 22px); font-weight: 650; overflow-wrap: anywhere; }
-.home-account-number { font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
-.home-account-balance { font-size: clamp(18px, 1.08vw, 24px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .home-manage { display: grid; grid-template-columns: 1fr; gap: 4px; }
 .home-manage-item {
   display: flex; align-items: center; gap: 12px; padding: 10px 8px; min-height: 56px;
@@ -573,11 +512,4 @@ html[data-perf="low"] .sk-line { animation: none; }
   to { opacity: 1; transform: none; }
 }
 html[data-perf="low"] .dashboard > .panel:not(.home-skeleton) > * { animation: none !important; }
-@media (min-width: 768px) {
-  .home-accounts-total { font-size: 38px; }
-}
-@media (max-width: 460px) {
-  .home .home-accounts .home-account-row { grid-template-columns: minmax(0, 1fr); }
-  .home-account-balance { justify-self: start; }
-}
 </style>

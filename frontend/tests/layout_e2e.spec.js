@@ -197,13 +197,13 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     expect(side(wrapper).findAll('.side-item.is-active .side-label').map((e) => e.text())).toEqual(['信息公开'])
     expect(side(wrapper).findAll('ul.side-sub')).toHaveLength(0)
 
-    // 6 右上角菜单：个人资料 + 系统设置 + 退出登录；个人资料页内以 Tab 呈现账号相关功能（US-212/213、AC-302-01、AC-212-05、AC-213-01）
+    // 6 头像菜单直达资料编辑页
     await wrapper.find('header.topbar button.user-menu-trigger').trigger('click')
     await settle()
     expect([...document.body.querySelectorAll('.el-dropdown-menu__item')].map((e) => e.textContent.trim().replace(/\s*\d+$/, ''))).toEqual(
-      ['个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护', '退出登录']
+      ['个人资料', '退出登录']
     )
-    expect(dropdownItem('房屋信息').querySelector('.side-badge').textContent).toBe('1')
+    expect(wrapper.get('.personal-links .side-badge').text()).toBe('1')
     dropdownItem('个人资料').click()
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/me/profile'))
     await settle()
@@ -219,7 +219,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     expect(wrapper.find('header.topbar .user-menu-name').text()).toBe('小红')
 
     // 7 系统设置页：界面风格为页内 Tab，选风格 C 立即生效并保存（AC-213-06、AC-222-02）
-    dropdownItem('系统设置').click()
+    await wrapper.get('.personal-links a[href="/me/settings"]').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/me/settings'))
     await settle()
     expect(wrapper.findAll('h1').map((h) => h.text())).toEqual(['系统设置'])

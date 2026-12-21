@@ -50,35 +50,35 @@ beforeEach(() => {
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('PortalUserMenu（US-212）', () => {
-  it('TC-INT-841 / AC-302-01、AC-302-02、AC-303-01：昵称"小明"显示在触发器；展开后为“个人资料/系统设置/退出登录”3 项，无“手机号/房屋信息”', async () => {
+  it('TC-INT-841：展示头像、昵称与当前身份，仅保留个人资料和退出登录', async () => {
     localStorage.setItem('ocap_token', 'tok')
-    const { wrapper } = await mountMenu(PortalUserMenu, { me: ME('小明') })
+    const me = ME('小明')
+    me.identities.summary = { code: 'HEAD', label: '户主' }
+    const { wrapper } = await mountMenu(PortalUserMenu, { me })
     const trigger = wrapper.find('button.user-menu-trigger')
     expect(trigger.text()).toBe('小明')
     await trigger.trigger('click')
     await flush()
-    // 改写（REQ-FUNC-411）：我的房屋三项移入右上角，位于个人资料与系统设置之间
-    expect(itemTexts()).toEqual(['个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护', '退出登录'])
-    expect(itemTexts()).not.toContain('手机号')
-    expect(items()).toHaveLength(7)
-    expect(items().at(-1).textContent).toContain('退出登录')
-    // 不再有分组标题
-    expect(document.body.querySelectorAll('.user-menu-group-title')).toHaveLength(0)
+    const card = document.body.querySelector('.account-identity')
+    expect(card.querySelector('img')).toBeTruthy()
+    expect(card.querySelector('strong').textContent).toBe('小明')
+    expect(card.querySelector('small').textContent).toBe('户主')
+    expect(itemTexts()).toEqual(['个人资料', '退出登录'])
     wrapper.unmount()
   })
 
-  it('TC-INT-842 / AC-212-01：触发方式同时含 hover 与 click（触屏仅点击亦可展开）', async () => {
+  it('TC-INT-842：仅点击触发，悬停不展开', async () => {
     const { wrapper } = await mountMenu(PortalUserMenu, { me: ME('小明') })
     const dropdown = wrapper.findComponent({ name: 'ElDropdown' })
-    expect(dropdown.props('trigger')).toEqual(['hover', 'click'])
+    expect(dropdown.props('trigger')).toBe('click')
     wrapper.unmount()
   })
 
-  it('TC-INT-843 / AC-212-04：昵称为空显示"业主"；me 未返回同样显示"业主"；菜单项仍为 6 项可用', async () => {
+  it('TC-INT-843 / AC-212-04：昵称为空或 me 未返回时显示"业主"，保留两项账号操作', async () => {
     const empty = await mountMenu(PortalUserMenu, { me: ME('') })
     expect(empty.wrapper.find('.user-menu-name').text()).toBe('业主')
     expect(empty.wrapper.find('button.user-menu-trigger').attributes('title')).toBe('业主')
-    expect(items()).toHaveLength(7)
+    expect(items()).toHaveLength(2)
     empty.wrapper.unmount()
     document.body.innerHTML = ''
     const none = await mountMenu(PortalUserMenu, { me: null })
@@ -98,14 +98,11 @@ describe('PortalUserMenu（US-212）', () => {
     exact.wrapper.unmount()
   })
 
-  it('TC-INT-845 / AC-213-01、AC-212-05：点击“个人资料/系统设置”进入对应页面；昵称随 auth.me 变化即时更新', async () => {
+  it('TC-INT-845：个人资料直达编辑页，昵称随 auth.me 更新', async () => {
     const { wrapper, router, pinia } = await mountMenu(PortalUserMenu, { me: ME('小明') })
-    items().find((e) => e.textContent.includes('系统设置')).click()
-    await flush()
-    expect(router.currentRoute.value.path).toBe('/me/settings')
     items().find((e) => e.textContent.includes('个人资料')).click()
     await flush()
-    expect(router.currentRoute.value.path).toBe('/me/profile')
+    expect(router.currentRoute.value.fullPath).toBe('/me/profile?edit=1')
     useAuthStore(pinia).me = ME('小红') // 保存资料后 fetchMe 的效果（MeProfile 保存成功即调用）
     await flush()
     expect(wrapper.find('.user-menu-name').text()).toBe('小红')

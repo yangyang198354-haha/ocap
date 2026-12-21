@@ -56,7 +56,6 @@
             <BrandWordmark />
           </router-link>
           <strong class="shell-caption">{{ workTitle || primary[primaryIndex]?.label || active.leaf?.label || active.node?.label || '个人中心' }}</strong>
-          <ThemeSwitch />
           <router-link v-if="housing.pendingReviewCount" class="pending-alert" to="/units?tab=review"
                        :aria-label="'待我确认的同住人申请 ' + housing.pendingReviewCount + ' 条'"><UiIcon name="bell" /></router-link>
           <div class="topbar-user"><PortalUserMenu /></div>
@@ -89,7 +88,6 @@ import BrandMark from '@/brand/BrandMark.vue'
 import BrandWordmark from '@/brand/BrandWordmark.vue'
 import SideNav from '@/layout/SideNav.vue'
 import SubNavBar from '@/layout/SubNavBar.vue'
-import ThemeSwitch from '@/layout/ThemeSwitch.vue'
 import CyberLink from '@/layout/CyberLink.vue'
 import { PORTAL_MENU, PORTAL_USER_MENU, resolveActive, visibleMenu } from '@/layout/menus'
 import { useIsWide } from '@/layout/useBreakpoint'

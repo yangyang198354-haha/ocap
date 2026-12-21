@@ -150,10 +150,11 @@ describe('TC-E2E-910 手机号注册 → 引导 → 确认 → 房屋信息', ()
     await settle()
     expect(S.confirms).toEqual([{ unit_ids: pool.slice(0, 10).map((u) => u.unit_id) }])
     expect(wrapper.find('.registry-match').exists()).toBe(false)
-    // 改写（REQ-FUNC-411）：三项房屋入口移到右上角用户菜单；左侧已无“我的房屋”一级项
+    // 房屋入口保留在侧栏
     const userItems = await openUserMenu(wrapper)
     const userLabels = userItems.map((e) => e.textContent.replace(/\s+/g, '').replace(/\d+$/, ''))
-    expect(userLabels).toEqual(expect.arrayContaining(['房屋信息', '身份核验', '同住信息']))
+    expect(userLabels).toEqual(['个人资料', '退出登录'])
+    expect(wrapper.get('.personal-links').text()).toContain('房屋信息')
     expect(subLabels(wrapper)).toEqual([])
     // 两个地址同页：10 行，含类型与面积，产权业主页内有“待我确认”Tab
     for (const p of ['/me/identity', '/units']) {
@@ -244,10 +245,9 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     await go('/')
     const link = wrapper.find('main').findAll('a').find((a) => a.text().includes('待我确认的同住人申请'))
     expect(link.attributes('href')).toBe('/units?tab=review')
-    // 改写（REQ-FUNC-411）：角标显示在右上角“房屋信息”菜单项
-    const badgeItem = () => openUserMenu(wrapper).then((items) => items.find((e) => e.textContent.includes('房屋信息')))
-    await vi.waitFor(async () => {
-      expect((await badgeItem())?.querySelector('.side-badge')?.textContent).toBe('1')
+    const badge = () => wrapper.find('.personal-links .side-badge')
+    await vi.waitFor(() => {
+      expect(badge().text()).toBe('1')
     }, { timeout: 10000 })
     await link.trigger('click')
     await vi.waitFor(() => {
@@ -263,7 +263,7 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     await settle()
     expect(http.post).toHaveBeenCalledWith('/resident-applications/8/decision', { decision: 'APPROVE' })
     expect(wrapper.find('#review').text()).toContain('暂无待确认的同住人申请')
-    expect((await badgeItem()).querySelector('.side-badge')).toBeNull()
+    expect(badge().exists()).toBe(false)
     wrapper.unmount()
     document.body.innerHTML = ''
 
@@ -276,9 +276,8 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     await go('/')
     expect(resident.find('main').text()).not.toContain('待我确认的同住人申请')
     expect(toggle(resident, '我的房屋')).toBeUndefined()
-    const residentItem = (await openUserMenu(resident)).find((e) => e.textContent.includes('房屋信息'))
-    expect(residentItem).toBeTruthy()
-    expect(residentItem.querySelector('.side-badge')).toBeNull()
+    expect(resident.get('.personal-links').text()).toContain('房屋信息')
+    expect(resident.find('.personal-links .side-badge').exists()).toBe(false)
     resident.unmount()
   })
 })

@@ -168,8 +168,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     expect(wrapper.find('header.topbar .user-menu-name').text()).toBe('业主')
     wrapper.unmount()
   })
-
-  it('TC-INT-885 / REQ-FUNC-414：产权业主有 2 条待审批——右上角"房屋信息"显示角标 2，侧栏同步显示该角标', async () => {
+  it('TC-INT-885：待审批角标与顶部提醒保留，头像菜单不重复显示', async () => {
     const { wrapper, pinia } = await mountLayout('/units', { me: ME('MEMBER', [HEAD_UNIT]) })
     await flush()
     expect(useHousingStore(pinia).pendingReviewCount).toBe(2)
@@ -177,15 +176,12 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     expect(wrapper.get('.pending-alert').attributes('href')).toBe('/units?tab=review')
     await wrapper.find('header.topbar button.user-menu-trigger').trigger('click')
     await flush()
-    const item = [...document.body.querySelectorAll('.el-dropdown-menu__item')]
-      .find((e) => e.textContent.includes('房屋信息'))
-    expect(item.textContent).toContain('2')
+    expect(document.querySelector('.user-menu-popper .side-badge')).toBeNull()
+    expect(wrapper.find('header.topbar :is(.top-themes, .theme-trigger)').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  // DEF-002：登录后 auth.me 先是登录响应里的 user 简要对象（无 identities，backend user_brief），PortalLayout.onMounted 因 me 非空不再 fetchMe，
-  // 首页随后自己 fetchMe 补全身份；角标改由右上角菜单展示，同样要求身份补全后即可见。
-  it('TC-INT-914 / REQ-FUNC-414：刚登录（auth.me 为登录响应的简要对象）→ 首页补全身份后打开右上角菜单，"房屋信息"应显示角标 2（无需先进入 /units*）', async () => {
+  it('TC-INT-914：登录补全身份后显示侧栏角标和顶部提醒', async () => {
     http.get.mockImplementation(fakeGet({
       '/me': ME('MEMBER', [HEAD_UNIT]),
       '/me/housing': { summary: { code: 'HEAD', label: '户主' }, units: [], pending_review_count: 2 }
@@ -200,11 +196,8 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     await flush()
     await useAuthStore(pinia).fetchMe() // 首页 onMounted 的 auth.fetchMe()
     await flush()
-    await wrapper.find('header.topbar button.user-menu-trigger').trigger('click')
-    await flush()
-    const item = [...document.body.querySelectorAll('.el-dropdown-menu__item')]
-      .find((e) => e.textContent.includes('房屋信息'))
-    expect(item.textContent).toContain('2')
+    expect(wrapper.get('aside.side .side-badge').text()).toBe('2')
+    expect(wrapper.get('.pending-alert').attributes('aria-label')).toContain('2 条')
     wrapper.unmount()
   })
 

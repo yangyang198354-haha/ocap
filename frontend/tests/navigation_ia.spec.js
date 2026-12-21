@@ -86,7 +86,7 @@ describe('菜单常量与动效参数（US-302/308/309）', () => {
     expect(USER_MENU_TIMING).toEqual({ transitionMs: 400, hoverIntentMs: 180 })
   })
 
-  it('TC-INT-1101 / AC-308-02：el-dropdown 传播 show/hide-timeout=180、trigger 含 hover/click、popper-class=user-menu-popper', async () => {
+  it('TC-INT-1101：头像菜单点击展开并与触发器右侧对齐', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', component: { template: '<i />' } }] })
@@ -98,9 +98,8 @@ describe('菜单常量与动效参数（US-302/308/309）', () => {
     })
     await flush()
     const dd = wrapper.findComponent(ElDropdown)
-    expect(dd.props('showTimeout')).toBe(180)
-    expect(dd.props('hideTimeout')).toBe(180)
-    expect(dd.props('trigger')).toEqual(['hover', 'click'])
+    expect(dd.props('trigger')).toBe('click')
+    expect(dd.props('placement')).toBe('bottom-end')
     expect(dd.props('popperClass') ?? dd.attributes('popper-class')).toBe('user-menu-popper')
     wrapper.unmount()
   })

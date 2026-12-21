@@ -181,30 +181,28 @@ describe('右上角用户菜单角标（integration）', () => {
   }
   const items = () => [...document.body.querySelectorAll('.el-dropdown-menu__item')]
 
-  it('TC-INT-935 / AC-392-01：菜单项顺序为个人资料、房屋信息、身份核验、同住人申请、系统设置', async () => {
+  it('TC-INT-935：有待审批时头像菜单仍仅包含账号操作', async () => {
     const { wrapper, pinia } = await mountMenu()
     await wrapper.find('button.user-menu-trigger').trigger('click')
     await flush()
     useHousingStore(pinia).housing.pending_review_count = 2
     await flush()
-    expect(items().map((e) => e.querySelector('.user-menu-item > span')?.textContent.trim()).filter(Boolean)).toEqual([
-      '个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护'
-    ])
+    expect(items().map(e => e.textContent.trim())).toEqual(['个人资料', '退出登录'])
     wrapper.unmount()
   })
 
-  it('TC-INT-936 / AC-392-05：同住人待审批 2 条时“房屋信息”显示 2；0 时不显示数字', async () => {
+  it('TC-INT-936：待审批数量变化不会在头像菜单重复显示角标', async () => {
     const { wrapper, pinia } = await mountMenu()
     await wrapper.find('button.user-menu-trigger').trigger('click')
     await flush()
     const housing = useHousingStore(pinia)
     housing.housing.pending_review_count = 2
     await flush()
-    const target = () => items().find((e) => e.textContent.includes('房屋信息'))
-    expect(target().querySelector('.side-badge')?.textContent).toBe('2')
+    const badge = () => document.querySelector('.user-menu-popper .side-badge')
+    expect(badge()).toBeNull()
     housing.housing.pending_review_count = 0
     await flush()
-    expect(target().querySelector('.side-badge')).toBeNull()
+    expect(badge()).toBeNull()
     wrapper.unmount()
   })
 })

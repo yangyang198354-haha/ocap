@@ -102,7 +102,7 @@ const highlight = ref(null)
 const showNumbers = ref(false)
 const report = account_id => ({ path: '/reports', query: { account_id } })
 const year = computed(() => summary.value?.as_of ? Number(summary.value.as_of.slice(0, 4)) : undefined)
-const colors = ['var(--accent)', '#379bf6', '#19b799', '#c58632', '#b268d6']
+const colors = ['var(--accent)', 'var(--accent-2)', 'var(--success)', 'var(--warning)', 'var(--muted)']
 const labels = { REIMBURSEMENT: '报销', SETTLEMENT: '核销', ADVANCE: '备用金' }
 const formatter = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const money = value => formatter.format(value)
@@ -189,7 +189,7 @@ onMounted(loadSummary)
 .finance .period { display: flex; padding: 3px; border-radius: var(--radius-sm); background: var(--tint); }
 .finance button { cursor: pointer; border: none; background: none; box-shadow: none; padding: 0; min-height: 0; color: var(--muted); font: inherit; }
 .finance .period button { font-size: 12px; padding: 3px 12px; border-radius: calc(var(--radius-sm) - 2px); }
-.finance .period [aria-pressed=true] { background: var(--surface); color: var(--accent-text); font-weight: 700; box-shadow: 0 1px 5px #19285418; }
+.finance .period [aria-pressed=true] { background: var(--surface); color: var(--accent-text); font-weight: 700; box-shadow: var(--shadow-rest); }
 .finance .cash { display: grid; grid-template-columns: repeat(3,1fr); margin: 7px 0 14px; }
 .finance .cash>div { display: grid; gap: 3px; text-align: center; border-left: 1px solid var(--line); }
 .finance .cash>div:first-child { border: 0; text-align: left; }

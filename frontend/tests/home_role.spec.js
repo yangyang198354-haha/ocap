@@ -70,8 +70,8 @@ describe('角色化首页（Web）', () => {
       '/resolutions': empty,
       '/polls': {
         results: [
-          { id: 21, title: '代表表决一', kind: 'REP_VOTE', status: 'OPEN', deadline: '2026-12-01T00:00:00Z' },
-          { id: 22, title: '代表表决二', kind: 'REP_VOTE', status: 'OPEN', deadline: '2026-12-02T00:00:00Z' },
+          { id: 21, title: '代表表决一', kind: 'REP_VOTE', status: 'OPEN', can_respond: true, responded: true, deadline: '2099-12-01T00:00:00Z' },
+          { id: 22, title: '代表表决二', kind: 'REP_VOTE', status: 'OPEN', can_respond: true, responded: false, deadline: '2099-12-02T00:00:00Z' },
           { id: 23, title: '普通调查', kind: 'SURVEY', status: 'OPEN' },
           { id: 24, title: '已截止代表表决', kind: 'REP_VOTE', status: 'CLOSED' }
         ]
@@ -83,22 +83,19 @@ describe('角色化首页（Web）', () => {
     }))
     const { wrapper } = await mountPage(Home)
     const text = wrapper.text()
-    expect(text).toContain('待我表决 · 2')
-    expect(text).toContain('代表表决一')
-    expect(text).toContain('已投票')
-    expect(text).toContain('未投票')
-    expect(text).not.toContain('参与率')
-    const detailCalls = http.get.mock.calls.map((c) => c[0]).filter((p) => /^\/polls\/\d+$/.test(p))
-    expect(detailCalls.sort()).toEqual(['/polls/21', '/polls/22'])
-    // AC-357-02：普通调查不进入待我表决
-    const pendingVotes = wrapper.findAll('section').find((s) => s.text().includes('待我表决'))
-    expect(pendingVotes.text()).not.toContain('普通调查')
+    const panel = wrapper.get('.inbox-panel')
+    expect(panel.text()).toContain('待投票 1')
+    expect(panel.text()).toContain('代表表决二')
+    expect(panel.text()).not.toContain('代表表决一')
+    expect(panel.text()).not.toContain('普通调查')
+    expect(panel.get('a').attributes('href')).toBe('/polls/22')
+    expect(http.get.mock.calls.some(([url]) => /^\/polls\//.test(url))).toBe(false)
     // AC-357-03 / AC-354-02：已截止代表投票进入公开决议并带来源标签
     expect(text).toContain('已截止代表表决')
     expect(text).toContain('业主代表决议')
   })
 
-  it('TC-WEB-603 委员兼户主：房屋不重复展示申请，待办审批独立显示', async () => {
+  it('TC-WEB-603 委员兼户主：房屋不重复展示申请，审批和确认统一展示', async () => {
     http.get.mockImplementation(routeTable({
       '/me': ME({ position: 'MEMBER', units: [OWNER_UNIT], labels: ['户主', '业委会委员'] }),
       '/me/housing': { pending_review_count: 2, units: [] },
@@ -115,16 +112,18 @@ describe('角色化首页（Web）', () => {
     }))
     const { wrapper } = await mountPage(Home)
     const text = wrapper.text()
-    expect(text).toContain('待办审批 · 4')
-    expect(text).not.toContain('同住人申请')
-    // AC-358-01：最多列出 3 条 + “全部”入口
-    const taskSection = wrapper.findAll('section').find((s) => s.text().includes('待办审批'))
-    expect(taskSection.findAll('.todo-item')).toHaveLength(3)
-    expect(taskSection.text()).toContain('全部')
-    expect(text).toContain('管理快捷')
-    expect(sectionIndex(wrapper, '我的房屋')).toBeLessThan(sectionIndex(wrapper, '待办审批'))
+    const panel = wrapper.get('.inbox-panel')
+    expect(panel.text()).toContain('待审批 4')
+    expect(panel.text()).toContain('待确认 2')
+    expect(panel.get('.inbox-count').text()).toBe('6')
+    expect(panel.findAll('.inbox-row')).toHaveLength(3)
+    expect(panel.text()).toContain('查看全部')
+    expect(text).not.toContain('管理快捷')
+    expect(wrapper.get('.home-property').text()).not.toContain('同住人申请')
+    expect(sectionIndex(wrapper, '我的待办')).toBeLessThan(sectionIndex(wrapper, '信息公开'))
     expect(sectionIndex(wrapper, '财务公开')).toBeLessThan(sectionIndex(wrapper, '我的房屋'))
-    expect(sectionIndex(wrapper, '财务公开')).toBeLessThan(sectionIndex(wrapper, '管理快捷'))
+    await panel.findAll('.inbox-tabs button').find(b => b.text().includes('待确认')).trigger('click')
+    expect(panel.get('a').attributes('href')).toBe('/units?tab=review')
     expect(http.get.mock.calls.map(([url]) => url)).not.toContain('/resident-applications/to-review')
   })
 
@@ -171,11 +170,11 @@ describe('角色化首页（Web）', () => {
     expect(text).not.toContain('待我确认的同住人申请')
   })
 
-  it('TC-WEB-606 业主代表兼户主：公告决议→财务→意见收集→房屋→待我表决，无待办审批与管理快捷', async () => {
+  it('TC-WEB-606 业主代表兼户主：我的待办→公告决议→财务→意见收集→房屋，无待办审批与管理快捷', async () => {
     http.get.mockImplementation(routeTable({
       '/me': ME({ position: 'REPRESENTATIVE', units: [OWNER_UNIT], labels: ['业主代表', '户主'] }),
       '/me/housing': { pending_review_count: 1, units: [] },
-      '/polls': { results: [{ id: 41, title: '代表表决', kind: 'REP_VOTE', status: 'OPEN', deadline: '2026-12-01T00:00:00Z' }] },
+      '/polls': { results: [{ id: 41, title: '代表表决', kind: 'REP_VOTE', status: 'OPEN', can_respond: true, responded: false, deadline: '2099-12-01T00:00:00Z' }] },
       '/polls/41': { id: 41, title: '代表表决', can_respond: true, my_response: null },
       '/resolutions': { results: [{ id: 42, title: '公共决议', status: 'APPROVED' }] },
       '/ledger/accounts/summary': { accounts: [], total_balance: '0.00' },
@@ -183,13 +182,13 @@ describe('角色化首页（Web）', () => {
     }))
     const { wrapper } = await mountPage(Home)
     const text = wrapper.text()
-    expect(text).toContain('待我表决 · 1')
+    expect(text).toContain('待投票 1')
     expect(text).toContain('我的房屋')
-    expect(sectionIndex(wrapper, '我的房屋')).toBeLessThan(sectionIndex(wrapper, '待我表决'))
-    expect(sectionIndex(wrapper, '意见收集')).toBeLessThan(sectionIndex(wrapper, '待我表决'))
+    expect(sectionIndex(wrapper, '我的待办')).toBeLessThan(sectionIndex(wrapper, '我的房屋'))
+    expect(wrapper.get('.inbox-panel').text()).toContain('同住人申请')
     expect(sectionIndex(wrapper, '公开决议')).toBeLessThan(sectionIndex(wrapper, '财务公开'))
     expect(sectionIndex(wrapper, '公开决议')).toBe(sectionIndex(wrapper, '信息公开'))
-    expect(text).not.toContain('同住人申请')
+    expect(wrapper.get('.home-property').text()).not.toContain('同住人申请')
     expect(text).not.toContain('待办审批')
     expect(text).not.toContain('管理快捷')
     expect(http.get.mock.calls.some((c) => c[0] === '/approval/tasks')).toBe(false)

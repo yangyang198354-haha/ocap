@@ -763,6 +763,12 @@ class MultiApproverTests(ApiTestBase):
         self.assert_ok(resp, 201)
         self.assertEqual(resp.data["status"], "PENDING")
         claim_id = resp.data["id"]
+        def assigned(token):
+            tasks = self.api("get", "/approval/tasks?scope=EXPENSE", token=token).data["results"]
+            return {task["subject_id"] for task in tasks if task["subject_type"] == "claim"}
+
+        self.assertNotIn(claim_id, assigned(self.m_token))
+        self.assertIn(claim_id, assigned(self.p1_token))
         self.assert_error(self._decide(claim_id, self.m_token), 403, "SELF_APPROVAL_FORBIDDEN")
         self.assertEqual(Claim.objects.get(id=claim_id).status, "PENDING")
         self.assert_ok(self._decide(claim_id, self.p1_token))

@@ -40,12 +40,15 @@ class ThemeContractTests(ApiTestBase):
         self.assertEqual(len(unresolved), 0, unresolved)
 
     def test_tc_int_003_home_new_calls_resolve_to_backend(self):
-        """TC-INT-003 GR-C-002 条件④：Home.vue 新增 approvalApi.tasks / pollApi.list 的路径+方法能对应后端路由。"""
+        """TC-INT-003 GR-C-002 条件④：首页共享待办和投票列表 的路径+方法能对应后端路由。"""
         web = WEB_API.read_text(encoding="utf-8")
         self.assertRegex(web, r"tasks:\s*\(scope(?:,\s*params)?\)\s*=>\s*get\('/approval/tasks'")  # IFC-281：增加可选 params
         self.assertRegex(web, r"pollApi\s*=\s*\{\s*\n\s*list:\s*\(params\)\s*=>\s*get\('/polls'")
         home = (REPO / "frontend/src/portal/Home.vue").read_text(encoding="utf-8")
-        self.assertRegex(home, r"approvalApi\.tasks\(")
+        inbox = (REPO / "frontend/src/stores/inbox.js").read_text(encoding="utf-8")
+        self.assertIn("useInboxStore()", home)
+        self.assertIn("approvalApi.tasks(", inbox)
+        self.assertIn("pollApi.list(", inbox)
         self.assertRegex(home, r"pollApi\.list\(")
         for path in ("/approval/tasks", "/polls"):
             self.assertTrue(hasattr(resolve_path(path).func.cls, "get"), path)

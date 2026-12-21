@@ -28,7 +28,7 @@
       <template v-else>
       <h2 class="title title-flat">事项列表</h2>
       <el-empty v-if="!tasks.length" :description="view === 'handled' ? '暂无已处理记录' : '暂无待办'" />
-      <div v-for="task in tasks" :key="task.instance_id" class="list-item business-record task-record">
+      <div v-for="task in narrowTasks" :key="task.instance_id" class="list-item business-record task-record">
         <div class="row" style="justify-content: space-between">
           <div>
             <strong>{{ task.title || task.subject_title || textOf(FLOW_SCOPE_TEXT, task.scope) }}</strong>
@@ -82,6 +82,7 @@
 </template>
 
 <script setup>
+import { inject } from 'vue'
 import { useRoute } from 'vue-router'
 import { watch } from 'vue'
 import { useIsWide } from '@/layout/useBreakpoint'
@@ -97,8 +98,11 @@ import AuthImage from './parts/AuthImage.vue'
 import PagerBar from '@/shared/PagerBar.vue'
 import { errorText, formatDateTime } from '@/shared/format'
 import { APPROVAL_ACTION_LABELS, APPROVAL_STATUS_LABELS, FLOW_SCOPE_TEXT, STEP_STRATEGY_LABELS, textOf } from '@/shared/labels'
+import { useInboxStore } from '@/stores/inbox'
 import { usePaging } from '@/shared/usePaging'
 
+const refreshInbox = inject('refreshInbox', () => {})
+const inbox = useInboxStore()
 const scope = ref('')
 const route=useRoute()
 const wide=useIsWide('(min-width: 1100px)')
@@ -156,6 +160,7 @@ function openTimeline(task) {
 
 async function decisionDone() {
   showDecide.value = false
+  refreshInbox()
   const i=tasks.value.indexOf(currentTask.value)
   selectedId.value=tasks.value[i+1]?.instance_id
   ElMessage.success('已处理')
@@ -163,7 +168,24 @@ async function decisionDone() {
   if(!tasks.value.length && page.value>1) await gotoPage(page.value-1)
 }
 
-onMounted(load)
+// 从消息中心直接定位任务，包括窄屏和第二页以后的记录。
+const narrowTasks = computed(() => {
+  const match = tasks.value.find(t => t.instance_id === selectedId.value)
+  return match ? [match, ...tasks.value.filter(t => t !== match)] : tasks.value
+})
+async function enter() {
+  selectedId.value = Number(route?.query?.id)
+  view.value = route?.query?.view === 'handled' ? 'handled' : 'todo'
+  scope.value = ''
+  page.value = 1
+  if (selectedId.value && view.value === 'todo') {
+    const index = inbox.inbox.list.find(t => t.key === 'approval:' + selectedId.value)?.index
+    if (index != null) page.value = Math.floor(index / pageSize.value) + 1
+  }
+  await load()
+}
+watch(() => route?.query?.id, enter)
+onMounted(enter)
 </script>
 
 <style scoped>

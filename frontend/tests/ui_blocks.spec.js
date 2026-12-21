@@ -56,18 +56,18 @@ describe('首页语义区块（AC-074-02）', () => {
       document.documentElement.setAttribute('data-theme', theme.key)
       http.get.mockImplementation(routes)
       const { wrapper } = await mountPage(Home)
-      for (const cls of ['.city-banner', '.home-todo', '.home-accounts', '.home-poll', '.home-latest', '.home-info']) {
+      for (const cls of ['.city-banner', '.inbox-panel', '.home-accounts', '.home-poll', '.home-latest', '.home-info']) {
         expect(wrapper.find(cls).exists(), cls).toBe(true)
       }
       expect(wrapper.findAll('.home-stat')).toHaveLength(0)
       expect(wrapper.findAll('.home-q')).toHaveLength(0)
       // 真实数据：待办、进行中投票（仅 OPEN）、倒计时
-      expect(wrapper.find('.home-todo').text()).toContain('报销#1')
+      expect(wrapper.find('.inbox-panel').text()).toContain('报销#1')
       expect(wrapper.find('.home-poll').text()).toContain('快递柜选址')
       expect(wrapper.find('.home-poll').text()).not.toContain('旧调查')
       expect(wrapper.findAll('.home-countdown b')).toHaveLength(3)
       expect(wrapper.find('.city-banner').text()).toMatch(/(早上|中午|下午|晚上)好，张三/)
-      expect(wrapper.text()).toContain('管理快捷')
+      expect(wrapper.text()).not.toContain('管理快捷')
       expect(wrapper.get('.home-housing h3').text()).toMatch(/共\s*2\s*套/)
       document.documentElement.removeAttribute('data-theme')
     })

@@ -110,19 +110,19 @@ describe('窄屏首页', () => {
     expect(wrapper.get('.home-info').text()).toContain('公告')
   })
 
-  it('房屋预览一条、审批预览两条，合计和待办数量仍使用完整数据', async () => {
+  it('房屋预览一条、审批预览三条，合计和待办数量仍使用完整数据', async () => {
     const units = Array.from({ length: 5 }, (_, i) => ({ unit_id: i + 1, role: 'OWNER', specific_part: '房屋' + i }))
     const tasks = units.map(unit => ({ instance_id: unit.unit_id, scope: 'EXPENSE' }))
     await render({
       'GET /me': { identities: { units, committee: { position: 'MEMBER' } } },
       'GET /ledger/accounts/summary': { total_balance: '1234567.89' },
-      'GET /approval/tasks': { count: 15, results: tasks }
+      'GET /approval/tasks': ({page}) => ({ count: 15, results: tasks.map(t => ({...t, instance_id:t.instance_id + (page-1)*5})) })
     })
     expect(wrapper.get('.home-accounts .stat-value').text()).toBe('¥1,234,567.89')
     expect(wrapper.get('.home-housing').text()).toContain('共 5 套')
     expect(wrapper.findAll('.home-housing .property-row')).toHaveLength(1)
-    expect(wrapper.get('.home-todo').text()).toContain('待我审批 · 15')
-    expect(wrapper.findAll('.home-todo .story')).toHaveLength(2)
+    expect(wrapper.get('.home-actions').text()).toContain('待审批 15')
+    expect(wrapper.findAll('.home-actions .inbox-row')).toHaveLength(3)
   })
 
   it('首页信息公开最多展示 3 条，封面路径含部署前缀时可正常显示', async () => {

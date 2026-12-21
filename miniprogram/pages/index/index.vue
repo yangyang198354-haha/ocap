@@ -5,6 +5,11 @@
         <view class="dashboard-brand" aria-label="赛博红枫" role="img">
           <image class="dashboard-name" :src="theme.current === 'bento' ? '/static/login/name-dark.png' : '/static/login/name-light.png'" mode="aspectFit" aria-hidden="true" />
         </view>
+        <view v-if="!meError && auth.isCommittee" class="desk-open" role="button" @click="sheet = 'desk'">业委会工作台</view>
+        <view class="inbox-bell" role="button" :aria-label="'消息中心，待办 ' + inbox.total + ' 条'" @click="sheet = 'center'">
+          <view class="bell-shape" />
+          <text v-if="inbox.total" class="desk-badge">{{ inbox.total > 99 ? '99+' : inbox.total }}</text>
+        </view>
       </view>
       <view class="card home-hero" :class="{ 'is-paused': !mapleVisible }">
         <image class="welcome-scene" :src="'/static/login/' + theme.current + '-scene.jpg'"
@@ -28,49 +33,13 @@
         </HomeWeather>
       </view>
 
-      <view v-if="!meError && auth.isCommittee" class="card home-management">
-        <view class="title">业委会工作台</view>
-        <view class="desk-grid">
-          <view v-for="tool in tools" :key="tool.key" class="desk-item" role="button" @click="go(tool.url)">
-            <view class="desk-tile" :class="'desk-' + tool.key">
-              <image class="desk-icon" :src="'/static/dashboard/' + tool.key + '.svg'" mode="aspectFit" />
-              <text v-if="tool.key === 'approval' && tasksCount" class="desk-badge">{{ tasksCount > 99 ? '99+' : tasksCount }}</text>
-            </view>
-            {{ tool.label }}
-          </view>
+      <view v-if="inbox.total || inboxError" class="card home-actions">
+        <view class="card-head">
+          <view class="action-head">我的待办</view><text class="total">{{ inbox.total }}</text>
+          <text v-if="inbox.total" class="link" role="button" @click="showAll('all')">查看全部 ›</text>
         </view>
-        <view v-if="taskError" class="muted">审批加载失败，<text class="link" @click="load">重试</text></view>
-        <view v-else-if="tasksCount" class="home-todo">
-          <view class="card-head">
-            <view role="button" :aria-expanded="!folded" @click="folded = !folded">待我审批 · {{ tasksCount }} {{ folded ? '⌄' : '⌃' }}</view>
-            <text class="link" @click="go('/pages/approvals/index')">全部 ›</text>
-          </view>
-          <block v-if="!folded">
-            <view v-for="task in tasks" :key="task.instance_id" class="story" @click="go('/pages/approvals/index')">
-              <view class="story-body">
-                <view class="story-title">{{ task.title || task.subject_title || task.scopeLabel }}</view>
-                <view v-if="task.submitted_at" class="story-meta">{{ formatDateTime(task.submitted_at) }}</view>
-              </view>
-              <text v-if="task.amount != null">¥{{ money(task.amount) }}</text>
-              <text class="muted">›</text>
-            </view>
-          </block>
-        </view>
-      </view>
-
-      <view v-if="reviewCount || pendingSurveys.length" class="card home-actions">
-        <view class="action-head">我的待办</view>
-        <view class="action-links">
-          <view v-if="reviewCount" class="home-review" role="button" @click="go(reviewUrl)">同住人申请 <text class="count">{{ reviewCount }}</text> ›</view>
-          <view v-if="pendingSurveys.length" role="button" @click="openPoll">意见待参与 {{ pendingSurveys.length }} ›</view>
-        </view>
-      </view>
-      <view v-if="pendingVotes.length" class="card home-votes">
-        <view class="card-head" role="button" @click="go('/pages/polls/detail?id=' + pendingVotes[0].id)">
-          <view class="title">待我表决 · {{ pendingVotes.length }}</view>
-          <text class="link" @click.stop="go('/pages/polls/index?kind=REP_VOTE&status=OPEN')">业主代表表决 ›</text>
-        </view>
-        <view class="story-title" @click="go('/pages/polls/detail?id=' + pendingVotes[0].id)">{{ pendingVotes[0].title }}</view>
+        <InboxList v-if="inbox.total" :box="inbox" :limit="3" @open="openItem" />
+        <view v-if="inboxError" class="muted" @click="load">部分待办加载失败，<text class="link">重试</text></view>
       </view>
 
       <view class="card home-feed">
@@ -180,6 +149,40 @@
         </view>
       </view>
     </view>
+    <PortalDialog v-if="ready && !meError && auth.isCommittee && sheet === 'desk'" :open="true" label="业委会工作台" @close="sheet = ''">
+      <view class="inbox-sheet home-management">
+        <view class="card-head">
+          <view class="title">业委会工作台</view>
+          <text class="link" role="button" @click="sheet = ''">关闭</text>
+        </view>
+        <view class="desk-grid">
+          <view v-for="tool in tools" :key="tool.key" class="desk-item" role="button" @click="openItem(tool.url)">
+            <view class="desk-tile" :class="'desk-' + tool.key">
+              <image class="desk-icon" :src="'/static/dashboard/' + tool.key + '.svg'" mode="aspectFit" />
+              <text v-if="tool.key === 'approval' && tasksCount" class="desk-badge">{{ tasksCount > 99 ? '99+' : tasksCount }}</text>
+            </view>
+            {{ tool.label }}
+          </view>
+        </view>
+      </view>
+    </PortalDialog>
+    <PortalDialog v-if="ready && (sheet === 'center' || sheet === 'list')" :open="true" label="消息中心" @close="sheet = ''">
+      <view class="inbox-sheet">
+        <view class="card-head">
+          <view class="title">{{ sheet === 'center' ? '消息中心' : '全部待办' }} · {{ inbox.total }}</view>
+          <text class="link" role="button" @click="sheet = ''">关闭</text>
+        </view>
+        <view v-if="!inbox.total && !inboxError" class="muted">{{ inboxLoading ? '正在加载…' : '暂无待处理事项' }}</view>
+        <block v-if="sheet === 'center'">
+          <view v-for="group in categories" :key="group.key" class="inbox-group" role="button" @click="showAll(group.key)">
+            <text class="group-dot" :class="'dot-' + group.key" />{{ group.name }}<text class="link">{{ group.count }} ›</text>
+          </view>
+          <view v-if="inbox.total" class="inbox-all" role="button" @click="showAll('all')">查看全部待办 →</view>
+        </block>
+        <InboxList v-else :box="inbox" :initial="filter" @open="openItem" />
+        <view v-if="inboxError" class="muted" @click="load">部分待办加载失败，<text class="link">重试</text></view>
+      </view>
+    </PortalDialog>
     <PortalDialog v-if="ready && showPhoneGuide" :open="true" label="绑定手机号" @close="showPhoneGuide = false">
       <view class="phone-guide">
         <view class="ui-heading">绑定手机号</view>
@@ -194,6 +197,8 @@
 </template>
 
 <script setup>
+import InboxList from '@/components/InboxList.vue'
+import { buildInbox, committeeInbox } from '../../../shared/inbox.mjs'
 import CyberMaple from '@/components/CyberMaple.vue'
 import { computed, ref } from 'vue'
 import { onHide, onReady, onShow } from '@dcloudio/uni-app'
@@ -233,11 +238,28 @@ const accountsTotal = ref('0.00')
 const accountsError = ref(false)
 const expanded = ref(false)
 const trend = ref(null)
-const tasks = ref([])
-const tasksCount = ref(0)
+const work = ref({})
 const pendingReview = ref(0)
-const reviewUrl = '/pages/units/index?review=1'
-const reviewCount = computed(() => auth.hasOwnerUnit && !meError.value ? pendingReview.value : 0)
+const housingUnits = ref([])
+const sheet = ref('')
+const filter = ref('all')
+const inboxError = ref(false)
+const inboxLoading = ref(false)
+const inbox = computed(() => buildInbox(meError.value ? {} : {
+  ...work.value, committee: auth.isCommittee, representative: auth.isRepresentative,
+  reviews: auth.hasOwnerUnit ? pendingReview.value : 0, units: housingUnits.value,
+  polls: polls.value, now: now.value
+}))
+const categories = computed(() => inbox.value.groups.slice(1))
+const tasksCount = computed(() => categories.value.find(g => g.key === 'approval')?.count || 0)
+function showAll(key) {
+  filter.value = key
+  sheet.value = 'list'
+}
+function openItem(url) {
+  sheet.value = ''
+  go(url)
+}
 const showAccountDetails = computed(() => !meError.value && Boolean(auth.me?.identities) && !auth.isGuest)
 const icon = name => '/static/navigation/' + name + '-' + theme.current + '-active.png'
 const avatar = ref('')
@@ -281,8 +303,6 @@ const tools = [
   { key: 'claim', label: '报销与备用金', url: '/pages/claims/index' },
   { key: 'upload', label: '历史支出导入', url: '/pages/finance/index?kind=history' }
 ]
-const folded = ref(false)
-const taskError = ref(false)
 const pollsLoaded = ref(false)
 const pollError = ref(false)
 const historyAvailable = ref(false)
@@ -290,8 +310,6 @@ const hasHistory = computed(() => historyAvailable.value || polls.value.some(p =
   p.kind === 'SURVEY' && (p.status === 'CLOSED' || Date.parse(p.deadline) <= now.value)))
 const active = computed(() => polls.value.filter(p => p.status === 'OPEN' &&
   !(Date.parse(p.deadline) <= now.value)).sort((a,b) => Date.parse(a.deadline) - Date.parse(b.deadline)))
-const pendingVotes = computed(() => !meError.value && auth.isRepresentative
-  ? active.value.filter(p => p.kind === 'REP_VOTE' && p.can_respond && !p.responded) : [])
 const surveys = computed(() => active.value.filter(p => p.kind === 'SURVEY'))
 const canFill = p => !meError.value && p.can_respond && !p.responded
 const pendingSurveys = computed(() => surveys.value.filter(canFill))
@@ -382,14 +400,14 @@ function load() {
     expanded.value = false
     accounts.value = []
     trend.value = null
-    tasks.value = []
-    tasksCount.value = 0
-    folded.value = false
+    work.value = {}
+    housingUnits.value = []
+    sheet.value = ''
+    inboxError.value = false
     polls.value = []
     historyAvailable.value = false
     pollsLoaded.value = false
     pollError.value = false
-    taskError.value = false
     infoPosts.value = []
     resolutions.value = []
     accountsTotal.value = '0.00'
@@ -409,12 +427,13 @@ async function loadHome(token) {
   if (getToken() !== token) return
   if (!meError.value) loadAvatar(token)
   if (auth.me?.profile?.phone) showPhoneGuide.value = false
+  inboxLoading.value = true
   ready.value = true
   const [resolutionResult, pollResult, housingResult, taskResult] = await Promise.allSettled([
     api.resolutions('public', { discovery: 1, page_size: 3 }),
     api.polls({ home: 1 }),
     !meError.value && auth.hasOwnerUnit ? api.housing() : null,
-    !meError.value && auth.isCommittee ? api.tasks({ page: 1, page_size: 2 }) : null,
+    !meError.value && auth.isCommittee ? committeeInbox(api) : null,
     loadAccounts(), reloadInfo()
   ])
   if (getToken() !== token) return
@@ -424,12 +443,11 @@ async function loadHome(token) {
   pollsLoaded.value = true
   pollError.value = pollResult.status === 'rejected'
   historyAvailable.value = !!pollResult.value?.has_history
-  taskError.value = taskResult.status === 'rejected'
-  const scopes = { RESOLUTION: '决议', EXPENSE: '报销/备用金', INCOME: '收入表' }
-  tasks.value = rows(taskResult.value).slice(0, 2).map(task => ({
-    ...task, scopeLabel: scopes[task.scope] || task.scope
-  }))
-  tasksCount.value = taskResult.value?.count ?? tasks.value.length
+  inboxLoading.value = false
+  work.value = taskResult.value || {}
+  inboxError.value = !meError.value && (pollError.value || taskResult.status === 'rejected' ||
+    !!work.value.failed || housingResult.status === 'rejected')
+  housingUnits.value = housingResult.value?.units || []
   pendingReview.value = Number(housingResult.value?.pending_review_count) || 0
 }
 
@@ -451,6 +469,25 @@ const motion = usePortalMotion('/pages/index/index')
 
 <style src="../../theme/welcome-layout.css"></style>
 <style scoped>
+.desk-open { margin-left:auto; padding:10px 6px; font-size:13px; font-weight:600; color:var(--accent-text) }
+.desk-open + .inbox-bell { margin-left:6px }
+.inbox-bell { position:relative; margin-left:auto; width:40px; height:40px; display:flex; align-items:center; justify-content:center }
+.inbox-bell .desk-badge { position:absolute; top:0; right:-3px }
+.bell-shape { width:13px; height:14px; border:2px solid currentColor; border-radius:10px 10px 2px 2px; position:relative }
+.bell-shape::before,.bell-shape::after { content:''; position:absolute; left:50%; transform:translateX(-50%); background:currentColor; border-radius:4px; width:5px; height:2px }
+.bell-shape::before { top:-4px }
+.bell-shape::after { bottom:-6px }
+.inbox-sheet { padding:18px; background:var(--surface); color:var(--text); max-height:72vh; overflow-y:auto }
+.inbox-sheet .card-head,.inbox-group { display:flex; align-items:center; gap:10px; min-height:44px }
+.inbox-group { border-top:1px solid var(--line); font-size:15px }
+.group-dot.dot-approval { background:var(--warning) }
+.group-dot.dot-advance,.group-dot.dot-survey { background:var(--success) }
+.group-dot.dot-review { background:var(--muted) }
+.group-dot { background-color:var(--accent); width:9px; height:9px; border-radius:50% }
+.inbox-sheet .link,.home-actions .link { margin-left:auto }
+.inbox-all { text-align:center; color:var(--accent-text); padding:14px 0 2px }
+.home-actions .total { color:var(--accent-text); font-size:14px; font-weight:600 }
+
 .phone-guide { padding:24px 20px 16px; background:var(--ui-paper); color:var(--text); border-radius:var(--ui-radius); }
 .phone-guide-note { margin:6px 0 18px; color:var(--muted); font-size:var(--ui-body); }
 .phone-benefit { display:flex; align-items:center; gap:10px; min-height:32px; font-size:var(--ui-body); }

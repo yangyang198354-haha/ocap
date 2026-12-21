@@ -116,8 +116,9 @@ describe('入口可见性与待审批提示', () => {
       '/me/housing': { pending_review_count: 2, units: [], summary: { code: 'OWNER', label: '产权业主' } }
     }))
     let { wrapper } = await mountPage(Home)
-    expect(wrapper.text()).not.toContain('同住人申请')
-    expect(http.get.mock.calls.map(([url]) => url)).not.toContain('/me/housing')
+    expect(wrapper.get('.home-property').text()).not.toContain('同住人申请')
+    expect(wrapper.get('.inbox-panel').text()).toContain('同住人申请')
+    expect(http.get.mock.calls.filter(([url]) => url === '/me/housing')).toHaveLength(1)
     expect(wrapper.text()).toContain('当前身份：产权业主')
     expect(http.get.mock.calls.some((c) => c[0] === '/approval/tasks')).toBe(false)
     document.body.innerHTML = ''

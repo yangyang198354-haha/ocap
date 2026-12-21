@@ -101,6 +101,7 @@
 </template>
 
 <script setup>
+import { inject } from 'vue'
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -115,6 +116,7 @@ import { errorText, formatDateTime } from '@/shared/format'
 import { APPROVAL_MODE_TEXT, textOf } from '@/shared/labels'
 import { confirmDanger } from '@/shared/confirm'
 
+const refreshInbox = inject('refreshInbox', () => {})
 const route = useRoute()
 const props = defineProps({ resolutionId: Number })
 const emit = defineEmits(['changed'])
@@ -207,6 +209,7 @@ async function vote() {
   sending.value = true
   try {
     await resolutionApi.vote(id.value, choice.value)
+    refreshInbox()
     confirming.value = false
     ElMessage.success('已提交意见')
     emit('changed')

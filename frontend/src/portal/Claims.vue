@@ -241,9 +241,11 @@
 </template>
 
 <script setup>
+import { inject } from 'vue'
 import ApprovalDocument from './parts/ApprovalDocument.vue'
 import WorkNav from './parts/WorkNav.vue'
 import { useCategories } from './parts/useCategories'
+const refreshInbox = inject('refreshInbox', () => {})
 const { categories, categoryError, refreshCategories } = useCategories('EXPENSE')
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
@@ -525,6 +527,7 @@ async function submitSettle() {
   saving.value=true
   try {
     await claimApi.createSettlement({ ...settle })
+    refreshInbox()
     closeForm()
     ElMessage.success('核销已提交审批')
     load()

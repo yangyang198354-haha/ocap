@@ -173,7 +173,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     await flush()
     expect(useHousingStore(pinia).pendingReviewCount).toBe(2)
     expect(wrapper.get('aside.side .side-badge').text()).toBe('2')
-    expect(wrapper.get('.pending-alert').attributes('href')).toBe('/units?tab=review')
+    expect(wrapper.get('.inbox-trigger b').text()).toBe('2')
     await wrapper.find('header.topbar button.user-menu-trigger').trigger('click')
     await flush()
     expect(document.querySelector('.user-menu-popper .side-badge')).toBeNull()
@@ -197,7 +197,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     await useAuthStore(pinia).fetchMe() // 首页 onMounted 的 auth.fetchMe()
     await flush()
     expect(wrapper.get('aside.side .side-badge').text()).toBe('2')
-    expect(wrapper.get('.pending-alert').attributes('aria-label')).toContain('2 条')
+    expect(wrapper.get('.inbox-trigger').attributes('aria-label')).toContain('2 条')
     wrapper.unmount()
   })
 

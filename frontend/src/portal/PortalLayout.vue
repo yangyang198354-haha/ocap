@@ -56,8 +56,7 @@
             <BrandWordmark />
           </router-link>
           <strong class="shell-caption">{{ workTitle || primary[primaryIndex]?.label || active.leaf?.label || active.node?.label || '个人中心' }}</strong>
-          <router-link v-if="housing.pendingReviewCount" class="pending-alert" to="/units?tab=review"
-                       :aria-label="'待我确认的同住人申请 ' + housing.pendingReviewCount + ' 条'"><UiIcon name="bell" /></router-link>
+          <Inbox bell />
           <div class="topbar-user"><PortalUserMenu /></div>
         </div>
       </header>
@@ -65,7 +64,7 @@
         <SubNavBar v-if="active.node && active.node.children" :items="active.node.children" :badges="{ pendingReview: housing.pendingReviewCount }" />
         <router-view v-slot="{ Component }">
           <KeepAlive include="InfoList">
-            <component :is="Component" />
+            <component :is="Component" :key="route.path.startsWith('/polls/') ? route.path : undefined" />
           </KeepAlive>
         </router-view>
       </main>
@@ -95,7 +94,11 @@ import { useThemeStore } from '@/theme/store'
 import PortalUserMenu from './PortalUserMenu.vue'
 import BottomTabBar from './BottomTabBar.vue'
 import UiIcon from './UiIcon.vue'
+import Inbox from './Inbox.vue'
+import { useInboxStore } from '@/stores/inbox'
 
+const inbox = useInboxStore()
+provide('refreshInbox', () => inbox.refresh(true))
 const route = useRoute()
 const auth = useAuthStore()
 provide('portalProfileId', computed(() => auth.me?.profile?.id))
@@ -191,15 +194,22 @@ const shortcutIcons = { 'me.units': 'home', 'me.applications': 'user', 'me.setti
 const shortcuts = PORTAL_USER_MENU.filter(link => shortcutIcons[link.key]).map(link => ({ ...link, icon: shortcutIcons[link.key] }))
 const active = computed(() => resolveActive(PORTAL_MENU, route.path))
 
+function refreshVisible() {
+  if (!document.hidden) inbox.refresh()
+}
+let clock
 onMounted(async () => {
-  // DEF-002：登录后 auth.me 只是登录响应的简要对象（无 identities），也要补取 /me，否则角标按"无房屋"刷成 0
-  if (!auth.me || !auth.me.identities) await auth.fetchMe().catch(() => null)
-  housing.refreshPendingBadge()
+  document.addEventListener('visibilitychange', refreshVisible)
+  clock = setInterval(() => { inbox.now = Date.now() }, 30000)
+  if (!auth.me?.identities) await auth.fetchMe().catch(() => null)
+  inbox.refresh()
 })
-
-// 进入"我的房屋"各页时再静默刷新一次角标
-watch(() => route.path, (path) => {
-  if (path === '/units' || path.startsWith('/units/')) housing.refreshPendingBadge()
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', refreshVisible)
+  clearInterval(clock)
+})
+watch(() => route.path, path => {
+  if (path === '/' || path === '/units' || path.startsWith('/units/')) inbox.refresh(true)
 })
 
 watch(isWide, () => stopResize())

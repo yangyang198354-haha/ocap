@@ -12,6 +12,7 @@
       </CityBanner>
 
       <template v-if="layoutReady || meError">
+        <Inbox />
         <template v-for="m in bodyModules" :key="m.key">
         <section v-if="m.key === 'feed'" class="panel home-feed" aria-label="社区动态">
           <div class="panel-heading">
@@ -65,44 +66,6 @@
           </section>
         </div>
 
-        <section v-else-if="m.key === 'pendingVotes'" class="panel home-half home-votes" aria-label="待我表决" :style="{ '--i': 0 }">
-          <div class="card-head">
-            <div class="card-head-main">
-              <span class="card-icon"><UiIcon name="vote" /></span>
-              <h3 class="title title-flat">待我表决 · <AnimatedNumber :value="m.count" /></h3>
-            </div>
-            <router-link :to="m.to" class="link card-link">全部<span class="card-link-arrow">→</span></router-link>
-          </div>
-          <router-link v-for="item in pendingVotes" :key="item.id" class="todo-item is-link home-action" :to="`/polls/${item.id}`">
-            <span class="todo-icon"><UiIcon name="vote" /></span>
-            <div class="todo-body">
-              <b>{{ item.title }}</b>
-              <div class="meta">
-                <span>截止 {{ formatDateTime(item.deadline) }}</span>
-                <span>{{ participationText(item.participation) }}</span>
-              </div>
-            </div>
-          </router-link>
-        </section>
-
-        <section v-else-if="m.key === 'pendingTasks'" class="panel home-half home-todo" aria-label="待办审批" :style="{ '--i': 0 }">
-          <div class="card-head">
-            <div class="card-head-main">
-              <span class="card-icon is-warning"><UiIcon name="task" /></span>
-              <h3 class="title title-flat">待办审批 · <AnimatedNumber :value="m.count" /></h3>
-            </div>
-            <router-link to="/tasks" class="link card-link">全部<span class="card-link-arrow">→</span></router-link>
-          </div>
-          <router-link v-for="task in (tasks || []).slice(0, 3)" :key="task.instance_id"
-               to="/tasks" class="todo-item is-link home-action">
-            <span class="todo-icon"><UiIcon name="task" /></span>
-            <div class="todo-body">
-              <b>{{ task.title || task.subject_title || textOf(FLOW_SCOPE_TEXT, task.scope) }}</b>
-              <div class="meta"><span>{{ textOf(FLOW_SCOPE_TEXT, task.scope) }}</span><span v-if="task.submitted_at">{{ formatDateTime(task.submitted_at) }}</span></div>
-            </div>
-          </router-link>
-        </section>
-
         <section v-else-if="m.key === 'finance'" class="panel home-half home-accounts" aria-label="财务公开" :style="{ '--i': 0 }" @click="$router.push('/reports')">
           <div class="card-head">
             <div class="card-head-main">
@@ -112,38 +75,6 @@
             <router-link to="/reports" class="link card-link" @click.stop>财务报表<span class="card-link-arrow">→</span></router-link>
           </div>
           <HomeFinance :key="showAccountDetails" :details="showAccountDetails" />
-        </section>
-
-        <section v-else-if="m.key === 'management'" class="panel home-half home-management" aria-label="管理快捷" :style="{ '--i': 0 }">
-          <div class="card-head">
-            <div class="card-head-main">
-              <span class="card-icon"><UiIcon name="chart" /></span>
-              <h3 class="title title-flat">管理快捷</h3>
-            </div>
-            <router-link to="/workbench" class="link card-link">我的工作台 ›</router-link>
-          </div>
-          <div class="home-manage">
-            <router-link to="/income" class="home-manage-item home-action">
-              <span class="home-manage-icon"><UiIcon name="income" /></span>
-              <span class="home-manage-text"><b>{{ PORTAL_TITLES.income }}</b><small>查看与登记</small></span>
-              <span class="home-manage-arrow">→</span>
-            </router-link>
-            <router-link to="/claims" class="home-manage-item home-action">
-              <span class="home-manage-icon"><UiIcon name="wallet" /></span>
-              <span class="home-manage-text"><b>{{ PORTAL_TITLES.claims }}</b><small>申请与查看</small></span>
-              <span class="home-manage-arrow">→</span>
-            </router-link>
-            <router-link to="/historical-expenses" class="home-manage-item home-action">
-              <span class="home-manage-icon"><UiIcon name="upload" /></span>
-              <span class="home-manage-text"><b>历史支出导入</b><small>批量导入</small></span>
-              <span class="home-manage-arrow">→</span>
-            </router-link>
-            <router-link to="/tasks" class="home-manage-item home-action">
-              <span class="home-manage-icon"><UiIcon name="task" /></span>
-              <span class="home-manage-text"><b>待办<span v-if="tasksCount > 0" class="count-pill">{{ tasksCount }}</span></b><small>审批与表决任务</small></span>
-              <span class="home-manage-arrow">→</span>
-            </router-link>
-          </div>
         </section>
 
         <section v-else-if="m.key === 'polls'" class="panel home-full home-poll" :aria-label="PORTAL_TITLES.polls" :style="{ '--i': 0 }">
@@ -196,11 +127,12 @@
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { approvalApi, infoApi, pollApi, resolutionApi } from '@/shared/api'
+import { infoApi, pollApi, resolutionApi } from '@/shared/api'
 import { remaining } from '@/shared/voteShare'
 import { formatDateTime } from '@/shared/format'
-import { FLOW_SCOPE_TEXT, textOf } from '@/shared/labels'
-import { readIdentityCache, writeIdentityCache } from '@/shared/identityCache'
+import Inbox from './Inbox.vue'
+import { useInboxStore } from '@/stores/inbox'
+import { readIdentityCache } from '@/shared/identityCache'
 import { useAuthStore } from '@/stores/auth'
 import AnimatedNumber from './AnimatedNumber.vue'
 import CityBanner from '@/layout/CityBanner.vue'
@@ -209,15 +141,11 @@ import HomeFinance from './HomeFinance.vue'
 import UiIcon from './UiIcon.vue'
 
 const auth = useAuthStore()
-// 刷新时优先用 5 分钟内的身份+计数缓存，首帧即最终布局；随后后台请求校准
+// 缓存只用于身份首帧，待办以当前用户的实时查询为准。
 const identityCache = auth.token ? readIdentityCache() : null
 const resolutions = ref([])
-// null 表示未取到（无权限或失败），区块显示空态；不编造数据
-const tasks = ref(null)
-const tasksCount = ref(Number(identityCache?.counts?.tasks) || 0)
-const pendingVotesCount = ref(Number(identityCache?.counts?.votes) || 0)
+const inbox = useInboxStore()
 const polls = ref(null)
-const pendingVotes = ref([])
 const infoPosts = ref([])
 const meError = ref(false)
 const showAccountDetails = computed(() => Boolean(auth.me?.identities) && !auth.isGuest)
@@ -231,24 +159,10 @@ async function reloadInfo() {
   } catch { infoError.value = true }
 }
 
-const taskModules = computed(() => {
-  const list = []
-  if (auth.isCommittee && tasksCount.value > 0) {
-    list.push({ key: 'pendingTasks', kind: 'task', count: tasksCount.value, to: '/tasks' })
-  }
-  if (auth.isRepresentative && pendingVotesCount.value > 0) {
-    list.push({ key: 'pendingVotes', kind: 'task', count: pendingVotesCount.value, to: '/polls' })
-  }
-  return list
-})
-
 const bodyModules = computed(() => {
   const keys = ['feed', 'finance', 'polls']
   if (unitRows.value.length) keys.push('housing')
-  const modules = keys.map(key => ({ key }))
-  modules.push(...taskModules.value)
-  if (auth.isCommittee) modules.push({ key: 'management' })
-  return modules
+  return keys.map(key => ({ key }))
 })
 
 const publicFeed = computed(() => {
@@ -279,9 +193,7 @@ const identityText = computed(() => {
   return meError.value ? '加载失败，请重试' : '加载中…'
 })
 const unitRows = computed(() => auth.me?.identities?.units || [])
-// IFC-441：身份/结构未就绪时渲染同构骨架；任务类模块（待办审批/待我处理/待表决）依赖异步计数，
-// 计数返回前不渲染网格，避免卡片晚到把后面的卡片挤走；有带计数的缓存时直接放行，首帧即最终布局
-const layoutReady = ref(Boolean(identityCache?.me?.identities && identityCache?.counts))
+const layoutReady = ref(Boolean(identityCache?.me?.identities))
 
 const pad = (n) => String(n).padStart(2, '0')
 
@@ -304,37 +216,11 @@ const countdown = computed(() => {
   return r && !r.expired ? r : null
 })
 
-const participationText = (state) => ({ VOTED: '已投票', NOT_VOTED: '未投票', UNKNOWN: '状态待确认' }[state] || '状态待确认')
-
-// MOD-216 / IFC-439：只对前 3 条 OPEN REP_VOTE 取详情判断参与状态，失败降级 UNKNOWN
-async function loadRepVotes(list) {
-  if (!auth.isRepresentative) return
-  const candidates = list.filter((p) => p.status === 'OPEN' && p.kind === 'REP_VOTE').slice(0, 3)
-  const settled = await Promise.allSettled(candidates.map((p) => pollApi.detail(p.id)))
-  pendingVotes.value = settled
-    .map((r, i) => {
-      const p = candidates[i]
-      if (r.status !== 'fulfilled') {
-        return { id: p.id, title: p.title, deadline: p.deadline, participation: 'UNKNOWN', eligible: true }
-      }
-      const detail = r.value || {}
-      if (detail.can_respond === false) return null
-      return {
-        id: p.id,
-        title: detail.title || p.title,
-        deadline: detail.deadline || p.deadline,
-        participation: detail.my_response ? 'VOTED' : 'NOT_VOTED',
-        eligible: true
-      }
-    })
-    .filter(Boolean)
-  pendingVotesCount.value = pendingVotes.value.length
-}
-
 async function retryMe() {
   meError.value = false
   try {
     await auth.fetchMe()
+    inbox.refresh(true)
   } catch (e) {
     meError.value = true
   }
@@ -344,16 +230,13 @@ onMounted(async () => {
   // 兜底：各请求均有独立 catch，正常不会走到这里；仅在极端挂起时 8s 后强制放行
   timer = setInterval(() => { now.value = Date.now() }, 30000)
   guard = setTimeout(() => { layoutReady.value = true }, 8000)
-  // 只有 /me 本次真实成功才续期缓存；后台校准失败时保留原 TTL，避免过期身份被无限延长
-  let meFresh = false
   try {
     if (identityCache?.me?.identities) {
       // 已有缓存身份：先按缓存渲染，再后台校准，不阻塞首屏
-      auth.fetchMe().then(() => { meFresh = true }).catch(() => {})
+      auth.fetchMe().then(() => inbox.refresh()).catch(() => {})
     } else {
       try {
         await auth.fetchMe()
-        meFresh = true
         meError.value = false
       } catch (e) {
         meError.value = true
@@ -362,7 +245,7 @@ onMounted(async () => {
     const [resolutionResult, pollResult] = await Promise.allSettled([
       resolutionApi.list('public', { page_size: 5 }),
       pollApi.list(),
-      reloadInfo()
+      reloadInfo(), inbox.refresh()
     ])
     resolutions.value = resolutionResult.status === 'fulfilled'
       ? (resolutionResult.value.results || resolutionResult.value || [])
@@ -370,27 +253,9 @@ onMounted(async () => {
     polls.value = pollResult.status === 'fulfilled'
       ? (pollResult.value.results || pollResult.value || [])
       : null
-    // 仅业委会成员可访问审批待办（REQ-FUNC-157）；非委员不发起请求
-    if (auth.isCommittee) {
-      try {
-        const data = await approvalApi.tasks()
-        tasks.value = data.results || data || []
-      } catch (e) {
-        tasks.value = null
-      }
-      tasksCount.value = tasks.value?.length || 0
-    }
-    await loadRepVotes(polls.value || [])
   } finally {
     clearTimeout(guard)
     layoutReady.value = true
-    // 记录本次结构与计数，供下次刷新首帧直接渲染（5 分钟 TTL）
-    if (meFresh && auth.token && auth.me?.identities) {
-      writeIdentityCache(auth.me, {
-        tasks: tasksCount.value,
-        votes: pendingVotesCount.value
-      })
-    }
   }
 })
 </script>
@@ -407,7 +272,6 @@ onMounted(async () => {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
-.home .todo-item.is-link { padding-inline: 8px; }
 .home-poll-title { padding: 4px 6px; }
 .home-meta .home-action { color: var(--accent-text); padding: 2px 4px; }
 .home-housing, .home-accounts { cursor: pointer; }
@@ -420,25 +284,6 @@ onMounted(async () => {
   padding: 9px 4px; border-top: 1px solid var(--line); overflow-wrap: anywhere;
 }
 .home-summary-row .muted { font-size: 13px; }
-.home-manage { display: grid; grid-template-columns: 1fr; gap: 4px; }
-.home-manage-item {
-  display: flex; align-items: center; gap: 12px; padding: 10px 8px; min-height: 56px;
-  border: 0;
-}
-.home-manage-icon {
-  width: 40px; height: 40px; flex: none; display: grid; place-items: center;
-  border-radius: 999px; background: var(--glass); color: var(--accent-text);
-  transition: transform var(--motion-base, 220ms) var(--motion-ease, ease);
-}
-.home-manage-item:hover .home-manage-icon { transform: translateY(-1px) rotate(-4deg); }
-.home-manage-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.home-manage-text b { font-size: 14px; font-weight: 600; }
-.home-manage-text small { font-size: 12px; color: var(--muted); }
-.home-manage-arrow {
-  margin-left: auto; color: var(--muted);
-  transition: transform var(--motion-base, 220ms) var(--motion-ease, ease), color var(--motion-base, 220ms) var(--motion-ease, ease);
-}
-.home-manage-item:hover .home-manage-arrow { transform: translateX(2px); color: var(--accent-text); }
 .home-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 8px; }
 .home-empty .home-empty-icon { display: none; }
 .card-icon.is-warning { color: var(--warning); }

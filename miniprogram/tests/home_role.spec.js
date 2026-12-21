@@ -55,7 +55,7 @@ describe('小程序角色化首页', () => {
     })
     const { wrapper } = await mountPage(Index)
     const text = wrapper.text()
-    expect(text).toContain('待我表决 · 1')
+    expect(text).toContain('待投票 1')
     expect(text).not.toContain('代表表决一')
     expect(text).toContain('代表表决二')
     expect(text).not.toContain('参与率')
@@ -64,7 +64,7 @@ describe('小程序角色化首页', () => {
     expect(text).not.toContain('普通调查 · 待我表决')
   })
 
-  it('TC-INT-603 委员兼户主：工作台合并审批，个人待办置于公告前', async () => {
+  it('TC-INT-603 委员兼户主：待办合并审批，个人待办置于公告前', async () => {
     respondWith({
       'GET /me': ME({ position: 'MEMBER', units: [OWNER_UNIT], labels: ['户主', '业委会委员'] }),
       'GET /me/housing': { pending_review_count: 2, units: [] },
@@ -76,23 +76,32 @@ describe('小程序角色化首页', () => {
     })
     const { wrapper } = await mountPage(Index)
     const text = wrapper.text()
-    expect(text).toContain('待我审批 · 1')
+    expect(text).toContain('待审批 1')
     expect(wrapper.get('.home-actions .action-head').text()).toBe('我的待办')
     expect(wrapper.find('.home-actions .desk-badge').exists()).toBe(false)
     expect(wrapper.get('.home-actions .home-review .count').text()).toBe('2')
     expect(text).toContain('业委会工作台')
-    const order = ['业委会工作台', '我的待办', '信息公开', '财务公开', '意见收集', '我的房屋']
-    expect(order.map(label => cardIndex(wrapper, label))).toEqual([1, 2, 3, 4, 5, 6])
+    const order = ['我的待办', '信息公开', '财务公开', '意见收集', '我的房屋']
+    expect(order.map(label => cardIndex(wrapper, label))).toEqual([1, 2, 3, 4, 5])
     const reviewCards = wrapper.findAll('.card').filter((c) => c.text().includes('同住人申请'))
     expect(reviewCards).toHaveLength(1)
-    const tools = wrapper.findAll('.desk-item')
-    expect(tools).toHaveLength(4)
-    for (const tool of tools) await tool.trigger('click')
+    expect(wrapper.find('.home-management').exists()).toBe(false)
+    for (let i = 0; i < 4; i++) {
+      await wrapper.get('.desk-open').trigger('click')
+      expect(wrapper.get('.home-management .desk-badge').text()).toBe('1')
+      const tools = wrapper.findAll('.desk-item')
+      expect(tools).toHaveLength(4)
+      await tools[i].trigger('click')
+    }
     expect(uni.navigateTo.mock.calls.slice(-4).map(([arg]) => arg.url)).toEqual([
       '/pages/approvals/index', '/pages/finance/index', '/pages/claims/index', '/pages/finance/index?kind=history'
     ])
-    await wrapper.get('.home-todo [role="button"]').trigger('click')
-    expect(wrapper.find('.home-todo .story').exists()).toBe(false)
-    expect(wrapper.get('.desk-badge').text()).toBe('1')
+    expect(wrapper.find('.home-todo').exists()).toBe(false)
+    expect(wrapper.get('.inbox-bell .desk-badge').text()).toBe('3')
+    await wrapper.get('.inbox-bell').trigger('click')
+    expect(wrapper.get('.inbox-sheet').text()).toContain('同住人确认')
+    await wrapper.get('.inbox-group').trigger('click')
+    expect(wrapper.get('.inbox-sheet').text()).toContain('报销#1')
+    expect(wrapper.get('.inbox-sheet').findAll('.inbox-row')).toHaveLength(1)
   })
 })

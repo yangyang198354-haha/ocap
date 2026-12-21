@@ -218,24 +218,20 @@ describe('首页管理快捷与手机底栏（integration）', () => {
     '/info/posts': empty
   })
 
-  it('TC-INT-937 / AC-393-01、AC-393-02、AC-393-05：管理快捷含“待办”并链接 /tasks；数量 >0 显示数字', async () => {
+  it('TC-INT-937 / AC-393-01、AC-393-02、AC-393-05：我的待办直达审批任务；数量 >0 显示数字', async () => {
     http.get.mockImplementation(async (url) => homeTable(4)[url] ?? empty)
     const { wrapper } = await mountPage(Home)
-    const manage = wrapper.findAll('section').find((s) => s.text().includes('管理快捷'))
-    const todoLink = manage.findAll('a').find((a) => a.text().includes('待办'))
-    expect(todoLink).toBeTruthy()
-    expect(todoLink.attributes('href')).toBe('/tasks')
-    expect(todoLink.find('.count-pill').text()).toBe('4')
-    expect(wrapper.text()).not.toContain('待办审批 · 0')
+    expect(wrapper.find('.home-management').exists()).toBe(false)
+    expect(wrapper.get('.inbox-row').attributes('href')).toBe('/tasks?id=1')
+    expect(wrapper.get('.inbox-count').text()).toBe('4')
     wrapper.unmount()
   })
 
   it('TC-INT-938 / AC-393-05：待办数量为 0 时隐藏数字', async () => {
     http.get.mockImplementation(async (url) => homeTable(0)[url] ?? empty)
     const { wrapper } = await mountPage(Home)
-    const manage = wrapper.findAll('section').find((s) => s.text().includes('管理快捷'))
-    const todoLink = manage.findAll('a').find((a) => a.text().includes('待办'))
-    expect(todoLink.find('.count-pill').exists()).toBe(false)
+    expect(wrapper.find('.inbox-panel').exists()).toBe(false)
+    expect(wrapper.find('.home-management').exists()).toBe(false)
     wrapper.unmount()
   })
 

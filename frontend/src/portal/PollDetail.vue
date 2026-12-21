@@ -69,6 +69,7 @@
 </template>
 
 <script setup>
+import { inject } from 'vue'
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -78,6 +79,7 @@ import { pollApi } from '@/shared/api'
 import { errorText, formatDateTime } from '@/shared/format'
 import { statusLabel } from '@/shared/labels'
 
+const refreshInbox = inject('refreshInbox', () => {})
 const route = useRoute()
 const poll = ref(null)
 const result = ref(null)
@@ -134,6 +136,7 @@ async function submit() {
   }
   try {
     await pollApi.respond(route.params.id, body)
+    refreshInbox()
     submitted.value = true
     review.value = false
     ElMessage.success('已提交')

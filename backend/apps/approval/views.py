@@ -1,5 +1,5 @@
 """审批视图（IFC-080~082、IFC-402~407）。"""
-from django.db.models import Prefetch, ProtectedError
+from django.db.models import Exists, OuterRef, Prefetch, ProtectedError
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -271,7 +271,14 @@ class TaskListView(APIView):
         if view == "handled":
             return self._handled(request, scope, page, page_size)
 
-        qs = ApprovalInstance.objects.filter(status="PENDING").select_related("submitter").order_by("submitted_at")
+        # 多人审批尚待其他人处理时，本人已操作的当前步骤不再属于个人待办。
+        acted = ApprovalAction.objects.filter(
+            instance_id=OuterRef("pk"), step_order=OuterRef("current_step_order"),
+            actor=request.user, action__in=["APPROVE", "REJECT"],
+        )
+        qs = (ApprovalInstance.objects.filter(status="PENDING").exclude(Exists(acted))
+              .exclude(scope__in=["EXPENSE", "INCOME"], submitter=request.user)
+              .select_related("submitter").order_by("submitted_at", "id"))
         if scope:
             qs = qs.filter(scope=scope)
         rows = []

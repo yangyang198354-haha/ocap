@@ -38,8 +38,8 @@ html[data-theme] .shell .page:has(> .dashboard) > .page-head { position:absolute
 .shell-caption { margin-right:auto; font-size:18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0 }
 html[data-theme][data-surface] .shell .admin-bar :is(.user-menu-trigger,.admin-menu-btn),
 html[data-theme] .shell .user-menu-trigger { color:var(--text); background:transparent; border-color:transparent }
-.shell .pending-alert { display:flex; position:relative; font-size:22px; color:var(--text) }
-.pending-alert::after { content:""; position:absolute; top:0; right:0; width:7px; height:7px; border-radius:50%; background:var(--expense-color) }
+
+
 html[data-theme] .shell .side { background:var(--rail); height:100dvh; border-right:1px solid var(--line); scrollbar-width:thin }
 @media(min-width:881px) { html .portal-shell .side { display:flex; flex-direction:column } }
 @media(min-width:768px) { html .admin-shell .side { display:flex; flex-direction:column } }

@@ -119,7 +119,7 @@
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import WorkFiles from '@/components/WorkFiles.vue'
 import { computed, reactive, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { api } from '@/utils/api'
 import FinanceCategory from '@/components/FinanceCategory.vue'
 import { formatDateTime } from '@/utils/labels'
@@ -235,6 +235,8 @@ async function loadOptions() {
     advanceError.value = true
   }
 }
+let requestedAdvance
+onLoad(query => { requestedAdvance = Number(query?.advance) })
 async function refresh() {
   if (mode.value !== 'list') return
   if (!auth.me) await auth.fetchMe().catch(() => {})
@@ -248,6 +250,12 @@ async function refresh() {
       accountIndex.value = accounts.value.findIndex(a => a.is_default)
     }))
   const results = await Promise.allSettled(requests)
+  if (requestedAdvance && canCreate.value) {
+    const row = advances.value.find(a => a.id === requestedAdvance)
+    requestedAdvance = null
+    if (row) startSettle(row)
+    else if (!advanceError.value) toast('该备用金已不在待核销列表中')
+  }
   if (results.some(r => r.status === 'rejected')) toast('部分配置未加载，请重新进入')
 }
 function selectReceipts(e) { settle.reimbursementIds = e.detail.value.map(Number) }

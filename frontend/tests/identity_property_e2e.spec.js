@@ -244,13 +244,17 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     const wrapper = await mountApp()
     await go('/')
     expect(wrapper.get('.home-property').text()).not.toContain('同住人申请')
-    const link = wrapper.get('header .pending-alert')
-    expect(link.attributes('href')).toBe('/units?tab=review')
+    const link = wrapper.get('header .inbox-trigger')
+    expect(link.text()).toBe('1')
     const badge = () => wrapper.find('.personal-links .side-badge')
     await vi.waitFor(() => {
       expect(badge().text()).toBe('1')
     }, { timeout: 10000 })
     await link.trigger('click')
+    const group = wrapper.findAll('.inbox-group').find(b => b.text().includes('同住人确认'))
+    await group.trigger('click')
+    await vi.waitFor(() => expect(document.querySelector('.inbox-dialog a[href="/units?tab=review"]')).toBeTruthy())
+    document.querySelector('.inbox-dialog a[href="/units?tab=review"]').click()
     await vi.waitFor(() => {
       expect(router.currentRoute.value.fullPath).toBe('/units?tab=review')
       expect(wrapper.find('[role="tab"][aria-selected="true"]').text()).toContain('待我确认')
@@ -265,7 +269,7 @@ describe('TC-E2E-913 待审批：产权业主在身份页底部处理，同住�
     expect(http.post).toHaveBeenCalledWith('/resident-applications/8/decision', { decision: 'APPROVE' })
     expect(wrapper.find('#review').text()).toContain('暂无待确认的同住人申请')
     expect(badge().exists()).toBe(false)
-    expect(wrapper.find('.pending-alert').exists()).toBe(false)
+    expect(wrapper.find('.inbox-trigger b').exists()).toBe(false)
     wrapper.unmount()
     document.body.innerHTML = ''
 

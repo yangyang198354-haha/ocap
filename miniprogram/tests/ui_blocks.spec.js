@@ -21,7 +21,7 @@ describe('首页语义区块', () => {
       'GET /polls': { results: [{ id: 9, kind: 'SURVEY', title: '快递柜选址', status: 'OPEN', deadline: '2030-01-01T00:00:00Z' }, { id: 8, title: '旧调查', status: 'CLOSED' }] }
     })
     const { wrapper } = await mountPage(Index)
-    for (const cls of ['.home-hero', '.home-todo', '.home-poll', '.home-info']) {
+    for (const cls of ['.home-hero', '.home-actions', '.home-poll', '.home-info']) {
       expect(wrapper.find(cls).exists(), cls).toBe(true)
     }
     expect(wrapper.findAll('.home-stat')).toHaveLength(0)

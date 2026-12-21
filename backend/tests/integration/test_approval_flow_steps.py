@@ -208,6 +208,9 @@ class AllStrategyTests(ApprovalStepsBase):
         self.assertEqual(instance.status, "PENDING")
         self.assertEqual(instance.current_step_order, 1)
         self.assertEqual(instance.step_states.get(step_order=1).status, "ACTIVE")
+        self.assertEqual(self.api("get", "/approval/tasks?view=todo", token=self.t1).data["count"], 0)
+        remaining = self.api("get", "/approval/tasks?view=todo", token=self.t2).data["results"]
+        self.assertEqual([r["instance_id"] for r in remaining], [instance.id])
 
     def test_all_approve_advances(self):
         rid = self.submit(self.flow)

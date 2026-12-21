@@ -75,9 +75,9 @@ describe('首页身份显示（CR-012）', () => {
       'POST /approval/instances/3/decision': {}
     })
     const { wrapper } = await mountPage(Index)
-    await wrapper.get('.home-todo .story').trigger('click')
+    await wrapper.get('.home-actions .home-approval').trigger('click')
     await flushPromises()
-    expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/approvals/index' })
+    expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/approvals/detail?id=3' })
     expect(requests().find((r) => r.method === 'POST')).toBeUndefined()
   })
 })

@@ -26,9 +26,11 @@ it('shows live draft, replaces it with deltas and applies the review revision', 
   await ready()
   await wrapper.findAll('button').find(b => b.text() === '发送').trigger('click')
   await flushPromises()
+  expect(wrapper.get('.sender canvas').attributes('data-state')).toBe('thinking')
   emit('draft', { text: '正在查证' })
   await flushPromises()
   expect(wrapper.text()).toContain('正在查证')
+  expect(wrapper.get('.sender canvas').attributes('data-state')).toBe('speaking')
   emit('sources', { sources: [] })
   emit('delta', { text: '原始' })
   emit('delta', { text: '内容' })
@@ -40,6 +42,7 @@ it('shows live draft, replaces it with deltas and applies the review revision', 
   finish()
   await flushPromises()
   expect(wrapper.text()).toContain('已复核内容')
+  expect(wrapper.get('.sender canvas').attributes('data-state')).toBe('idle')
   expect(wrapper.text()).not.toContain('原始内容')
 })
 it('TC-INT-022 AC-433-02 stopping before ask returns cancels server and does not start stream',async()=>{
@@ -116,6 +119,7 @@ it('loads preceding turns in order and keeps the current page anchor', async () 
   uni.createSelectorQuery = () => {
     let anchor = false
     return {
+      in: () => ({ select: () => ({ fields: () => ({ exec: () => {} }) }) }),
       select: id => ({ boundingClientRect() { anchor = id.startsWith('#cyber-turn-') }, scrollOffset() {} }),
       exec(callback) { callback(anchor ? [{ top: measurements++ ? 65 : 15 }, { scrollTop: 10 }] : [{height:400}]) },
     }

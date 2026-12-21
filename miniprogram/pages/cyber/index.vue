@@ -10,10 +10,7 @@
         @scroll="onScroll" @scrolltolower="following = true" :lower-threshold="55">
         <view v-if="!allowed || !messages.length" class="welcome">
           <view class="intro">
-            <view class="core" aria-hidden="true">
-              <view class="halo" /><view class="orbit" /><view class="orbit orbit-two" /><view class="ring" />
-              <image :src="maple" mode="aspectFit" />
-            </view>
+            <CyberOrb :paused="!visible" />
             <view v-if="checking" class="muted">正在确认使用权限…</view>
             <view v-else-if="!allowed" class="gate box">
               <view class="headline">{{ gate[0] }}</view><view class="desc">{{ gate[1] }}</view>
@@ -35,9 +32,9 @@
         </view>
         <view v-else class="thread">
           <button v-if="before" class="cy-btn link older" :disabled="loadingOlder" @click="loadOlder">{{ loadingOlder ? '正在加载…' : '加载更早消息' }}</button>
-          <view v-for="(turn,i) in messages" :key="turn.id" :id="'cyber-turn-'+turn.id">
+          <view v-for="(turn,i) in messages" :key="turn.localKey || turn.id" :id="'cyber-turn-'+turn.id">
             <CyberTurn :turn="turn" :working="busy && i===messages.length-1" :latest="i===messages.length-1"
-              :draft="i===messages.length-1 ? draft : ''" :locked="locked" :maple="maple"
+              :draft="i===messages.length-1 ? draft : ''" :locked="locked" :paused="!visible"
               @source="viewSource" @ask="ask" @edit="edit" />
           </view>
         </view>
@@ -120,6 +117,7 @@ import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { onShow, onHide } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import { usePortalMotion } from '@/utils/portalMotion'
+import CyberOrb from './CyberOrb.vue'
 import CyberTurn from './CyberTurn.vue'
 import ReportContent from '../reports/ReportContent.vue'
 import { useThemeStore } from '@/store/theme'
@@ -129,7 +127,7 @@ import { createProcessState, reduceProcess, restoreProcess } from '@/utils/cyber
 import { topics, recommendations, gates, sessionGroups, sourcePath, reportId, sourceName } from '@/utils/cyberPresentation'
 
 const theme = useThemeStore()
-const maple = computed(() => '/static/login/' + theme.current + '-maple.png')
+const visible = ref(true)
 const marks = ['▤','¥','◷'], topicIcons = ['◷','¥','⚖']
 const info = uni.getWindowInfo?.() || uni.getSystemInfoSync?.() || {}
 const capsule = uni.getMenuButtonBoundingClientRect?.()
@@ -393,7 +391,8 @@ function send() {
   const prompt = question.value.trim()
   if (prompt.length > 2000) { error.value = '请将问题缩短到 2000 字以内'; return }
   question.value = draft.value = error.value = ''
-  messages.value.push({ id:requestId(), question:prompt, state:'QUEUED', text:'', sources:[] })
+  const localKey = requestId()
+  messages.value.push({ id:localKey, localKey, question:prompt, state:'QUEUED', text:'', sources:[] })
   run(messages.value[messages.value.length-1], false)
 }
 
@@ -546,8 +545,9 @@ function record() {
     recorder.start({ duration:59000, format:'mp3' })
   } catch (e) { voiceError(e) }
 }
-onShow(refresh)
+onShow(() => { visible.value = true; return refresh() })
 onHide(() => {
+  visible.value = false
   checking.value = true
   ++epoch
   ++listVersion
@@ -599,21 +599,8 @@ const motion = usePortalMotion('/pages/cyber/index')
 .link { font-size:13px; padding:10px 0; }
 .welcome { min-height:100%; display:flex; flex-direction:column; justify-content:center; padding:10px 16px 16px; box-sizing:border-box; gap:3.7vh; }
 .intro,.voice-desc,.clock { text-align:center; }
-.core { width:min(21vh,48vw); height:min(21vh,48vw); position:relative; display:flex; align-items:center; justify-content:center; color:var(--accent); margin:0 auto 10px; }
-.core image { width:60%; height:60%; animation:float 5s ease-in-out infinite; }
-.halo,.orbit,.ring { position:absolute; border-radius:50%; border:1px solid; }
-.halo { inset:12%; background:var(--cyber-core); box-shadow:0 0 50px var(--glow),inset 0 -6px 18px var(--glow); opacity:.62; }
-.orbit { width:145%; height:39%; transform:rotate(-16deg); opacity:.65; box-shadow:0 0 10px var(--glow); }
-.orbit-two { width:131%; height:45%; transform:rotate(19deg); color:var(--accent-2); }
-.orbit::before,.orbit::after { content:''; position:absolute; background:currentColor; box-shadow:0 0 8px currentColor; border-radius:50%; width:6px; height:6px; left:9%; top:18%; }
-.orbit::after { width:4px; height:4px; left:91%; top:72%; }
-.ring { inset:4%; border-style:dashed; opacity:.45; animation:spin 48s linear infinite; }
-.skin-terminal .orbit { border-style:dashed; }
-.skin-terminal .ring { inset:1%; border-width:5px; border-style:dotted; }
 .skin-terminal .headline::after { content:'_'; color:var(--accent); }
 .skin-neon .accent { text-shadow:0 0 16px var(--glow); }
-@keyframes spin { to { transform:rotate(360deg) } }
-@keyframes float { 50% { transform:translateY(-5%) scale(1.04) } }
 .headline { font-size:25px; font-weight:700; }
 .desc { margin-top:6px; font-size:14px; }
 .box { border-radius:var(--round); background:var(--panel); border:1px solid var(--edge); box-shadow:var(--shadow); }
@@ -665,7 +652,6 @@ const motion = usePortalMotion('/pages/cyber/index')
 @keyframes wave { from { transform:scaleY(.09) } to { transform:scaleY(.95) } }
 @media (max-height:750px) {
   .welcome { gap:14px; padding-block:6px; }
-  .core { width:17vh; height:17vh; margin-bottom:6px; }
   .headline { font-size:22px; }
   .desc { font-size:13px; margin-top:2px; }
   .query { min-height:43px; }
@@ -675,5 +661,5 @@ const motion = usePortalMotion('/pages/cyber/index')
   .welcome,.thread,.queries { padding-left:10px; padding-right:10px; }
   .query { font-size:13px; gap:6px; }
 }
-@media (prefers-reduced-motion:reduce) { .core image,.ring,.wave view,.drawer { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .wave view,.drawer { animation:none; } }
 </style>

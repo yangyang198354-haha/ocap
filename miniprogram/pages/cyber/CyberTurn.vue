@@ -1,7 +1,8 @@
 <template>
   <view class="turn">
     <view class="prompt">{{ turn.question }}</view>
-    <view class="sender"><image class="sender-leaf" :src="maple" mode="aspectFit" />赛博
+    <view class="sender" aria-label="赛博">
+      <CyberOrb small :still="!latest" :paused="paused" :state="working ? (draft || turn.text ? 'speaking' : 'thinking') : 'idle'" />
       <text v-if="draft" class="hint">草稿生成中，复核后可能调整</text>
     </view>
     <view class="trace panel">
@@ -77,11 +78,12 @@
 </template>
 
 <script setup>
+import CyberOrb from './CyberOrb.vue'
 import { computed, ref, watch } from 'vue'
 import { api } from '@/utils/api'
 import { answerBlocks, followUps, reportId, sourceName } from '@/utils/cyberPresentation'
 
-const props = defineProps({ turn: Object, working: Boolean, latest: Boolean, locked: Boolean, draft: String, maple: String })
+const props = defineProps({ turn: Object, working: Boolean, latest: Boolean, locked: Boolean, draft: String, paused: Boolean })
 const emit = defineEmits(['ask','edit','source'])
 const open = ref(null), refsOpen = ref(false), more = ref(false)
 const steps = computed(() => props.turn.process?.events || [])
@@ -128,13 +130,12 @@ function copy(data) { uni.setClipboardData({ data }) }
 </script>
 
 <style scoped>
-.turn { padding:14px 0 18px; overflow-wrap:anywhere; font-size:15px; }
+.turn { padding:14px 0 18px; overflow-wrap:anywhere; font-size:16px; }
 .turn-button { display:block; min-height:0; padding:0; margin:0; text-align:left; font-size:inherit; line-height:1.6; background:transparent; color:inherit; border:0; border-radius:0; }
 .turn-button::after { border:0; }
-.prompt { width:fit-content; max-width:84%; margin:0 0 18px auto; white-space:pre-wrap; background:var(--bubble); color:var(--bubble-text); border-radius:var(--round) var(--round) 3px var(--round); padding:10px 14px; }
+.prompt { width:fit-content; max-width:84%; margin:0 0 18px auto; white-space:pre-wrap; background:var(--bubble); color:var(--bubble-text); border-radius:var(--round) var(--round) 3px var(--round); padding:13px 17px; }
 .sender,.spread,.inline,.source,.tools,.actions { display:flex; align-items:center; gap:8px; }
 .sender { margin-bottom:10px; font-weight:650; }
-.sender-leaf { width:26px; height:26px; }
 .sender .hint,.tools .more { margin-left:auto; }
 .hint { color:var(--muted); font-size:12px; font-weight:400; }
 .panel { background:var(--panel); border:1px solid var(--edge); border-radius:var(--small); padding:0 12px; font-size:13px; }
@@ -149,7 +150,7 @@ function copy(data) { uni.setClipboardData({ data }) }
 .step .hint { display:block; }
 .node { position:absolute; left:0; top:13px; width:7px; height:7px; border-radius:50%; background:currentColor; }
 .step-RUNNING,.cite,.suggestions .turn-button,.actions .turn-button { color:var(--accent-text); }
-.answer,.stream { line-height:1.8; white-space:pre-wrap; }
+.answer,.stream { display:block; padding:12px 15px; background:var(--panel); border:1px solid var(--edge); border-radius:var(--small); line-height:1.8; white-space:pre-wrap; }
 .para { margin:9px 0; }
 .strong { font-weight:650; font-size:16px; }
 .grid { display:table; min-width:100%; background:var(--panel); border-radius:var(--small); }

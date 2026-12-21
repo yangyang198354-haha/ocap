@@ -1,6 +1,16 @@
 // MOD-025 / IFC-147：把风格应用到 <html>；detectLowEnd 为启发式（ADR-032）。
 export const DEVICE_KEY = 'ocap_theme'
 
+export function currentTheme() {
+  return document.documentElement.dataset.theme
+}
+
+export function observeThemeChange(callback) {
+  const observer = new MutationObserver(callback)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  return () => observer.disconnect()
+}
+
 export function applyTheme(key, scheme, surface = 'portal') {
   const el = document.documentElement
   el.setAttribute('data-theme', key)

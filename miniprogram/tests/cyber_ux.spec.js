@@ -30,12 +30,13 @@ beforeEach(() => {
 })
 afterEach(() => { wrapper?.unmount(); delete uni.getRecorderManager })
 
-it.each(['bento','neon','terminal'])('%s keeps the maple in the body and leaves the title plain', async theme => {
+it.each(['bento','neon','terminal'])('%s shows the black hole and leaves the title plain', async theme => {
   uni.setStorageSync('ocap_theme',theme)
   await open()
   expect(wrapper.get('.nav-title').text()).toBe('赛博')
   expect(wrapper.find('.nav image').exists()).toBe(false)
-  expect(wrapper.get('.core image').attributes('src')).toBe('/static/login/'+theme+'-maple.png')
+  expect(wrapper.get('.skin-'+theme+' canvas.cyber-orb').attributes('data-state')).toBe('idle')
+  expect(wrapper.find('image[src*="maple"]').exists()).toBe(false)
   const first = wrapper.get('.queries').text()
   await wrapper.get('.queries .link').trigger('click')
   expect(wrapper.get('.queries').text()).not.toBe(first)
@@ -47,7 +48,7 @@ it('routes pending residents to their applications and hides the composer',async
   service.cyberCapabilities.mockResolvedValue({ eligible:false, gate:'RESIDENT_PENDING' })
   await open()
   expect(wrapper.find('textarea').exists()).toBe(false)
-  expect(wrapper.find('.core image').exists()).toBe(true)
+  expect(wrapper.find('.intro canvas.cyber-orb').exists()).toBe(true)
   await tap('查看申请')
   expect(uni.navigateTo).toHaveBeenCalledWith({ url:'/pages/units/index?view=mine' })
   expect(service.cyberSession).not.toHaveBeenCalled()

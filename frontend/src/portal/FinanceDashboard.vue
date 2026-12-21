@@ -1,21 +1,17 @@
 <template>
   <div class="community-stack">
-    <div class="community-line">
-      <select class="community-select" aria-label="看板年份" v-model="year">
-        <option v-for="n in current - 1999" :key="n" :value="current-n+1">{{ current-n+1 }} 年</option>
-      </select>
-      <span v-if="data" class="muted">截至 {{ data.as_of }} · {{ account.name }} · 单位为元</span>
-    </div>
+    <div v-if="account && data" class="muted">截至 {{ data.as_of }} · {{ account.name }} · 单位为元</div>
     <div v-if="failed" class="card">年度趋势暂不可用 <el-button link @click="load">重试</el-button></div>
-    <div v-else-if="!data" role="status" class="card">加载年度收支…</div>
-    <template v-else>
-      <div class="fund-numbers">
-        <section v-for="(tile,i) in tiles" :key="tile[0]" class="card">
-          {{ tile[0] }}
-          <AnimatedNumber class="mono" :value="Number(tile[1])" :decimals="2" prefix="¥" />
-          <small>{{ tile[2] }}</small>
-        </section>
-      </div>
+    <div v-else-if="account && !data" role="status" class="card">加载年度收支…</div>
+    <div v-else-if="data" class="fund-numbers">
+      <section v-for="(tile,i) in tiles" :key="tile[0]" class="card">
+        {{ tile[0] }}
+        <AnimatedNumber class="mono" :value="Number(tile[1])" :decimals="2" prefix="¥" />
+        <small>{{ tile[2] }}</small>
+      </section>
+    </div>
+    <slot />
+    <template v-if="data">
       <div class="fund-charts">
         <section class="card">
           <div class="community-line"><h2>年度趋势</h2>
@@ -55,15 +51,15 @@
   </div>
 </template>
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import { ledgerApi } from '@/shared/api'
 import { moneyText } from '@/shared/format'
 import AnimatedNumber from './AnimatedNumber.vue'
 
-const props = defineProps({ account: { type: Object, required: true } })
+const props = defineProps({ account: Object, year: { type: Number, required: true } })
 const emit = defineEmits(['open'])
 const current = new Date().getFullYear()
-const year = ref(current)
+const year = toRef(props, 'year')
 const mode = ref(0)
 const focus = ref(null)
 const data = ref(null)
@@ -108,6 +104,7 @@ async function load() {
   const id = ++request
   focus.value = data.value = null
   failed.value = false
+  if (!props.account) return
   try {
     const result = await ledgerApi.dashboard({ year: year.value, account_id: props.account.id })
     if (id !== request) return
@@ -117,5 +114,5 @@ async function load() {
     if (id === request) failed.value = true
   }
 }
-watch([year, () => props.account.id], load, { immediate:true })
+watch([year, () => props.account], load, { immediate:true })
 </script>

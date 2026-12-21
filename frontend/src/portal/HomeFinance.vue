@@ -89,6 +89,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { accountColor } from './accountColor'
 import { accountApi, ledgerApi } from '@/shared/api'
 
 const props = defineProps({ details: Boolean })
@@ -102,7 +103,6 @@ const highlight = ref(null)
 const showNumbers = ref(false)
 const report = account_id => ({ path: '/reports', query: { account_id } })
 const year = computed(() => summary.value?.as_of ? Number(summary.value.as_of.slice(0, 4)) : undefined)
-const colors = ['var(--accent)', 'var(--accent-2)', 'var(--success)', 'var(--warning)', 'var(--muted)']
 const labels = { REIMBURSEMENT: '报销', SETTLEMENT: '核销', ADVANCE: '备用金' }
 const formatter = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const money = value => formatter.format(value)
@@ -117,7 +117,7 @@ const canShowShares = computed(() => Number(summary.value?.total_balance) > 0 &&
 const accounts = computed(() => rows.value.map((a, i) => {
   const share = canShowShares.value ? 100 * Number(a.balance) / Number(summary.value.total_balance) : 0
   const hint = [a.name, a.account_no, canShowShares.value && share.toFixed(2) + '%', '¥' + money(a.balance)].filter(Boolean).join(' · ')
-  return { ...a, share, hint, color: colors[i % colors.length] }
+  return { ...a, share, hint, color: accountColor(i) }
 }))
 const segments = computed(() => accounts.value.filter(a => a.share > 0))
 const recent = computed(() => rows.value.flatMap(a => (a.recent_entries || []).map(entry => ({

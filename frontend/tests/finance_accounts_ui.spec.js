@@ -67,6 +67,54 @@ function reportsRoutes(extra = {}) {
 }
 
 describe('财务报表页', () => {
+  it('账户概览排在年度指标与图表之间，展开流水不改变账户，筛选年份与账户联动', async () => {
+    const year = new Date().getFullYear() - 1
+    const other = { ...ACCOUNT, id: 2, name: '专项账户', balance: '300.00', is_default: false,
+      recent_entries: Array.from({ length: 10 }, (_, id) => ({ ...ACCOUNT.recent_entries[0], id })) }
+    http.get.mockImplementation(reportsRoutes({
+      '/ledger/accounts/summary': { total_balance: '400.00', accounts: [ACCOUNT, other] },
+      '/ledger/entries': { ...DETAIL, expenses: [], months: [{ month: 1, income: '100.00', expense: '0.00', closing_balance: '100.00' }] }
+    }))
+    const { wrapper, router } = await mountPage(Reports, { path: '/reports' })
+    await flushPromises()
+    expect(wrapper.find('.fund-numbers + .reports-accounts + .fund-charts').exists()).toBe(true)
+    expect(wrapper.find('.reports-total').exists()).toBe(false)
+    const panel = wrapper.findAll('.account-panel')[1]
+    expect(panel.get('.share').text()).toContain('75%')
+    expect(panel.findAll('.account-entry')).toHaveLength(3)
+    await panel.get('.toggle-entries').trigger('click')
+    expect(panel.findAll('.account-entry')).toHaveLength(10)
+    expect(router.currentRoute.value.fullPath).toBe('/reports')
+    await panel.get('.toggle-entries').trigger('click')
+    expect(panel.findAll('.account-entry')).toHaveLength(3)
+    await wrapper.get('select[aria-label="看板年份"]').setValue(String(year))
+    await panel.get('.account-card').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.fund-numbers').text()).toContain('年末余额')
+    expect(wrapper.get('.fund-numbers').text()).toContain('专项账户')
+    expect(wrapper.get('.reports-accounts-head').text()).toContain('当前总余额 ¥400.00')
+    expect(http.get).toHaveBeenCalledWith('/ledger/entries', { params: { dashboard: 1, account_id: 2, year } })
+    await buttonByText(wrapper.get('.reports-accounts-head').element, '全部账户').click()
+    await flushPromises()
+    expect(router.currentRoute.value.query.account_id).toBe('all')
+    expect(wrapper.find('.book-tools').exists()).toBe(true)
+    await wrapper.get('select[aria-label="看板年份"]').setValue(String(year + 1))
+    expect(wrapper.get('.reports-accounts-head').text()).not.toContain('当前总余额')
+    wrapper.unmount()
+  })
+
+  it.each([['0.00', '0.00'], ['50.00', '-50.00']])('总余额 %s 或存在负数时不显示误导性占比', async (total, balance) => {
+    http.get.mockImplementation(reportsRoutes({
+      '/ledger/accounts/summary': { total_balance: total, accounts: [
+        { ...ACCOUNT, balance }, { ...ACCOUNT, id: 2, balance: total === '0.00' ? '0.00' : '100.00' }
+      ] }
+    }))
+    const { wrapper } = await mountPage(Reports, { path: '/reports' })
+    expect(wrapper.find('.account-card .meter').exists()).toBe(false)
+    expect(wrapper.get('.account-balance').text()).toContain(balance)
+    wrapper.unmount()
+  })
+
   it('全部启用账户按季度汇总，切换后不会显示单个账户的正式报表', async () => {
     const summary = { accounts:[ACCOUNT, {...ACCOUNT, id:2, is_default:false, name:'其他账户'}] }
     http.get.mockImplementation(reportsRoutes({

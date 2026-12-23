@@ -19,6 +19,14 @@ afterEach(() => { wrapper?.unmount(); vi.useRealTimers(); vi.unstubAllGlobals() 
 async function ready() { wrapper = mount(Cyber); await flushPromises(); await wrapper.find('textarea').setValue('公开历史') }
 async function send() { await wrapper.find('form').trigger('submit'); await flushPromises() }
 async function finishTyping() { await vi.runAllTimersAsync(); await flushPromises() }
+it('opens the Cyber Universe with a community question instead of an assistant introduction', async () => {
+  await ready()
+  expect(wrapper.get('.chat-header h1').text()).toBe('赛博宇宙')
+  expect(wrapper.get('.cyber-greeting').text()).toBe('在赛博宇宙，洞悉身边事')
+  expect(wrapper.get('.chat-welcome p').text()).toContain('小区档案')
+  expect(wrapper.get('textarea').attributes('placeholder')).toBe('此刻，你想探寻什么？')
+  expect(wrapper.text()).not.toMatch(/助手|你好，我是/)
+})
 it('submits without a notice checkbox and types protected Unicode text incrementally', async () => {
   mockStream(': progress RUNNING\n\n' + frame(1, 'sources', { sources: [{ source_id: '2:1', locator: '第3页' }] }) + frame(2, 'delta', { text: '事实😀逐字显示' }) + frame(3, 'done'))
   await ready()

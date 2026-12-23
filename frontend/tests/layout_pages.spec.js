@@ -121,7 +121,8 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
       ['主页', '财务公开', '信息公开', '决议公开', '意见收集']
     )
     expect(wrapper.get('.cyber-link').attributes('href')).toBe('/cyber')
-    expect(wrapper.find('.singularity').exists()).toBe(true)
+    expect(wrapper.get('.cyber-link').text()).toContain('在赛博宇宙冥想')
+    expect(wrapper.get('.cyber-link').text()).not.toContain('助手')
     expect(wrapper.find('header.topbar nav').exists()).toBe(false)
     expect(wrapper.find('.topnav').exists()).toBe(false)
     expect(wrapper.find('header.topbar').text()).not.toContain('退出')
@@ -135,10 +136,12 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
       ['主页', '财务公开', '信息公开', '决议公开', '意见收集']
     )
-    expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博', '我的'])
-    const sideIcon = wrapper.get('aside.side a[href="/cyber"] .singularity')
+    expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
+    const sideIcon = wrapper.get('aside.side a[href="/cyber"] canvas.cyber-orb')
     const tabIcon = wrapper.get('nav.tabbar a[href="/cyber"]').findComponent({ name: 'UiIcon' })
-    expect(sideIcon.findAll('.dust circle')).toHaveLength(80)
+    expect(sideIcon.attributes('data-state')).toBe('idle')
+    expect(sideIcon.classes()).toContain('is-sidebar')
+    expect(sideIcon.classes()).not.toContain('is-avatar')
     expect(tabIcon.props('name')).toBe('orbit')
     wrapper.unmount()
   })
@@ -245,7 +248,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     }
     const claims = await barItems('/claims')
     expect(claims.items).toEqual(['财务报表', '报销与备用金', '收入表维护'])
-    expect(claims.tabs).toEqual(['首页', '信息公开', '赛博', '我的'])
+    expect(claims.tabs).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
     expect(claims.brand).toBe('赛博红枫')
     expect((await barItems('/resolutions/todo')).items).toEqual(['公开决议', '我发起的', '待我表决'])
     expect((await barItems('/units/appeal')).items).toEqual([])

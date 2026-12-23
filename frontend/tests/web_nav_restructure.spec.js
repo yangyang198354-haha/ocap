@@ -53,7 +53,7 @@ afterEach(() => { document.body.innerHTML = '' })
 
 describe('导航配置（unit）', () => {
   it('TC-UNIT-830 / AC-389-01：左侧一级导航为 5 项，决议改名为“决议公开”', () => {
-    expect(PORTAL_MENU.map((i) => i.label)).toEqual(['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博'])
+    expect(PORTAL_MENU.map((i) => i.label)).toEqual(['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博宇宙'])
     expect(PORTAL_MENU.map((i) => i.label)).not.toContain('决议')
   })
 
@@ -235,11 +235,11 @@ describe('首页管理快捷与手机底栏（integration）', () => {
     wrapper.unmount()
   })
 
-  it('TC-INT-939 / AC-394-02：手机底部 Tab 显示首页、信息公开、赛博、我的', async () => {
+  it('TC-INT-939 / AC-394-02：手机底部 Tab 显示首页、信息公开、赛博宇宙、我的', async () => {
     http.get.mockImplementation(async () => empty)
     const { wrapper } = await mountPage(BottomTabBar)
     const labels = wrapper.findAll('.tabbar a').map((a) => a.text().trim())
-    expect(labels).toEqual(['首页', '信息公开', '赛博', '我的'])
+    expect(labels).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
     wrapper.unmount()
   })
 })

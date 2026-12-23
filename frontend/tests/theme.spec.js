@@ -193,20 +193,20 @@ describe('底部标签栏与导航高亮（AC-084-01、AC-085-01/02）', () => {
     useAuthStore().me = { identities: { committee: { position: 'MEMBER' } } }
     const wrapper = await mountBar('/')
     const links = wrapper.findAll('a')
-    expect(links.map((a) => a.text())).toEqual(['首页', '信息公开', '赛博', '我的'])
+    expect(links.map((a) => a.text())).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
     expect(links.map((a) => a.attributes('href'))).toEqual(['/', '/info', '/cyber', '/me'])
     expect(wrapper.findAll('svg')).toHaveLength(4)
   })
   it('普通业主使用相同的 4 个快捷入口', async () => {
     setActivePinia(createPinia())
     const wrapper = await mountBar('/')
-    expect(wrapper.findAll('a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博', '我的'])
+    expect(wrapper.findAll('a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
   })
-  it('信息公开详情、赛博与首页各自只高亮对应的入口', async () => {
+  it('信息公开详情、赛博宇宙与首页各自只高亮对应的入口', async () => {
     let wrapper = await mountBar('/info/12')
     expect(wrapper.findAll('a.is-active').map((a) => a.text())).toEqual(['信息公开'])
     wrapper = await mountBar('/cyber')
-    expect(wrapper.findAll('a.is-active').map((a) => a.text())).toEqual(['赛博'])
+    expect(wrapper.findAll('a.is-active').map((a) => a.text())).toEqual(['赛博宇宙'])
     wrapper = await mountBar('/')
     expect(wrapper.findAll('a.is-active').map((a) => a.text())).toEqual(['首页'])
   })

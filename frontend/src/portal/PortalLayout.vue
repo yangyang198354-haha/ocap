@@ -88,7 +88,7 @@ import BrandWordmark from '@/brand/BrandWordmark.vue'
 import SideNav from '@/layout/SideNav.vue'
 import SubNavBar from '@/layout/SubNavBar.vue'
 import CyberLink from '@/layout/CyberLink.vue'
-import { PORTAL_MENU, PORTAL_USER_MENU, resolveActive, visibleMenu } from '@/layout/menus'
+import { PORTAL_MENU, PORTAL_TITLES, PORTAL_USER_MENU, resolveActive, visibleMenu } from '@/layout/menus'
 import { useIsWide } from '@/layout/useBreakpoint'
 import { useThemeStore } from '@/theme/store'
 import PortalUserMenu from './PortalUserMenu.vue'
@@ -109,7 +109,7 @@ const isWide = useIsWide('(min-width: 881px)')
 const primary = [
   { to: '/', label: '首页', icon: 'home' },
   { to: '/info', label: '信息公开', icon: 'doc' },
-  { to: '/cyber', label: '赛博', icon: 'orbit' },
+  { to: '/cyber', label: PORTAL_TITLES.cyber, icon: 'orbit' },
   { to: '/me/profile', label: '个人中心', icon: 'user' }
 ]
 const primaryIndex = computed(() => primary.findIndex(item => item.to === route.path ||

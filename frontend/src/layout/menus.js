@@ -7,7 +7,8 @@ export const PORTAL_TITLES = {
   claims: '报销与备用金',
   income: '收入表维护',
   resolutions: '决议公开',
-  polls: POLLS_TITLE
+  polls: POLLS_TITLE,
+  cyber: '赛博宇宙'
 }
 
 export const PORTAL_MENU = [
@@ -31,7 +32,7 @@ export const PORTAL_MENU = [
     ]
   },
   { key: 'polls', label: PORTAL_TITLES.polls, audience: 'all', match: ['/polls'], to: '/polls' },
-  { key: 'cyber', label: '赛博', audience: 'all', match: ['/cyber'], to: '/cyber' }
+  { key: 'cyber', label: PORTAL_TITLES.cyber, audience: 'all', match: ['/cyber'], to: '/cyber' }
 ]
 
 export const PORTAL_USER_TITLES = {

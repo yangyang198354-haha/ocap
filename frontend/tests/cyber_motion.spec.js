@@ -8,13 +8,49 @@ it('matches the demo sampling ratio on desktop and high-density screens', () => 
   expect(cyberPixelRatio(3)).toBe(2.5)
 })
 
-it.each(['neon', 'bento', 'terminal'])('%s keeps a short answer alive through charge and discharge', theme => {
-  let now = 0, pending, strokes, stars
+it.each([false, true])('moves the two sides of the Aurora disk in opposite directions (avatar=%s)', small => {
+  let now = 0, pending, curved, dashed
+  const offsets = []
   vi.spyOn(Date, 'now').mockImplementation(() => now)
   const ctx = new Proxy({
-    clearRect() { strokes = stars = 0 },
-    lineTo() { strokes++ },
+    clearRect() { offsets.length = 0 },
+    beginPath() { curved = false },
+    quadraticCurveTo() { curved = true },
+    setLineDash(pattern) { dashed = pattern.length > 0 },
+    save() { this.stack.push(dashed) },
+    restore() { dashed = this.stack.pop() },
+    stack: [],
+    stroke() { if (curved && dashed) offsets.push(this.lineDashOffset) },
+    createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} })
+  }, { get: (target, key) => target[key] ?? (() => {}) })
+  const motion = createCyberMotion({
+    width: small ? 224 : 480, height: small ? 148 : 240, getContext: () => ctx,
+    requestAnimationFrame(fn) { pending = fn; return 1 },
+    cancelAnimationFrame() { pending = null }
+  }, small, { web: true })
+  motion.update('bento', 'idle', true)
+  const initial = [...offsets]
+  now += 80
+  pending()
+  expect(offsets).toHaveLength(2)
+  expect(offsets[0]).toBeLessThan(initial[0])
+  expect(offsets[1]).toBeGreaterThan(initial[1])
+  motion.update('bento', 'idle', false)
+  expect(pending).toBeNull()
+})
+
+it.each(['neon', 'bento', 'terminal'].flatMap(theme => [false, true].map(web => ({ theme, web }))))(
+  '$theme (web=$web) keeps a short answer alive through charge and discharge', ({ theme, web }) => {
+  let now = 0, pending, strokes, stars, segments, trails, orbits
+  vi.spyOn(Date, 'now').mockImplementation(() => now)
+  const ctx = new Proxy({
+    clearRect() { strokes = stars = trails = orbits = 0 },
+    beginPath() { segments = 0 },
+    lineTo() { strokes++; segments++ },
+    stroke() { if (segments > 1) trails++ },
     arc(x, y, r) { if (r < 1.2) stars++ },
+    ellipse(x, y, rx, ry, rotation, start, end) { if (end - start >= 2 * Math.PI) orbits++ },
     createLinearGradient: () => ({ addColorStop() {} }),
     createRadialGradient: () => ({ addColorStop() {} })
   }, { get: (target, key) => target[key] ?? (() => {}) })
@@ -26,11 +62,23 @@ it.each(['neon', 'bento', 'terminal'])('%s keeps a short answer alive through ch
   const advance = n => {
     for (let i = 0; i < n; i++) { now += 20; pending() }
   }
-  const welcome = createCyberMotion(canvas, false)
+  const welcome = createCyberMotion(canvas, false, { web })
   welcome.update(theme, 'idle', false)
   expect(stars).toBe(650)
   expect(pending).toBeUndefined()
-  const avatar = createCyberMotion(canvas, true)
+  // Only Web shows continuous infall on the welcome screen.
+  expect(trails > 0).toBe(web)
+  const avatar = createCyberMotion(canvas, true, { web })
+  if (web) {
+    avatar.update(theme, 'idle', false)
+    const avatarTrails = trails
+    const avatarOrbits = orbits
+    const sidebar = createCyberMotion(canvas, true, { web, sidebar: true })
+    sidebar.update(theme, 'idle', false)
+    expect(orbits).toBeGreaterThan(avatarOrbits)
+    expect(trails).toBeGreaterThan(avatarTrails)
+    expect(pending).toBeUndefined()
+  }
   avatar.update(theme, 'thinking', true)
   const quiet = strokes
   avatar.update(theme, 'speaking', true)
@@ -38,7 +86,8 @@ it.each(['neon', 'bento', 'terminal'])('%s keeps a short answer alive through ch
   avatar.update(theme, 'idle', true)
   advance(25)
   const absorbing = strokes
-  expect(absorbing).toBeGreaterThan(quiet)
+  if (web) expect(absorbing).toBe(quiet)
+  else expect(absorbing).toBeGreaterThan(quiet)
   advance(20)
   expect(strokes).toBeGreaterThan(absorbing)
   advance(40)

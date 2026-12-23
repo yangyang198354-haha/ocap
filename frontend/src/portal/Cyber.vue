@@ -1,5 +1,5 @@
 <template>
-  <section class="cyber-workspace" aria-label="赛博聊天">
+  <section class="cyber-workspace" aria-label="赛博宇宙对话">
     <aside class="chat-sidebar" :class="{ 'is-open': sidebarOpen }">
       <div class="sidebar-heading">对话空间<button class="icon-button mobile-close" aria-label="关闭对话列表" @click="sidebarOpen = false">×</button></div>
       <button class="new-chat" :disabled="locked" @click="newSession">＋ 开启新对话</button>
@@ -10,11 +10,14 @@
           <UiIcon name="doc" /><span>{{ item.title }}</span><small>{{ item.messages.length / 2 }} 问</small>
         </button>
       </nav>
-      <div class="sidebar-about"><div><strong>赛博红枫</strong><p>连接小区知识，解答身边问题</p></div></div>
+      <div class="sidebar-about"><div><strong>赛博红枫</strong><p>小区的记忆，散落在字里行间</p></div></div>
     </aside>
     <div class="chat-main">
       <header class="chat-header">
-        <div class="header-identity"><button class="icon-button sidebar-toggle" aria-label="展开对话列表" @click="sidebarOpen = !sidebarOpen"><UiIcon name="menu" /></button><div><h1>和赛博聊聊</h1><p>你的小区知识助手</p></div></div>
+        <div class="header-identity">
+          <button class="icon-button sidebar-toggle" aria-label="展开对话列表" @click="sidebarOpen = !sidebarOpen"><UiIcon name="menu" /></button>
+          <div><h1>{{ PORTAL_TITLES.cyber }}</h1><p>向星海发问，静候回音</p></div>
+        </div>
         <span class="connection-status"><i :class="{ ready: capability.eligible }" />{{ loading ? '正在连接' : capability.eligible ? '可以开始对话' : '暂不可提问' }}</span>
       </header>
       <div ref="messageArea" :class="{ 'is-empty': !session.messages.length }" class="chat-messages" tabindex="0" aria-label="对话内容" @scroll="trackScroll">
@@ -22,8 +25,8 @@
         <p v-if="session.historyError" class="chat-error" role="alert">{{ session.historyError }}</p>
         <div v-if="!session.messages.length" class="chat-welcome">
           <CyberOrb class="welcome-core" />
-          <h2 class="cyber-greeting">你好，我是<span>赛博</span></h2>
-          <p>帮你查公告、看收支、了解社区事务</p>
+          <h2 class="cyber-greeting">在<span>赛博宇宙</span>，洞悉身边事</h2>
+          <p>一笔支出，流向何处？一项决议，因何而起？<span>线索就藏在小区档案里。</span></p>
           <template v-if="capability.eligible">
             <div class="query-head">
               <strong><span aria-hidden="true">✦</span> 猜你想问</strong>
@@ -60,7 +63,7 @@
       </div>
       <footer class="composer-area">
         <button v-if="!followBottom && session.messages.length" class="jump-bottom" @click="followBottom = true; scrollBottom()">↓ 回到最新回复</button>
-        <p v-if="!loading && !capability.eligible && !error" class="access-hint">绑定手机号并完成有效业主或同住人认证后，即可向赛博提问。</p>
+        <p v-if="!loading && !capability.eligible && !error" class="access-hint">绑定手机号并完成有效业主或同住人认证后，即可在赛博宇宙提问。</p>
         <p v-if="error" class="chat-error" role="alert">{{ error }}<button v-if="!capability.eligible" @click="loadCapability">重试连接</button></p>
         <div v-if="capability.eligible && !session.messages.length" class="topic-bar">
           <button v-for="(item,i) in topics" :key="item.name" :disabled="!canCompose" @click="topic = item">
@@ -71,7 +74,7 @@
           <button v-for="item in topic?.questions" :key="item" class="topic-question" :disabled="!canCompose" @click="ask(item)">{{ item }} ›</button>
         </el-drawer>
         <form class="composer" @submit.prevent="send">
-          <textarea ref="inputArea" v-model="question" aria-label="问题" placeholder="向赛博提问…" maxlength="2000" rows="2" :disabled="!canCompose" @keydown="onKeydown" />
+          <textarea ref="inputArea" v-model="question" aria-label="问题" placeholder="此刻，你想探寻什么？" maxlength="2000" rows="2" :disabled="!canCompose" @keydown="onKeydown" />
           <div class="composer-toolbar"><div class="composer-tools"><button type="button" class="voice-button" :class="{ recording }" :disabled="!capability.eligible || busy || transcribing || loading" @click="record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3M8 22h8" /></svg>{{ recording ? '停止录音并提问' : transcribing ? '正在识别…' : '语音输入' }}</button><span class="input-count">{{ question.length }} / 2000</span></div>
             <button v-if="busy" type="button" class="send-button stop-button" @click="cancel"><span aria-hidden="true">■</span> 停止回答</button><button v-else type="submit" data-testid="send" class="send-button" :disabled="!canCompose || !question.trim()">发送 <span aria-hidden="true">↑</span></button>
           </div>
@@ -85,6 +88,7 @@
 <script setup>
 import { ref, computed, reactive, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { cyberApi } from '@/shared/api'
+import { PORTAL_TITLES } from '@/layout/menus'
 import { streamAnswer } from '@/shared/cyberStream'
 import {createProcessState,reduceProcess,restoreProcess} from '@/shared/cyberProcess'
 import { toWav } from '@/shared/cyberAudio'
@@ -429,6 +433,8 @@ button, textarea { font: inherit; } button { cursor: pointer; } button:disabled 
 .session-search { min-width:0; width:100%; box-sizing:border-box; padding:10px; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:var(--radius-sm); font:inherit }
 .chat-messages.is-empty { padding-block:8px }
 .chat-messages.is-empty .chat-welcome { max-width:760px; padding-block:6px; container-type:inline-size }
+.chat-welcome .cyber-greeting { font-size:clamp(18px,8cqw,30px); letter-spacing:.02em }
+.cyber-greeting + p span { display:inline-block }
 .welcome-core { width:min(100%,clamp(280px,calc(100vh - 464px),640px)); margin:auto; transition:transform .35s }
 .welcome-core:hover { transform:scale(1.05) }
 .chat-welcome h2 span,.query-head span,.query-head button,.topic-bar .ui-icon,.query-grid .ui-icon { color:var(--accent-text) }

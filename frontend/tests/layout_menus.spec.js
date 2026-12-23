@@ -11,7 +11,7 @@ const labels = (menu) => menu.map((n) => n.label)
 describe('用户端菜单配置（US-210/211/217/229）', () => {
   it('TC-UNIT-801 / AC-210-01、REQ-FUNC-405/406：业委会成员 5 个一级项按序，财务公开含 3 个二级项', () => {
     expect(labels(visibleMenu(PORTAL_MENU, { isCommittee: true }))).toEqual(
-      ['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博']
+      ['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博宇宙']
     )
     const finance = PORTAL_MENU.find((n) => n.key === 'portal.finance')
     expect(finance.children.map((c) => c.label)).toEqual(['财务报表', '报销与备用金', '收入表维护'])
@@ -19,7 +19,7 @@ describe('用户端菜单配置（US-210/211/217/229）', () => {
 
   it('TC-UNIT-802 / AC-211-01、REQ-NFUNC-089：非业委会成员一级项相同，但财务公开只保留财务报表子项', () => {
     expect(labels(visibleMenu(PORTAL_MENU, { isCommittee: false }))).toEqual(
-      ['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博']
+      ['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博宇宙']
     )
     const finance = visibleMenu(PORTAL_MENU, { isCommittee: false }).find((n) => n.key === 'portal.finance')
     expect(finance.children.map((c) => c.label)).toEqual(['财务报表'])
@@ -43,7 +43,7 @@ describe('用户端菜单配置（US-210/211/217/229）', () => {
     expect(byKey['portal.finance'].children.map((c) => c.label)).toEqual(['财务报表', '报销与备用金', '收入表维护'])
     expect(byKey.resolutions.children.map((c) => c.label)).toEqual(['公开决议', '我发起的', '待我表决'])
     const leaves = PORTAL_MENU.filter((n) => !n.children).map((n) => n.label)
-    expect(leaves).toEqual(['主页', '信息公开', '意见收集', '赛博'])
+    expect(leaves).toEqual(['主页', '信息公开', '意见收集', '赛博宇宙'])
     for (const n of PORTAL_MENU) expect(Boolean(n.to) !== Boolean(n.children), n.key).toBe(true) // to 与 children 二选一
   })
 

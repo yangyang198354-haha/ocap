@@ -269,7 +269,7 @@ describe('TC-E2E-802 用户端旅程：非业委会成员与窄屏', () => {
     // 1 非业委会成员（US-211、AC-211-01）
     expect(topLabels(wrapper)).toEqual(['主页', '财务公开', '信息公开', '决议公开', '意见收集'])
     expect(wrapper.find('nav.tabbar').exists()).toBe(true)
-    expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博', '我的'])
+    expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
     // 2 直达 /claims 行为与改动前一致：页面能渲染，不出现新增按钮（AC-211-03）
     await go('/claims')
     expect(router.currentRoute.value.path).toBe('/claims')

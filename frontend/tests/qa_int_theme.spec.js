@@ -263,7 +263,7 @@ describe('TC-INT-105 布局：导航高亮与底部 4 标签（AC-084-01、AC-08
     const { wrapper } = await layoutAt('/', {
       ...ME, identities: { ...ME.identities, committee: { position: 'MEMBER', term_end: '2027-01-01' } }
     })
-    expect(wrapper.findAll('.tabbar a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博', '我的'])
+    expect(wrapper.findAll('.tabbar a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
     expect(wrapper.find('.side-nav').exists()).toBe(true)
     expect(wrapper.find('.topnav').exists()).toBe(false)
   })

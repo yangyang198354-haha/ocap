@@ -104,7 +104,7 @@ describe('SideNav 一级项与高亮（US-210、217、229）', () => {
   it('TC-INT-807 / REQ-FUNC-406：3 个无二级项的一级是 a.side-item，没有展开箭头与空二级列表', async () => {
     const { wrapper } = await mountNav('/')
     const links = wrapper.findAll('a.side-item')
-    expect(links.map((a) => a.find('.side-label').text())).toEqual(['主页', '信息公开', '意见收集', '赛博'])
+    expect(links.map((a) => a.find('.side-label').text())).toEqual(['主页', '信息公开', '意见收集', '赛博宇宙'])
     for (const a of links) expect(a.find('.side-caret').exists()).toBe(false)
     expect(wrapper.findAll('.side-caret')).toHaveLength(2)
     expect(wrapper.findAll('ul.side-sub')).toHaveLength(0)

@@ -24,6 +24,15 @@ html .portal-shell .info-detail-page {
   --reader-link: var(--accent-text);
   --reader-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
+html .portal-shell .info-detail-page > .page-head {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+  gap: 10px;
+}
+.info-detail-page > .page-head h2 { margin: 0; }
+.info-detail-page .page-actions { justify-content: center; }
 html .portal-shell .info-reading-sheet {
   margin-bottom: 16px;
   padding: clamp(20px, 4vw, 56px);
@@ -35,6 +44,7 @@ html .portal-shell .info-reading-sheet {
   overflow-wrap: anywhere;
 }
 html .portal-shell .info-reading-sheet .info-detail-meta {
+  justify-content: center;
   margin: 0 0 28px;
   padding-bottom: 22px;
   border-bottom: 1px solid var(--reader-line);
@@ -43,6 +53,7 @@ html .portal-shell .info-reading-sheet .info-detail-meta {
 }
 .info-reading-body {
   max-inline-size: 960px;
+  margin-inline: auto;
   font-size: clamp(16px, calc(15px + .15vw), 18px);
   line-height: 1.95;
 }

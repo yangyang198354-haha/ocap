@@ -7,7 +7,7 @@
     </template>
     <template v-else>
       <CyberOrb sidebar class="portal-orb" />
-      <strong class="portal-caption">在赛博宇宙冥想<span aria-hidden="true">↗</span></strong>
+      <strong class="portal-caption">赛博冥想<span aria-hidden="true">↗</span></strong>
     </template>
   </router-link>
 </template>

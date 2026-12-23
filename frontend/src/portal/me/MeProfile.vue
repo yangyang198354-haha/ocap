@@ -290,7 +290,7 @@ async function uploadAvatar({ file }) {
 .profile-row :deep(.el-select__wrapper) { min-height: 32px; }
 /* 子页自带 .page 内边距，嵌入 Tab 后去掉，避免双层留白 */
 .me-account-tabs :deep(.el-tab-pane > .page) { padding: 0; margin: 0; max-width: none; }
-.profile-overview { display:grid; grid-template-columns:minmax(280px,32%) minmax(0,1fr); gap:22px; max-width:1370px; margin:auto }
+.profile-overview { display:grid; grid-template-columns:minmax(280px,32%) minmax(0,1fr); gap:22px }
 .profile-panel { padding:22px 26px; background:var(--panel-bg); border:1px solid var(--panel-edge); border-radius:var(--panel-radius); box-shadow:var(--panel-shadow); margin-bottom:18px; overflow:hidden; overflow-wrap:anywhere }
 .profile-panel h2 { display:flex; justify-content:space-between; align-items:center; font-size:18px; margin:0 0 10px }
 .profile-panel a,.field,.bio { box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; background:none; border:0; border-top:1px solid var(--line); padding:14px 0; width:100%; font:inherit; cursor:pointer; color:var(--text); text-decoration:none }

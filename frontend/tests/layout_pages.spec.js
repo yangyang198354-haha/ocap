@@ -86,6 +86,28 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     return { wrapper, router, pinia }
   }
 
+  it('赛博宇宙与首页、信息详情共用手动设置的导航状态和宽度', async () => {
+    window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    localStorage.setItem('ocap_portal_sidebar', JSON.stringify({ width: 280, collapsed: false }))
+    const { wrapper, router } = await mountLayout('/')
+    expect(wrapper.get('.primary-pages a[href="/"]').text()).toBe('我的首页')
+    const toggle = wrapper.get('.portal-nav-toggle')
+    await router.push('/cyber')
+    await flush()
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.attributes('style')).toContain('--side-w: 280px')
+    await toggle.trigger('click')
+    for (const path of ['/info/1', '/', '/cyber']) {
+      await router.push(path)
+      await flush()
+      expect(toggle.attributes('aria-expanded')).toBe('false')
+      expect(wrapper.attributes('style')).toContain('--side-w: 0px')
+    }
+    await toggle.trigger('click')
+    expect(wrapper.attributes('style')).toContain('--side-w: 280px')
+    wrapper.unmount()
+  })
+
   it('用户端导航可拖拽、完全收起，重载后恢复宽度和收起状态', async () => {
     window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     localStorage.setItem('ocap_portal_sidebar', JSON.stringify({ width: 248, collapsed: false }))
@@ -121,7 +143,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
       ['主页', '财务公开', '信息公开', '决议公开', '意见收集']
     )
     expect(wrapper.get('.cyber-link').attributes('href')).toBe('/cyber')
-    expect(wrapper.get('.cyber-link').text()).toContain('在赛博宇宙冥想')
+    expect(wrapper.get('.cyber-link').text()).toContain('赛博冥想')
     expect(wrapper.get('.cyber-link').text()).not.toContain('助手')
     expect(wrapper.find('header.topbar nav').exists()).toBe(false)
     expect(wrapper.find('.topnav').exists()).toBe(false)

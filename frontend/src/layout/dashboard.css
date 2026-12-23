@@ -27,8 +27,21 @@ html[data-theme] .shell :is(.admin-bar,.topbar) {
   background:color-mix(in srgb,var(--bg) 75%,transparent); color:var(--text); backdrop-filter:blur(20px);
   border:0; box-shadow:none;
 }
+/* Keep the same horizontal reference when switching between scrolling pages and chat. */
+html:has(.portal-shell) { scrollbar-gutter:stable }
+html[data-theme] .shell {
+  --panel-max:1510px;
+  --panel-gutter:clamp(18px,2.7vw,52px);
+}
+html[data-theme] .portal-shell .portal-main {
+  width:100%; max-width:var(--panel-max); margin-inline:auto; box-sizing:border-box;
+}
+html[data-theme] .portal-shell .portal-main > .page {
+  padding-inline:var(--panel-gutter);
+  padding-top:10px;
+}
 html[data-theme] .shell :is(.admin-bar-inner,.topbar-inner) {
-  max-width:1510px; margin:auto; min-height:72px; padding:10px clamp(18px,2.7vw,52px); gap:16px; box-sizing:border-box;
+  max-width:var(--panel-max); margin:auto; min-height:72px; padding:10px var(--panel-gutter); gap:16px; box-sizing:border-box;
 }
 html[data-theme] .shell :is(.portal-nav-toggle,.desktop-nav-toggle,.admin-menu-btn,.portal-menu-btn) {
   border:0; background:transparent; color:var(--muted); margin:0; padding:0;
@@ -67,7 +80,7 @@ html[data-theme] .admin-shell .business-page .el-table {
   --el-table-border-color:var(--line);
 }
 html[data-theme] .shell .layout-main :is(.page.home,.page.admin-home) {
-  padding:10px clamp(18px,2.7vw,52px) 32px; max-width:1510px; margin:auto; container-type:inline-size;
+  padding:10px var(--panel-gutter) 32px; max-width:var(--panel-max); margin:auto; container-type:inline-size;
 }
 .dashboard { display:grid; grid-template-columns:minmax(0,1.44fr) minmax(0,1fr); gap:20px; align-items:stretch }
 .dashboard .panel {
@@ -136,6 +149,7 @@ html[data-theme] .dashboard .home-countdown b { font-size:16px; color:var(--text
   html[data-theme] .dashboard .card-link { font-size:12px }
 }
 @media(max-width:880px) {
+  html[data-theme] .portal-shell { --panel-gutter:14px }
   html[data-theme] .shell :is(.admin-bar-inner,.topbar-inner) { min-height:62px; padding:8px 14px; gap:8px }
   .portal-shell .shell-caption { display:none }
   html[data-theme] .shell .layout-main :is(.page.home,.page.admin-home) { padding:4px 14px 28px }
@@ -161,9 +175,9 @@ html[data-theme=terminal] .portal-shell .cyber-greeting::after { content:'_'; co
 
 html[data-theme] .portal-shell .dashboard:has(.home-property) > .home-poll { grid-column:auto }
 html[data-theme] .portal-shell .dashboard > .home-property { background:linear-gradient(115deg,var(--surface) 30%,transparent),var(--panel-bg) }
-html[data-theme] .portal-shell.is-cyber .portal-main { padding:18px 28px 24px; box-sizing:border-box }
+html[data-theme] .portal-shell.is-cyber .portal-main { padding:10px var(--panel-gutter) 24px }
 @media(max-width:880px) {
-  html[data-theme] .portal-shell.is-cyber .portal-main { padding:6px }
+  html[data-theme] .portal-shell.is-cyber .portal-main { padding-block:6px }
 }
 
 .singularity{--ac:#5864ff;--alt:#b18aff;--spark:#b9edff;--abyss:#4020a0;}

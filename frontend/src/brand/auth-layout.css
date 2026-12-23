@@ -7,6 +7,9 @@
 .auth-shell .auth-art-copy h2, .auth-shell .auth-art-copy p { margin: 0; }
 .auth-shell .auth-panel { position: relative; z-index: 1; }
 .auth-shell .auth-card { box-sizing: border-box; min-height: 580px; height: 580px; display: flex; flex-direction: column; justify-content: center; }
+.auth-shell .auth-icp { margin: 18px 0 0; text-align: center; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.auth-shell .auth-icp a { color: inherit; text-decoration: none; }
+.auth-shell .auth-icp a:hover { text-decoration: underline; }
 .auth-shell .auth-head { flex: none; }
 .auth-shell .auth-form-card { width: 100%; }
 .auth-shell .auth-form-card .el-tabs__header { margin-bottom: 20px; }

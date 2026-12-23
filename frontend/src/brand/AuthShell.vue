@@ -46,6 +46,9 @@
         </div>
         <slot />
       </div>
+      <p class="auth-icp">
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">蜀ICP备2026035823号-4</a>
+      </p>
     </div>
   </div>
 </template>

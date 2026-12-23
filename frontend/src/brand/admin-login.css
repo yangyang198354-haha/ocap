@@ -474,6 +474,13 @@
 .admin-login-shell .footer span:last-child {
   opacity: .65;
 }
+.admin-login-shell .footer .icp {
+  color: inherit;
+  text-decoration: none;
+}
+.admin-login-shell .footer .icp:hover {
+  text-decoration: underline;
+}
  {
   margin: 17px 0 0;
   padding: 10px 12px;

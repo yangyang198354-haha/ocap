@@ -134,6 +134,7 @@
       </main>
       <footer class="footer">
         <span>赛博红枫 · 社区管理平台</span>
+        <a class="icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">蜀ICP备2026035823号-4</a>
         <span>信息公开 / 协同治理 / 知识共建</span>
       </footer>
     </div>

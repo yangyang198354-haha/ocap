@@ -57,7 +57,7 @@
             <el-button @click="resetFilters">重置</el-button>
           </div>
         </div>
-        <el-table :data="items" size="small" empty-text="暂无匹配记录" class="membership-table">
+        <el-table :data="items" empty-text="暂无匹配记录" class="membership-table">
           <el-table-column label="用户" min-width="160">
             <template #default="{ row }">
               <router-link :to="`/users/${row.user?.id}/profile`" class="user-link">

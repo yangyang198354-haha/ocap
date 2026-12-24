@@ -3,12 +3,10 @@
     <PageHead title="账户管理">
       <el-button type="primary" @click="openCreate">新建账户</el-button>
     </PageHead>
-    <div class="card">
-      <p class="muted">账户可停用不可删除；新建的账户余额从 0.00 开始，入账时默认使用默认账户，可改选其他启用账户。</p>
-    </div>
+    <p class="page-note">账户可停用不可删除；新建的账户余额从 0.00 开始，入账时默认使用默认账户，可改选其他启用账户。</p>
 
     <div class="card">
-      <el-table :data="accounts" size="small">
+      <el-table :data="accounts">
         <el-table-column prop="name" label="账户名称" min-width="180" />
         <el-table-column class-name="data-number" label="账户号" min-width="140">
           <template #default="{ row }">{{ row.account_no || '—' }}</template>
@@ -49,14 +47,14 @@
     </div>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑账户' : '新建账户'" width="480px">
-      <div class="field-block">
-        <span class="field-label">账户名称</span>
-        <el-input v-model="form.name" maxlength="64" placeholder="如：第四届业主委员会基本账户" />
-      </div>
-      <div class="field-block">
-        <span class="field-label">账户号</span>
-        <el-input v-model="form.account_no" maxlength="32" placeholder="唯一账户号" />
-      </div>
+      <el-form label-position="top" class="admin-form" @submit.prevent="save">
+        <el-form-item label="账户名称">
+          <el-input v-model="form.name" maxlength="64" placeholder="如：第四届业主委员会基本账户" />
+        </el-form-item>
+        <el-form-item label="账户号">
+          <el-input v-model="form.account_no" maxlength="32" placeholder="唯一账户号" />
+        </el-form-item>
+      </el-form>
       <p v-if="formError" class="error-text">{{ formError }}</p>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>

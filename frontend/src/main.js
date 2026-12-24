@@ -21,6 +21,7 @@ import './portal/portal.css'
 import './layout/dashboard.css'
 import './layout/community.css'
 import './layout/personal.css'
+import './admin/admin.css'
 import { detectLowEnd } from './theme/apply'
 
 const app = createApp(App)

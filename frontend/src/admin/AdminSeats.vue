@@ -5,19 +5,23 @@
     <PageHead title="业委会席位/业主代表">
       <el-button type="primary" @click="showCreate = true">赋予席位</el-button>
     </PageHead>
-    <div class="card">
-      <p class="muted">
+    <div class="page-note">
+      <p>
         人数：主任 {{ config.cap_chair ?? '-' }}、副主任 {{ config.cap_vice ?? '-' }}、委员 {{ config.cap_member ?? '-' }}、业主代表 {{ config.cap_rep ?? '-' }}；
         任期（月）：主任 {{ config.term_months_chair ?? '-' }}、副主任 {{ config.term_months_vice ?? '-' }}、委员 {{ config.term_months_member ?? '-' }}、业主代表 {{ config.term_months_rep ?? '-' }}。
       </p>
-      <el-button size="small" @click="showConfig = true">修改人数与任期</el-button>
-      <!-- IFC-356 / Q-B18-33=A：仅提示、不禁用任何按钮 -->
-      <p v-if="hint && hint.pending_bind > 0" class="muted seat-hint">
+      <p v-if="hint && hint.pending_bind > 0" class="seat-hint">
+        <!-- IFC-356 / Q-B18-33=A：仅提示、不禁用任何按钮 -->
         当前待绑定 {{ hint.pending_bind }} 人，半数以上参与者同意决议至少需 {{ hint.need_agree }} 票同意
       </p>
       <p v-if="hint && hint.pending_bind > 0 && hint.can_pass === false" class="error-text seat-hint">
         当前半数以上参与者同意决议无法通过
       </p>
+      <div class="row">
+        <el-button size="small" @click="showConfig = true">修改人数与任期</el-button>
+      </div>
+    </div>
+    <div class="card">
       <!-- REQ-FUNC-291：昵称/姓名/电话/专有部分搜索与业主清册一致；筛选区与主表共用列宽网格 -->
       <div class="seat-scroll">
         <div class="filter-grid">
@@ -65,7 +69,7 @@
           <div class="filter-cell" />
         </div>
 
-        <el-table :data="seats" size="small" class="seat-table">
+        <el-table :data="seats" class="seat-table">
           <el-table-column label="昵称" min-width="100">
             <template #default="{ row }">
               <router-link v-if="row.user?.id" :to="`/users/${row.user.id}/profile`" class="user-link">{{ nicknameText(row) }}</router-link>
@@ -132,7 +136,7 @@
       <el-collapse v-model="openedEnded" @change="onEndedToggle">
         <el-collapse-item name="ended" :title="`资格失效 / 已结束（${endedTotal}）`">
           <el-empty v-if="!endedSeats.length" description="暂无记录" />
-          <el-table v-else :data="endedSeats" size="small">
+          <el-table v-else :data="endedSeats">
             <el-table-column label="昵称" min-width="110">
               <template #default="{ row }">{{ row.holder_detail?.nickname || '-' }}</template>
             </el-table-column>
@@ -178,24 +182,34 @@
       </el-collapse>
     </div>
 
-    <el-dialog v-model="showCreate" title="赋予席位" width="480px">
-      <SeatHolderPicker v-model="form.registry_owner_id" />
-      <el-select v-model="form.position" style="width: 100%; margin-top: 8px">
-        <el-option v-for="p in positions" :key="p.value" :label="p.label" :value="p.value" />
-      </el-select>
-      <el-date-picker v-model="form.term_start" type="date" value-format="YYYY-MM-DD" placeholder="任期开始（默认今天）" style="margin-top: 8px; width: 100%" />
-      <p class="muted">任期结束日按“人数与任期”配置的任期月数推算，须晚于今天；开始日在将来的席位到开始日才生效。</p>
+    <el-dialog v-model="showCreate" title="赋予席位" width="min(520px, 94vw)">
+      <el-form label-position="top" class="admin-form" @submit.prevent="create">
+        <el-form-item label="席位持有人">
+          <SeatHolderPicker v-model="form.registry_owner_id" />
+        </el-form-item>
+        <el-form-item label="职位">
+          <el-select v-model="form.position">
+            <el-option v-for="p in positions" :key="p.value" :label="p.label" :value="p.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="任期开始">
+          <el-date-picker v-model="form.term_start" type="date" value-format="YYYY-MM-DD" placeholder="任期开始（默认今天）" />
+        </el-form-item>
+        <p class="admin-form-note">任期结束日按“人数与任期”配置的任期月数推算，须晚于今天；开始日在将来的席位到开始日才生效。</p>
+      </el-form>
       <template #footer>
         <el-button @click="showCreate = false">取消</el-button>
         <el-button type="primary" @click="create">保存</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="showConfig" title="人数与任期配置" width="520px">
-      <el-form label-width="120px">
-        <el-form-item v-for="f in configFields" :key="f.key" :label="f.label">
-          <el-input-number v-model="config[f.key]" :min="f.min" :max="f.max" />
-        </el-form-item>
+    <el-dialog v-model="showConfig" title="人数与任期配置" width="min(560px, 94vw)">
+      <el-form label-position="top" class="admin-form" @submit.prevent="saveConfig">
+        <div class="admin-form-grid">
+          <el-form-item v-for="f in configFields" :key="f.key" :label="f.label">
+            <el-input-number v-model="config[f.key]" :min="f.min" :max="f.max" />
+          </el-form-item>
+        </div>
       </el-form>
       <template #footer>
         <el-button @click="showConfig = false">取消</el-button>

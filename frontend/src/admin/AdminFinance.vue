@@ -1,30 +1,34 @@
 <template>
   <div class="page">
     <PageHead :title="isLimit ? '金额上限' : '财务'" :description="isLimit ? '' : '报销、备用金与核销申请'" />
-    <div v-if="!isLimit" class="card">
-      <p class="muted">
-        管理员可查看全部报销、备用金与核销申请。收入表录入/审批与财务报表生成属于业委会成员权限，
-        请在用户端“收入表维护”“财务报表”页面使用业委会成员账号操作。
-      </p>
-      <div class="row">
-        <el-select v-model="type" placeholder="全部类型" clearable style="width: 160px" @change="resetAndLoad">
-          <el-option label="报销" value="REIMBURSEMENT" /><el-option label="备用金" value="ADVANCE" /><el-option label="核销" value="SETTLEMENT" />
-        </el-select>
-        <el-select v-model="status" placeholder="全部状态" clearable style="width: 160px" @change="resetAndLoad">
-          <el-option label="审批中" value="PENDING" /><el-option label="通过" value="APPROVED" />
-          <el-option label="拒绝" value="REJECTED" /><el-option label="已撤回" value="WITHDRAWN" />
-        </el-select>
-      </div>
-    </div>
+    <p v-if="!isLimit" class="page-note">
+      管理员可查看全部报销、备用金与核销申请。收入表录入/审批与财务报表生成属于业委会成员权限，
+      请在用户端“收入表维护”“财务报表”页面使用业委会成员账号操作。
+    </p>
     <div v-if="isLimit" class="card amount-limit-card">
       <p class="muted">报销、备用金与收入表共用的单笔金额上限（元，正数、最多两位小数）；修改后对此后的新提交立即生效，已提交的记录不受影响。</p>
-      <div class="row">
-        <el-input v-model="amountMax" placeholder="金额上限" style="max-width: 220px" />
+      <el-form label-position="top" class="admin-form" @submit.prevent="saveAmountMax">
+        <div class="admin-form-row">
+          <el-form-item label="单笔金额上限（元）">
+            <el-input v-model="amountMax" placeholder="金额上限" />
+          </el-form-item>
+        </div>
+      </el-form>
+      <div class="admin-form-actions">
         <el-button type="primary" @click="saveAmountMax">保存</el-button>
       </div>
     </div>
     <div v-if="!isLimit" class="card">
-      <el-table :data="claims" size="small">
+      <div class="admin-filters">
+        <el-select v-model="type" placeholder="全部类型" clearable @change="resetAndLoad">
+          <el-option label="报销" value="REIMBURSEMENT" /><el-option label="备用金" value="ADVANCE" /><el-option label="核销" value="SETTLEMENT" />
+        </el-select>
+        <el-select v-model="status" placeholder="全部状态" clearable @change="resetAndLoad">
+          <el-option label="审批中" value="PENDING" /><el-option label="通过" value="APPROVED" />
+          <el-option label="拒绝" value="REJECTED" /><el-option label="已撤回" value="WITHDRAWN" />
+        </el-select>
+      </div>
+      <el-table :data="claims">
         <el-table-column class-name="data-number" prop="id" label="ID" width="70" />
         <el-table-column label="类型" width="130">
           <template #default="{ row }">{{ textOf(CLAIM_TYPE_TEXT, row.type) }}</template>

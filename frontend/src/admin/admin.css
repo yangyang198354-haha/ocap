@@ -1,0 +1,125 @@
+/* 管理后台共享界面层（仅作用于 .admin-shell）：与用户端共用面板宽度、圆角与节奏变量。
+   颜色、字体、圆角一律取自主题变量；结构类统一带 admin- 前缀，避免影响用户端。 */
+
+/* 1. 内容列：与用户端 .portal-main 同一组变量（--panel-max / --panel-gutter），宽屏居中不把表格拉满整屏 */
+html[data-theme] .admin-shell .layout-main > .page {
+  width: 100%;
+  max-width: var(--panel-max);
+  margin-inline: auto;
+  padding: 10px var(--panel-gutter) 32px;
+  box-sizing: border-box;
+}
+html[data-theme] .admin-shell .layout-main > .sub-nav-bar {
+  max-width: var(--panel-max);
+  margin-inline: auto;
+  padding-inline: var(--panel-gutter);
+  box-sizing: border-box;
+}
+
+/* 2. 页内节奏：说明块 → 卡片 → 表格的顺序，间距统一 16px */
+html[data-theme] .admin-shell .page > .card:last-child { margin-bottom: 0; }
+html[data-theme] .admin-shell .page-note {
+  margin: 0 0 16px;
+  padding: 12px 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+html[data-theme] .admin-shell .page-note > :first-child { margin-top: 0; }
+html[data-theme] .admin-shell .page-note > :last-child { margin-bottom: 0; }
+/* 卡片内自成一组的小标题与说明 */
+html[data-theme] .admin-shell .admin-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  min-width: 0;
+}
+html[data-theme] .admin-shell .admin-card-head > strong { font-size: var(--text-card-title); line-height: var(--leading-card-title); }
+
+/* 3. 筛选区：卡片顶部一行，输入宽度随内容自适应，不再写内联宽度 */
+html[data-theme] .admin-shell .admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+html[data-theme] .admin-shell .admin-filters > :is(.el-select, .el-input, .el-input-number) { width: clamp(180px, 20vw, 260px); }
+html[data-theme] .admin-shell .admin-filters > .el-button { margin-left: 0; }
+html[data-theme] .admin-shell .admin-filters :is(.el-checkbox, .el-switch) { margin-right: 0; }
+html[data-theme] .admin-shell .admin-filters .admin-filters-grow { flex: 1 1 240px; width: auto; }
+
+/* 4. 卡片网格：AI 服务、平台账户等「一卡一条」的页面在宽屏两列铺排 */
+html[data-theme] .admin-shell .admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+html[data-theme] .admin-shell .admin-grid > .card { margin-bottom: 0; height: 100%; }
+html[data-theme] .admin-shell .card > .el-alert { margin-bottom: 14px; }
+
+/* 5. 表格：统一表头/行距/圆角，页面不再混用 border 与 size="small" */
+html[data-theme] .admin-shell .page > .card > .el-table,
+html[data-theme] .admin-shell .page > .el-table {
+  border-radius: var(--radius-md);
+  --el-table-border-color: var(--line);
+  --el-table-header-bg-color: color-mix(in srgb, var(--surface) 93%, var(--accent));
+  --el-table-header-text-color: var(--text);
+  --el-table-row-hover-bg-color: var(--tint);
+}
+html[data-theme] .admin-shell .el-table th.el-table__cell { white-space: nowrap; }
+html[data-theme] .admin-shell .el-table .cell { line-height: 1.55; }
+/* 表格后紧跟分页时，卡片底部留白与表格内边距一致 */
+html[data-theme] .admin-shell .page > .card > .el-table + .pager-bar { margin-top: 16px; }
+
+/* 6. 表单：标签在上的栅格，替代堆叠 input + 内联 margin。
+   弹窗会被 teleport 到 body，用 body:has(.admin-shell) 限定管理端（与 style.css 同口径） */
+html[data-theme] .admin-shell .admin-form,
+body:has(.admin-shell) .el-dialog .admin-form { display: grid; gap: 2px; align-content: start; }
+html[data-theme] .admin-shell .admin-form .el-form-item,
+body:has(.admin-shell) .el-dialog .admin-form .el-form-item { margin-bottom: 16px; }
+html[data-theme] .admin-shell .admin-form .el-form-item:last-child,
+body:has(.admin-shell) .el-dialog .admin-form .el-form-item:last-child { margin-bottom: 0; }
+html[data-theme] .admin-shell .admin-form-row,
+body:has(.admin-shell) .el-dialog .admin-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
+html[data-theme] .admin-shell .admin-form-grid,
+body:has(.admin-shell) .el-dialog .admin-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 16px; }
+html[data-theme] .admin-shell .admin-form-note,
+body:has(.admin-shell) .el-dialog .admin-form-note { margin: 0 0 8px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+html[data-theme] .admin-shell .admin-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+html[data-theme] .admin-shell .admin-steps,
+body:has(.admin-shell) .el-dialog .admin-steps { display: grid; gap: 10px; width: 100%; justify-items: start; }
+
+/* 7. 赛博管理页：面板与页头并入同一套面板变量（页面结构沿用 .cyber-* 既有类名） */
+html[data-theme] .admin-shell .cyber-panel {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+html[data-theme] .admin-shell .cyber-admin-head {
+  padding: 16px 20px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+
+/* 8. 侧栏分组标题：与用户端 .side-section 同款，收进导航内边距。
+   窄屏抽屉会被 teleport 到 body，所以同时匹配 .admin-drawer */
+html[data-theme] :is(.admin-shell, .admin-drawer) .side-nav .side-section { margin: 14px 12px 2px; }
+html[data-theme] :is(.admin-shell, .admin-drawer) .side-nav .side-section:first-child { margin-top: 2px; }

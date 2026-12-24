@@ -2,6 +2,8 @@
 <template>
   <nav class="side-nav" :aria-label="ariaLabel">
     <template v-for="node in menu" :key="node.key">
+      <!-- 可选分组标题（管理端用）：两组之间的窄屏与宽屏都显示 -->
+      <div v-if="sectionLabel(node.key)" class="side-section">{{ sectionLabel(node.key) }}</div>
       <button
         v-if="node.children"
         type="button"
@@ -58,13 +60,16 @@ const props = defineProps({
   menu: { type: Array, required: true },
   badges: { type: Object, default: () => ({}) },
   ariaLabel: { type: String, default: '主导航' },
-  idPrefix: { type: String, default: 'side-sub' }
+  idPrefix: { type: String, default: 'side-sub' },
+  // [{ label, before }]：before 为一级项 key，分组标题显示在该项之前
+  sections: { type: Array, default: () => [] }
 })
 
 const route = useRoute()
 const active = computed(() => resolveActive(props.menu, route.path))
 const openKey = ref(nextOpenKey(props.menu, route.path))
 const submenuId = (key) => `${props.idPrefix}-${key}`
+const sectionLabel = (key) => props.sections.find((section) => section.before === key)?.label || ''
 
 // 路由变化：当前页属于某个有二级项的一级则展开它，否则全部收起（ADR-118 规则②）
 watch(() => route.path, (path) => {

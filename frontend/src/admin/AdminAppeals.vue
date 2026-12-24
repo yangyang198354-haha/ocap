@@ -2,15 +2,15 @@
   <div class="page">
     <PageHead title="产权申诉审核" />
     <div class="card">
-      <el-select v-model="status" placeholder="全部状态" clearable style="width: 180px" @change="resetAndLoad">
-        <el-option label="待审核" value="PENDING" />
-        <el-option label="已通过" value="APPROVED" />
-        <el-option label="已驳回" value="REJECTED" />
-        <el-option label="已关闭（申请人已注销）" value="CLOSED" />
-      </el-select>
-    </div>
-    <div class="card">
-      <el-table :data="items" size="small" empty-text="暂无申诉" class="appeal-table">
+      <div class="admin-filters">
+        <el-select v-model="status" placeholder="全部状态" clearable @change="resetAndLoad">
+          <el-option label="待审核" value="PENDING" />
+          <el-option label="已通过" value="APPROVED" />
+          <el-option label="已驳回" value="REJECTED" />
+          <el-option label="已关闭（申请人已注销）" value="CLOSED" />
+        </el-select>
+      </div>
+      <el-table :data="items" empty-text="暂无申诉" class="appeal-table">
         <el-table-column label="申诉编码" width="100">
           <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>
         </el-table-column>

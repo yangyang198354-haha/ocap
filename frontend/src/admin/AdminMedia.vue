@@ -5,16 +5,18 @@
         <el-button type="primary" :loading="uploading">{{ uploading ? '处理并上传中' : '上传素材' }}</el-button>
       </el-upload>
     </PageHead>
-    <div class="row" style="margin: 12px 0">
-      <el-checkbox v-model="preserveOriginal" :disabled="uploading">保留原图（文字、公告截图建议勾选）</el-checkbox>
-      <el-select v-model="mediaType" placeholder="全部类型" clearable style="width: 140px" @change="load(resetAndLoad)">
-        <el-option label="图片" value="IMAGE" />
-        <el-option label="视频" value="VIDEO" />
-      </el-select>
-      <el-select v-model="source" placeholder="全部来源" clearable style="width: 160px" @change="load(resetAndLoad)">
-        <el-option label="上传" value="UPLOAD" />
-        <el-option label="AI 生成" value="AI_GENERATED" />
-      </el-select>
+    <div class="card">
+      <div class="admin-filters">
+        <el-checkbox v-model="preserveOriginal" :disabled="uploading">保留原图（文字、公告截图建议勾选）</el-checkbox>
+        <el-select v-model="mediaType" placeholder="全部类型" clearable @change="load(resetAndLoad)">
+          <el-option label="图片" value="IMAGE" />
+          <el-option label="视频" value="VIDEO" />
+        </el-select>
+        <el-select v-model="source" placeholder="全部来源" clearable @change="load(resetAndLoad)">
+          <el-option label="上传" value="UPLOAD" />
+          <el-option label="AI 生成" value="AI_GENERATED" />
+        </el-select>
+      </div>
     </div>
     <div v-if="loadError" class="row" role="alert">
       {{ loadError }}
@@ -105,9 +107,9 @@ onMounted(load)
 </script>
 
 <style scoped>
-.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
-.media-card { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
-.media-card img { width: 100%; height: 120px; object-fit: cover; }
-.video-placeholder { height: 120px; display: flex; align-items: center; justify-content: center; background: var(--glass); }
-.media-title { font-size: 13px; margin: 6px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+.media-card { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px; background: var(--surface); }
+.media-card img { width: 100%; height: 132px; object-fit: cover; border-radius: var(--radius-sm); }
+.video-placeholder { height: 132px; display: flex; align-items: center; justify-content: center; background: var(--glass); border-radius: var(--radius-sm); }
+.media-title { font-size: 13px; margin: 8px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

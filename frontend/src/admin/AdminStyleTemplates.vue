@@ -4,11 +4,9 @@
     <PageHead title="版式模板">
       <el-button type="primary" @click="openCreate">新建模板</el-button>
     </PageHead>
+    <p class="page-note">自定义模板保存后可在信息公开内容编辑器的模板列表中选用；被内容引用的模板不能删除；内置模板只读。</p>
     <div class="card">
-      <p class="muted">自定义模板保存后可在信息公开内容编辑器的模板列表中选用；被内容引用的模板不能删除；内置模板只读。</p>
-    </div>
-    <div class="card">
-      <el-table :data="items" size="small">
+      <el-table :data="items">
         <el-table-column prop="name" label="名称" min-width="160" />
         <el-table-column label="类型" width="100">
           <template #default="{ row }">{{ row.builtin ? '内置' : '自定义' }}</template>
@@ -27,8 +25,8 @@
       </el-table>
     </div>
 
-    <el-dialog v-model="showForm" :title="editingId ? '编辑模板' : '新建模板'" width="560px">
-      <el-form label-width="96px">
+    <el-dialog v-model="showForm" :title="editingId ? '编辑模板' : '新建模板'" width="min(560px, 94vw)">
+      <el-form label-position="top" class="admin-form">
         <el-form-item label="名称">
           <el-input v-model="form.name" maxlength="64" placeholder="模板名称" />
         </el-form-item>
@@ -37,9 +35,11 @@
             <el-option v-for="o in FONT_OPTIONS" :key="o.value" :label="o.label" :value="o.value" />
           </el-select>
         </el-form-item>
-        <el-form-item v-for="f in NUMERIC_FIELDS" :key="f.key" :label="f.label">
-          <el-input-number v-model="form.tokens[f.key]" :min="f.min" :max="f.max" :step="f.step" />
-        </el-form-item>
+        <div class="admin-form-grid">
+          <el-form-item v-for="f in NUMERIC_FIELDS" :key="f.key" :label="f.label">
+            <el-input-number v-model="form.tokens[f.key]" :min="f.min" :max="f.max" :step="f.step" />
+          </el-form-item>
+        </div>
         <el-form-item v-for="f in COLOR_FIELDS" :key="f.key" :label="f.label">
           <el-color-picker v-model="form.tokens[f.key]" color-format="hex" />
         </el-form-item>

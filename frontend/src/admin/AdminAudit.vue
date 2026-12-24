@@ -2,18 +2,23 @@
   <div class="page">
     <PageHead :title="isLogs ? '审计日志' : '系统配置'" />
     <div v-if="!isLogs" class="card">
-      <div class="row">
-        <span>审计日志保留期限（月，≥6）</span>
-        <el-input v-model="retention" style="max-width: 120px" />
+      <el-form label-position="top" class="admin-form" @submit.prevent="saveRetention">
+        <div class="admin-form-row">
+          <el-form-item label="审计日志保留期限（月，≥6）">
+            <el-input v-model="retention" />
+          </el-form-item>
+        </div>
+      </el-form>
+      <div class="admin-form-actions">
         <el-button type="primary" @click="saveRetention">保存</el-button>
       </div>
     </div>
     <div v-if="isLogs" class="card">
-      <div class="row">
-        <el-input v-model="filters.action" placeholder="动作" style="max-width: 180px" @change="load" />
-        <el-input v-model="filters.object_type" placeholder="对象类型" style="max-width: 180px" @change="load" />
+      <div class="admin-filters">
+        <el-input v-model="filters.action" placeholder="动作" clearable @change="load" />
+        <el-input v-model="filters.object_type" placeholder="对象类型" clearable @change="load" />
       </div>
-      <el-table :data="logs" size="small" style="margin-top: 10px">
+      <el-table :data="logs">
         <el-table-column class-name="data-number" label="时间" width="180">
           <template #default="{ row }">{{ datetime(row.occurred_at) }}</template>
         </el-table-column>

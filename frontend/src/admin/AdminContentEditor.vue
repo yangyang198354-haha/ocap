@@ -171,7 +171,7 @@
       </el-checkbox-group>
       <el-button type="primary" :loading="syncing" :disabled="busy" @click="pushDrafts">开始同步</el-button>
       <p v-if="syncJob && jobMessage" role="status">{{ jobMessage }}</p>
-      <el-table :data="pushResults" border style="margin-top: 12px">
+      <el-table :data="pushResults" class="admin-inline-table">
         <el-table-column label="平台" width="120">
           <template #default="{ row }">{{ platformText(row.platform) }}</template>
         </el-table-column>
@@ -198,7 +198,7 @@
     </el-dialog>
 
     <el-dialog v-model="historyVisible" title="同步记录" width="min(760px, 94vw)">
-      <el-table :data="historyRows" border>
+      <el-table :data="historyRows">
         <el-table-column label="平台" width="120">
           <template #default="{ row }">{{ platformText(row.platform) }}</template>
         </el-table-column>

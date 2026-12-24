@@ -19,15 +19,15 @@
       </template>
     </el-dialog>
     <div class="card business-panel">
-      <div class="toolbar">
-        <el-select v-model="status" placeholder="全部状态" clearable style="width: 140px" @change="gotoPage(1)">
+      <div class="admin-filters">
+        <el-select v-model="status" placeholder="全部状态" clearable @change="gotoPage(1)">
           <el-option label="草稿" value="DRAFT" />
           <el-option label="已发布" value="PUBLISHED" />
           <el-option label="已下线" value="OFFLINE" />
         </el-select>
-        <el-input v-model="q" placeholder="搜索标题" style="width: 220px" clearable @change="gotoPage(1)" />
+        <el-input v-model="q" placeholder="搜索标题" clearable @change="gotoPage(1)" />
       </div>
-      <el-table :data="items" border empty-text="暂无内容">
+      <el-table :data="items" empty-text="暂无内容">
         <el-table-column label="封面" width="128">
           <template #default="{ row }">
             <CoverImage v-if="row.publication?.cover_thumbnail_url || row.publication?.cover_url"

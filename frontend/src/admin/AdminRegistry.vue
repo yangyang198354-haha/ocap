@@ -55,7 +55,7 @@
           </div>
         </div>
         <!-- MOD-151：楼栋/单元/楼层/房号四列服务端排序（升序与降序两态），其余列不可排序 -->
-        <el-table ref="tableRef" :data="items" size="small" empty-text="暂无数据" class="registry-table"
+        <el-table ref="tableRef" :data="items" empty-text="暂无数据" class="registry-table"
                   style="width: 100%" @sort-change="onSort">
           <el-table-column prop="specific_part" label="专有部分" min-width="154" show-overflow-tooltip />
           <el-table-column class-name="data-number" prop="building" label="楼栋" min-width="78" sortable="custom" :sort-orders="SORT_ORDERS" />
@@ -85,38 +85,73 @@
                 @change="go" @update:page-size="changePageSize" />
     </div>
 
-    <el-dialog v-model="showCreate" title="新增专有部分" width="460px">
-      <el-input v-model="createForm.building" placeholder="楼栋（必填）" />
-      <el-input v-model="createForm.unit_no" placeholder="单元（可空）" style="margin-top: 8px" />
-      <el-input v-model="createForm.floor" placeholder="楼层（可空）" style="margin-top: 8px" />
-      <el-input v-model="createForm.room" placeholder="户号（必填）" style="margin-top: 8px" />
-      <el-select v-model="createForm.unit_type" placeholder="专有部分类型" style="margin-top: 8px; width: 100%">
-        <el-option v-for="item in UNIT_TYPES" :key="item.value" :label="item.label" :value="item.value" />
-      </el-select>
-      <el-input v-model="createForm.area" placeholder="专有部分面积（平方米，车位必填）" style="margin-top: 8px" />
+    <el-dialog v-model="showCreate" title="新增专有部分" width="min(560px, 94vw)">
+      <el-form label-position="top" class="admin-form" @submit.prevent="create">
+        <div class="admin-form-row">
+          <el-form-item label="楼栋（必填）">
+            <el-input v-model="createForm.building" placeholder="楼栋（必填）" />
+          </el-form-item>
+          <el-form-item label="单元（可空）">
+            <el-input v-model="createForm.unit_no" placeholder="单元（可空）" />
+          </el-form-item>
+          <el-form-item label="楼层（可空）">
+            <el-input v-model="createForm.floor" placeholder="楼层（可空）" />
+          </el-form-item>
+          <el-form-item label="户号（必填）">
+            <el-input v-model="createForm.room" placeholder="户号（必填）" />
+          </el-form-item>
+        </div>
+        <el-form-item label="专有部分类型">
+          <el-select v-model="createForm.unit_type" placeholder="专有部分类型">
+            <el-option v-for="item in UNIT_TYPES" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="专有部分面积">
+          <el-input v-model="createForm.area" placeholder="专有部分面积（平方米，车位必填）" />
+        </el-form-item>
+      </el-form>
       <template #footer>
         <el-button @click="showCreate = false">取消</el-button>
         <el-button type="primary" @click="create">保存</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="showEdit" title="编辑专有部分" width="620px">
-      <el-input v-model="editForm.building" placeholder="楼栋" />
-      <el-input v-model="editForm.unit_no" placeholder="单元（可空）" style="margin-top: 8px" />
-      <el-input v-model="editForm.floor" placeholder="楼层（可空）" style="margin-top: 8px" />
-      <el-input v-model="editForm.room" placeholder="户号" style="margin-top: 8px" />
-      <el-select v-model="editForm.unit_type" placeholder="专有部分类型" style="margin-top: 8px; width: 100%">
-        <el-option v-for="item in UNIT_TYPES" :key="item.value" :label="item.label" :value="item.value" />
-      </el-select>
-      <el-input v-model="editForm.area" placeholder="专有部分面积（平方米，车位必填）" style="margin-top: 8px" />
+    <el-dialog v-model="showEdit" title="编辑专有部分" width="min(680px, 94vw)">
+      <el-form label-position="top" class="admin-form" @submit.prevent="saveEdit">
+        <div class="admin-form-row">
+          <el-form-item label="楼栋">
+            <el-input v-model="editForm.building" placeholder="楼栋" />
+          </el-form-item>
+          <el-form-item label="单元（可空）">
+            <el-input v-model="editForm.unit_no" placeholder="单元（可空）" />
+          </el-form-item>
+          <el-form-item label="楼层（可空）">
+            <el-input v-model="editForm.floor" placeholder="楼层（可空）" />
+          </el-form-item>
+          <el-form-item label="户号">
+            <el-input v-model="editForm.room" placeholder="户号" />
+          </el-form-item>
+        </div>
+        <el-form-item label="专有部分类型">
+          <el-select v-model="editForm.unit_type" placeholder="专有部分类型">
+            <el-option v-for="item in UNIT_TYPES" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="专有部分面积">
+          <el-input v-model="editForm.area" placeholder="专有部分面积（平方米，车位必填）" />
+        </el-form-item>
 
-      <div class="muted" style="margin-top: 12px">业主（姓名 + 手机号）</div>
-      <div v-for="(owner, index) in ownerDrafts" :key="index" class="row" style="margin-top: 8px">
-        <el-input v-model="owner.name" :placeholder="owner.id ? '业主姓名' : '业主姓名（必填）'" style="width: 160px" />
-        <el-input v-model="owner.phonesText" placeholder="手机号，英文分号分隔" style="flex: 1" />
-        <el-button type="danger" size="small" @click="ownerDrafts.splice(index, 1)">删除</el-button>
-      </div>
-      <el-button size="small" style="margin-top: 8px" @click="addOwner">添加业主</el-button>
+        <el-form-item label="业主（姓名 + 手机号）">
+          <div class="admin-owner-list">
+            <div v-for="(owner, index) in ownerDrafts" :key="index" class="row">
+              <el-input v-model="owner.name" :placeholder="owner.id ? '业主姓名' : '业主姓名（必填）'" class="admin-owner-name" />
+              <el-input v-model="owner.phonesText" placeholder="手机号，英文分号分隔" class="admin-owner-phones" />
+              <el-button type="danger" size="small" @click="ownerDrafts.splice(index, 1)">删除</el-button>
+            </div>
+            <el-button size="small" @click="addOwner">添加业主</el-button>
+          </div>
+        </el-form-item>
+      </el-form>
 
       <template #footer>
         <el-button @click="showEdit = false">取消</el-button>
@@ -441,4 +476,8 @@ onMounted(() => {
 .action-cell :deep(.el-button) { width: 100%; }
 .registry-table { min-width: var(--registry-min-width); }
 .row-actions { white-space: nowrap; }
+.admin-owner-list { display: grid; gap: 8px; width: 100%; justify-items: start; }
+.admin-owner-list .row { width: 100%; }
+.admin-owner-name { width: 170px; }
+.admin-owner-phones { flex: 1; min-width: 0; }
 </style>

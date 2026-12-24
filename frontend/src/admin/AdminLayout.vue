@@ -9,7 +9,7 @@
           <span class="admin-brand-label">管理后台</span>
         </span>
       </router-link>
-      <SideNav :menu="ADMIN_MENU" aria-label="管理端导航" />
+      <SideNav :menu="ADMIN_MENU" :sections="ADMIN_SECTIONS" aria-label="管理端导航" />
       <CyberLink admin />
     </aside>
       <div class="sidebar-resizer" role="separator" aria-label="调整导航栏宽度" aria-orientation="vertical"
@@ -32,11 +32,11 @@
             </svg>
           </button>
           <strong class="shell-caption">{{ active.leaf?.label || active.node?.label || '管理后台' }}</strong>
-          <ThemeSwitch admin />
           <AdminUserMenu />
         </div>
       </header>
-      <main class="layout-main" :class="{ 'business-page': route.path !== '/admin/home' }">
+      <main class="layout-main admin-main" :class="{ 'business-page': route.path !== '/admin/home' }">
+        <SubNavBar v-if="active.node && active.node.children" :items="active.node.children" />
         <router-view />
       </main>
     </div>
@@ -48,23 +48,32 @@
           <span class="admin-brand-label">管理后台</span>
         </span>
       </router-link>
-      <SideNav :menu="ADMIN_MENU" id-prefix="admin-drawer-sub" aria-label="管理端导航（抽屉）" />
+      <SideNav :menu="ADMIN_MENU" :sections="ADMIN_SECTIONS" id-prefix="admin-drawer-sub" aria-label="管理端导航（抽屉）" />
     </el-drawer>
   </div>
 </template>
 
 <script setup>
 import CyberLink from '@/layout/CyberLink.vue'
-import ThemeSwitch from '@/layout/ThemeSwitch.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ADMIN_BRAND_TITLE } from '@/brand/brand'
 import BrandMark from '@/brand/BrandMark.vue'
 import BrandWordmark from '@/brand/BrandWordmark.vue'
 import SideNav from '@/layout/SideNav.vue'
+import SubNavBar from '@/layout/SubNavBar.vue'
 import { ADMIN_MENU, resolveActive } from '@/layout/menus'
 import { useIsWide } from '@/layout/useBreakpoint'
 import AdminUserMenu from './AdminUserMenu.vue'
+
+// 侧栏分组（与用户端 .side-section 同款标题）：before 为分组首项 key
+const ADMIN_SECTIONS = [
+  { label: '概览', before: 'admin.home' },
+  { label: '房屋与业主', before: 'registry' },
+  { label: '审批与财务', before: 'flows' },
+  { label: '账号与内容', before: 'users' },
+  { label: '系统与服务', before: 'audit' }
+]
 
 const route = useRoute()
 const active = computed(() => resolveActive(ADMIN_MENU, route.path))

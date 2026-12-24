@@ -6,8 +6,8 @@
         <el-tab-pane label="支出类型" name="EXPENSE" />
         <el-tab-pane label="收入类型" name="INCOME" />
       </el-tabs>
-      <form class="row" @submit.prevent="create">
-        <el-input v-model="name" maxlength="32" placeholder="新类型名称" style="max-width:340px" />
+      <form class="admin-filters" @submit.prevent="create">
+        <el-input v-model="name" maxlength="32" placeholder="新类型名称" />
         <el-button type="primary" native-type="submit" :disabled="busy || !name.trim()">新增类型</el-button>
         <el-button @click="load">刷新</el-button>
       </form>

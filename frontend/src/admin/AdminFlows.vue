@@ -3,11 +3,9 @@
     <PageHead title="审批流程">
       <el-button type="primary" @click="openCreate">新建流程</el-button>
     </PageHead>
+    <p class="page-note">审批人只能从业委会成员中选择；财务类（报销/备用金/收入）不得自审，决议不回避。</p>
     <div class="card">
-      <p class="muted">审批人只能从业委会成员中选择；财务类（报销/备用金/收入）不得自审，决议不回避。</p>
-    </div>
-    <div class="card">
-      <el-table :data="flows" size="small">
+      <el-table :data="flows">
         <el-table-column prop="name" label="名称" min-width="160" />
         <el-table-column label="适用" width="130">
           <template #default="{ row }">{{ textOf(FLOW_SCOPE_TEXT, row.scope) }}</template>
@@ -33,27 +31,38 @@
     </div>
 
     <el-dialog v-model="showCreate" title="新建审批流程" width="640px">
-      <el-input v-model="form.name" placeholder="流程名称" maxlength="60" />
-      <el-select v-model="form.scope" style="width: 100%; margin-top: 8px" @change="onScopeChange">
-        <el-option label="决议" value="RESOLUTION" />
-        <el-option label="财务（报销/备用金）" value="EXPENSE" />
-        <el-option label="收入表" value="INCOME" />
-      </el-select>
-      <el-select v-model="form.mode" style="width: 100%; margin-top: 8px" @change="onModeChange">
-        <el-option label="指定负责人审批" value="DESIGNATED" />
-        <el-option v-if="form.scope === 'RESOLUTION'" label="半数以上参与者同意" value="HALF_MAJORITY" />
-      </el-select>
-      <div v-if="isHalfMajority" style="margin-top: 8px">
-        <p class="muted">半数以上参与者同意：由全体业委会成员投票判定，无需设置审批人。</p>
-        <p class="muted">无需设置审批人</p>
-      </div>
-      <template v-else>
-        <StepsEditor :steps="createSteps" @add="addStep(createSteps)" @remove="(i) => removeStep(createSteps, i)"
-                     @move="(i, d) => moveStep(createSteps, i, d)"
-                     @add-approver="(i, u) => addStepApprover(createSteps[i], u)"
-                     @remove-approver="(i, id) => removeStepApprover(createSteps[i], id)" />
-        <el-button size="small" style="margin-top: 8px" @click="addStep(createSteps)">添加步骤</el-button>
-      </template>
+      <el-form label-position="top" class="admin-form">
+        <el-form-item label="流程名称">
+          <el-input v-model="form.name" placeholder="流程名称" maxlength="60" />
+        </el-form-item>
+        <div class="admin-form-row">
+          <el-form-item label="适用范围">
+            <el-select v-model="form.scope" @change="onScopeChange">
+              <el-option label="决议" value="RESOLUTION" />
+              <el-option label="财务（报销/备用金）" value="EXPENSE" />
+              <el-option label="收入表" value="INCOME" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="审批方式">
+            <el-select v-model="form.mode" @change="onModeChange">
+              <el-option label="指定负责人审批" value="DESIGNATED" />
+              <el-option v-if="form.scope === 'RESOLUTION'" label="半数以上参与者同意" value="HALF_MAJORITY" />
+            </el-select>
+          </el-form-item>
+        </div>
+        <el-form-item v-if="isHalfMajority" label="审批人">
+          <p class="admin-form-note">半数以上参与者同意：由全体业委会成员投票判定，无需设置审批人。</p>
+        </el-form-item>
+        <el-form-item v-else label="审批步骤">
+          <div class="admin-steps">
+            <StepsEditor :steps="createSteps" @add="addStep(createSteps)" @remove="(i) => removeStep(createSteps, i)"
+                         @move="(i, d) => moveStep(createSteps, i, d)"
+                         @add-approver="(i, u) => addStepApprover(createSteps[i], u)"
+                         @remove-approver="(i, id) => removeStepApprover(createSteps[i], id)" />
+            <el-button size="small" @click="addStep(createSteps)">添加步骤</el-button>
+          </div>
+        </el-form-item>
+      </el-form>
       <template #footer>
         <el-button @click="showCreate = false">取消</el-button>
         <el-button type="primary" @click="create">保存</el-button>

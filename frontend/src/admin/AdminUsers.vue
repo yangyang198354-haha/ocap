@@ -4,7 +4,7 @@
       <el-button v-if="!isRegistered" type="primary" @click="showCreate = true">新建管理员</el-button>
     </PageHead>
     <div v-if="!isRegistered" class="card">
-      <el-table :data="admins" size="small">
+      <el-table :data="admins">
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="username" label="账号" min-width="160" />
         <el-table-column label="启用" width="90">
@@ -19,8 +19,10 @@
     </div>
 
     <div v-if="isRegistered" class="card">
-      <el-input v-model="keyword" placeholder="昵称 / 手机号 / 账号 / 实名" style="max-width: 260px" @change="resetAndLoad" />
-      <el-table :data="users" size="small" style="margin-top: 10px">
+      <div class="admin-filters">
+        <el-input v-model="keyword" class="admin-filters-grow" placeholder="昵称 / 手机号 / 账号 / 实名" clearable @change="resetAndLoad" />
+      </div>
+      <el-table :data="users">
         <el-table-column prop="id" label="ID" width="60" />
         <el-table-column prop="account_no" label="账号" min-width="130" />
         <el-table-column prop="phone" label="手机号" width="125" />
@@ -47,8 +49,14 @@
     </div>
 
     <el-dialog v-if="!isRegistered" v-model="showCreate" title="新建管理员" width="420px">
-      <el-input v-model="createForm.username" placeholder="账号" />
-      <el-input v-model="createForm.password" type="password" placeholder="初始密码" show-password style="margin-top: 8px" />
+      <el-form label-position="top" class="admin-form" @submit.prevent="createAdmin">
+        <el-form-item label="账号">
+          <el-input v-model="createForm.username" placeholder="账号" />
+        </el-form-item>
+        <el-form-item label="初始密码">
+          <el-input v-model="createForm.password" type="password" placeholder="初始密码" show-password />
+        </el-form-item>
+      </el-form>
       <template #footer>
         <el-button @click="showCreate = false">取消</el-button>
         <el-button type="primary" @click="createAdmin">保存</el-button>

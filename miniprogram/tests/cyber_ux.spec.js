@@ -33,7 +33,10 @@ afterEach(() => { wrapper?.unmount(); delete uni.getRecorderManager })
 it.each(['bento','neon','terminal'])('%s shows the black hole and leaves the title plain', async theme => {
   uni.setStorageSync('ocap_theme',theme)
   await open()
-  expect(wrapper.get('.nav-title').text()).toBe('赛博')
+  expect(wrapper.get('.nav-title').text()).toBe('赛博宇宙')
+  expect(wrapper.get('.cyber-greeting').text()).toBe('在赛博宇宙，洞悉身边事')
+  expect(wrapper.get('.intro .desc').text()).toBe('一笔支出，流向何处？一项决议，因何而起？线索就藏在小区档案里。')
+  expect(wrapper.get('textarea').attributes('placeholder')).toBe('此刻，你想探寻什么？')
   expect(wrapper.find('.nav image').exists()).toBe(false)
   expect(wrapper.get('.skin-'+theme+' canvas.cyber-orb').attributes('data-state')).toBe('idle')
   expect(wrapper.find('image[src*="maple"]').exists()).toBe(false)
@@ -48,10 +51,31 @@ it('routes pending residents to their applications and hides the composer',async
   service.cyberCapabilities.mockResolvedValue({ eligible:false, gate:'RESIDENT_PENDING' })
   await open()
   expect(wrapper.find('textarea').exists()).toBe(false)
+  expect(wrapper.get('.gate .desc').text()).toBe('申请通过后即可在赛博宇宙提问。')
   expect(wrapper.find('.intro canvas.cyber-orb').exists()).toBe(true)
   await tap('查看申请')
   expect(uni.navigateTo).toHaveBeenCalledWith({ url:'/pages/units/index?view=mine' })
   expect(service.cyberSession).not.toHaveBeenCalled()
+})
+
+it('switches the visible page between stored dialogue and the charging universe', async () => {
+  vi.useFakeTimers()
+  try {
+    await open({text:'历史回答'})
+    expect(wrapper.text()).toContain('历史回答')
+    service.cyberCapabilities.mockResolvedValue({enabled:false,eligible:false,gate:'DISABLED',user_id:7})
+    await vi.advanceTimersByTimeAsync(10000); await flushPromises()
+    expect(wrapper.text()).toBe('赛博宇宙充能中')
+    expect(wrapper.find('.nav, .conversation, .dock, .mask').exists()).toBe(false)
+    expect(wrapper.find('.charging-orb canvas').exists()).toBe(true)
+    await wrapper.get('.charging-orb canvas').trigger('click')
+    for (let i=0;i<4;i++) await wrapper.get('.charging-orb').trigger('click')
+    expect(service.cyberAsk).not.toHaveBeenCalled()
+    service.cyberCapabilities.mockResolvedValue({enabled:true,eligible:true,user_id:7})
+    await vi.advanceTimersByTimeAsync(10000); await flushPromises()
+    expect(wrapper.text()).toContain('历史回答')
+    expect(wrapper.find('textarea').exists()).toBe(true)
+  } finally { wrapper?.unmount(); wrapper = null; vi.useRealTimers() }
 })
 
 function microphone() {

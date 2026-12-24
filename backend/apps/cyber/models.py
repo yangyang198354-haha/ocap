@@ -217,6 +217,12 @@ class CyberProviderSetting(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class CyberFeatureSetting(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    enabled = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class CyberConfigAudit(models.Model):
     """MOD-407: audit trail for provider config edits and restarts."""
     actor = models.ForeignKey("accounts.AdminAccount", on_delete=models.SET_NULL, null=True, blank=True)

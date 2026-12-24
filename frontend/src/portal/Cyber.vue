@@ -1,5 +1,10 @@
 <template>
   <section class="cyber-workspace" aria-label="赛博宇宙对话">
+    <div v-if="disabledMode" class="charging-mode">
+      <button class="charging-orb" aria-label="为赛博宇宙充能" @click="chargingOrb?.charge()"><CyberOrb ref="chargingOrb" /></button>
+      <h1>赛博宇宙充能中</h1>
+    </div>
+    <template v-else>
     <aside class="chat-sidebar" :class="{ 'is-open': sidebarOpen }">
       <div class="sidebar-heading">对话空间<button class="icon-button mobile-close" aria-label="关闭对话列表" @click="sidebarOpen = false">×</button></div>
       <button class="new-chat" :disabled="locked" @click="newSession">＋ 开启新对话</button>
@@ -83,6 +88,7 @@
         <span class="sr-only" role="status">{{ busy ? '赛博正在回答' : state }}</span>
       </footer>
     </div>
+    </template>
   </section>
 </template>
 <script setup>
@@ -96,6 +102,8 @@ import CyberOrb from './CyberOrb.vue'
 import { recommendations, topics } from '../../../shared/cyberQuestions.mjs'
 import UiIcon from './UiIcon.vue'
 const capability = ref({}), loading = ref(true), question = ref(''), error = ref(''), state = ref('')
+const chargingOrb = ref(null)
+const disabledMode = computed(() => capability.value.enabled === false)
 const busy = ref(false), recording = ref(false), transcribing = ref(false), sidebarOpen = ref(false)
 const inputArea = ref(), messageArea = ref(), followBottom = ref(true)
 let sequence = 0
@@ -103,7 +111,7 @@ const makeSession = () => ({ id: ++sequence, serverId: null, title: '新的对�
 const sessions = ref([makeSession()]), sessionId = ref(sessions.value[0].id)
 const session = computed(() => sessions.value.find(item => item.id === sessionId.value))
 const locked = computed(() => busy.value || recording.value || transcribing.value)
-const canCompose = computed(() => capability.value.eligible && !loading.value && !locked.value)
+const canCompose = computed(() => !disabledMode.value && capability.value.eligible && !loading.value && !locked.value)
 const batch = ref(0)
 const search = ref('')
 const topic = ref(null)
@@ -182,7 +190,7 @@ async function receive(active, message, id, after = 0) {
   const request = { controller: new AbortController(), cancelled: false, id, message, characters: Array.from(message.text || ''), shown: Array.from(message.text || '').length, typingTimer: null, thinkingBlocks: {}, thinkingChars: {}, thinkingShown: {}, thinkingTimer: null, drain: null }
   current = request
   try { await consume(request, active, after); if (request.typingTimer) await new Promise(resolve => { request.drain = resolve }); if (!request.cancelled) message.status ||= '已完成' }
-  catch (reason) { if (!request.cancelled) { message.status = '回答未完成'; state.value = '回答未完成'; error.value = reason.message } }
+  catch (reason) { if (!request.cancelled) { message.status = '回答未完成'; state.value = '回答未完成'; error.value = reason.message }; if (reason.code === 'CYBER_DISABLED' && !leaving) loadCapability() }
   finally { clearTimeout(request.typingTimer); clearTimeout(request.thinkingTimer); message.pending = false; if (current === request) { current = null; busy.value = false } }
 }
 async function consume(request, active, after = 0) {
@@ -235,11 +243,32 @@ async function consume(request, active, after = 0) {
 function copyDiagnostic(id) { navigator.clipboard?.writeText(id) }
 async function loadCapability() {
   loading.value = true; error.value = ''
-  try { const result = await cyberApi.capabilities(); if (!leaving) { capability.value = result; if (result.eligible) await restoreSession() } }
+  try { const result = await cyberApi.capabilities(); if (!leaving) await applyCapability(result) }
   catch (reason) { if (!leaving) error.value = reason.message }
   finally { if (!leaving) loading.value = false }
 }
+async function applyCapability(result) {
+  capability.value = result
+  if (result.enabled === false) {
+    cancel()
+    voiceGeneration++
+    clearTimeout(timer)
+    if (recorder?.state === 'recording') { recorder.onstop = null; recorder.stop() }
+    media?.getTracks().forEach(track => track.stop())
+    recording.value = transcribing.value = false
+    sidebarOpen.value = false; topic.value = null; search.value = ''; question.value = ''
+    sessions.value = [makeSession()]; sessionId.value = sessions.value[0].id
+  } else if (result.eligible) await restoreSession()
+}
+async function checkFeature() {
+  if (document.hidden || leaving || loading.value) return
+  try {
+    const result = await cyberApi.capabilities()
+    if (!leaving && (result.enabled === false) !== disabledMode.value) await applyCapability(result)
+  } catch { /* Retry when the page becomes visible again. */ }
+}
 onMounted(async () => {
+  document.addEventListener('visibilitychange', checkFeature)
   await loadCapability()
   const title = window.history.state?.articleTitle
   if (!leaving && canCompose.value && typeof title === 'string') {
@@ -323,6 +352,7 @@ async function send() {
     if (!request.cancelled && !leaving) { message.status ||= '已完成'; state.value = message.status; step(message, message.status) }
   } catch (reason) {
     if (!leaving && !request.cancelled && current === request) { message.status = '回答未完成'; state.value = '回答未完成'; error.value = reason.message; step(message, '连接或处理失败，可重新编辑问题后再试') }
+    if (reason.code === 'CYBER_DISABLED' && !leaving) loadCapability()
   } finally {
     clearTimeout(request.typingTimer); message.pending = false
     if (current === request) { busy.value = false; current = null; nextTick(() => inputArea.value?.focus()) }
@@ -363,16 +393,20 @@ async function record() {
         const result = await cyberApi.transcribe(form)
         if (!valid()) return
         transcribing.value = false; question.value = result.text; await send()
-      } catch (reason) { if (valid()) error.value = `语音失败：${reason.message}` }
+      } catch (reason) { if (valid()) { if (reason.code === 'CYBER_DISABLED') loadCapability(); else error.value = `语音失败：${reason.message}` } }
       finally { if (valid()) transcribing.value = false }
     }
     activeRecorder.start(); recording.value = true; timer = setTimeout(() => { if (activeRecorder.state === 'recording') activeRecorder.stop() }, 59000)
   } catch (reason) { capturedMedia?.getTracks().forEach(track => track.stop()); if (valid()) error.value = `录音失败：${reason.message}` }
 }
-onBeforeUnmount(() => { leaving = true; voiceGeneration++; cancel(); clearTimeout(timer); if (recorder?.state === 'recording') { recorder.onstop = null; recorder.stop() } media?.getTracks().forEach(track => track.stop()) })
+onBeforeUnmount(() => { leaving = true; document.removeEventListener('visibilitychange', checkFeature); voiceGeneration++; cancel(); clearTimeout(timer); if (recorder?.state === 'recording') { recorder.onstop = null; recorder.stop() } media?.getTracks().forEach(track => track.stop()) })
 </script>
 <style scoped>
 .cyber-workspace { --chat-width: 860px; display: grid; grid-template-columns: 226px minmax(0, 1fr); flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); box-sizing: border-box; overflow: hidden; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+.charging-mode { grid-column:1 / -1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+.charging-orb { width:min(94%,640px); border:0; background:transparent; color:inherit; }
+.charging-orb :deep(.cyber-orb) { width:100%; }
+.charging-mode h1 { font-size:clamp(22px,3vw,32px); }
 button, textarea { font: inherit; } button { cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .45; } button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .chat-sidebar { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; padding: 24px 16px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 3%, var(--bg)); }
 .sidebar-heading { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 650; padding: 0 8px; }.new-chat { padding: 12px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: var(--radius-btn); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); color: var(--accent-text); text-align: left; font-size: 14px; font-weight: 600; }.sidebar-caption { margin: 10px 8px 0; font-size: 12px; color: var(--muted); }.session-list { flex: 1; min-height: 0; overflow-y: auto; }.session-item { display: flex; align-items: center; width: 100%; gap: 9px; padding: 12px 10px; margin-bottom: 5px; text-align: left; color: var(--muted); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; font-size: 13px; }.session-item.selected { background: var(--surface); border-color: var(--line); color: var(--text); }.session-item span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }.session-item small { font-size: 11px; white-space: nowrap; }.ui-icon { width: 18px; height: 18px; flex-shrink: 0; }.sidebar-about { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 20px; }.sidebar-about strong { font-size: 12px; }.sidebar-about p { font-size: 10px; color: var(--muted); margin: 5px 0 0; }

@@ -27,6 +27,9 @@ function refresh() {
   motion.update(currentTheme(), props.state, !props.still && !reduced?.matches)
 }
 
+function charge() { motion?.charge() }
+defineExpose({ charge })
+
 watch(() => [props.state, props.still], refresh)
 onMounted(() => {
   reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')

@@ -1,10 +1,18 @@
 <template>
   <ThemeRoot :motion="motion" :hide-tabs="keyboard || !!sheet">
     <view class="cyber" :class="'skin-'+theme.current" :style="layout">
+      <view v-if="disabledMode || (checking && !capability.user_id)" class="charging-mode">
+        <button class="cy-btn charging-orb" aria-label="为赛博宇宙充能" :disabled="!disabledMode" @click="chargingOrb?.charge()">
+          <CyberOrb ref="chargingOrb" :key="disabledMode ? 'charging' : 'checking'" :charging="disabledMode" :paused="!visible" />
+        </button>
+        <view v-if="disabledMode" class="headline charging-title">赛博宇宙充能中</view>
+        <view v-else class="muted">正在确认使用权限…</view>
+      </view>
+      <template v-else>
       <view class="nav" :style="navStyle">
         <button class="cy-btn icon-button" aria-label="历史对话" :disabled="locked || !allowed" @click="showHistory"><view class="menu-icon" /></button>
         <button class="cy-btn icon-button" aria-label="新对话" :disabled="locked || !allowed" @click="newSession"><view class="new-icon" /></button>
-        <view class="nav-title">赛博</view>
+        <view class="nav-title">赛博宇宙</view>
       </view>
       <scroll-view id="chat-scroll" class="conversation" scroll-y :scroll-top="scrollTop" :scroll-into-view="target"
         @scroll="onScroll" @scrolltolower="following = true" :lower-threshold="55">
@@ -18,8 +26,8 @@
               <button class="cy-btn link" @click="browse">浏览公开资料</button>
             </view>
             <template v-else>
-              <view class="headline">你好，我是<text class="accent">赛博</text></view>
-              <view class="desc">红枫岭的社区智能体，帮你查资料、理收支</view>
+              <view class="headline cyber-greeting">在<text class="accent">赛博宇宙</text>，洞悉身边事</view>
+              <view class="desc">一笔支出，流向何处？一项决议，因何而起？<text class="welcome-clue">线索就藏在小区档案里。</text></view>
             </template>
           </view>
           <view v-if="allowed" class="box queries">
@@ -50,8 +58,8 @@
           <button class="cy-btn icon-button" aria-label="语音输入" :disabled="locked" @click="record"><view class="mic" /><text class="sr">语音输入</text></button>
           <textarea v-if="!sheet" id="question" v-model="question" class="input" auto-height :maxlength="2000"
             :focus="focused" :adjust-position="false" :show-confirm-bar="false" confirm-type="send"
-            placeholder="有什么想问我的？" placeholder-class="muted" @confirm="send" @focus="focusInput" @blur="blurInput" @keyboardheightchange="keyboardChanged" />
-          <view v-else class="input muted">有什么想问我的？</view>
+            placeholder="此刻，你想探寻什么？" placeholder-class="muted" @confirm="send" @focus="focusInput" @blur="blurInput" @keyboardheightchange="keyboardChanged" />
+          <view v-else class="input muted">此刻，你想探寻什么？</view>
           <button v-if="busy" class="cy-btn icon-button send" aria-label="停止回答" @click="cancel"><view class="stop" /><text class="sr">停止回答</text></button>
           <button v-else class="cy-btn icon-button send" aria-label="发送" :disabled="locked || !question.trim()" @click="send"><view class="arrow" /><text class="sr">发送</text></button>
         </view>
@@ -107,6 +115,7 @@
           <view v-if="sheetError" class="error">{{ sheetError }}</view>
         </view>
       </view>
+      </template>
     </view>
   </ThemeRoot>
 </template>
@@ -141,7 +150,9 @@ const sourceUrl = computed(() => sourcePath(source.value))
 const titles = { history:'历史对话', options:'管理对话', rename:'重命名对话', remove:'删除这段对话？', voice:'语音输入', source:'参考资料' }
 const sheetTitle = computed(() => sheet.value==='topic' ? topic.value.name : titles[sheet.value])
 const capability = ref({}), checking = ref(true), error = ref('')
-const allowed = computed(() => !checking.value && capability.value.eligible)
+const chargingOrb = ref(null)
+const disabledMode = computed(() => capability.value.enabled === false)
+const allowed = computed(() => !checking.value && !disabledMode.value && capability.value.eligible)
 const gate = computed(() => gates[capability.value.gate] || gates.CERTIFY)
 const busy = ref(false), restoring = ref(false), recording = ref(false), transcribing = ref(false)
 const locked = computed(() => busy.value || restoring.value || recording.value || transcribing.value)
@@ -151,6 +162,7 @@ const sessions = ref([]), selected = ref({}), name = ref(''), search = ref('')
 const listLoading = ref(false), hasMore = ref(false), saving = ref(false)
 const groups = computed(() => sessionGroups(sessions.value, search.value))
 let searchTimer
+let featureTimer, checkingFeature = false
 let current, leaving = false, epoch = 0, page = 0, listVersion = 0, scrollHeight = 0, position = 0
 let recorder, voiceGeneration = 0, voiceRun, clock, scrollTimer
 const seconds = ref(0)
@@ -268,21 +280,26 @@ async function openSession(id) {
   } finally { if (version === epoch) restoring.value = false }
 }
 
-async function refresh() {
+async function refresh(capabilityResult) {
   const version = ++epoch
   const previous = capability.value.user_id
   checking.value = true
   try {
-    const result = await api.cyberCapabilities()
+    const result = capabilityResult || await api.cyberCapabilities()
     if (version !== epoch) return
-    if (!result.eligible || previous !== result.user_id) {
+    if (result.enabled === false || !result.eligible || previous !== result.user_id) {
       detach()
       clearThread()
       sessions.value = []
+      ++listVersion
+      listLoading.value = false
+      sheet.value = sheetError.value = ''
+      stopVoice()
+      blurInput()
     }
     capability.value = result
     checking.value = false
-    if (!result.eligible) return
+    if (result.enabled === false || !result.eligible) return
     const key = cacheKey()
     for (const k of uni.getStorageInfoSync?.().keys || []) {
       if (k.startsWith('ocap_cyber_current:') && k !== key) uni.removeStorageSync(k)
@@ -292,11 +309,22 @@ async function refresh() {
     measure()
   } catch (e) {
     if (version !== epoch) return
+    if (disabledMode.value && e.status !== 401) { checking.value = false; return }
     detach()
     clearThread()
     capability.value = { gate:e.status === 401 ? 'EXPIRED' : 'ERROR' }
     checking.value = false
   }
+}
+async function checkFeature() {
+  if (!visible.value || checking.value || checkingFeature) return
+  const version = epoch
+  checkingFeature = true
+  try {
+    const result = await api.cyberCapabilities()
+    if (version === epoch && visible.value && (result.enabled === false) !== disabledMode.value) await refresh(result)
+  } catch { /* Retry on the next visible-page check. */ }
+  finally { checkingFeature = false }
 }
 function authorize() {
   if (!gate.value[3]) return refresh()
@@ -446,7 +474,7 @@ async function run(turn, resume) {
     if (current !== request || leaving) return
     turn.state = 'FAILED'
     turn.error = e.message || '本次查询未完成，请稍后重试'
-    if (e.status === 403 && e.code === 'CYBER_INELIGIBLE') refresh()
+    if (e.code === 'CYBER_DISABLED' || (e.status === 403 && e.code === 'CYBER_INELIGIBLE')) refresh()
     if (e.status === 404) { sessionId.value = null; remember() }
   } finally {
     if (current === request) {
@@ -524,7 +552,10 @@ async function voiceStopped(result) {
     if (combined.length > 2000) error.value = '转写内容超过字数上限，仅保留前 2000 字，请检查后发送'
     edit(combined.slice(0,2000))
   } catch (e) {
-    if (valid()) error.value = '语音失败，' + e.message
+    if (valid()) {
+      if (e.code === 'CYBER_DISABLED') refresh()
+      else error.value = '语音失败，' + e.message
+    }
   } finally { if (valid()) transcribing.value = false }
 }
 function record() {
@@ -545,9 +576,15 @@ function record() {
     recorder.start({ duration:59000, format:'mp3' })
   } catch (e) { voiceError(e) }
 }
-onShow(() => { visible.value = true; return refresh() })
+onShow(() => {
+  visible.value = true
+  clearInterval(featureTimer)
+  featureTimer = setInterval(checkFeature, 10000)
+  return refresh()
+})
 onHide(() => {
   visible.value = false
+  clearInterval(featureTimer)
   checking.value = true
   ++epoch
   ++listVersion
@@ -562,6 +599,7 @@ onBeforeUnmount(() => {
   ++listVersion
   clearTimeout(scrollTimer)
   clearTimeout(searchTimer)
+  clearInterval(featureTimer)
   stopVoice()
   recorder?.offStop?.(voiceStopped)
   recorder?.offError?.(voiceError)
@@ -581,6 +619,9 @@ const motion = usePortalMotion('/pages/cyber/index')
 .cy-btn { display:block; min-height:0; background:transparent; font-size:inherit; line-height:1.5; color:inherit; padding:0; margin:0; border-radius:0; border:0; }
 .cy-btn::after { border:0; }
 .cy-btn[disabled] { opacity:.48; color:var(--muted); background:transparent; }
+.charging-mode { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 12px; }
+.charging-orb { width:100%; display:flex; justify-content:center; }
+.charging-title { margin-top:12px; color:var(--text); text-align:center; }
 .nav,.icon-button,.between,.topics,.query,.actions,.composer,.wave { display:flex; align-items:center; }
 .between { justify-content:space-between; }
 .nav { padding-left:10px; box-sizing:border-box; flex:none; padding-bottom:6px; }
@@ -603,6 +644,7 @@ const motion = usePortalMotion('/pages/cyber/index')
 .skin-neon .accent { text-shadow:0 0 16px var(--glow); }
 .headline { font-size:25px; font-weight:700; }
 .desc { margin-top:6px; font-size:14px; }
+.welcome-clue { display:block; }
 .box { border-radius:var(--round); background:var(--panel); border:1px solid var(--edge); box-shadow:var(--shadow); }
 .queries { padding:2px 15px; }
 .heading { font-size:16px; font-weight:650; }
@@ -657,6 +699,7 @@ const motion = usePortalMotion('/pages/cyber/index')
   .query { min-height:43px; }
 }
 @media (max-width:350px) {
+  .cyber-greeting { font-size:20px; }
   .pill { padding:6px; font-size:12px; }
   .welcome,.thread,.queries { padding-left:10px; padding-right:10px; }
   .query { font-size:13px; gap:6px; }

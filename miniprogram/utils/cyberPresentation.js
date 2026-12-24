@@ -3,9 +3,9 @@ export { recommendations, topics }
 
 export const gates = {
   PHONE: ['绑定手机号', '绑定后即可继续申请住户认证。', '去绑定', '/pages/phone/index'],
-  CERTIFY: ['完成住户认证', '绑定手机号并完成有效业主或同住人认证后，即可向赛博提问。', '去认证', '/pages/units/index?view=auth'],
-  OWNER_PENDING: ['认证审核中', '申请通过后即可向赛博提问。', '查看申请', '/pages/units/index?view=records'],
-  RESIDENT_PENDING: ['同住申请审核中', '申请通过后即可向赛博提问。', '查看申请', '/pages/units/index?view=mine'],
+  CERTIFY: ['完成住户认证', '绑定手机号并完成有效业主或同住人认证后，即可在赛博宇宙提问。', '去认证', '/pages/units/index?view=auth'],
+  OWNER_PENDING: ['认证审核中', '申请通过后即可在赛博宇宙提问。', '查看申请', '/pages/units/index?view=records'],
+  RESIDENT_PENDING: ['同住申请审核中', '申请通过后即可在赛博宇宙提问。', '查看申请', '/pages/units/index?view=mine'],
   EXPIRED: ['登录已过期', '请重新登录后继续。', '重新登录', '/pages/login/index'],
   ERROR: ['暂时无法确认身份', '请检查网络，稍后再试。', '重新加载']
 }

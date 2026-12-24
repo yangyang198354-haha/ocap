@@ -15,7 +15,8 @@ from apps.core.errors import ApiError, NotFound
 from apps.core.permissions import IsMember, IsAdmin
 from .conf import NOTICE, NOTICE_VERSION, MAX_QUEUED
 from .models import CyberEvent, CyberJob, CyberQuestion, CyberRisk, CyberSession
-from .permissions import require_eligible, eligible
+from .permissions import require_eligible, member_eligible
+from .feature_config import cyber_enabled, set_cyber_enabled
 from . import kb_folders
 
 
@@ -273,9 +274,12 @@ class Capabilities(APIView):
     permission_classes = [IsMember]
 
     def get(self, request):
-        allowed = eligible(request.user)
+        enabled = cyber_enabled()
+        allowed = enabled and member_eligible(request.user)
         gate = None
-        if not allowed:
+        if not enabled:
+            gate = 'DISABLED'
+        elif not allowed:
             if not request.user.phone:
                 gate = 'PHONE'
             elif request.user.appeals.filter(status='PENDING').exists():
@@ -284,7 +288,7 @@ class Capabilities(APIView):
                 gate = 'RESIDENT_PENDING'
             else:
                 gate = 'CERTIFY'
-        return Response({'user_id': request.user.pk, 'gate': gate, "eligible": allowed, "notice_version": NOTICE_VERSION, "notice": NOTICE,
+        return Response({'user_id': request.user.pk, 'gate': gate, 'enabled': enabled, "eligible": allowed, "notice_version": NOTICE_VERSION, "notice": NOTICE,
                          "limits": {"question_chars": 2000, "audio_bytes": 10 * 1024 * 1024, "audio_seconds": 60, "audio_formats": ["wav", "mp3"]}})
 
 
@@ -667,6 +671,23 @@ class Review(APIView):
         if not changed:
             raise NotFound()
         return Response({"result": result, "note": note})
+
+
+class FeatureConfig(APIView):
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        return Response({'enabled': cyber_enabled()})
+
+    def put(self, request):
+        from .audit import record_config_audit
+        data = request.data
+        if not isinstance(data, dict) or set(data) != {'enabled'} or not isinstance(data['enabled'], bool):
+            raise ApiError('INVALID_INPUT', 'enabled 必须为布尔值')
+        with transaction.atomic():
+            enabled = set_cyber_enabled(data['enabled'])
+            record_config_audit(request.user, 'FEATURE_CONFIG', detail=f'enabled={str(enabled).lower()}')
+        return Response({'enabled': enabled})
 
 
 class ProviderConfig(APIView):

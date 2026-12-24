@@ -2,15 +2,29 @@ import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import ProviderConfig from '../src/admin/CyberProviderConfig.vue'
-const api = vi.hoisted(() => ({ providerConfig:vi.fn(), saveProviderConfig:vi.fn(), servicesStatus:vi.fn(), checkProviderConfig:vi.fn(), restartCyber:vi.fn() }))
+const api = vi.hoisted(() => ({ providerConfig:vi.fn(), saveProviderConfig:vi.fn(), featureConfig:vi.fn(), saveFeatureConfig:vi.fn(), servicesStatus:vi.fn(), checkProviderConfig:vi.fn(), restartCyber:vi.fn() }))
 vi.mock('../src/shared/api',()=>({cyberApi:api}))
 const Input=defineComponent({props:['modelValue'],emits:['update:modelValue'],template:`<input :value="modelValue" @input="$emit('update:modelValue',$event.target.value)" />`})
 const Button=defineComponent({template:'<button><slot /></button>'})
+const Switch=defineComponent({props:['modelValue','disabled'],emits:['change'],template:'<button role="switch" :aria-checked="modelValue" :disabled="disabled" @click="$emit(\'change\',!modelValue)" />'})
 let wrapper
 const config={configured:false, mode:'ark_local',api_key_masked:'',llm:{model:'chat-preset'},embed:{model:'embed-preset'},capacity:{max_file_bytes:10485760,max_chunks:5000,max_queued:20}}
-beforeEach(()=>{vi.clearAllMocks();api.providerConfig.mockResolvedValue(config);api.servicesStatus.mockResolvedValue({worker:{active:true},backend:{active:true},local:{asr:{ready:true},ocr:{ready:false,state:'SERVICE_UNAVAILABLE'}}})})
+beforeEach(()=>{vi.clearAllMocks();api.providerConfig.mockResolvedValue(config);api.featureConfig.mockResolvedValue({enabled:true});api.servicesStatus.mockResolvedValue({worker:{active:true},backend:{active:true},local:{asr:{ready:true},ocr:{ready:false,state:'SERVICE_UNAVAILABLE'}}})})
 afterEach(()=>wrapper?.unmount())
-async function ready(){wrapper=mount(ProviderConfig,{global:{components:{'el-input':Input,'el-button':Button}}});await flushPromises()}
+async function ready(){wrapper=mount(ProviderConfig,{global:{components:{'el-input':Input,'el-button':Button,'el-switch':Switch}}});await flushPromises()}
+it('saves the feature switch independently and keeps the previous state on failure',async()=>{
+ api.saveFeatureConfig.mockResolvedValueOnce({enabled:false}).mockRejectedValueOnce(new Error('保存失败'))
+ await ready()
+ const toggle=wrapper.get('[role=switch]')
+ expect(toggle.attributes('aria-checked')).toBe('true')
+ await toggle.trigger('click');await flushPromises()
+ expect(api.saveFeatureConfig).toHaveBeenCalledWith(false)
+ expect(toggle.attributes('aria-checked')).toBe('false')
+ expect(api.saveProviderConfig).not.toHaveBeenCalled()
+ await toggle.trigger('click');await flushPromises()
+ expect(toggle.attributes('aria-checked')).toBe('false')
+ expect(wrapper.text()).toContain('保存失败')
+})
 it('shows independent key inputs and independent local service state without calling models on load',async()=>{
  await ready()
  expect(wrapper.findAll('input[type=password]')).toHaveLength(2)

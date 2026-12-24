@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 from django.utils import timezone
+from apps.core.errors import ApiError
 
 from . import providers
 from .audit import analyse_risk
@@ -126,6 +127,7 @@ PROMPT_VERSION = 'cyber-contract-1'
 PUBLIC_CODES = {'CANCELLED', 'DEADLINE_EXCEEDED', 'BUDGET_EXHAUSTED', 'SOURCE_REVOKED',
                 'PRIVACY_REJECTED', 'DATE_EVIDENCE_CONFLICT', 'PROVIDER_UNAVAILABLE', 'LEASE_EXHAUSTED', 'EXECUTION_INTERRUPTED', 'PROFILE_INVALID', 'PLAN_INVALID', 'DELEGATION_DENIED', 'SKILL_INVALID', 'SKILL_NOT_ALLOWED'} | PRIVACY_CODES | providers.PROVIDER_CODES
 TERMINAL_MESSAGES = {
+    'CYBER_DISABLED': '赛博宇宙充能中',
     'EXPERT_CONTRACT_INVALID':'答复未能与本次证据完整对应，请稍后重试',
     'EVIDENCE_MESSAGE_BUDGET':'本次资料较多，未能完整核验，请缩小查询范围后重试',
     'DATE_EVIDENCE_CONFLICT':'答复中的日期未能与本次证据一致，请稍后重试',
@@ -1379,6 +1381,8 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                  elapsed_ms=int((time.monotonic() - started) * 1000))
     except Exception as error:
         code = str(error) if isinstance(error, (ValueError, providers.ProviderError)) and str(error) in PUBLIC_CODES | {'ROUTE_UNRESOLVED','OBSERVABILITY_WRITE_FAILED','OBSERVABILITY_SCHEMA_INVALID'} else 'INTERNAL_ERROR'
+        if isinstance(error, ApiError) and error.code == 'CYBER_DISABLED':
+            code = error.code
         from .observability import observe
         observe('stage','FAILED',code=code,location=list(GRAPH)[max(stage_index,0)],exception_class=type(error).__name__ if type(error).__name__ in {'ValueError','TypeError','ProviderError','PrivacyError'} else 'Exception')
         terminal(question.pk, code, attempt=attempt, stage=list(GRAPH)[max(stage_index, 0)],

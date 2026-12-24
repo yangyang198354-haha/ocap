@@ -2,6 +2,13 @@
   <section class="card provider-config">
     <header><span class="eyebrow">赛博 · AI 服务</span><h1>模型与识别服务</h1><p>对话可选择豆包或 DeepSeek，知识检索使用火山引擎，语音与文档识别在本机独立运行。</p></header>
     <p v-if="message" role="status">{{ message }}</p>
+    <div class="key-panel">
+      <h2>赛博功能开关</h2>
+      <el-switch v-if="featureEnabled !== null" :model-value="featureEnabled" :disabled="featureSaving" :loading="featureSaving" aria-label="启用赛博功能" active-text="已开启" inactive-text="已关闭" @change="toggleFeature" />
+      <p v-else-if="featureSaving" class="muted">正在读取开关状态…</p>
+      <p class="muted">关闭后，居民端暂停问答、语音输入及历史对话，显示赛博宇宙充能中。保存后即时生效，无需重启服务。</p>
+      <p v-if="featureError" role="alert" class="warn">{{ featureError }} <el-button :disabled="featureSaving" @click="loadFeature">重试</el-button></p>
+    </div>
     <p v-if="conflict" class="warn" role="alert">历史对话与向量密钥不同，请填写统一火山 API Key 后保存。</p>
     <div class="key-panel model-panel"><h2>对话模型</h2><label for="chat-provider">选择供应方</label><select id="chat-provider" v-model="chatProvider" :disabled="saving || checking || loading" aria-label="对话供应方"><option value="doubao">豆包 · 火山引擎</option><option value="deepseek">DeepSeek · 官方 API</option></select><p class="muted">模型：{{ providerModels[chatProvider] || '预设加载中' }} · 当前生效：{{ savedProvider === 'deepseek' ? 'DeepSeek' : '豆包' }}</p><p class="muted">切换对话供应方不会改变知识向量模型，无需重建知识索引。</p></div>
     <div class="provider-key-grid">
@@ -22,6 +29,7 @@
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { cyberApi } from '@/shared/api'
 const apiKey = ref(''), masked = ref(''), message = ref(''), configured = ref(false), conflict = ref(false)
+const featureEnabled = ref(null), featureSaving = ref(false), featureError = ref('')
 const chatProvider = ref('doubao'), savedProvider = ref('doubao'), deepseekKey = ref(''), deepseekMasked = ref(''), loading = ref(true)
 const providerModels = reactive({})
 const unsaved = computed(() => chatProvider.value !== savedProvider.value || !!apiKey.value || !!deepseekKey.value)
@@ -30,6 +38,28 @@ const presets = reactive({}), results = reactive({}), status = reactive({})
 const capacity = reactive({ maxFileMb: 10, maxChunks: 5000, maxQueued: 20 })
 const kinds = [{ key: 'llm', label: '对话模型' }, { key: 'embed', label: '知识向量' }, { key: 'asr', label: '语音识别', local: true }, { key: 'ocr', label: '文档识别', local: true }]
 let timer, disposed = false
+async function loadFeature() {
+  featureSaving.value = true
+  featureError.value = ''
+  try {
+    const config = await cyberApi.featureConfig()
+    if (!disposed) featureEnabled.value = config.enabled
+  } catch (error) { if (!disposed) featureError.value = error.message || '无法读取赛博功能开关' }
+  finally { featureSaving.value = false }
+}
+async function toggleFeature(enabled) {
+  if (featureSaving.value || featureEnabled.value === null) return
+  featureSaving.value = true
+  featureError.value = ''
+  try {
+    const config = await cyberApi.saveFeatureConfig(enabled)
+    if (!disposed) {
+      featureEnabled.value = config.enabled
+      message.value = config.enabled ? '赛博功能已开启。' : '赛博功能已关闭。'
+    }
+  } catch (error) { if (!disposed) featureError.value = error.message || '保存开关失败' }
+  finally { featureSaving.value = false }
+}
 function apply(cfg) {
   chatProvider.value = savedProvider.value = cfg.chat_provider || 'doubao'; deepseekMasked.value = cfg.deepseek?.api_key_masked || ''; deepseekKey.value = ''
   providerModels.doubao = cfg.doubao?.model || cfg.llm?.model || ''; providerModels.deepseek = cfg.deepseek?.model || ''
@@ -68,7 +98,7 @@ async function restart(target) {
   catch (error) { if (!disposed) message.value = error.message }
   finally { restarting.value = false }
 }
-onMounted(async () => { try { const [cfg, service] = await Promise.all([cyberApi.providerConfig(), cyberApi.servicesStatus()]); if (!disposed) { apply(cfg); Object.assign(status, service); Object.assign(results, service.local || {}) } } catch (error) { if (!disposed) message.value = error.message } finally { if (!disposed) loading.value = false } })
+onMounted(async () => { loadFeature(); try { const [cfg, service] = await Promise.all([cyberApi.providerConfig(), cyberApi.servicesStatus()]); if (!disposed) { apply(cfg); Object.assign(status, service); Object.assign(results, service.local || {}) } } catch (error) { if (!disposed) message.value = error.message } finally { if (!disposed) loading.value = false } })
 onUnmounted(() => { disposed = true; clearInterval(timer) })
 </script>
 <style scoped>

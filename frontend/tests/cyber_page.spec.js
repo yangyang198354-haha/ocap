@@ -27,6 +27,15 @@ it('opens the Cyber Universe with a community question instead of an assistant i
   expect(wrapper.get('textarea').attributes('placeholder')).toBe('此刻，你想探寻什么？')
   expect(wrapper.text()).not.toMatch(/助手|你好，我是/)
 })
+it('shows only the charging universe when the feature is disabled', async () => {
+  api.capabilities.mockResolvedValue({ enabled:false, eligible:false, gate:'DISABLED' })
+  wrapper = mount(Cyber); await flushPromises()
+  expect(wrapper.text()).toBe('赛博宇宙充能中')
+  expect(wrapper.find('.charging-orb canvas').exists()).toBe(true)
+  expect(wrapper.find('.chat-sidebar, .composer, .chat-messages').exists()).toBe(false)
+  await wrapper.get('.charging-orb').trigger('click')
+  expect(api.ask).not.toHaveBeenCalled()
+})
 it('submits without a notice checkbox and types protected Unicode text incrementally', async () => {
   mockStream(': progress RUNNING\n\n' + frame(1, 'sources', { sources: [{ source_id: '2:1', locator: '第3页' }] }) + frame(2, 'delta', { text: '事实😀逐字显示' }) + frame(3, 'done'))
   await ready()

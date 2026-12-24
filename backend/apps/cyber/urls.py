@@ -22,5 +22,6 @@ urlpatterns = [
     path("admin/cyber/audits/<uuid:question_id>/review", views.Review.as_view()),
     path("admin/cyber/provider-config/restart", views.Restart.as_view()),
     path("admin/cyber/provider-config", views.ProviderConfig.as_view()),
+    path("admin/cyber/feature-config", views.FeatureConfig.as_view()),
     path("admin/cyber/services/status", views.ServicesStatus.as_view()),
 ]

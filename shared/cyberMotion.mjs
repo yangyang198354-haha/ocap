@@ -9,19 +9,21 @@ const webSpeeds = { idle: 1.25, thinking: 3.6, speaking: 2.35 }
 export const cyberPixelRatio = dpr => Math.min((dpr || 1) * 1.35, 2.5)
 
 // WeChat exposes animation frames on the canvas node, browsers on window.
-export function createCyberMotion(canvas, small, { web = false, sidebar = false } = {}) {
-  const rates = web ? webSpeeds : speeds
+export function createCyberMotion(canvas, small, { web = false, sidebar = false, mobile = false } = {}) {
+  const enhanced = web || mobile
+  const rates = enhanced ? webSpeeds : speeds
   const ctx = canvas.getContext('2d')
   const host = canvas.requestAnimationFrame ? canvas : typeof window !== 'undefined' ? window : null
   const request = host?.requestAnimationFrame?.bind(host) || (fn => setTimeout(fn, 1000 / 60))
   const cancel = host?.cancelAnimationFrame?.bind(host) || clearTimeout
   let frame, last, clock = 0, flow = 0, speed = rates.idle, answerTime = 0
   let state = 'idle', theme = 'bento', moving = false
+  let chargeLevel = 0, chargeHold = 0, dischargeAge = 0
 
   function paint() {
     const now = Date.now()
     // Keep motion tied to elapsed time, including on slower devices.
-    if (last != null && now - last < 15) {
+    if (last != null && now - last < (mobile ? 30 : 15)) {
       frame = request(paint)
       return
     }
@@ -33,10 +35,17 @@ export function createCyberMotion(canvas, small, { web = false, sidebar = false 
     if (state !== 'speaking' && answerTime >= 1.8) answerTime = 0
     const answering = moving && answerTime > 0
     const phase = answering ? 'speaking' : state
-    speed += (rates[phase] - speed) * (1 - Math.exp(-dt * 3))
+    chargeHold = Math.max(0, chargeHold - dt)
+    if (dischargeAge > 0) {
+      dischargeAge += dt
+      if (dischargeAge >= 1) dischargeAge = 0
+    }
+    if (!chargeHold && !dischargeAge) chargeLevel = Math.max(0, chargeLevel - dt * .48)
+    const targetSpeed = rates[phase] + chargeLevel * 8
+    speed += (targetSpeed - speed) * (1 - Math.exp(-dt * (chargeLevel ? 6 : 3)))
     flow += dt * speed
     draw(ctx, canvas.width, canvas.height, small, theme, {
-      t: clock, u: flow, state: phase, answering, answerTime, web, sidebar: web && sidebar
+      t: clock, u: flow, state: phase, answering, answerTime, dischargeAge, enhanced, mobile, sidebar: web && sidebar
     })
     if (moving) frame = request(paint)
   }
@@ -45,6 +54,7 @@ export function createCyberMotion(canvas, small, { web = false, sidebar = false 
     moving = false
     if (frame != null) cancel(frame)
     frame = last = undefined
+    chargeLevel = chargeHold = dischargeAge = 0
   }
 
   function update(key, next, animate) {
@@ -57,17 +67,24 @@ export function createCyberMotion(canvas, small, { web = false, sidebar = false 
     paint()
   }
 
-  return { update, stop }
+  function charge() {
+    if (!moving || state !== 'idle') return
+    chargeLevel = Math.min(1, chargeLevel + .25)
+    chargeHold = 1.15
+    if (chargeLevel === 1 && !dischargeAge) dischargeAge = .01
+  }
+
+  return { update, stop, charge }
 }
 
-function draw(c, W, H, small, key, { t, u, state, answering, answerTime, web, sidebar }) {
- const compact = web && small
+function draw(c, W, H, small, key, { t, u, state, answering, answerTime, dischargeAge, enhanced, mobile, sidebar }) {
+ const compact = enhanced && small
  const scale = small ? Math.min(W/490,H/320) : Math.min(W/690,H/360)
  const [a,b,s,v] = palette[key] || palette.bento
  const light = key === 'bento', term = key === 'terminal'
- const aurora = web && light
- const age = answerTime % 2.8 - .8
- const energy = answering && age >= 0 && age < 1 ? sin(PI * pow(age,.62)) ** 2 : 0
+ const aurora = enhanced && light
+ const age = dischargeAge || answerTime % 2.8 - .8
+ const energy = (answering || dischargeAge > 0) && age >= 0 && age < 1 ? sin(PI * pow(age,.62)) ** 2 : 0
  c.save()
  c.clearRect(0,0,W,H)
  c.translate(W/2,H/2)
@@ -96,7 +113,7 @@ function draw(c, W, H, small, key, { t, u, state, answering, answerTime, web, si
  c.lineCap='round'
  glow(0,0,small?150:185,b,(light?.26:.42)+(state==='idle' ? .025 : .1)*sin(state==='idle' ? .55*t : 2*t))
  if(!small){
-  for(let i=0;i<field.length;i++){
+  for(let i=0;i<(mobile?360:field.length);i++){
    const [x,y,z,q]=field[i]
    const X=(x-.5)*760,Y=(y-.5)*338,fade=(1-(X/380)**2)*(1-(Y/169)**2)
    oval(X,Y,.26+z*.84,.26+z*.84,q>.5?a:b,0,fade*(.43+.24*sin(u*.85+q*80)))
@@ -108,7 +125,7 @@ function draw(c, W, H, small, key, { t, u, state, answering, answerTime, web, si
   }
   c.setLineDash?.([31,8,2,7,65,21]);oval(0,0,110,110,a,.8,.42);c.restore()
  }
- if(answering){
+ if(answering || dischargeAge > 0){
   const k=energy?age:(answerTime*1.05)%1
   oval(0,0,73+k*94,73+k*94,a,small?5:1.4,(1-k)*.67)
   glow(0,0,170,a,energy*.32)
@@ -142,16 +159,16 @@ function draw(c, W, H, small, key, { t, u, state, answering, answerTime, web, si
    oval(headX,headY,size,size,light?col:s,0,alpha)
    if(z>.55)oval(headX,headY,size*.42,size*.42,'#ffffff',0,alpha)
   }
- }else if(web){
+ }else if(enhanced){
   // Sample each tail on the same spiral as its head. Keep the flow continuous
   // across state changes and let the opaque core hide the inner ends.
-  const count = small ? 8 : 48
+  const count = mobile ? (small ? 12 : 36) : (small ? 8 : 48)
   for(let i=0;i<count;i++){
    const [x,y,z,q]=field[i]
    const p=(x+u*(.23+.14*z))%1
-   const size=small ? 4+3*z : 1.5+2.1*z
-   const col=i%2?a:b
-   const alpha=Math.min(1,p*6)*(light?.88:.98)
+   const size=small ? 4+3*z : mobile ? 2+2.4*z : 1.5+2.1*z
+   const col=mobile && light ? (i%2?'#2945ce':'#7929c7') : (i%2?a:b)
+   const alpha=Math.min(1,p*6)*(light?.88:.98)*(mobile?Math.min(1,(1-p)*12):1)
    const trail=[]
    for(let j=0;j<=10;j++){
     const k=Math.max(0,p-j*(.005+.006*y))
@@ -163,7 +180,8 @@ function draw(c, W, H, small, key, { t, u, state, answering, answerTime, web, si
    line(trail,col,size*.85,alpha*.38)
    line(trail.slice(0,8),col,size,alpha*.84)
    glow(trail[0],trail[1],size*3.6,col,alpha*.72)
-   oval(trail[0],trail[1],size,size,light?v:s,0,alpha)
+   oval(trail[0],trail[1],size,size,mobile&&light?col:light?v:s,0,alpha)
+   if(mobile && light && z>.5)oval(trail[0],trail[1],size*.45,size*.45,'#ffffff',0,alpha)
   }
  }else if(answering)for(let i=0;i<(small?22:194);i++){
   const [x,y,z,q]=field[i],p=(x+answerTime*(.32+.34*z))%1
@@ -207,8 +225,8 @@ function draw(c, W, H, small, key, { t, u, state, answering, answerTime, web, si
    const ink=i%2 ? '#7625ce' : '#263bcc'
    const angle=u*(1.85-i*.32)+i*2.24+.45
    const x=r*cos(angle), y=ry*sin(angle)
-   const width=small ? 9 : 5
-   oval(0,0,r,ry,ink,width*.4,.22)
+   const width=small ? 9 : mobile ? 6 : 5
+   oval(0,0,r,ry,ink,width*(mobile?.55:.4),mobile?.4:.22)
    oval(0,0,r,ry,ink,width*.5,.38,angle-1.12,angle-.96)
    oval(0,0,r,ry,ink,width*.6,.46,angle-.86,angle)
    oval(0,0,r,ry,ink,width,.85,angle-.52,angle)
@@ -217,7 +235,7 @@ function draw(c, W, H, small, key, { t, u, state, answering, answerTime, web, si
    oval(x,y,width*1.35,width*1.35,ink,0)
    oval(x,y,width*.68,width*.68,'#ffffff',0)
   }
- }else if(web){
+ }else if(enhanced){
   // Leave clear gaps between lanes even at the smallest welcome size.
   for(let i=0;i<(small?2:4);i++){
    const r=small?171+i*52:148+i*40
@@ -231,13 +249,13 @@ function draw(c, W, H, small, key, { t, u, state, answering, answerTime, web, si
    oval(x,y,small?7:4,small?7:4,light?v:'#ffffff',0)
   }
  }
- for(let i=0;i<(compact?0:12);i+=web?4:1){
+ for(let i=0;i<(compact?0:12);i+=enhanced?4:1){
   const r=142+i*7.9
   c.lineDashOffset=-u*(44+i*4);c.setLineDash?.([45+i*6,7,18,3,83,12])
   oval(0,0,r,12+i*2.15,spectrum,i%4?.68:1.5,.58-i*.022)
  }
  c.setLineDash?.([])
- for(let i=0;i<(compact?0:web?20:48);i++){
+ for(let i=0;i<(compact?0:enhanced?20:48);i++){
   const [x,y,z]=field[i],r=122+104*x,angle=u*(.7+y)+i*2.4
   oval(0,0,r,16+18*x,i%2?a:b,.5+z*2,.68,angle,angle+.04+.36*z)
  }
@@ -276,13 +294,13 @@ function draw(c, W, H, small, key, { t, u, state, answering, answerTime, web, si
   if(aurora){
    // The far edge travels right and the near edge left on the same disk.
    c.save()
-   c.setLineDash([32,12,6,94,57,106])
+   c.setLineDash?.([32,12,6,94,57,106])
    c.lineDashOffset=(j?1:-1)*u*210
    const stream=c.createLinearGradient(-110,0,110,0)
    const edge=j?'#3120ac':'#632acc'
    stream.addColorStop(0,edge)
-   stream.addColorStop(.3,'#83faff')
-   stream.addColorStop(.7,'#83faff')
+   stream.addColorStop(.3,mobile?'#37a9d8':'#83faff')
+   stream.addColorStop(.7,mobile?'#37a9d8':'#83faff')
    stream.addColorStop(1,edge)
    c.strokeStyle=stream
    c.lineWidth=compact?8:4.5
@@ -308,7 +326,8 @@ function draw(c, W, H, small, key, { t, u, state, answering, answerTime, web, si
     points.push(px,py)
     if(!branch&&j%5===0)bolt(px,py,px+(X-x)*.24+(random()-.5)*65,py+(random()-.5)*94,true)
    }
-   for(const [width,alpha,col] of [[13,.16,b],[6,.48,a],[2.2,1,light?v:'#ffffff']])line(points,col,width*(branch?.48:1),energy*alpha)
+   const layers=mobile&&light?[[16,.22,'#8150dd'],[7,.64,'#2945ce'],[3.4,1,'#4822a5'],[1.2,.9,'#ffffff']]:[[13,.16,b],[6,.48,a],[2.2,1,light?v:'#ffffff']]
+   for(const [width,alpha,col] of layers)line(points,col,width*(branch?.48:1),energy*alpha)
   }
   for(const theta of [-1.12,2.06,.27,3.52]){
    const R=66+reach*(abs(cos(theta))>.8?169:91)

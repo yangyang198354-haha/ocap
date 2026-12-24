@@ -21,7 +21,7 @@
     {
       "path": "pages/cyber/index",
       "style": {
-        "navigationBarTitleText": "赛博",
+        "navigationBarTitleText": "赛博宇宙",
         "navigationStyle": "custom",
         "disableScroll": true
       }
@@ -191,7 +191,7 @@
       },
       {
         "pagePath": "pages/cyber/index",
-        "text": "赛博",
+        "text": "赛博宇宙",
         "iconPath": "static/navigation/orbit-bento-idle.png",
         "selectedIconPath": "static/navigation/orbit-bento-active.png"
       },

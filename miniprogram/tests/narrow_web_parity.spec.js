@@ -50,13 +50,13 @@ afterEach(() => {
 })
 
 describe('窄屏导航与主题契约', () => {
-  it('底栏与 Web 顺序和图标一致，赛博入口保留小程序短名称，所有路由与图标有实体', () => {
+  it('底栏与 Web 顺序、文案和图标一致，所有路由与图标有实体', () => {
     const source = readFileSync(resolve(testDir, '../../frontend/src/portal/BottomTabBar.vue'), 'utf8')
     const webTabs = [...source.matchAll(/label: (?:'([^']+)'|PORTAL_TITLES\.(\w+)), to: '([^']+)', icon: '([^']+)'/g)]
       .map(([, label, key, to, icon]) => ({ label: label ?? PORTAL_TITLES[key], to, icon }))
     expect(webTabs[2]).toEqual({ label: '赛博宇宙', to: '/cyber', icon: 'orbit' })
     expect(MP_BOTTOM_TABS.map(({ label, icon }) => ({ label, icon }))).toEqual(
-      webTabs.map(({ label, to, icon }) => ({ label: to === '/cyber' ? '赛博' : label, icon }))
+      webTabs.map(({ label, icon }) => ({ label, icon }))
     )
     expect(config.tabBar.list.map(tab => [tab.text, '/' + tab.pagePath])).toEqual(MP_BOTTOM_TABS.map(tab => [tab.label, tab.path]))
     // 个人中心在小程序按任务命名。

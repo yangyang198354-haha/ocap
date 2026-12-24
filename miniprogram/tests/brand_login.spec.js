@@ -28,7 +28,7 @@ describe('pages.json 标题（US-208）', () => {
   })
 
   it('TC-UNIT-882 / AC-208-02：tabBar 文案与功能页标题同步', () => {
-    expect(pagesJson.tabBar.list.map((t) => t.text)).toEqual(['首页', '信息公开', '赛博', '我的'])
+    expect(pagesJson.tabBar.list.map((t) => t.text)).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
     const titleOf = (p) => pagesJson.pages.find((x) => x.path === p).style.navigationBarTitleText
     for (const tab of pagesJson.tabBar.list) expect(titleOf(tab.pagePath)).toBe(tab.text)
     expect(titleOf('pages/login/index')).toBe('登录')

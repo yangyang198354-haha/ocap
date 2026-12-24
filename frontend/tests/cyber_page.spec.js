@@ -27,6 +27,8 @@ it('opens the Cyber Universe with a community question instead of an assistant i
   expect(wrapper.get('.cyber-greeting').text()).toBe('在赛博宇宙，洞悉身边事')
   expect(wrapper.get('.chat-welcome p').text()).toContain('小区档案')
   expect(wrapper.get('textarea').attributes('placeholder')).toBe('此刻，你想探寻什么？')
+  expect(wrapper.get('[data-testid=send]').text()).toContain('连接')
+  expect(wrapper.get('.composer-note').text()).toContain('请结合原始资料核实主脑回应')
   expect(wrapper.text()).not.toMatch(/助手|你好，我是/)
 })
 it('tells unverified residents how to unlock meditation', async () => {
@@ -64,7 +66,7 @@ it('submits without a notice checkbox and types protected Unicode text increment
   expect(wrapper.text()).not.toContain('处理过程')
   expect(wrapper.text()).toContain('第3页')
   expect(wrapper.find('.process-details').exists()).toBe(false)
-  expect(wrapper.find('.message-actions').text()).toContain('已完成')
+  expect(wrapper.find('.message-actions').text()).toContain('连接完成')
 })
 it('finishes a long answer without a draft within 400ms of done', async () => {
   const text = '道路维护期间请从西门通行。'.repeat(50)
@@ -83,7 +85,7 @@ it('cancels a backend question whose create response arrives after the user stop
   await wrapper.find('.stop-button').trigger('click')
   resolveAsk({ id: 'late-id' }); await flushPromises()
   expect(api.cancel).toHaveBeenCalledWith('late-id')
-  expect(wrapper.text()).toContain('已停止，回答未完成')
+  expect(wrapper.text()).toContain('连接已断开，回应未接收完整')
 })
 it('stopping during the typewriter drains no further text and keeps the partial answer', async () => {
   mockStream(frame(1, 'delta', { text: '这是一段尚未完整显示的回答' }) + frame(2, 'done'))
@@ -91,7 +93,7 @@ it('stopping during the typewriter drains no further text and keeps the partial 
   const partial = wrapper.find('.answer-text > span').text()
   await wrapper.find('.stop-button').trigger('click'); await finishTyping()
   expect(wrapper.find('.answer-text').text()).toBe(partial)
-  expect(wrapper.text()).toContain('已停止，回答未完成')
+  expect(wrapper.text()).toContain('连接已断开，回应未接收完整')
   expect(api.cancel).not.toHaveBeenCalled() // done was already received
 })
 it('keeps prior messages and switches between page sessions without mixing answers', async () => {
@@ -106,7 +108,7 @@ it('keeps prior messages and switches between page sessions without mixing answe
 it('marks an interrupted stream as incomplete and lets the user edit the question', async () => {
   mockStream(frame(1, 'delta', { text: '局部回答' }))
   await ready(); await send(); await finishTyping()
-  expect(wrapper.find('.message-actions').text()).toContain('回答未完成')
+  expect(wrapper.find('.message-actions').text()).toContain('连接中断，请稍后重连')
   expect(wrapper.find('[role=alert]').text()).toContain('连接已中断')
   await wrapper.findAll('.message-actions button').find(b => b.text() === '重新编辑').trigger('click')
   expect(wrapper.find('textarea').element.value).toBe('公开历史')
@@ -130,7 +132,7 @@ it('TC-INT-457 US-426 AC-450-02 failed next answer replaces prior partial-failur
   expect(wrapper.find('[role=status]').text()).toContain('部分失败')
   mockStream(frame(1,'error',{code:'PRIVACY_REJECTED',message:'回答未完成，请重新提问',state:'FAILED'}))
   await wrapper.find('textarea').setValue('下一轮问题');await send();await finishTyping()
-  expect(wrapper.findAll('.message-actions').at(-1).text()).toContain('回答未完成')
+  expect(wrapper.findAll('.message-actions').at(-1).text()).toContain('回应未完成')
   expect(wrapper.find('[role=status]').text()).not.toContain('部分失败')
   expect(wrapper.find('[role=status]').text()).toContain('未完成')
 })
@@ -140,7 +142,7 @@ it('hides internal task steps and keeps the diagnostic id after review error',as
  mockStream(frame(1,'process',fact)+frame(2,'error',{code:'PRIVACY_UNKNOWN_ENTITY',message:'回答未完成',diagnostic_id:'question-id'}))
  await ready();await send();await finishTyping()
  expect(wrapper.text()).not.toContain('案件专家');expect(wrapper.text()).not.toContain('处理过程')
- expect(wrapper.text()).toContain('回答未完成');expect(wrapper.text()).toContain('复制诊断编号')
+ expect(wrapper.text()).toContain('回应未完成');expect(wrapper.text()).toContain('复制诊断编号')
 })
 
 it('shows a single thinking status line instead of the submitted notice', async () => {
@@ -151,7 +153,7 @@ it('shows a single thinking status line instead of the submitted notice', async 
   await wrapper.find('form').trigger('submit')
   expect(wrapper.text()).not.toContain('问题已提交')
   expect(wrapper.findAll('.processing-status')).toHaveLength(1)
-  expect(wrapper.find('.processing-status').text()).toContain('正在思考')
+  expect(wrapper.find('.processing-status').text()).toContain('正在连接主脑')
   resolveAsk({ id: 'question-id' }); await finishTyping()
 })
 
@@ -201,7 +203,7 @@ it('keeps processing feedback after failure without model thinking', async () =>
   await ready(); await send(); await finishTyping()
   expect(wrapper.find('.processing-status').text()).toContain('审核答复')
   expect(wrapper.find('.thinking-details').exists()).toBe(false)
-  expect(wrapper.text()).toContain('回答未完成')
+  expect(wrapper.text()).toContain('回应未完成')
 })
 
 it('cycles the three batches and sends the selected question through the normal stream', async () => {

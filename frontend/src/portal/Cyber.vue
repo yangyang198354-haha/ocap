@@ -34,7 +34,7 @@
           <p>一笔支出，流向何处？一项决议，因何而起？<span>线索就藏在小区档案里。</span></p>
           <template v-if="capability.eligible">
             <div class="query-head">
-              <strong><span aria-hidden="true">✦</span> 猜你想问</strong>
+              <strong><span aria-hidden="true">✦</span> 冥想灵感</strong>
               <button :disabled="!canCompose" @click="batch = (batch + 1) % recommendations.length">↻ 换一批</button>
             </div>
             <div class="query-grid" aria-live="polite">
@@ -50,7 +50,7 @@
           </div>
           <div class="message-body">
             <div v-if="message.role === 'assistant'" class="assistant-content">
-              <p v-if="(message.pending && !message.text) || (message.status === '回答未完成' && message.progress)" class="processing-status" role="status"><span v-if="message.pending" class="process-dot working" />{{ message.pending ? (message.progress ? `正在思考 · ${message.progress}` : '正在思考') : message.progress }}</p>
+              <p v-if="(message.pending && !message.text) || ([interrupted, incomplete].includes(message.status) && message.progress)" class="processing-status" role="status"><span v-if="message.pending" class="process-dot working" />{{ message.pending ? pendingStatus(message) : message.progress }}</p>
               <div v-if="message.thinkingBlocks?.length" class="thinking-stack">
                 <details v-for="(block, index) in message.thinkingBlocks" :key="block.expert" class="thinking-details" :open="message.pending && !message.text">
                   <summary><span class="process-dot" :class="{ working: message.pending && !message.text }" />{{ thinkingLabels[block.expert] || '专家' }} · {{ message.thinkingDone ? (index === 0 ? `已深度思考（用时 ${message.thinkingSeconds || 1} 秒）` : '已深度思考') : '思考中…' }}</summary>
@@ -58,10 +58,10 @@
                 </details>
               </div>
               <details v-else-if="message.thinking" class="thinking-details" :open="message.pending && !message.text"><summary><span class="process-dot" :class="{ working: message.pending && !message.text }" />{{ message.thinkingDone ? `已深度思考（用时 ${message.thinkingSeconds || 1} 秒）` : '思考中…' }}</summary><p>{{ message.thinking }}</p></details>
-              <p v-if="message.drafting" class="draft-note" role="status">草稿生成中，复审后可能调整</p>
-              <div v-if="message.text || message.pending" class="answer-text"><span>{{ message.text }}</span><span v-if="message.pending && message.text" class="typing-cursor" aria-label="正在生成">▍</span></div>
+              <p v-if="message.drafting" class="draft-note" role="status">主脑正在整理回应，内容可能调整</p>
+              <div v-if="message.text || message.pending" class="answer-text"><span>{{ message.text }}</span><span v-if="message.pending && message.text" class="typing-cursor" aria-label="正在接收回应">▍</span></div>
               <details v-if="message.sources.length" class="source-details"><summary>参考资料 · {{ message.sources.length }}<span class="source-hint">点击展开</span></summary><div class="source-list"><router-link v-for="source in message.sources.filter(row => row.url)" :key="'link-' + source.source_id + (source.article || '')" :to="source.url" class="source-chip source-link"><UiIcon name="doc" /><span>{{ source.title || source.locator }}<small>{{ source.article || '' }}{{ source.images?.length ? ' OCR' : '' }} {{ source.source_date || '日期未标注' }}</small></span></router-link><span v-for="source in message.sources.filter(row => !row.url)" :key="'plain-' + source.source_id + (source.article || '')" class="source-chip"><UiIcon name="doc" /><span>{{ source.title || source.locator || '位置未标注' }}<small>{{ source.article || '' }}{{ source.images?.length ? ' OCR' : '' }} {{ source.source_date || '日期未标注' }}</small></span></span></div></details>
-              <div v-if="!message.pending" class="message-actions"><span :class="{ incomplete: message.status !== '已完成' }">{{ message.status }}</span><button v-if="message.text" @click="copyAnswer(message)"><UiIcon name="clipboard" />{{ message.copied ? '已复制' : '复制回答' }}</button><button v-if="message.serverQuestion && message.status !== '已完成'" @click="copyDiagnostic(message.serverQuestion)">复制诊断编号</button><button v-if="message.status !== '已完成'" :disabled="!canCompose" @click="question = message.question; inputArea?.focus()">重新编辑</button></div>
+              <div v-if="!message.pending" class="message-actions"><span :class="{ incomplete: message.status !== '连接完成' }">{{ message.status }}</span><button v-if="message.text" @click="copyAnswer(message)"><UiIcon name="clipboard" />{{ message.copied ? '已复制' : '复制回应' }}</button><button v-if="message.serverQuestion && message.status !== '连接完成'" @click="copyDiagnostic(message.serverQuestion)">复制诊断编号</button><button v-if="message.status !== '连接完成'" :disabled="!canCompose" @click="question = message.question; inputArea?.focus()">重新编辑</button></div>
             </div><div v-else class="user-bubble">{{ message.text }}</div>
           </div>
         </article>
@@ -80,12 +80,12 @@
         </el-drawer>
         <form class="composer" @submit.prevent="send">
           <textarea ref="inputArea" v-model="question" aria-label="问题" placeholder="此刻，你想探寻什么？" maxlength="2000" rows="2" :disabled="!canCompose" @keydown="onKeydown" />
-          <div class="composer-toolbar"><div class="composer-tools"><button type="button" class="voice-button" :class="{ recording }" :disabled="!capability.eligible || busy || transcribing || loading" @click="record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3M8 22h8" /></svg>{{ recording ? '停止录音并提问' : transcribing ? '正在识别…' : '语音输入' }}</button><span class="input-count">{{ question.length }} / 2000</span></div>
-            <button v-if="busy" type="button" class="send-button stop-button" @click="cancel"><span aria-hidden="true">■</span> 停止回答</button><button v-else type="submit" data-testid="send" class="send-button" :disabled="!canCompose || !question.trim()">发送 <span aria-hidden="true">↑</span></button>
+          <div class="composer-toolbar"><div class="composer-tools"><button type="button" class="voice-button" :class="{ recording }" :disabled="!capability.eligible || busy || transcribing || loading" @click="record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3M8 22h8" /></svg>{{ recording ? '结束录音并连接' : transcribing ? '正在识别…' : '语音输入' }}</button><span class="input-count">{{ question.length }} / 2000</span></div>
+            <button v-if="busy" type="button" class="send-button stop-button" @click="cancel"><span aria-hidden="true">■</span> 断开连接</button><button v-else type="submit" data-testid="send" class="send-button" :disabled="!canCompose || !question.trim()">连接 <span aria-hidden="true">↑</span></button>
           </div>
         </form>
-        <div class="composer-note"><span>{{ recording ? '正在录音，最长 60 秒' : 'Enter 发送 · Shift + Enter 换行' }}</span><span>回答请结合原始资料核实</span></div>
-        <span class="sr-only" role="status">{{ busy ? '赛博正在回答' : state }}</span>
+        <div class="composer-note"><span>{{ recording ? '正在录音，最长 60 秒' : 'Enter 连接 · Shift + Enter 换行' }}</span><span>请结合原始资料核实主脑回应</span></div>
+        <span class="sr-only" role="status">{{ busy ? pendingStatus(session.messages.at(-1)) : state }}</span>
       </footer>
     </div>
     </template>
@@ -125,15 +125,21 @@ function ask(text) {
   send()
 }
 let current, recorder, media, timer, leaving = false, voiceGeneration = 0
-const outcomeLabels = { ANSWERED: '已完成', NO_EVIDENCE: '证据不足', PARTIAL_FAILURE: '部分失败', CLARIFY: '需要补充信息', REJECTED: '回答不可用' }
-const stages = { route: '识别查询目的', plan: '安排查询任务', retrieve: '查询证据', expert: '生成专家答复', fuse: '汇总证据', review: '审核答复' }
+const outcomeLabels = { ANSWERED: '连接完成', NO_EVIDENCE: '证据不足', PARTIAL_FAILURE: '部分失败', CLARIFY: '主脑需要更多线索', REJECTED: '回答不可用' }
+const interrupted = '连接中断，请稍后重连'
+const incomplete = '回应未完成'
+function pendingStatus(message) {
+  if (message?.text) return '正在接收回应'
+  return message?.progress || (message?.serverQuestion ? '主脑正在寻找线索' : '正在连接主脑')
+}
+const stages = { route: '识别查询目的', plan: '安排查询任务', retrieve: '正在查找小区档案', expert: '主脑正在整理回应', fuse: '汇总证据', review: '审核答复' }
 const cacheKey = () => capability.value.user_id ? `ocap_cyber_current:${capability.value.user_id}` : null
 function remember(active, request, seq = 0) { const key = cacheKey(); if (key && active.serverId) localStorage.setItem(key, JSON.stringify({ session: active.serverId, question: request?.id || null, cursor: seq })) }
 function selectSession(item) { sessionId.value = item.id; sidebarOpen.value = false; remember(item, null) }
 function toMessages(turn) {
   return [
     { id: ++sequence, role: 'user', text: turn.question },
-    { id: ++sequence, role: 'assistant', question: turn.question, text: turn.text || '', sources: turn.sources || [], steps: [], process:restoreProcess(turn.process,turn.id), pending: false, status: turn.unavailable ? '资料已失效' : outcomeLabels[turn.outcome] || '回答未完成', serverQuestion: turn.id }
+    { id: ++sequence, role: 'assistant', question: turn.question, text: turn.text || '', sources: turn.sources || [], steps: [], process:restoreProcess(turn.process,turn.id), pending: false, status: turn.unavailable ? '资料已失效' : outcomeLabels[turn.outcome] || incomplete, serverQuestion: turn.id }
   ]
 }
 async function loadOlder() {
@@ -190,8 +196,8 @@ async function receive(active, message, id, after = 0) {
   message.thinkingBlocks ||= []
   const request = { controller: new AbortController(), cancelled: false, id, message, characters: Array.from(message.text || ''), shown: Array.from(message.text || '').length, typingTimer: null, thinkingBlocks: {}, thinkingChars: {}, thinkingShown: {}, thinkingTimer: null, drain: null }
   current = request
-  try { await consume(request, active, after); if (request.typingTimer) await new Promise(resolve => { request.drain = resolve }); if (!request.cancelled) message.status ||= '已完成' }
-  catch (reason) { if (!request.cancelled) { message.status = '回答未完成'; state.value = '回答未完成'; error.value = reason.message }; if (reason.code === 'CYBER_DISABLED' && !leaving) loadCapability() }
+  try { await consume(request, active, after); if (request.typingTimer) await new Promise(resolve => { request.drain = resolve }); if (!request.cancelled) message.status ||= '连接完成' }
+  catch (reason) { if (!request.cancelled) { message.status = state.value = reason.code ? incomplete : interrupted; error.value = reason.message }; if (reason.code === 'CYBER_DISABLED' && !leaving) loadCapability() }
   finally { clearTimeout(request.typingTimer); clearTimeout(request.thinkingTimer); message.pending = false; if (current === request) { current = null; busy.value = false } }
 }
 async function consume(request, active, after = 0) {
@@ -205,7 +211,7 @@ async function consume(request, active, after = 0) {
       request.message.progress = stages[event.data.stage] || request.message.progress
       scrollBottom()
     }
-    if (event.type === 'progress') step(request.message, stages[event.data.stage] || '赛博正在处理问题')
+    if (event.type === 'progress') step(request.message, stages[event.data.stage] || '主脑正在寻找线索')
     if (event.type === 'thinking') {
       if (!request.message.thinkingStartedAt) request.message.thinkingStartedAt = Date.now()
       const expert = event.data.expert || 'public'
@@ -238,7 +244,7 @@ async function consume(request, active, after = 0) {
       request.message.text = request.characters.join(''); request.message.drafting = false; scrollBottom()
     }
     if (event.type === 'error') { clearTimeout(request.typingTimer); request.typingTimer = null; clearTimeout(request.thinkingTimer); request.thinkingTimer = null; request.characters = []; request.shown = 0; request.thinkingChars = {}; request.thinkingShown = {}; request.message.text = ''; request.message.thinking = ''; request.message.thinkingBlocks = []; request.message.thinkingDone = false; request.message.thinkingSeconds = 0; request.message.sources = []; request.drain?.() }
-    if (event.type === 'done') { finishThinking(request); request.message.status = outcomeLabels[event.data.outcome] || '已完成'; request.id = null; remember(active, null, event.seq) }
+    if (event.type === 'done') { finishThinking(request); request.message.status = outcomeLabels[event.data.outcome] || '连接完成'; request.id = null; remember(active, null, event.seq) }
   }, request.controller.signal, after)
 }
 function copyDiagnostic(id) { navigator.clipboard?.writeText(id) }
@@ -339,7 +345,7 @@ async function send() {
   question.value = ''; error.value = ''; busy.value = true; followBottom.value = true; voiceGeneration++
   if (!active.messages.length) active.title = prompt.slice(0, 22)
   active.messages.push({ id: ++sequence, role: 'user', text: prompt })
-  const message = reactive({ id: ++sequence, role: 'assistant', question: prompt, text: '', thinking: '', thinkingBlocks: [], thinkingStartedAt: 0, thinkingDone: false, thinkingSeconds: 0, drafting: false, sources: [], steps: ['正在提交问题'], pending: true, status: '', copied: false })
+  const message = reactive({ id: ++sequence, role: 'assistant', question: prompt, text: '', thinking: '', thinkingBlocks: [], thinkingStartedAt: 0, thinkingDone: false, thinkingSeconds: 0, drafting: false, sources: [], steps: ['正在连接主脑'], pending: true, status: '', copied: false })
   active.messages.push(message); scrollBottom()
   const request = { controller: new AbortController(), cancelled: false, id: null, message, characters: [], shown: 0, typingTimer: null, thinkingBlocks: {}, thinkingChars: {}, thinkingShown: {}, thinkingTimer: null, drain: null }
   current = request
@@ -350,9 +356,13 @@ async function send() {
     if (leaving || request.cancelled || current !== request) { try { await cyberApi.cancel(request.id) } catch {} return }
     await consume(request, active)
     if (request.typingTimer) await new Promise(resolve => { request.drain = resolve })
-    if (!request.cancelled && !leaving) { message.status ||= '已完成'; state.value = message.status; step(message, message.status) }
+    if (!request.cancelled && !leaving) { message.status ||= '连接完成'; state.value = message.status; step(message, message.status) }
   } catch (reason) {
-    if (!leaving && !request.cancelled && current === request) { message.status = '回答未完成'; state.value = '回答未完成'; error.value = reason.message; step(message, '连接或处理失败，可重新编辑问题后再试') }
+    if (!leaving && !request.cancelled && current === request) {
+      message.status = state.value = reason.code ? incomplete : interrupted
+      error.value = reason.message
+      step(message, message.status)
+    }
     if (reason.code === 'CYBER_DISABLED' && !leaving) loadCapability()
   } finally {
     clearTimeout(request.typingTimer); message.pending = false
@@ -363,9 +373,9 @@ async function cancel() {
   const request = current
   if (!request) return
   request.cancelled = true; request.controller.abort(); clearTimeout(request.typingTimer); clearTimeout(request.thinkingTimer); request.drain?.(); current = null
-  request.message.pending = false; request.message.status = '已停止，回答未完成'
+  request.message.pending = false; request.message.status = '连接已断开，回应未接收完整'
   if(request.message.process)request.message.process={...request.message.process,terminal:true,events:request.message.process.events.map(row=>['RUNNING','WAITING','PENDING'].includes(row.status)?{...row,status:'CANCELLED',title:row.title.replace(/进行中|等待前序任务|待执行/g,'已停止')}:row)}
-  if (!leaving) { busy.value = false; state.value = '已停止，回答未完成' }
+  if (!leaving) { busy.value = false; state.value = '连接已断开，回应未接收完整' }
   if (request.id) { try { await cyberApi.cancel(request.id) } catch {} }
 }
 async function record() {

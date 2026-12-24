@@ -1,9 +1,9 @@
 <template>
   <view class="turn">
     <view class="prompt">{{ turn.question }}</view>
-    <view class="sender" aria-label="赛博">
+    <view class="sender" aria-label="主脑">
       <CyberOrb small :still="!latest" :paused="paused" :state="working ? (draft || turn.text ? 'speaking' : 'thinking') : 'idle'" />
-      <text v-if="draft" class="hint">草稿生成中，复核后可能调整</text>
+      <text v-if="draft" class="hint">主脑正在整理回应，内容可能调整</text>
     </view>
     <view class="trace panel">
       <button class="turn-button spread" :aria-expanded="expanded" @click="open = !expanded">
@@ -61,16 +61,16 @@
         <button class="turn-button" :disabled="locked" @click="emit('ask',turn.question)">重新查询</button>
       </view>
       <view class="tools">
-        <button class="turn-button" v-if="turn.text && !turn.unavailable" @click="copy(turn.text)">复制回答</button>
+        <button class="turn-button" v-if="turn.text && !turn.unavailable" @click="copy(turn.text)">复制回应</button>
         <button class="turn-button" :disabled="locked" @click="emit('edit',turn.question)">重新编辑</button>
         <button class="turn-button more" aria-label="更多操作" @click="more = !more">•••</button>
       </view>
       <view v-if="more" class="actions">
         <button class="turn-button" @click="copy(String(turn.id))">复制诊断编号</button>
-        <button class="turn-button" :disabled="locked" @click="emit('ask',turn.question)">重新回答</button>
+        <button class="turn-button" :disabled="locked" @click="emit('ask',turn.question)">重新连接</button>
       </view>
       <view v-if="latest && !locked && suggestions.length" class="suggestions">
-        <view class="hint">{{ turn.outcome === 'CLARIFY' ? '选择时间范围' : '还可以问' }}</view>
+        <view class="hint">{{ turn.outcome === 'CLARIFY' ? '选择时间范围' : '继续探索' }}</view>
         <button class="turn-button" v-for="item in suggestions" :key="item.label" @click="emit('ask',item.prompt)">↗　{{ item.label }}</button>
       </view>
     </view>
@@ -108,8 +108,8 @@ watch([financeSource, () => props.latest], async ([source, latest], _, invalidat
     // Keep the source link available for manual retry.
   }
 }, { immediate:true })
-const states = { FAILED:'回答未完成', DISCONNECTED:'连接中断', CANCELLED:'已停止，回答未完成' }
-const outcomes = { ANSWERED:'已完成', PARTIAL_FAILURE:'部分资料未核实', NO_EVIDENCE:'证据不足', CLARIFY:'需要补充信息', REJECTED:'回答不可用' }
+const states = { FAILED:'回应未完成', DISCONNECTED:'连接中断，请稍后重连', CANCELLED:'连接已断开，回应未接收完整' }
+const outcomes = { ANSWERED:'连接完成', PARTIAL_FAILURE:'部分资料未核实', NO_EVIDENCE:'证据不足', CLARIFY:'主脑需要更多线索', REJECTED:'回答不可用' }
 const warning = computed(() => !!states[props.turn.state] || ['REJECTED','NO_EVIDENCE','PARTIAL_FAILURE'].includes(props.turn.outcome))
 const expanded = computed(() => open.value ?? (props.working || props.turn.state === 'FAILED'))
 const elapsed = computed(() => {
@@ -118,7 +118,10 @@ const elapsed = computed(() => {
 })
 const label = computed(() => {
   const t = props.turn
-  if (props.working) return t.stage || '正在处理'
+  if (props.working) {
+    if (props.draft || t.text) return '正在接收回应'
+    return t.stage || (t.state === 'QUEUED' ? '正在连接主脑' : '主脑正在寻找线索')
+  }
   return states[t.state] || outcomes[t.outcome] || '处理过程'
 })
 const notice = computed(() => props.turn.error || ({

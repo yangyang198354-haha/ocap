@@ -31,7 +31,7 @@
             </template>
           </view>
           <view v-if="allowed" class="box queries">
-            <view class="between"><view class="heading"><text class="accent">✦　</text>猜你想问</view>
+            <view class="between"><view class="heading"><text class="accent">✦　</text>冥想灵感</view>
               <button class="cy-btn link" @click="batch=(batch+1)%recommendations.length">↻ 换一批</button></view>
             <button v-for="(item,i) in recommendations[batch]" :key="item" class="cy-btn query" :disabled="locked" @click="ask(item)">
               <text class="tile" :class="'tile-'+i">{{ marks[i] }}</text><text class="grow">{{ item }}</text><text class="muted">›</text>
@@ -60,10 +60,10 @@
             :focus="focused" :adjust-position="false" :show-confirm-bar="false" confirm-type="send"
             placeholder="此刻，你想探寻什么？" placeholder-class="muted" @confirm="send" @focus="focusInput" @blur="blurInput" @keyboardheightchange="keyboardChanged" />
           <view v-else class="input muted">此刻，你想探寻什么？</view>
-          <button v-if="busy" class="cy-btn icon-button send" aria-label="停止回答" @click="cancel"><view class="stop" /><text class="sr">停止回答</text></button>
-          <button v-else class="cy-btn icon-button send" aria-label="发送" :disabled="locked || !question.trim()" @click="send"><view class="arrow" /><text class="sr">发送</text></button>
+          <button v-if="busy" class="cy-btn icon-button send" aria-label="断开连接" @click="cancel">断开连接</button>
+          <button v-else class="cy-btn icon-button send" aria-label="连接" :disabled="locked || !question.trim()" @click="send">连接</button>
         </view>
-        <view class="disclaimer">{{ transcribing ? '正在转写，完成后请确认' : 'AI 回答请结合原始资料核实' }}</view>
+        <view class="disclaimer">{{ transcribing ? '正在转写，完成后请确认' : '请结合原始资料核实主脑回应' }}</view>
       </view>
       <view v-if="sheet" class="mask" @click="closeSheet">
         <view class="sheet" :class="{drawer:sheet==='history'}" @click.stop>
@@ -99,7 +99,7 @@
           <template v-else-if="sheet==='voice'">
             <view class="clock">00:{{ seconds < 10 ? '0' : '' }}{{ seconds }}</view>
             <view class="wave"><view v-for="i in 31" :key="i" :style="{animationDelay: -(i * 37 % 145)/100 + 's'}" /></view>
-            <view class="voice-desc">正在聆听，最长 60 秒<view class="desc">完成后可编辑转写内容，再确认发送</view></view>
+            <view class="voice-desc">正在聆听，最长 60 秒<view class="desc">完成后可编辑转写内容，再点击连接</view></view>
             <view class="actions"><button class="cy-btn" @click="closeSheet">取消</button><button class="cy-btn primary" @click="finishVoice">完成</button></view>
           </template>
           <template v-else-if="sheet==='source'">
@@ -402,7 +402,7 @@ async function saveSession() {
   } finally { saving.value = false }
 }
 
-const stages = { route:'识别查询目的', plan:'安排查询任务', retrieve:'查询证据', expert:'生成专家答复', fuse:'汇总证据', review:'审核答复' }
+const stages = { route:'识别查询目的', plan:'安排查询任务', retrieve:'正在查找小区档案', expert:'主脑正在整理回应', fuse:'汇总证据', review:'审核答复' }
 function requestId() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.floor(Math.random() * 16); return (c === 'x' ? r : (r & 3) | 8).toString(16) }) }
 function edit(text) {
   question.value = text
@@ -447,9 +447,9 @@ async function run(turn, resume) {
       const data = event.data
       if (event.type === 'process') {
         turn.process = reduceProcess(turn.process,event)
-        if (data.status === 'RUNNING' && data.stage) turn.stage = stages[data.stage] || '处理中'
+        if (data.status === 'RUNNING' && data.stage) turn.stage = stages[data.stage] || '主脑正在寻找线索'
       }
-      if (event.type === 'progress') { turn.state = 'RUNNING'; turn.stage = stages[data.stage] || '处理中' }
+      if (event.type === 'progress') { turn.state = 'RUNNING'; turn.stage = stages[data.stage] || '主脑正在寻找线索' }
       if (event.type === 'draft') draft.value += data.text
       if (event.type === 'delta' || event.type === 'revision') {
         draft.value = ''
@@ -473,7 +473,7 @@ async function run(turn, resume) {
   } catch (e) {
     if (current !== request || leaving) return
     turn.state = 'FAILED'
-    turn.error = e.message || '本次查询未完成，请稍后重试'
+    turn.error = e.message || '连接中断，请稍后重连'
     if (e.code === 'CYBER_DISABLED' || (e.status === 403 && e.code === 'CYBER_INELIGIBLE')) refresh()
     if (e.status === 404) { sessionId.value = null; remember() }
   } finally {
@@ -549,7 +549,7 @@ async function voiceStopped(result) {
     const value = output.text?.trim()
     if (!value) { error.value = '没有听清，请再说一次'; return }
     const combined = [question.value.trim(),value].filter(Boolean).join(' ')
-    if (combined.length > 2000) error.value = '转写内容超过字数上限，仅保留前 2000 字，请检查后发送'
+    if (combined.length > 2000) error.value = '转写内容超过字数上限，仅保留前 2000 字，请检查后连接'
     edit(combined.slice(0,2000))
   } catch (e) {
     if (valid()) {
@@ -661,13 +661,11 @@ const motion = usePortalMotion('/pages/cyber/index')
 .latest { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); background:var(--overlay); color:var(--accent-text); box-shadow:var(--shadow); }
 .composer { gap:6px; background:var(--overlay); border:1px solid var(--edge); padding:6px; border-radius:var(--pill); align-items:flex-end; box-shadow:var(--shadow); }
 .input { font-size:15px; line-height:22px; min-height:22px; max-height:88px; padding:8px 0; }
+.icon-button.send { width:auto; padding-inline:12px; white-space:nowrap; }
 .icon-button.send,.primary { background:var(--accent); color:var(--on-accent); }
 .icon-button.send[disabled] { background:var(--glass); color:var(--muted); }
 .disclaimer { font-size:11px; text-align:center; padding:6px 0 8px; }
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-.arrow { width:2px; height:16px; background:currentColor; }
-.arrow::before { content:''; display:block; width:10px; height:10px; border-left:2px solid; border-top:2px solid; transform:translate(-5px,1px) rotate(45deg); }
-.stop { width:13px; height:13px; background:currentColor; border-radius:2px; }
 .mic { width:6px; height:11px; border:2px solid; border-radius:6px; transform:translateY(-3px); }
 .mic::before { content:''; display:block; width:14px; height:9px; border:2px solid; border-radius:0 0 12px 12px; border-top:0; transform:translate(-6px,6px); }
 .mic::after { content:''; display:block; height:4px; width:2px; background:currentColor; transform:translate(2px,5px); }

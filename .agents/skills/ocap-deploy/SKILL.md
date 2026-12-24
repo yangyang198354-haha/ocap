@@ -22,7 +22,7 @@ description: 把 ocap 后端（Django/gunicorn）和 Web 前端（Vue SPA 静态
 
 ## 1. 适用范围与前置条件
 
-- 范围：后端代码 + 依赖 + 迁移 + 重启；前端构建产物替换；按需更新 nginx；安装 `ocap-run-due-jobs` timer（RU-2，DEPLOY-009）。不含小程序（RU-4）。
+- 范围：后端代码 + 依赖 + 迁移 + 重启；前端构建产物替换；按需更新 ocap 自己的 nginx 站点；确保 `ocap-run-due-jobs` timer（RU-2，DEPLOY-009）。不含小程序（RU-4）。不改 Freeark nginx 配置。
 - 前置：
   1. 版本标识已记录：`git rev-parse HEAD` 与 `git status --short` 摘要（未授权 push 时以本地工作树打包；已授权 push 时再要求与 `git ls-remote origin main` 一致）。
   2. 能通过 SSH 免密登录目标机并有 sudo。
@@ -45,7 +45,9 @@ OCAP_PORT=57279
 # OCAP_HOST=192.168.31.51
 # OCAP_PORT=22
 
-# 注意：ai-freeark.xin:9999 不可用（2026-11-08 实测 Connection refused），不要使用。
+# 注意：ocap 已使用独立域名 https://www.cyber-maple.site/，不再走 https://ai-freeark.xin/ocap/。
+# 不要把 ai-freeark.xin/ocap 作为部署后验证入口，也不要修改 Freeark 的 nginx 配置。
+# ai-freeark.xin:9999 不可用（2026-11-08 实测 Connection refused），不要使用。
 
 OCAP_USER=yangyang
 OCAP_SSH="ssh -p $OCAP_PORT $OCAP_USER@$OCAP_HOST"
@@ -64,22 +66,22 @@ OCAP_DEST="$OCAP_USER@$OCAP_HOST"
 
 | 项 | 值 |
 |---|---|
-| 部署根 / 后端 / 前端静态 / 快照 | `/home/yangyang/ocap` / `.../backend` / `.../web/ocap` / `.../snapshots` |
+| 部署根 / 后端 / 前端静态 / 快照 | `/home/yangyang/ocap` / `.../backend` / `.../web/maple`（独立域名根）与 `.../web/ocap`（内网 8090 `/ocap/` 兼容路径） / `.../snapshots` |
 | 后端服务 | `ocap-backend.service`（gunicorn `127.0.0.1:9000`） |
 | Cyber 任务 worker | `ocap-cyber-worker.service`（`run_cyber_worker`，实际执行问答复核；代码更新后必须同步重启，否则进程内仍是旧模块） |
-| ocap nginx 站点 | `/etc/nginx/sites-available/ocap`（监听 8090） |
-| Freeark nginx | `/etc/nginx/sites-enabled/freeark`（只允许改 `location ^~ /ocap/` 段） |
+| ocap nginx 站点 | `/etc/nginx/sites-available/ocap`（监听 8090；含内网 server 与 `www.cyber-maple.site` server，后者 `root /home/yangyang/ocap/web/maple`、`rewrite ^/ocap/(.*)$ /$1 last;`） |
+| Freeark nginx | `/etc/nginx/sites-enabled/freeark`（**不再修改**，仅做共存基线检查） |
 | 数据库 | MySQL `192.168.31.98:3306`，库 `ocap` |
-| 访问入口 | 内网 `http://192.168.31.51:8090/ocap/`；外网 `https://ai-freeark.xin/ocap/` |
-| 前端构建参数 | `VITE_API_BASE=/ocap/api/v1`，`--base=/ocap/` |
+| 访问入口 | 内网 `http://192.168.31.51:8090/ocap/`；外网 `https://www.cyber-maple.site/`（无 `/ocap/` 前缀，已弃用 `https://ai-freeark.xin/ocap/`） |
+| 前端构建参数 | `VITE_API_BASE=/ocap/api/v1`，`--base=/ocap/`；独立域名 server 通过 `rewrite ^/ocap/(.*)$ /$1 last;` 将 `/ocap/api/...`、`/ocap/assets/...` 映射到 `/api/...`、`/assets/...` |
 
 Freeark 同机共存（画像 P7，不得违反）：
 
 - 目标机上同时运行 Freeark（uvicorn:8000、nginx:80/8080、frpc、`freeark-*` 服务与 timer）。ocap 不得占用 8000/8080/80，不得占用其服务名、代码目录、数据库库名。
-- 只允许改：`/home/yangyang/ocap/**`、`/etc/nginx/sites-available/ocap`、`/etc/nginx/sites-enabled/freeark` 中的 `^~ /ocap/` 段、`ocap-backend.service`。
-- 禁止重启/停止任何 `freeark-*` 服务；禁止改 Freeark 代码、数据库、nginx 中 `/ocap/` 以外的段。
-- **修改 Freeark nginx 前必须先备份**（DEPLOY-001 已包含）；nginx 只用 `reload`，不用 `restart`。
-- `^~` 不可省：否则 `/ocap/` 下的 `.js/.css` 会被 Freeark 的静态正则抢走，外网静态资源 404。
+- 只允许改：`/home/yangyang/ocap/**`、`/etc/nginx/sites-available/ocap`、`ocap-backend.service`。**不要修改 `/etc/nginx/sites-enabled/freeark`**；旧版曾要求在其中加 `location ^~ /ocap/`，因 ocap 已改用独立域名，该做法已废弃。
+- 禁止重启/停止任何 `freeark-*` 服务；禁止改 Freeark 代码、数据库、nginx 配置。
+- nginx 只用 `reload`，不用 `restart`；只有在 `/etc/nginx/sites-available/ocap` 有改动时才需要更新并 reload。
+- 独立域名依赖 `/etc/nginx/sites-available/ocap` 中 `www.cyber-maple.site` server 块的 `^~ /api/`、`^~ /assets/` 与 `/ocap/` rewrite；不要删改这些规则。
 
 ## 4. 预检
 
@@ -99,7 +101,7 @@ Freeark 同机共存（画像 P7，不得违反）：
 | 10 | nginx 语法 | `sudo nginx -t` | `syntax is ok` / `test is successful` |
 | 11 | Freeark 基线 | `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/` | `200` |
 | 12 | SECRET_KEY 非空（不打印值） | `grep -Eq "^DJANGO_SECRET_KEY=.+" /home/yangyang/ocap/backend/.env && echo SECRET_KEY_SET` | 输出 `SECRET_KEY_SET`；不 `cat .env`。`DJANGO_ALLOWED_HOSTS` 同理 |
-| 13 | timer 单元尚不存在 | `systemctl list-unit-files "ocap-run-due-jobs*" --no-legend` | 无输出（保证 ROLLBACK-009 为严格逆操作） |
+| 13 | timer 当前状态 | `systemctl list-unit-files "ocap-run-due-jobs*" --no-legend` | 已存在且 `enabled/active` 时记录状态，DEPLOY-009 跳过安装；无输出时由 DEPLOY-009 新安装 |
 
 预检或 DEPLOY-001 失败、目标机尚无变更 → 停止，报告 `DEPLOYMENT_FAILED`，无需回滚。
 
@@ -115,13 +117,12 @@ echo "ANCHOR_TS=$TS"                       # 记录到会话/报告中，回滚�
 $OCAP_SSH "mkdir -p /home/yangyang/ocap/snapshots \
  && sudo tar czf /home/yangyang/ocap/snapshots/backend-$TS.tar.gz -C /home/yangyang/ocap backend \
  && sudo tar czf /home/yangyang/ocap/snapshots/web-$TS.tar.gz -C /home/yangyang/ocap web \
- && sudo cp /etc/nginx/sites-available/ocap /etc/nginx/sites-available/ocap.bak_$TS \
- && sudo cp /etc/nginx/sites-enabled/freeark /etc/nginx/sites-available/freeark.bak_$TS"
+ && sudo cp /etc/nginx/sites-available/ocap /etc/nginx/sites-available/ocap.bak_$TS"
 # 核验：快照可列出、大小非零
-$OCAP_SSH "tar tzf /home/yangyang/ocap/snapshots/backend-$TS.tar.gz | head -3; tar tzf /home/yangyang/ocap/snapshots/web-$TS.tar.gz | head -3; ls -l /home/yangyang/ocap/snapshots/*-$TS.tar.gz /etc/nginx/sites-available/*.bak_$TS"
+$OCAP_SSH "tar tzf /home/yangyang/ocap/snapshots/backend-$TS.tar.gz | head -3; tar tzf /home/yangyang/ocap/snapshots/web-$TS.tar.gz | head -3; ls -l /home/yangyang/ocap/snapshots/*-$TS.tar.gz /etc/nginx/sites-available/ocap.bak_$TS"
 ```
 
-这里用双引号，`$TS` 在本地展开，是有意为之。预期：2 份 tar 快照 + 2 份 nginx 备份。快照与备份保留 ≥ 7 天。
+这里用双引号，`$TS` 在本地展开，是有意为之。预期：2 份 tar 快照 + 1 份 ocap nginx 备份；不备份也不修改 Freeark 配置。快照与备份保留 ≥ 7 天。
 
 ### DEPLOY-002：打包并上传后端（开发机 → 目标机）　回滚：ROLLBACK-002
 
@@ -170,25 +171,22 @@ $OCAP_SSH 'sudo journalctl -u ocap-backend -n 30 --no-pager; sudo journalctl -u 
 VITE_API_BASE=/ocap/api/v1 npm --prefix frontend run build -- --base=/ocap/
 tar -czf /tmp/frontend_dist.tar.gz -C frontend/dist .
 $OCAP_SCP /tmp/frontend_dist.tar.gz "$OCAP_DEST:/tmp/"
-$OCAP_SSH 'rm -rf /home/yangyang/ocap/web/ocap/* && tar xzf /tmp/frontend_dist.tar.gz -C /home/yangyang/ocap/web/ocap'
+# 先更新内网兼容目录 web/ocap，再以它生成独立域名目录 web/maple，并保留 maple 上一版备份
+$OCAP_SSH "rm -rf /home/yangyang/ocap/web/ocap/* && tar xzf /tmp/frontend_dist.tar.gz -C /home/yangyang/ocap/web/ocap \
+ && rm -rf /home/yangyang/ocap/web/maple.new && cp -a /home/yangyang/ocap/web/ocap /home/yangyang/ocap/web/maple.new \
+ && mv /home/yangyang/ocap/web/maple /home/yangyang/ocap/web/maple.previous-$TS \
+ && mv /home/yangyang/ocap/web/maple.new /home/yangyang/ocap/web/maple"
 ```
 
-预期：`web/ocap/index.html` 存在，资源路径以 `/ocap/assets/` 开头。vite 对大 chunk 的体积警告不影响功能。
+预期：`web/ocap/index.html` 与 `web/maple/index.html` 均存在且内容一致，资源路径以 `/ocap/assets/` 开头。独立域名 server 通过 `/ocap/` rewrite 提供 `/assets/` 与 `/api/` 静态/接口访问；`web/maple` 为新域名实际 root，必须与 `web/ocap` 同步更新。vite 对大 chunk 的体积警告不影响功能。
 
 ### DEPLOY-007：更新 nginx 配置（目标机，仅配置有改动时）　回滚：ROLLBACK-007
 
-配置未变则跳过（上次部署即跳过）。改动前确认 DEPLOY-001 已备份。要点：
+配置未变则跳过（上次部署即跳过）。改动前确认 DEPLOY-001 已备份。**只允许改 `/etc/nginx/sites-available/ocap`，不得修改 Freeark 配置。**要点：
 
-- `/etc/nginx/sites-available/ocap`：`listen 8090; root /home/yangyang/ocap/web;`；`location = /` → `302 /ocap/`；`location /ocap/api/` 与 `location /api/` → `proxy_pass http://127.0.0.1:9000;`；`location /ocap/` → `try_files $uri $uri/ /ocap/index.html;`
-- `/etc/nginx/sites-enabled/freeark` 仅增加/修改：
-  ```nginx
-  location ^~ /ocap/ {
-      proxy_pass http://127.0.0.1:8090;
-      proxy_set_header Host $host;
-      proxy_set_header X-Real-IP $remote_addr;
-      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-  }
-  ```
+- `/etc/nginx/sites-available/ocap` 内网 server：`listen 8090; root /home/yangyang/ocap/web;`；`location = /` → `302 /ocap/`；`location /ocap/api/` 与 `location /api/` → `proxy_pass http://127.0.0.1:9000;`；`location /ocap/` → `try_files $uri $uri/ /ocap/index.html;`
+- `/etc/nginx/sites-available/ocap` 独立域名 server：`server_name www.cyber-maple.site cyber-maple.site; root /home/yangyang/ocap/web/maple;`；`rewrite ^/ocap/(.*)$ /$1 last;`；`location ^~ /api/`、`location ^~ /assets/` 及 SPA 回退 `try_files $uri $uri/ /index.html;`。
+- 历史上曾要求在 `/etc/nginx/sites-enabled/freeark` 增加 `location ^~ /ocap/`，该方案已废弃；不要恢复或添加这段。
 - 校验：`$OCAP_SSH 'sudo nginx -t'`，预期 `syntax is ok` / `test is successful`。校验失败不得 reload，直接 ROLLBACK-007。
 
 ### DEPLOY-008：reload nginx（目标机，随 007）　回滚：ROLLBACK-008
@@ -199,9 +197,11 @@ $OCAP_SSH 'sudo systemctl reload nginx && systemctl is-active nginx'
 
 预期：`active`。不得 `restart`（会中断 Freeark 连接）。
 
-### DEPLOY-009：安装 ocap-run-due-jobs timer（目标机）　回滚：ROLLBACK-009
+### DEPLOY-009：确保 ocap-run-due-jobs timer（目标机）　回滚：ROLLBACK-009
 
 模板在仓库 `deploy/systemd/ocap-run-due-jobs.{service,timer}`（service 为 oneshot，User=yangyang，WorkingDirectory 为 backend，用 venv python，`EnvironmentFile` 指向 `backend/.env`；timer 每分钟，Persistent=true）。放在最后一步：新代码和重启验证完成后再启用。
+
+若预检第 13 项显示 timer 已安装且 `enabled/active`，跳过安装步骤，只核验运行状态；若不存在，再执行安装：
 
 ```bash
 tar -czf /tmp/ocap_systemd.tar.gz -C deploy/systemd ocap-run-due-jobs.service ocap-run-due-jobs.timer
@@ -228,10 +228,12 @@ $OCAP_SSH 'systemctl is-enabled ocap-run-due-jobs.timer; systemctl is-active oca
 | 手动执行一次任务 | `$OCAP_SSH 'sudo systemctl start ocap-run-due-jobs.service; echo exit=$?; systemctl show ocap-run-due-jobs.service -p Result -p ExecMainStatus'` | `exit=0`，`Result=success`，`ExecMainStatus=0`；此次执行会真实运行到期任务/清理，在报告中记录 |
 | 内网前端 | `GET http://192.168.31.51:8090/ocap/` | 200，`text/html` |
 | 内网静态 | `GET http://192.168.31.51:8090/ocap/assets/<构建产物>.js` | 200，非空 |
-| 外网前端 | `GET https://ai-freeark.xin/ocap/` | 200 |
-| 外网静态 | `GET https://ai-freeark.xin/ocap/assets/<构建产物>.js` | 200（404 → 检查 `^~ /ocap/`） |
-| SPA 回退 | `GET https://ai-freeark.xin/ocap/admin/login` | 200，返回 index.html |
-| Freeark 未受影响 | `GET https://ai-freeark.xin/` | 200 |
+| 外网前端 | `GET https://www.cyber-maple.site/` | 200，返回最新构建的 index.html |
+| 外网静态 | `GET https://www.cyber-maple.site/ocap/assets/<构建产物>.js` | 200，非空（独立域名 server rewrite 到 `/assets/`） |
+| SPA 回退 | `GET https://www.cyber-maple.site/admin/login` | 200，返回 index.html |
+| 独立域名接口 | `GET https://www.cyber-maple.site/api/v1/cyber/meditations` | 401（未登录，表示已代理到后端）；`/ocap/api/v1/...` 同样可用 |
+| 独立域名 root 一致性 | 目标机比较 `web/maple/index.html` 与 `web/ocap/index.html` | sha256 一致 |
+| Freeark 未受影响 | `GET https://ai-freeark.xin/` 或目标机 `http://127.0.0.1:8080/` | 200（不再验证 ai-freeark.xin/ocap） |
 | Freeark 服务 | `$OCAP_SSH 'systemctl --state=failed --no-pager'` | 无 `freeark-*`、`ocap-*` 失败单元 |
 | 端口归属 | `$OCAP_SSH 'ss -ltnp'` 过滤 8000/8080/8090/9000 | 8000/8080 属 Freeark，8090/9000 属 ocap |
 
@@ -246,12 +248,12 @@ $OCAP_SSH 'systemctl is-enabled ocap-run-due-jobs.timer; systemctl is-active oca
 ```bash
 TS=<DEPLOY-001 记录的值>
 echo "$TS" | grep -Eq '^[0-9]{14}$' || { echo "TS 非法，停止"; }
-$OCAP_SSH "ls -l /home/yangyang/ocap/snapshots/backend-$TS.tar.gz /home/yangyang/ocap/snapshots/web-$TS.tar.gz /etc/nginx/sites-available/ocap.bak_$TS /etc/nginx/sites-available/freeark.bak_$TS"
+$OCAP_SSH "ls -l /home/yangyang/ocap/snapshots/backend-$TS.tar.gz /home/yangyang/ocap/snapshots/web-$TS.tar.gz /etc/nginx/sites-available/ocap.bak_$TS"
 ```
 
-四个文件都存在才继续。下面所有远端命令用双引号，使 `$TS` 在本地展开；执行前可先 `echo` 命令核对。
+三个文件都存在才继续。下面所有远端命令用双引号，使 `$TS` 在本地展开；执行前可先 `echo` 命令核对。
 
-- **ROLLBACK-009**（卸载 timer，最先执行，早于恢复旧代码）：
+- **ROLLBACK-009**（仅当 timer 由本次 DEPLOY-009 新安装时执行；部署前已存在则跳过并保留）：
   ```bash
   $OCAP_SSH 'sudo systemctl disable --now ocap-run-due-jobs.timer; sudo systemctl stop ocap-run-due-jobs.service; \
     sudo rm -f /etc/systemd/system/ocap-run-due-jobs.timer /etc/systemd/system/ocap-run-due-jobs.service; \
@@ -260,17 +262,16 @@ $OCAP_SSH "ls -l /home/yangyang/ocap/snapshots/backend-$TS.tar.gz /home/yangyang
   ```
   已生成的报表/已清理的过期数据不随之撤销（见部署计划“不可逆步骤汇总”）。
 - **ROLLBACK-008**（对应 DEPLOY-008）：无持久状态，真正恢复由 007 完成。
-- **ROLLBACK-007**（恢复 nginx）：
+- **ROLLBACK-007**（恢复 ocap nginx 配置；不动 Freeark）：
   ```bash
   $OCAP_SSH "sudo cp /etc/nginx/sites-available/ocap.bak_$TS /etc/nginx/sites-available/ocap \
-   && sudo cp /etc/nginx/sites-available/freeark.bak_$TS /etc/nginx/sites-enabled/freeark \
    && sudo nginx -t && sudo systemctl reload nginx"
-  $OCAP_SSH 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8080/'    # 期望 200
+  $OCAP_SSH 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8080/'    # Freeark 期望 200
   ```
-- **ROLLBACK-006**（恢复前端；只动 `web/`）：
+- **ROLLBACK-006**（恢复前端；只动 `web/`，同时恢复 `web/ocap` 与 `web/maple`）：
   ```bash
-  $OCAP_SSH "sudo rm -rf /home/yangyang/ocap/web/ocap && sudo tar xzf /home/yangyang/ocap/snapshots/web-$TS.tar.gz -C /home/yangyang/ocap"
-  $OCAP_SSH 'ls -l /home/yangyang/ocap/web/ocap/index.html'
+  $OCAP_SSH "sudo rm -rf /home/yangyang/ocap/web/ocap /home/yangyang/ocap/web/maple && sudo tar xzf /home/yangyang/ocap/snapshots/web-$TS.tar.gz -C /home/yangyang/ocap"
+  $OCAP_SSH 'ls -l /home/yangyang/ocap/web/ocap/index.html /home/yangyang/ocap/web/maple/index.html'
   ```
 - **ROLLBACK-005**（重启回旧代码）：须在 ROLLBACK-002 恢复代码之后执行 `$OCAP_SSH 'sudo systemctl restart ocap-backend && sleep 2 && systemctl is-active ocap-backend'`，并查日志无 Traceback。
 - **ROLLBACK-004**（撤销迁移）`[MANUAL_ROLLBACK_REQUIRED: 删表/删字段不可恢复，迁移后写入的数据会丢失；确认库无业务数据或已 mysqldump 备份后，由人决定]`：
@@ -297,7 +298,7 @@ $OCAP_SSH "ls -l /home/yangyang/ocap/snapshots/backend-$TS.tar.gz /home/yangyang
 已知问题 / 状态：
 
 1. **CR-023**：已修复（0003 迁移改为手写，PM 以 AST 比对确认与原文件等价；自 `a7d7fcd` 无新增迁移文件）。预检第 7、9 项继续防止复发；不得用 Django 6.x 生成或校验迁移。
-2. **CR-018**：已有模板 `deploy/systemd/ocap-run-due-jobs.{service,timer}`，由 DEPLOY-009 安装。`ocap-backend.service` 的受控模板仍不在仓库中（目标机现有单元为准）。
+2. **CR-018**：已有模板 `deploy/systemd/ocap-run-due-jobs.{service,timer}`，由 DEPLOY-009 幂等确保（已存在则只核验）。`ocap-backend.service` 的受控模板仍不在仓库中（目标机现有单元为准）。
 
 其他已知缺口：
 

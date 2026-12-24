@@ -149,13 +149,13 @@ def measure(client, url, pool, case):
     from apps.cyber.conf import NOTICE_VERSION
     question, expected, fact = case
     start = time.perf_counter()
-    result = client.post(url, json={'question': question, 'notice_version': NOTICE_VERSION,
+    result = client.post(url, json={'inquiry': question, 'notice_version': NOTICE_VERSION,
         'client_request_id': str(uuid.uuid4())}, timeout=10)
     result.raise_for_status()
     worker = pool.submit(work)
     times, titles = {}, []
     answer = ''
-    with client.get(f"{url}/{result.json()['id']}/stream", stream=True, timeout=15) as stream:
+    with client.get(f"{url}/{result.json()['id']}/response", stream=True, timeout=15) as stream:
         stream.raise_for_status()
         for line in stream.iter_lines(chunk_size=1):
             if not line.startswith(b'data: '):
@@ -211,7 +211,7 @@ def run(root, repeats, thinking_ms):
             ThreadPoolExecutor(max_workers=1) as pool:
         client.trust_env = False
         client.headers['Authorization'] = 'Bearer ' + seed()
-        url = f'http://127.0.0.1:{server.server_port}/api/v1/cyber/questions'
+        url = f'http://127.0.0.1:{server.server_port}/api/v1/cyber/inquiries'
         listener = threading.Thread(target=server.serve_forever, daemon=True)
         listener.start()
         try:

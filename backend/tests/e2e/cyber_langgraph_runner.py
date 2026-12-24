@@ -49,14 +49,14 @@ def main():
         def ask():
             from apps.cyber.routing import _CLASSIFIER_CACHE
             _CLASSIFIER_CACHE.clear()  # 每次 ask 重新走分类器，避免缓存掩盖串并行差异。
-            response=client.post('/api/v1/cyber/questions',{'question':'案件与法律','client_request_id':str(uuid.uuid4())},format='json')
+            response=client.post('/api/v1/cyber/inquiries',{'inquiry':'案件与法律','client_request_id':str(uuid.uuid4())},format='json')
             assert response.status_code==201,response.status_code
             job=claim_job('QUESTION');execute_job(job.pk)
             q=CyberQuestion.objects.get(pk=response.data['id'])
             assert q.state=='COMPLETE',list(q.events.values('type','payload'))
             assert q.orchestration['published']
             assert all(t['status'] in ('COMPLETE','NO_EVIDENCE') for t in q.orchestration['tasks']),(q.orchestration['tasks'])
-            frames=b''.join(client.get(f'/api/v1/cyber/questions/{q.pk}/stream').streaming_content).decode()
+            frames=b''.join(client.get(f'/api/v1/cyber/inquiries/{q.pk}/response').streaming_content).decode()
             assert '"type": "done"' in frames
             return q
         with patch.object(providers,'chat',side_effect=chat),patch.object(providers,'chat_stream',side_effect=stream):

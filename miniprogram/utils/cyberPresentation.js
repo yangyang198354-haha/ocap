@@ -1,5 +1,5 @@
-import { recommendations, topics } from '../../shared/cyberQuestions.mjs'
-export { recommendations, topics }
+import { inspirations, topics } from '../../shared/cyberInspirations.mjs'
+export { inspirations, topics }
 
 export const gates = {
   PHONE: ['绑定手机号', '绑定后即可继续申请住户认证。', '去绑定', '/pages/phone/index'],
@@ -26,7 +26,7 @@ export function sourceName(source) {
   return kinds[source.kind] || source.locator || '来源 ' + source.source_id
 }
 
-export function sessionGroups(items, search, now = new Date()) {
+export function meditationGroups(items, search, now = new Date()) {
   const groups = ['今天', '昨天', '最近七天', '更早'].map(name => ({ name, rows: [] }))
   const day = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
   for (const row of items) {
@@ -37,22 +37,22 @@ export function sessionGroups(items, search, now = new Date()) {
   return groups.filter(g => g.rows.length)
 }
 
-export function followUps(turn) {
-  if (turn.outcome === 'CLARIFY') {
-    if (/时间|日期|月份|期间|年度|哪年/.test(turn.text)) {
-      return ['本月', '上个月', '今年'].map(period => ({ label: period, prompt: turn.question + '（时间范围为' + period + '）' }))
+export function nextInspirations(round) {
+  if (round.outcome === 'CLARIFY') {
+    if (/时间|日期|月份|期间|年度|哪年/.test(round.text)) {
+      return ['本月', '上个月', '今年'].map(period => ({ label: period, inquiry: round.inquiry + '（时间范围为' + period + '）' }))
     }
     return []
   }
-  if (turn.outcome !== 'ANSWERED') return []
-  const index = /收益|收支|支出|财务/.test(turn.question) ? 1
-    : /规约|法规|表决/.test(turn.question) ? 2 : /交接|退场|历史/.test(turn.question) ? 0 : -1
-  const choices = index < 0 ? recommendations[0] : topics[index].questions
-  return choices.filter(q => q !== turn.question).slice(0, 2).map(q => ({ label: q, prompt: q }))
+  if (round.outcome !== 'ANSWERED') return []
+  const index = /收益|收支|支出|财务/.test(round.inquiry) ? 1
+    : /规约|法规|表决/.test(round.inquiry) ? 2 : /交接|退场|历史/.test(round.inquiry) ? 0 : -1
+  const choices = index < 0 ? inspirations[0] : topics[index].inquiries
+  return choices.filter(q => q !== round.inquiry).slice(0, 2).map(q => ({ label: q, inquiry: q }))
 }
 
-// Only bind references that exist on this answer. All other model text stays plain text.
-export function answerBlocks(text, sources) {
+// Only bind references that exist on this response. All other text stays plain text.
+export function responseBlocks(text, sources) {
   const lines = (text || '').split('\n')
   const blocks = []
   for (let i = 0; i < lines.length; i++) {

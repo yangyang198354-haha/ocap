@@ -265,7 +265,7 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
         """US-442 AC-467-02."""
         from apps.cyber.orchestrator import answer
         q=self.ask('你是谁')
-        self.assertEqual(self.api('post',f'/cyber/questions/{q.pk}/cancel',{},token=self.token).status_code,200)
+        self.assertEqual(self.api('post',f'/cyber/inquiries/{q.pk}/disconnect',{},token=self.token).status_code,200)
         with patch.object(providers,'chat',side_effect=AssertionError('cancelled model call')):answer(q.pk)
         q.refresh_from_db();self.assertEqual(q.state,'CANCELLED')
         self.assertFalse(q.events.filter(type__in=['delta','done']).exists())

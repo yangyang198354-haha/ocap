@@ -41,7 +41,7 @@ def measure(client, url, case, notice_version, *, arrivals=None):
     def mark(name):
         times.setdefault(name, round((time.perf_counter() - start) * 1000))
 
-    response = client.post(url, json={'question': question, 'notice_version': notice_version,
+    response = client.post(url, json={'inquiry': question, 'notice_version': notice_version,
                            'client_request_id': str(uuid.uuid4())}, timeout=45, allow_redirects=False)
     response.raise_for_status()
     mark('post')
@@ -53,7 +53,7 @@ def measure(client, url, case, notice_version, *, arrivals=None):
     seq = 0
     skipped = 0
     comment = False
-    with client.get(f'{url}/{qid}/stream', stream=True, timeout=(10, 200), allow_redirects=False) as stream:
+    with client.get(f'{url}/{qid}/response', stream=True, timeout=(10, 200), allow_redirects=False) as stream:
         stream.raise_for_status()
         for line in stream.iter_lines(chunk_size=1):
             if line.startswith(b':'):
@@ -228,7 +228,7 @@ def main():
         if len(set(users)) != len(tokens):
             parser.error('Use different test members')
     # Fixed endpoint, no redirects and no token in arguments, reports or response logs.
-    url = 'http://127.0.0.1:8090/ocap/api/v1/cyber/questions'
+    url = 'http://127.0.0.1:8090/ocap/api/v1/cyber/inquiries'
     def run(index, case, barrier=None):
         try:
             with requests.Session() as client:

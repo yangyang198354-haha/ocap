@@ -20,9 +20,9 @@ class TimelineMiddleware:
                             record('sse',path=request.path,seq=event['seq'],type=event['type'],stage=data.get('stage'),status=data.get('status'),code=data.get('code'),outcome=data.get('outcome'))
                     yield chunk
             response.streaming_content=observe()
-        elif request.method=='POST' and request.path.endswith('/cyber/questions'):
+        elif request.method=='POST' and request.path.endswith('/cyber/inquiries'):
             try:
                 data=json.loads(response.content)
-                record('question_created',question=data.get('id'),session=data.get('session_id'))
+                record('question_created',question=data.get('id'),session=data.get('meditation_id'))
             except (ValueError,AttributeError): pass
         return response

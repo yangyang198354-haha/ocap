@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { eventDecoder, streamAnswer } from '../src/shared/cyberStream'
+import { eventDecoder, receiveResponse } from '../src/shared/cyberStream'
 import { toWav } from '../src/shared/cyberAudio'
 
 const frame = (seq, type, data = {}) => `data: ${JSON.stringify({ seq, type, data })}\n\n`
@@ -28,7 +28,7 @@ describe('UNIT AC-432-01/02 AC-435-01/02', () => {
     const reader = { read: vi.fn(async () => cursor < bytes.length ? { value: bytes.slice(cursor, ++cursor), done: false } : { done: true }), cancel: vi.fn(), releaseLock: vi.fn() }
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, body: { getReader: () => reader } })))
     const events = []
-    await streamAnswer('id', e => events.push(e), new AbortController().signal)
+    await receiveResponse('id', e => events.push(e), new AbortController().signal)
     expect(events.map(e => e.type)).toEqual(['delta', 'done'])
     expect(events[0].data.text).toBe('案件尚未判决')
     expect(reader.cancel).toHaveBeenCalled()

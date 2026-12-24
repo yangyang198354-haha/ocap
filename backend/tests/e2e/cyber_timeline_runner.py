@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory(prefix='ocap-cyber-timeline-') as directory:
     worker=subprocess.Popen([sys.executable,'-m','tests.e2e.cyber_fixture_server','--worker'])
     def ask(text):
         import uuid
-        response=client.post('/api/v1/cyber/questions',{'question':text,'client_request_id':str(uuid.uuid4())},format='json')
+        response=client.post('/api/v1/cyber/inquiries',{'inquiry':text,'client_request_id':str(uuid.uuid4())},format='json')
         assert response.status_code==201,response.content
         return response.data['id']
     def wait_complete(qid):
@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='ocap-cyber-timeline-') as directory:
         raise AssertionError('QUESTION timeout')
     try:
         first=ask('案件与法律'); wait_complete(first)
-        frames=b''.join(client.get(f'/api/v1/cyber/questions/{first}/stream').streaming_content).decode()
+        frames=b''.join(client.get(f'/api/v1/cyber/inquiries/{first}/response').streaming_content).decode()
         assert '"type": "done"' in frames
         end=time.monotonic()+10
         while time.monotonic()<end:
@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix='ocap-cyber-timeline-') as directory:
             time.sleep(.1)
         else:
             raise AssertionError('resident cancelled question never started')
-        response=client.post(f'/api/v1/cyber/questions/{cancelled}/cancel',{},format='json')
+        response=client.post(f'/api/v1/cyber/inquiries/{cancelled}/disconnect',{},format='json')
         assert response.status_code==200,response.content
         Path(directory,'control.json').write_text(json.dumps({'risk_delay':15,'delay':0,'embed_delay':.1}))
         following=ask('案件')

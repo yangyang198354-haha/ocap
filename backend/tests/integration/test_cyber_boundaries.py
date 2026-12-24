@@ -102,7 +102,7 @@ class CyberBoundaryTests(ApiTestBase):
     def test_tc_int_005_ineligible_no_provider_call(self, embed):
         """US-408,409 / AC-432-03,433-03: actual bearer HTTP refuses revoked identity."""
         self.membership.ended_at = timezone.now(); self.membership.save()
-        response = self.api('post', '/cyber/questions', {'question':'案件', 'notice_version':'2026-12-04', 'client_request_id':str(uuid.uuid4())}, token=self.token)
+        response = self.api('post', '/cyber/inquiries', {'inquiry':'案件', 'notice_version':'2026-12-04', 'client_request_id':str(uuid.uuid4())}, token=self.token)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(CyberJob.objects.count(), 0)
         embed.assert_not_called()
@@ -140,16 +140,16 @@ class CyberBoundaryTests(ApiTestBase):
 
     def test_tc_int_007_empty_and_idempotent_cancel(self):
         """US-410,417 / AC-434-01,02,441-01: blank refused; cancel preserves independent RISK."""
-        payload = {'question':'  ', 'notice_version':'2026-12-04', 'client_request_id':str(uuid.uuid4())}
-        self.assertEqual(self.api('post', '/cyber/questions', payload, token=self.token).status_code, 400)
+        payload = {'inquiry':'  ', 'notice_version':'2026-12-04', 'client_request_id':str(uuid.uuid4())}
+        self.assertEqual(self.api('post', '/cyber/inquiries', payload, token=self.token).status_code, 400)
         self.assertEqual(CyberQuestion.objects.count(), 0)
-        payload['question'] = '正常批评业委会'
-        first = self.api('post', '/cyber/questions', payload, token=self.token)
-        second = self.api('post', '/cyber/questions', payload, token=self.token)
+        payload['inquiry'] = '正常批评业委会'
+        first = self.api('post', '/cyber/inquiries', payload, token=self.token)
+        second = self.api('post', '/cyber/inquiries', payload, token=self.token)
         self.assertEqual(first.status_code, 201)
         self.assertEqual(first.data['id'], second.data['id'])
         self.assertEqual(CyberJob.objects.count(), 1)
-        response = self.api('post', f"/cyber/questions/{first.data['id']}/cancel", token=self.token)
+        response = self.api('post', f"/cyber/inquiries/{first.data['id']}/disconnect", token=self.token)
         self.assertEqual(response.data['state'], 'CANCELLED')
         self.assertFalse(CyberJob.objects.filter(kind='RISK').exists()) # no reviewed delivery to analyse
         self.assertEqual(CyberJob.objects.get(kind='QUESTION').state, 'CANCELLED')
@@ -223,7 +223,7 @@ class CyberBoundaryTests(ApiTestBase):
         doc = self.chunk('CASE', (1., 0.), '事实')
         CyberEvent.objects.create(question=question, seq=1, type='sources', payload={'sources':[{'source_id':f'{doc.pk}:1', 'kind':'CASE', 'locator':'page:1', 'source_date':None}]})
         delta = CyberEvent.objects.create(question=question, seq=2, type='delta', payload={'text':'不应交付'})
-        response = self.api('get', f'/cyber/questions/{question.pk}/stream', token=self.token)
+        response = self.api('get', f'/cyber/inquiries/{question.pk}/response', token=self.token)
         stream = iter(response.streaming_content)
         self.assertIn(b'sources', next(stream))
         doc.active = False; doc.save()

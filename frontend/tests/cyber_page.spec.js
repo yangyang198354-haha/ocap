@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import Cyber from '../src/portal/Cyber.vue'
-const api = vi.hoisted(() => ({ capabilities: vi.fn(), ask: vi.fn(), cancel: vi.fn(), transcribe: vi.fn() }))
+const api = vi.hoisted(() => ({ capabilities: vi.fn(), connect: vi.fn(), disconnect: vi.fn(), transcribe: vi.fn() }))
 vi.mock('../src/shared/api', () => ({ cyberApi: api }))
 let wrapper
 const frame = (seq, type, data = {}) => `data: ${JSON.stringify({ seq, type, data })}\n\n`
@@ -13,7 +13,7 @@ function mockStream(text) {
 beforeEach(() => {
   vi.useFakeTimers(); vi.clearAllMocks()
   api.capabilities.mockResolvedValue({ eligible: true, notice: '赛博记录您的问题、实际发送的答复及疑似风险分析，仅管理员可查，保留180天', notice_version: '2026-12-04' })
-  api.ask.mockResolvedValue({ id: 'question-id' })
+  api.connect.mockResolvedValue({ id: 'question-id' })
 })
 afterEach(() => { wrapper?.unmount(); vi.useRealTimers(); vi.unstubAllGlobals() })
 async function ready() { wrapper = mount(Cyber); await flushPromises(); await wrapper.find('textarea').setValue('公开历史') }
@@ -43,7 +43,7 @@ it('shows only the charging universe when the feature is disabled', async () => 
   expect(wrapper.find('.charging-orb canvas').exists()).toBe(true)
   expect(wrapper.find('.chat-sidebar, .composer, .chat-messages').exists()).toBe(false)
   await wrapper.get('.charging-orb').trigger('click')
-  expect(api.ask).not.toHaveBeenCalled()
+  expect(api.connect).not.toHaveBeenCalled()
 })
 it('submits without a notice checkbox and types protected Unicode text incrementally', async () => {
   mockStream(': progress RUNNING\n\n' + frame(1, 'sources', { sources: [{ source_id: '2:1', locator: '第3页' }] }) + frame(2, 'delta', { text: '事实😀逐字显示' }) + frame(3, 'done'))
@@ -52,7 +52,7 @@ it('submits without a notice checkbox and types protected Unicode text increment
   expect(wrapper.get('.welcome-core').attributes('data-state')).toBe('idle')
   expect(wrapper.find('input[type=checkbox]').exists()).toBe(false)
   await send()
-  expect(api.ask.mock.calls[0][0]).toMatchObject({ question: '公开历史', notice_version: '2026-12-04' })
+  expect(api.connect.mock.calls[0][0]).toMatchObject({ inquiry: '公开历史', notice_version: '2026-12-04' })
   expect(wrapper.find('.answer-text').text()).not.toContain('事实😀逐字显示')
   await vi.advanceTimersByTimeAsync(40)
   expect(wrapper.find('.answer-text').text()).toContain('事实')
@@ -80,11 +80,11 @@ it('finishes a long answer without a draft within 400ms of done', async () => {
 })
 it('cancels a backend question whose create response arrives after the user stops', async () => {
   let resolveAsk
-  api.ask.mockImplementation(() => new Promise(resolve => { resolveAsk = resolve }))
+  api.connect.mockImplementation(() => new Promise(resolve => { resolveAsk = resolve }))
   await ready(); await send()
   await wrapper.find('.stop-button').trigger('click')
   resolveAsk({ id: 'late-id' }); await flushPromises()
-  expect(api.cancel).toHaveBeenCalledWith('late-id')
+  expect(api.disconnect).toHaveBeenCalledWith('late-id')
   expect(wrapper.text()).toContain('连接已断开，回应未接收完整')
 })
 it('stopping during the typewriter drains no further text and keeps the partial answer', async () => {
@@ -94,7 +94,7 @@ it('stopping during the typewriter drains no further text and keeps the partial 
   await wrapper.find('.stop-button').trigger('click'); await finishTyping()
   expect(wrapper.find('.answer-text').text()).toBe(partial)
   expect(wrapper.text()).toContain('连接已断开，回应未接收完整')
-  expect(api.cancel).not.toHaveBeenCalled() // done was already received
+  expect(api.disconnect).not.toHaveBeenCalled() // done was already received
 })
 it('keeps prior messages and switches between page sessions without mixing answers', async () => {
   mockStream(frame(1, 'delta', { text: '历史回答' }) + frame(2, 'done'))
@@ -118,12 +118,12 @@ it('blocks ineligible users and avoids Enter submission while composing Chinese 
   await ready()
   expect(wrapper.find('[data-testid=send]').attributes('disabled')).toBeDefined()
   expect(wrapper.text()).toContain('绑定手机号')
-  await wrapper.find('form').trigger('submit'); expect(api.ask).not.toHaveBeenCalled()
+  await wrapper.find('form').trigger('submit'); expect(api.connect).not.toHaveBeenCalled()
   wrapper.unmount(); api.capabilities.mockResolvedValue({ eligible: true }); await ready()
   await wrapper.find('textarea').trigger('keydown', { key: 'Enter', isComposing: true })
-  expect(api.ask).not.toHaveBeenCalled()
+  expect(api.connect).not.toHaveBeenCalled()
   await wrapper.find('textarea').trigger('keydown', { key: 'Enter', shiftKey: true })
-  expect(api.ask).not.toHaveBeenCalled()
+  expect(api.connect).not.toHaveBeenCalled()
 })
 
 it('TC-INT-457 US-426 AC-450-02 failed next answer replaces prior partial-failure live status',async()=>{
@@ -147,7 +147,7 @@ it('hides internal task steps and keeps the diagnostic id after review error',as
 
 it('shows a single thinking status line instead of the submitted notice', async () => {
   let resolveAsk
-  api.ask.mockImplementation(() => new Promise(resolve => { resolveAsk = resolve }))
+  api.connect.mockImplementation(() => new Promise(resolve => { resolveAsk = resolve }))
   mockStream(frame(1,'done'))
   await ready()
   await wrapper.find('form').trigger('submit')
@@ -201,7 +201,7 @@ it('withdraws draft and thinking when generation fails', async () => {
 it('keeps processing feedback after failure without model thinking', async () => {
   mockStream(frame(1,'process',{version:1,request_id:'question-id',attempt:1,kind:'stage',stage:'review',status:'RUNNING'})+frame(2,'error',{code:'OUTPUT_REJECTED_PRIVACY',message:'回答未完成'}))
   await ready(); await send(); await finishTyping()
-  expect(wrapper.find('.processing-status').text()).toContain('审核答复')
+  expect(wrapper.find('.processing-status').text()).toContain('复核回应')
   expect(wrapper.find('.thinking-details').exists()).toBe(false)
   expect(wrapper.text()).toContain('回应未完成')
 })
@@ -219,7 +219,7 @@ it('cycles the three batches and sends the selected question through the normal 
   expect(questions.size).toBe(9)
   await wrapper.get('.query-grid button').trigger('click')
   await flushPromises()
-  expect(api.ask).toHaveBeenCalledWith(expect.objectContaining({ question: '最近业委会做了哪些事？' }))
+  expect(api.connect).toHaveBeenCalledWith(expect.objectContaining({ inquiry: '最近业委会做了哪些事？' }))
   expect(wrapper.find('.topic-bar').exists()).toBe(false)
   await finishTyping()
   await wrapper.get('.new-chat').trigger('click')
@@ -231,7 +231,7 @@ it('offers topics only to eligible residents and submits the selected topic ques
   await ready()
   await wrapper.findAll('.topic-bar button')[1].trigger('click')
   await wrapper.get('.topic-question').trigger('click')
-  expect(api.ask).toHaveBeenCalledWith(expect.objectContaining({ question: '上个月的公共收益有多少？' }))
+  expect(api.connect).toHaveBeenCalledWith(expect.objectContaining({ inquiry: '上个月的公共收益有多少？' }))
   await finishTyping()
   wrapper.unmount()
   api.capabilities.mockResolvedValueOnce({ eligible: false })

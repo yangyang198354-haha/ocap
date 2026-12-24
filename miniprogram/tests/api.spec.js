@@ -7,14 +7,14 @@ import { respondWith, requests } from './helpers.js'
 const lastRequest = () => requests().at(-1)
 
 describe('utils/http + api', () => {
-  it('lists, renames and removes personal cyber sessions', async () => {
-    respondWith({ 'GET /cyber/sessions': { items: [] }, 'PUT /cyber/sessions/abc': { title:'新标题' }, 'DELETE /cyber/sessions/abc': {} })
-    await api.cyberSessions(2, '业委会')
-    expect(lastRequest()).toMatchObject({ method:'GET', path:'/cyber/sessions', data:{ page:2, page_size:30, q:'业委会' } })
-    await api.cyberRename('abc','新标题')
-    expect(lastRequest()).toMatchObject({ method:'PUT', path:'/cyber/sessions/abc', data:{ title:'新标题' } })
-    await api.cyberRemove('abc')
-    expect(lastRequest()).toMatchObject({ method:'DELETE', path:'/cyber/sessions/abc' })
+  it('lists, renames and removes personal cyber meditations', async () => {
+    respondWith({ 'GET /cyber/meditations': { items: [] }, 'PUT /cyber/meditations/abc': { title:'新标题' }, 'DELETE /cyber/meditations/abc': {} })
+    await api.cyberMeditations(2, '业委会')
+    expect(lastRequest()).toMatchObject({ method:'GET', path:'/cyber/meditations', data:{ page:2, page_size:30, q:'业委会' } })
+    await api.cyberRenameMeditation('abc','新标题')
+    expect(lastRequest()).toMatchObject({ method:'PUT', path:'/cyber/meditations/abc', data:{ title:'新标题' } })
+    await api.cyberRemoveMeditation('abc')
+    expect(lastRequest()).toMatchObject({ method:'DELETE', path:'/cyber/meditations/abc' })
   })
   it('TC-MP-001 请求拼接 /api/v1 前缀，带 Bearer 令牌与 JSON 头', async () => {
     respondWith({ 'GET /me': { profile: {}, identities: {} } })

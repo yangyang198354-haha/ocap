@@ -26,7 +26,7 @@ class CyberLifecycleTests(ApiTestBase):
     def test_stream_reports_public_task_state_before_answer(self):
         """Progress is a fixed SSE comment, separate from protected answer event seqs."""
         question = self.question()
-        response = self.api('get', f'/cyber/questions/{question.pk}/stream', token=self.token)
+        response = self.api('get', f'/cyber/inquiries/{question.pk}/response', token=self.token)
         stream = iter(response.streaming_content)
         try:
             from apps.cyber.models import CyberEvent
@@ -102,7 +102,7 @@ class CyberLifecycleTests(ApiTestBase):
     def test_tc_int_029_capacity_reserves_both_jobs(self):
         """US-401 / AC-425-02: queue limit atomically admits QUESTION plus independent RISK."""
         for index in range(20):CyberJob.objects.create(kind='QUESTION',object_id=str(index))
-        response=self.api('post','/cyber/questions',{'question':'案件','notice_version':'2026-12-04','client_request_id':str(uuid.uuid4())},token=self.token)
+        response=self.api('post','/cyber/inquiries',{'inquiry':'案件','notice_version':'2026-12-04','client_request_id':str(uuid.uuid4())},token=self.token)
         self.assertEqual(response.status_code,429)
         self.assertEqual(CyberQuestion.objects.count(),0)
         self.assertEqual(CyberJob.objects.count(),20)
@@ -125,7 +125,7 @@ class CyberLifecycleTests(ApiTestBase):
         _,admin_token=self.make_admin()
         for token in [None,phone_token,unrelated_token,admin_token]:
             with self.subTest(actor='anonymous' if token is None else 'ineligible'):
-                response=self.api('post','/cyber/questions',{'question':'案件','notice_version':'2026-12-04','client_request_id':str(uuid.uuid4())},token=token)
+                response=self.api('post','/cyber/inquiries',{'inquiry':'案件','notice_version':'2026-12-04','client_request_id':str(uuid.uuid4())},token=token)
                 self.assertIn(response.status_code,[401,403])
         self.assertEqual(CyberQuestion.objects.count(),0)
         self.assertEqual(CyberJob.objects.count(),0)
@@ -147,7 +147,7 @@ class CyberLifecycleTests(ApiTestBase):
         question = self.question()
         question.deadline_at = timezone.now() - timedelta(seconds=1)
         question.save()
-        response = self.api('get', f'/cyber/questions/{question.pk}/stream', token=self.token)
+        response = self.api('get', f'/cyber/inquiries/{question.pk}/response', token=self.token)
         stream = iter(response.streaming_content)
         # Advance the transport clock enough to send a heartbeat.
         with patch('apps.cyber.views.time.monotonic', side_effect=[0, 16, 16]):
@@ -238,7 +238,7 @@ class CyberLifecycleTests(ApiTestBase):
         question = self.question()
         job = CyberJob.objects.create(kind='QUESTION', object_id=str(question.pk),
             state='RUNNING', attempts=1, lease_until=timezone.now()+timedelta(seconds=90))
-        response = self.api('post', f'/cyber/questions/{question.pk}/cancel', {}, token=self.token)
+        response = self.api('post', f'/cyber/inquiries/{question.pk}/disconnect', {}, token=self.token)
         self.assertEqual(response.status_code, 200)
         job.refresh_from_db()
         self.assertEqual((job.state, job.error_code, job.lease_until), ('CANCELLED', 'CANCELLED', None))

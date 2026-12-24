@@ -3,11 +3,11 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import Cyber from '../pages/cyber/index.vue'
 import { runLifecycle, triggerPageHook } from './stubs/uni-app'
-import { answerBlocks, sourcePath, sessionGroups } from '../utils/cyberPresentation'
+import { responseBlocks, sourcePath, meditationGroups } from '../utils/cyberPresentation'
 
 const service = vi.hoisted(() => ({
-  cyberCapabilities:vi.fn(), cyberSession:vi.fn(), cyberAsk:vi.fn(), cyberCancel:vi.fn(),
-  cyberSessions:vi.fn(), cyberRename:vi.fn(), cyberRemove:vi.fn(), transcribe:vi.fn(), report:vi.fn()
+  cyberCapabilities:vi.fn(), cyberMeditation:vi.fn(), cyberConnect:vi.fn(), cyberDisconnect:vi.fn(),
+  cyberMeditations:vi.fn(), cyberRenameMeditation:vi.fn(), cyberRemoveMeditation:vi.fn(), transcribe:vi.fn(), report:vi.fn()
 }))
 vi.mock('../utils/api', () => ({ api:service, cyberTranscribe:service.transcribe }))
 let wrapper
@@ -16,8 +16,8 @@ const tap = async label => { await button(label).trigger('click'); await flushPr
 const icon = async label => { await wrapper.find('[aria-label="'+label+'"]').trigger('click'); await flushPromises() }
 async function open(turn) {
   if (turn) {
-    uni.setStorageSync('ocap_cyber_current:7', { session:'s' })
-    service.cyberSession.mockResolvedValue({ id:'s', messages:[{id:'q',state:'COMPLETE',question:'原问题',...turn}] })
+    uni.setStorageSync('ocap_cyber_meditation_current:7', { meditation:'s' })
+    service.cyberMeditation.mockResolvedValue({ id:'s', rounds:[{id:'q',state:'COMPLETE',inquiry:'原问题',...turn}] })
   }
   wrapper = mount(Cyber, { global:{stubs:{ThemeRoot:{template:'<div><slot /></div>'}}} })
   await runLifecycle()
@@ -42,9 +42,9 @@ it.each(['bento','neon','terminal'])('%s shows the black hole and leaves the tit
   expect(wrapper.find('.nav image').exists()).toBe(false)
   expect(wrapper.get('.skin-'+theme+' canvas.cyber-orb').attributes('data-state')).toBe('idle')
   expect(wrapper.find('image[src*="maple"]').exists()).toBe(false)
-  const first = wrapper.get('.queries').text()
-  await wrapper.get('.queries .link').trigger('click')
-  expect(wrapper.get('.queries').text()).not.toBe(first)
+  const first = wrapper.get('.inspirations').text()
+  await wrapper.get('.inspirations .link').trigger('click')
+  expect(wrapper.get('.inspirations').text()).not.toBe(first)
   await wrapper.findAll('.pill')[1].trigger('click')
   expect(wrapper.text()).toContain('本月有哪些支出')
 })
@@ -57,7 +57,7 @@ it('routes pending residents to their applications and hides the composer',async
   expect(wrapper.find('.intro canvas.cyber-orb').exists()).toBe(true)
   await tap('查看申请')
   expect(uni.navigateTo).toHaveBeenCalledWith({ url:'/pages/units/index?view=mine' })
-  expect(service.cyberSession).not.toHaveBeenCalled()
+  expect(service.cyberMeditation).not.toHaveBeenCalled()
 })
 
 it('switches the visible page between stored dialogue and the charging universe', async () => {
@@ -68,11 +68,11 @@ it('switches the visible page between stored dialogue and the charging universe'
     service.cyberCapabilities.mockResolvedValue({enabled:false,eligible:false,gate:'DISABLED',user_id:7})
     await vi.advanceTimersByTimeAsync(10000); await flushPromises()
     expect(wrapper.text()).toBe('赛博宇宙充能中')
-    expect(wrapper.find('.nav, .conversation, .dock, .mask').exists()).toBe(false)
+    expect(wrapper.find('.nav, .meditation-feed, .dock, .mask').exists()).toBe(false)
     expect(wrapper.find('.charging-orb canvas').exists()).toBe(true)
     await wrapper.get('.charging-orb canvas').trigger('click')
     for (let i=0;i<4;i++) await wrapper.get('.charging-orb').trigger('click')
-    expect(service.cyberAsk).not.toHaveBeenCalled()
+    expect(service.cyberConnect).not.toHaveBeenCalled()
     service.cyberCapabilities.mockResolvedValue({enabled:true,eligible:true,user_id:7})
     await vi.advanceTimersByTimeAsync(10000); await flushPromises()
     expect(wrapper.text()).toContain('历史回答')
@@ -95,11 +95,11 @@ it('appends speech for confirmation, allowing edits before sending',async () => 
   await mic.stopped({tempFilePath:'test.mp3'})
   await flushPromises()
   expect(wrapper.get('textarea').element.value).toBe('已有草稿 公共收益')
-  expect(service.cyberAsk).not.toHaveBeenCalled()
-  service.cyberAsk.mockRejectedValue(new Error('服务繁忙'))
+  expect(service.cyberConnect).not.toHaveBeenCalled()
+  service.cyberConnect.mockRejectedValue(new Error('服务繁忙'))
   await wrapper.get('textarea').setValue('改过的问题')
   await tap('连接')
-  expect(service.cyberAsk).toHaveBeenCalledWith(expect.objectContaining({question:'改过的问题'}))
+  expect(service.cyberConnect).toHaveBeenCalledWith(expect.objectContaining({inquiry:'改过的问题'}))
   expect(wrapper.text()).toContain('服务繁忙')
   await tap('调整问题')
   expect(wrapper.get('textarea').element.value).toBe('改过的问题')
@@ -118,7 +118,7 @@ it('discards cancelled recordings and late transcripts after leaving', async () 
   await triggerPageHook('hide')
   finish({text:'已离开'})
   await pending
-  expect(service.cyberAsk).not.toHaveBeenCalled()
+  expect(service.cyberConnect).not.toHaveBeenCalled()
   expect(wrapper.text()).not.toContain('已离开')
 })
 it('opens only allowed local source routes, shows OCR cautions and preserves the answer',async () => {
@@ -131,11 +131,11 @@ it('opens only allowed local source routes, shows OCR cautions and preserves the
   expect(sourcePath({url:'/info/42?redirect=elsewhere'})).toBe('')
   expect(wrapper.text()).toContain('已核对')
 })
-it('keeps a clarification attached to its original question and session', async () => {
-  await open({question:'公共收益是多少？',text:'请补充时间范围',outcome:'CLARIFY'})
-  service.cyberAsk.mockRejectedValue(new Error('请稍后重试'))
-  await wrapper.findAll('.suggestions button')[1].trigger('click')
-  expect(service.cyberAsk).toHaveBeenCalledWith(expect.objectContaining({session_id:'s',question:'公共收益是多少？（时间范围为上个月）'}))
+it('keeps a clarification attached to its original inquiry and meditation', async () => {
+  await open({inquiry:'公共收益是多少？',text:'请补充时间范围',outcome:'CLARIFY'})
+  service.cyberConnect.mockRejectedValue(new Error('请稍后重试'))
+  await wrapper.findAll('.inspirations button')[1].trigger('click')
+  expect(service.cyberConnect).toHaveBeenCalledWith(expect.objectContaining({meditation_id:'s',inquiry:'公共收益是多少？（时间范围为上个月）'}))
 })
 it('uses the complete cited report period and opens real ledger details',async () => {
   service.report.mockResolvedValue({year:2025,period_type:'QUARTER',quarter:3,total_income:'80.00',total_expense:'90.00',balance:'-10.00'})
@@ -155,26 +155,26 @@ it('does not combine overlapping periods or expose revoked sources',async () => 
 })
 it('manages history through the server and clears the current thread after removal', async () => {
   const row = {id:'s',title:'原标题',updated_at:new Date().toISOString()}
-  service.cyberSessions.mockResolvedValue({items:[row],has_more:false})
+  service.cyberMeditations.mockResolvedValue({items:[row],has_more:false})
   await open({text:'之前的回答',outcome:'ANSWERED'})
   await icon('历史冥想')
   await icon('管理冥想')
   await tap('重命名')
   await wrapper.get('input').setValue('新的冥想名称')
   await tap('保存')
-  expect(service.cyberRename).toHaveBeenCalledWith('s','新的冥想名称')
+  expect(service.cyberRenameMeditation).toHaveBeenCalledWith('s','新的冥想名称')
   await icon('管理冥想')
   await tap('删除冥想')
-  expect(service.cyberRemove).not.toHaveBeenCalled()
+  expect(service.cyberRemoveMeditation).not.toHaveBeenCalled()
   await tap('确认删除')
-  expect(service.cyberRemove).toHaveBeenCalledWith('s')
-  expect(uni.getStorageSync('ocap_cyber_current:7')).toBe('')
+  expect(service.cyberRemoveMeditation).toHaveBeenCalledWith('s')
+  expect(uni.getStorageSync('ocap_cyber_meditation_current:7')).toBe('')
   expect(wrapper.text()).not.toContain('之前的回答')
 })
 it('formats tabular evidence, preserves unknown citations and groups by calendar days', () => {
-  const rows = answerBlocks('|收入|支出|\n|---|---|\n|20|10|\n[2]',[])
+  const rows = responseBlocks('|收入|支出|\n|---|---|\n|20|10|\n[2]',[])
   expect(rows[0].rows[1]).toEqual(['20','10'])
   expect(rows[1].parts).toEqual([{value:'[2]'}])
   const list = [{title:'历史',updated_at:'2025-01-31T23:59:00'}]
-  expect(sessionGroups(list,'历',new Date(2025,1,1))[0].name).toBe('昨天')
+  expect(meditationGroups(list,'历',new Date(2025,1,1))[0].name).toBe('昨天')
 })

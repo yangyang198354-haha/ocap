@@ -289,7 +289,7 @@ class Capabilities(APIView):
             else:
                 gate = 'CERTIFY'
         return Response({'user_id': request.user.pk, 'gate': gate, 'enabled': enabled, "eligible": allowed, "notice_version": NOTICE_VERSION, "notice": NOTICE,
-                         "limits": {"question_chars": 2000, "audio_bytes": 10 * 1024 * 1024, "audio_seconds": 60, "audio_formats": ["wav", "mp3"]}})
+                         "limits": {"inquiry_chars": 2000, "audio_bytes": 10 * 1024 * 1024, "audio_seconds": 60, "audio_formats": ["wav", "mp3"]}})
 
 
 class Transcriptions(APIView):
@@ -318,65 +318,65 @@ class Transcriptions(APIView):
         return Response({"text": text})
 
 
-class Sessions(APIView):
+class Meditations(APIView):
     permission_classes = [IsMember]
 
     def post(self, request):
         require_eligible(request.user)
         if request.data != {}:
-            raise ApiError('INVALID_SESSION', '请求体须为空对象')
+            raise ApiError('INVALID_MEDITATION', '请求体须为空对象')
         row = CyberSession.objects.create(user=request.user)
         return Response({'id': str(row.pk)}, status=201)
 
-    def _owned(self, request, session_id):
+    def _owned(self, request, meditation_id):
         require_eligible(request.user)
-        session = CyberSession.objects.filter(pk=session_id, user=request.user, hidden=False).first()
-        if not session:
+        meditation = CyberSession.objects.filter(pk=meditation_id, user=request.user, hidden=False).first()
+        if not meditation:
             raise NotFound()
-        return session
+        return meditation
 
-    def put(self, request, session_id=None):
-        session = self._owned(request, session_id)
+    def put(self, request, meditation_id=None):
+        meditation = self._owned(request, meditation_id)
         data = request.data
         title = data.get('title') if isinstance(data, dict) else None
         if not isinstance(title, str) or set(data) != {'title'} or not 1 <= len(title.strip()) <= 50:
-            raise ApiError('INVALID_TITLE', '对话名称须为 1–50 字')
-        session.title = title.strip()
-        session.save(update_fields=['title'])
-        return Response({'id': str(session.pk), 'title': session.title})
+            raise ApiError('INVALID_TITLE', '冥想名称须为 1–50 字')
+        meditation.title = title.strip()
+        meditation.save(update_fields=['title'])
+        return Response({'id': str(meditation.pk), 'title': meditation.title})
 
-    def delete(self, request, session_id=None):
-        session = self._owned(request, session_id)
+    def delete(self, request, meditation_id=None):
+        meditation = self._owned(request, meditation_id)
         # Remove from the member's history without cascading into audit and risk records.
-        CyberSession.objects.filter(pk=session.pk).update(hidden=True, title='')
+        CyberSession.objects.filter(pk=meditation.pk).update(hidden=True, title='')
         return Response(status=204)
 
-    def get(self, request, session_id=None):
-        if session_id is None:
+    def get(self, request, meditation_id=None):
+        if meditation_id is None:
             from django.db.models import OuterRef, Subquery, Q
             from django.db.models.functions import Substr
             require_eligible(request.user)
             page, size = page_args(request)
-            turns = CyberQuestion.objects.filter(user=request.user, session_id=OuterRef('pk'))
+            rounds = CyberQuestion.objects.filter(user=request.user, session_id=OuterRef('pk'))
             rows = CyberSession.objects.filter(user=request.user, hidden=False).annotate(
-                latest=Subquery(turns.order_by('-created_at').values('created_at')[:1]),
-                first_prompt=Substr(Subquery(turns.order_by('created_at', 'id').values('question')[:1]), 1, 40),
+                latest=Subquery(rounds.order_by('-created_at').values('created_at')[:1]),
+                first_inquiry=Substr(Subquery(rounds.order_by('created_at', 'id').values('question')[:1]), 1, 40),
             ).filter(latest__isnull=False).order_by('-latest', '-id')
             search = request.query_params.get('q', '').strip()[:50]
             if search:
-                rows = rows.filter(Q(title__icontains=search) | Q(title='', first_prompt__icontains=search))
+                rows = rows.filter(Q(title__icontains=search) | Q(title='', first_inquiry__icontains=search))
             items = list(rows[(page - 1) * size:page * size + 1])
-            return Response({'items': [{'id': str(row.pk), 'title': row.title or row.first_prompt,
+            return Response({'items': [{'id': str(row.pk), 'title': row.title or row.first_inquiry,
                                         'updated_at': row.latest.isoformat()} for row in items[:size]],
                              'has_more': len(items) > size})
-        session = self._owned(request, session_id)
+        meditation = self._owned(request, meditation_id)
         try:
             if set(request.query_params) - {'limit', 'before'}:
                 raise ValueError()
             limit = int(request.query_params.get('limit', 20))
             if not 1 <= limit <= 50:
                 raise ValueError()
-            rows = CyberQuestion.objects.filter(user=request.user, session=session).order_by('-created_at', '-id')
+            rows = CyberQuestion.objects.filter(user=request.user, session=meditation).order_by('-created_at', '-id')
             if request.query_params.get('before'):
                 from uuid import UUID
                 from django.db.models import Q
@@ -394,24 +394,24 @@ class Sessions(APIView):
             available = valid_turn(request.user, row)
             # 复核改写过的答案以 revision 为准，避免历史里回放未复核文本。
             revisions = [e.payload.get('text', '') for e in events if e.type == 'revision']
-            messages.append({'id': str(row.pk), 'question': row.question, 'state': row.state, 'outcome': row.outcome,
+            messages.append({'id': str(row.pk), 'inquiry': row.question, 'state': row.state, 'outcome': row.outcome,
                              'text': (revisions[-1] if revisions else ''.join(e.payload.get('text', '') for e in events if e.type == 'delta')) if available else '',
                              'sources': next((e.payload.get('sources', []) for e in events if e.type == 'sources'), []) if available else [],
                              'unavailable': not available,
                              'diagnostic_id':str(row.pk), 'process':__import__('apps.cyber.observability',fromlist=['public_process']).public_process(row),
                              'last_seq': events[-1].seq if events else 0})
-        return Response({'id': str(session.pk), 'messages': messages, 'next_before': str(turns[limit - 1].pk) if len(turns) > limit else None})
+        return Response({'id': str(meditation.pk), 'rounds': messages, 'next_before': str(turns[limit - 1].pk) if len(turns) > limit else None})
 
 
-class Questions(APIView):
+class Inquiries(APIView):
     permission_classes = [IsMember]
 
     def post(self, request):
         from uuid import UUID
         require_eligible(request.user)
         data = request.data
-        if not isinstance(data, dict) or not isinstance(data.get("question"), str) or not 1 <= len(data["question"].strip()) <= 2000:
-            raise ApiError("INVALID_QUESTION", "问题须为1–2000字")
+        if not isinstance(data, dict) or not isinstance(data.get("inquiry"), str) or not 1 <= len(data["inquiry"].strip()) <= 2000:
+            raise ApiError("INVALID_INQUIRY", "探寻内容须为1–2000字")
         try:
             request_id = UUID(str(data.get("client_request_id")))
         except (ValueError, TypeError):
@@ -423,23 +423,23 @@ class Questions(APIView):
             if previous:
                 if previous.expires_at <= timezone.now():
                     raise ApiError("REQUEST_EXPIRED", "请求编号已到期，请创建新请求", 409)
-                if previous.question != data['question'].strip() or (data.get('session_id') and str(previous.session_id) != str(data['session_id'])):
-                    raise ApiError('REQUEST_CONFLICT', '请求编号已用于不同问题或会话', 409)
-                return Response({"id": str(previous.pk), 'diagnostic_id':str(previous.pk), 'session_id': str(previous.session_id), "state": previous.state}, status=201)
+                if previous.question != data['inquiry'].strip() or (data.get('meditation_id') and str(previous.session_id) != str(data['meditation_id'])):
+                    raise ApiError('REQUEST_CONFLICT', '请求编号已用于不同探寻或冥想', 409)
+                return Response({"id": str(previous.pk), 'diagnostic_id':str(previous.pk), 'meditation_id': str(previous.session_id), "state": previous.state}, status=201)
             if CyberJob.objects.filter(kind='QUESTION', state__in=["QUEUED", "RUNNING"]).count() + 1 > MAX_QUEUED:
                 raise ApiError("CYBER_CAPACITY", "任务队列已满，请稍后重试", 429)
-            if data.get('session_id'):
+            if data.get('meditation_id'):
                 try:
-                    session = CyberSession.objects.filter(pk=UUID(str(data['session_id'])), user=request.user, hidden=False).first()
+                    session = CyberSession.objects.filter(pk=UUID(str(data['meditation_id'])), user=request.user, hidden=False).first()
                 except (ValueError, TypeError):
-                    raise ApiError('INVALID_SESSION', '会话编号不合法') from None
+                    raise ApiError('INVALID_MEDITATION', '冥想编号不合法') from None
                 if not session:
                     raise NotFound()
             else:
                 session = CyberSession.objects.create(user=request.user)
             from .conf import orchestration_config
             config = orchestration_config()
-            row = CyberQuestion.objects.create(user=request.user, question=data["question"].strip(), session=session,
+            row = CyberQuestion.objects.create(user=request.user, question=data["inquiry"].strip(), session=session,
                                                notice_version=NOTICE_VERSION, client_request_id=request_id,
                                                deadline_at=timezone.now() + timedelta(seconds=config['deadline']), budget=config)
             CyberJob.objects.create(kind="QUESTION", object_id=str(row.pk))
@@ -447,27 +447,27 @@ class Questions(APIView):
             # 提交即回执：前端不必等待 worker 领取或模型首 token 才有反馈。
             CyberEvent.objects.create(question=row, seq=1, type='thinking',
                 payload={'version': 1, 'task_id': None, 'expert': 'coordinator',
-                         'text': '已收到问题，正在分析并检索相关材料…'})
+                         'text': '已收到探寻，正在分析并检索相关材料…'})
             before_commit = timezone.now().timestamp()
             transaction.on_commit(lambda: notify_question_ready(row.pk, before_commit))
-        return Response({"id": str(row.pk), 'diagnostic_id':str(row.pk), 'session_id': str(row.session_id), "state": "QUEUED"}, status=201)
+        return Response({"id": str(row.pk), 'diagnostic_id':str(row.pk), 'meditation_id': str(row.session_id), "state": "QUEUED"}, status=201)
 
 
-def owned(user, question_id):
+def owned(user, inquiry_id):
     require_eligible(user)
-    row = CyberQuestion.objects.filter(pk=question_id, user=user).first()
+    row = CyberQuestion.objects.filter(pk=inquiry_id, user=user).first()
     if not row:
         raise NotFound()
     return row
 
 
-class Cancel(APIView):
+class Disconnect(APIView):
     permission_classes = [IsMember]
 
-    def post(self, request, question_id):
-        row = owned(request.user, question_id)
+    def post(self, request, inquiry_id):
+        row = owned(request.user, inquiry_id)
         if request.data != {}:
-            raise ApiError('INVALID_CANCEL', '请求体须为空对象')
+            raise ApiError('INVALID_DISCONNECT', '请求体须为空对象')
         with transaction.atomic():
             row = CyberQuestion.objects.select_for_update().get(pk=row.pk)
             if row.state in ('QUEUED', 'RUNNING'):
@@ -478,11 +478,11 @@ class Cancel(APIView):
         return Response({"state": row.state})
 
 
-class Stream(APIView):
+class ResponseStream(APIView):
     permission_classes = [IsMember]
 
-    def get(self, request, question_id):
-        row = owned(request.user, question_id)
+    def get(self, request, inquiry_id):
+        row = owned(request.user, inquiry_id)
         try:
             after = int(request.query_params.get("after", 0))
             if not 0 <= after <= 2147483647 or set(request.query_params) - {'after'}:
@@ -503,7 +503,7 @@ class Stream(APIView):
                     require_eligible(request.user)
                     current = CyberQuestion.objects.only('state').filter(pk=row.pk, user=request.user).first()
                     if current is None:
-                        raise ApiError('ANSWER_EXPIRED', '回答已到期', 410)
+                        raise ApiError('RESPONSE_EXPIRED', '回应已到期', 410)
                     events = list(current.events.filter(seq__gt=seq).order_by('seq')[:30])
                     if not events and current.state in ('COMPLETE', 'FAILED', 'CANCELLED', 'DISCONNECTED'):
                         return
@@ -534,7 +534,7 @@ class Stream(APIView):
                                 locked = delivery.select_for_update().only(
                                     'state', 'context', 'session_id', 'expires_at').first()
                             if locked is None:
-                                raise ApiError('ANSWER_EXPIRED', '回答已到期', 410)
+                                raise ApiError('RESPONSE_EXPIRED', '回应已到期', 410)
                             if (event.type == 'draft' or event.pk is None) and locked.state not in ('RUNNING', 'COMPLETE'):
                                 seq = batch[-1].seq
                                 continue
@@ -547,7 +547,7 @@ class Stream(APIView):
                                 from .sessions import valid_turn
                                 sources = source_event.payload.get('sources', []) if source_event else []
                                 if not valid_turn(request.user, locked, delivery_sources=sources):
-                                    raise ApiError('SOURCE_REVOKED', '资料已变更，请重新提问', 409)
+                                    raise ApiError('SOURCE_REVOKED', '资料已变更，请重新探寻', 409)
                             if event.type == 'done' and locked.state != 'COMPLETE':
                                 continue
                             if intents is not None and not (local or checked):
@@ -558,7 +558,7 @@ class Stream(APIView):
                             if not journaled and event.pk is None:
                                 # No safe synchronous UPDATE for an unarchived frame.
                                 # Do not send it without an intent.
-                                raise ApiError('STREAM_FAILED', '回答传输失败，未完成', 503)
+                                raise ApiError('STREAM_FAILED', '回应传输失败，未完成', 503)
                             if not journaled and len(batch) > 1:
                                 locked.events.filter(pk__in=[item.pk for item in batch], emitted_at__isnull=True).update(
                                     emitted_at=timezone.now())
@@ -592,7 +592,7 @@ class Stream(APIView):
             except ApiError as error:
                 yield 'data: ' + json.dumps({'seq': seq + 1, 'type': 'error', 'data': {'code': error.code, 'message': error.message, 'state': 'FAILED'}}) + '\n\n'
             except Exception:
-                yield 'data: ' + json.dumps({'seq': seq + 1, 'type': 'error', 'data': {'code': 'STREAM_FAILED', 'message': '回答传输失败，未完成', 'state': 'FAILED'}}) + '\n\n'
+                yield 'data: ' + json.dumps({'seq': seq + 1, 'type': 'error', 'data': {'code': 'STREAM_FAILED', 'message': '回应传输失败，未完成', 'state': 'FAILED'}}) + '\n\n'
             finally:
                 if intents is not None:
                     intents.close()

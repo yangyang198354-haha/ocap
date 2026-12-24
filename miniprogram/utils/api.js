@@ -14,14 +14,14 @@ export const cyberTranscribe = (filePath, noticeVersion) => new Promise((resolve
   }))
 
 export const api = {
-  cyberCreateSession: () => http.post('/cyber/sessions', {}),
-  cyberSessions: (page, q = '') => http.get('/cyber/sessions', { page, page_size: 30, q }),
-  cyberRename: (id, title) => http.put(`/cyber/sessions/${id}`, { title }),
-  cyberRemove: id => http.delete(`/cyber/sessions/${id}`),
-  cyberSession: (id, params) => http.get(`/cyber/sessions/${id}`, params),
+  cyberNewMeditation: () => http.post('/cyber/meditations', {}),
+  cyberMeditations: (page, q = '') => http.get('/cyber/meditations', { page, page_size: 30, q }),
+  cyberRenameMeditation: (id, title) => http.put(`/cyber/meditations/${id}`, { title }),
+  cyberRemoveMeditation: id => http.delete(`/cyber/meditations/${id}`),
+  cyberMeditation: (id, params) => http.get(`/cyber/meditations/${id}`, params),
   cyberCapabilities: () => http.get('/cyber/capabilities'),
-  cyberAsk: data => http.post('/cyber/questions', data),
-  cyberCancel: id => http.post(`/cyber/questions/${id}/cancel`, {}),
+  cyberConnect: data => http.post('/cyber/inquiries', data),
+  cyberDisconnect: id => http.post(`/cyber/inquiries/${id}/disconnect`, {}),
   sendCode: (target, purpose, targetType = 'PHONE') =>
     http.post('/auth/codes', { target, purpose, target_type: targetType }),
   // 勾选记住我为 15 天；三种登录方式均提交隐私同意。

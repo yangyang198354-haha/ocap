@@ -3,8 +3,8 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path('cyber/sessions', views.Sessions.as_view()),
-    path('cyber/sessions/<uuid:session_id>', views.Sessions.as_view()),
+    path('cyber/meditations', views.Meditations.as_view()),
+    path('cyber/meditations/<uuid:meditation_id>', views.Meditations.as_view()),
     path("admin/cyber/provider-config/check", views.ProviderCheck.as_view()),
     path("admin/cyber/documents", views.Documents.as_view()),
     path("admin/cyber/documents/<int:document_id>", views.Documents.as_view()),
@@ -14,9 +14,9 @@ urlpatterns = [
     path("admin/cyber/folders/<int:folder_id>", views.FolderDetail.as_view()),
     path("cyber/capabilities", views.Capabilities.as_view()),
     path("cyber/transcriptions", views.Transcriptions.as_view()),
-    path("cyber/questions", views.Questions.as_view()),
-    path("cyber/questions/<uuid:question_id>/stream", views.Stream.as_view()),
-    path("cyber/questions/<uuid:question_id>/cancel", views.Cancel.as_view()),
+    path("cyber/inquiries", views.Inquiries.as_view()),
+    path("cyber/inquiries/<uuid:inquiry_id>/response", views.ResponseStream.as_view()),
+    path("cyber/inquiries/<uuid:inquiry_id>/disconnect", views.Disconnect.as_view()),
     path("admin/cyber/audits", views.Audits.as_view()),
     path("admin/cyber/audits/<uuid:question_id>", views.Audits.as_view()),
     path("admin/cyber/audits/<uuid:question_id>/review", views.Review.as_view()),

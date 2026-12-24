@@ -51,7 +51,7 @@ class CyberFailureTests(ApiTestBase):
         """US-416 / AC-440-02: audit delivery write failure must precede any delta."""
         question=self.question(); question.state='COMPLETE'; question.save()
         CyberEvent.objects.create(question=question,seq=1,type='delta',payload={'text':'SECRET CANDIDATE'})
-        response=self.api('get',f'/cyber/questions/{question.pk}/stream',token=self.token)
+        response=self.api('get',f'/cyber/inquiries/{question.pk}/response',token=self.token)
         with patch.object(CyberEvent,'save',side_effect=DatabaseError('injected write failure')):
             data=b''.join(response.streaming_content)
         self.assertIn(b'STREAM_FAILED',data)

@@ -6,11 +6,11 @@ const get = (url, params) => http.get(url, { params })
 const post = (url, data) => http.post(url, data)
 
 export const cyberApi = {
-  createSession: () => post('/cyber/sessions', {}),
-  session: (id, params) => get(`/cyber/sessions/${id}`, params),
+  createMeditation: () => post('/cyber/meditations', {}),
+  meditation: (id, params) => get(`/cyber/meditations/${id}`, params),
   capabilities: () => get('/cyber/capabilities'),
-  ask: (data) => post('/cyber/questions', data),
-  cancel: (id) => post(`/cyber/questions/${id}/cancel`, {}),
+  connect: (data) => post('/cyber/inquiries', data),
+  disconnect: (id) => post(`/cyber/inquiries/${id}/disconnect`, {}),
   transcribe: (data) => http.post('/cyber/transcriptions', data, { timeout: 45000 }),
   documents: (params) => adminHttp.get('/admin/cyber/documents', { params }),
   upload: (data) => adminHttp.post('/admin/cyber/documents', data),

@@ -21,7 +21,7 @@ class CyberCommitTests(TransactionTestCase):
         question=CyberQuestion.objects.create(user=user,question='fact',notice_version='2026-12-04',client_request_id=uuid.uuid4(),state='COMPLETE')
         CyberEvent.objects.create(question=question,seq=1,type='delta',payload={'text':'PRIVATE CANDIDATE'})
         client=APIClient();client.credentials(HTTP_AUTHORIZATION='Bearer '+AccountService.issue_token(user))
-        response=client.get(f'/api/v1/cyber/questions/{question.pk}/stream')
+        response=client.get(f'/api/v1/cyber/inquiries/{question.pk}/response')
         self.assertTrue(connection.get_autocommit())
         calls=[]
         def record_update(execute,sql,params,many,context):

@@ -126,7 +126,7 @@ class ContextSynthesisJourneys(journey_helpers.CyberJourneyTests):
         return document
 
     def ask_in_session(self, text, session):
-        response = self.api('post', '/cyber/questions', {'question': text, 'session_id': str(session), 'client_request_id': str(uuid.uuid4())}, token=self.token)
+        response = self.api('post', '/cyber/inquiries', {'inquiry': text, 'meditation_id': str(session), 'client_request_id': str(uuid.uuid4())}, token=self.token)
         self.assertEqual(response.status_code, 201)
         return CyberQuestion.objects.get(pk=response.data['id'])
 

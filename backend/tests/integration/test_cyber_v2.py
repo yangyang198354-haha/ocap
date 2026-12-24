@@ -22,27 +22,27 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         self.assertEqual(capability()['gate'], 'CERTIFY')
         ResidentApplication.objects.create(applicant=self.user, unit=self.membership.unit)
         self.assertEqual(capability()['gate'], 'RESIDENT_PENDING')
-        self.assertEqual(self.api('get', '/cyber/sessions', token=self.token).status_code, 403)
+        self.assertEqual(self.api('get', '/cyber/meditations', token=self.token).status_code, 403)
         self.user.phone = None
         self.user.save(update_fields=['phone'])
         self.assertEqual(capability()['gate'], 'PHONE')
 
     def test_session_list_actions_are_member_scoped_and_preserve_audit(self):
         q = self.ask('近期公告')
-        url = f'/cyber/sessions/{q.session_id}'
+        url = f'/cyber/meditations/{q.session_id}'
         other, token = self.make_resident(self.membership.unit)
-        self.assertEqual(self.api('get', '/cyber/sessions', token=token).data['items'], [])
+        self.assertEqual(self.api('get', '/cyber/meditations', token=token).data['items'], [])
         self.assertEqual(self.api('put', url, {'title': '其他住户'}, token=token).status_code, 404)
         self.assertEqual(self.api('delete', url, token=token).status_code, 404)
-        self.assertEqual(self.api('get', '/cyber/sessions', token=self.token).data['items'][0]['title'], '近期公告')
+        self.assertEqual(self.api('get', '/cyber/meditations', token=self.token).data['items'][0]['title'], '近期公告')
         self.assertEqual(self.api('put', url, {'title': ' '}, token=self.token).status_code, 400)
         self.assertEqual(self.api('put', url, {'title': ' 新标题 '}, token=self.token).status_code, 200)
-        self.assertEqual(self.api('get', '/cyber/sessions', token=self.token).data['items'][0]['title'], '新标题')
-        self.assertEqual(self.api('get', '/cyber/sessions?q=公告', token=self.token).data['items'], [])
-        self.assertEqual(len(self.api('get', '/cyber/sessions?q=标题', token=self.token).data['items']), 1)
+        self.assertEqual(self.api('get', '/cyber/meditations', token=self.token).data['items'][0]['title'], '新标题')
+        self.assertEqual(self.api('get', '/cyber/meditations?q=公告', token=self.token).data['items'], [])
+        self.assertEqual(len(self.api('get', '/cyber/meditations?q=标题', token=self.token).data['items']), 1)
         self.assertEqual(self.api('delete', url, token=self.token).status_code, 204)
         self.assertEqual(self.api('get', url, token=self.token).status_code, 404)
-        self.assertEqual(self.api('get', '/cyber/sessions', token=self.token).data['items'], [])
+        self.assertEqual(self.api('get', '/cyber/meditations', token=self.token).data['items'], [])
         self.assertTrue(CyberQuestion.objects.filter(pk=q.pk).exists())
 
     # Do not duplicate inherited regression journeys in this layer.
@@ -151,7 +151,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         self.assertEqual(route('那后来呢',context,Budget(time.monotonic()+5)).actions[0].action,'followup')
         doc.active=False; doc.save()
         self.assertEqual(load_context(self.user,q.session_id)['turns'],[])
-        response=self.api('get',f'/cyber/questions/{q.pk}/stream',token=self.token)
+        response=self.api('get',f'/cyber/inquiries/{q.pk}/response',token=self.token)
         payload=b''.join(response.streaming_content).decode()
         self.assertIn('SOURCE_REVOKED',payload); self.assertNotIn('"type": "delta"',payload)
     def test_tc_int_446_business_revocation_and_auth_stream(self):
@@ -160,13 +160,13 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         post=ContentPost.objects.create(title='维修安排',status='PUBLISHED',published_at=timezone.now(),created_by_admin_id=self.admin.pk,doc={})
         q=self.ask('最近公开通知'); self.process_and_stream(q)
         other,token=self.make_resident(self.membership.unit)
-        self.assertEqual(self.api('get',f'/cyber/questions/{q.pk}/stream',token=token).status_code,404)
-        self.assertEqual(self.api('get',f'/cyber/sessions/{q.session_id}',token=token).status_code,404)
+        self.assertEqual(self.api('get',f'/cyber/inquiries/{q.pk}/response',token=token).status_code,404)
+        self.assertEqual(self.api('get',f'/cyber/meditations/{q.session_id}',token=token).status_code,404)
         post.status='DRAFT'; post.save()
-        response=self.api('get',f'/cyber/questions/{q.pk}/stream',token=self.token)
+        response=self.api('get',f'/cyber/inquiries/{q.pk}/response',token=self.token)
         self.assertIn('SOURCE_REVOKED',b''.join(response.streaming_content).decode())
         self.membership.ended_at=timezone.now(); self.membership.save()
-        self.assertEqual(self.api('get',f'/cyber/questions/{q.pk}/stream',token=self.token).status_code,403)
+        self.assertEqual(self.api('get',f'/cyber/inquiries/{q.pk}/response',token=self.token).status_code,403)
     def test_tc_int_447_persistent_budget_across_attempt(self):
         """US-427 AC-451-01/02: persisted zero balance forbids new provider on lease attempt2."""
         from apps.cyber.jobs import execute_job
@@ -264,7 +264,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         calls=[]
         def cancel_stream(messages,*,budget):
             calls.append(messages)
-            self.assertEqual(self.api('post',f'/cyber/questions/{q.pk}/cancel',token=self.token).status_code,200)
+            self.assertEqual(self.api('post',f'/cyber/inquiries/{q.pk}/disconnect',token=self.token).status_code,200)
             budget.check()
             yield 'must never publish'
         q=self.ask('案件')
@@ -335,8 +335,8 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         CyberQuestion.objects.filter(pk=origin.pk).update(expires_at=expires)
 
         def submit(question):
-            response = self.api('post', '/cyber/questions', {
-                'session_id': str(origin.session_id), 'question': question, 'client_request_id': str(uuid.uuid4())
+            response = self.api('post', '/cyber/inquiries', {
+                'meditation_id': str(origin.session_id), 'inquiry': question, 'client_request_id': str(uuid.uuid4())
             }, token=self.token)
             self.assertEqual(response.status_code, 201)
             turn = CyberQuestion.objects.get(pk=response.data['id'])
@@ -352,8 +352,8 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         self.assertGreater(independent.expires_at, expires)
         self.assertEqual(independent.context['origin_question_ids'], [])
         CyberQuestion.all_objects.filter(pk=origin.pk).update(expires_at=timezone.now())
-        response = self.api('get', f'/cyber/sessions/{origin.session_id}', token=self.token)
-        messages = {turn['id']: turn for turn in response.data['messages']}
+        response = self.api('get', f'/cyber/meditations/{origin.session_id}', token=self.token)
+        messages = {turn['id']: turn for turn in response.data['rounds']}
         self.assertTrue(messages[str(followup.pk)]['unavailable'])
         self.assertIn('我是赛博', messages[str(independent.pk)]['text'])
 
@@ -380,13 +380,13 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
             for i in range(3)
         ]
         CyberQuestion.objects.filter(session=session).update(created_at=timezone.now())
-        url = f'/cyber/sessions/{session.pk}'
+        url = f'/cyber/meditations/{session.pk}'
         first = self.api('get', url + '?limit=2', token=self.token)
         self.assertEqual(first.status_code, 200)
         second = self.api('get', url + '?limit=2&before=' + first.data['next_before'], token=self.token)
         self.assertEqual(second.status_code, 200)
         expected = sorted((str(turn.pk) for turn in turns), reverse=True)
-        self.assertEqual([row['id'] for row in first.data['messages'] + second.data['messages']], expected)
+        self.assertEqual([row['id'] for row in first.data['rounds'] + second.data['rounds']], expected)
         self.assertIsNone(second.data['next_before'])
 
     def test_incomplete_privacy_has_specific_trace_and_no_answer(self):

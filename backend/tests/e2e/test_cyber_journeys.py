@@ -77,13 +77,13 @@ class CyberJourneyTests(ApiTestBase):
         return document
 
     def ask(self,text):
-        response=self.api('post','/cyber/questions',{'question':text,'notice_version':'2026-12-04','client_request_id':str(uuid.uuid4())},token=self.token)
+        response=self.api('post','/cyber/inquiries',{'inquiry':text,'notice_version':'2026-12-04','client_request_id':str(uuid.uuid4())},token=self.token)
         self.assertEqual(response.status_code,201)
         return CyberQuestion.objects.get(pk=response.data['id'])
 
     def process_and_stream(self,question):
         job=claim_job();self.assertEqual(job.kind,'QUESTION');execute_job(job.pk)
-        response=self.api('get',f'/cyber/questions/{question.pk}/stream',token=self.token)
+        response=self.api('get',f'/cyber/inquiries/{question.pk}/response',token=self.token)
         self.assertEqual(response.status_code,200)
         events=[json.loads(frame[6:]) for frame in b''.join(response.streaming_content).decode().split('\n\n') if frame.startswith('data: ')]
         return events
@@ -166,7 +166,7 @@ class CyberJourneyTests(ApiTestBase):
             response=self.upload('/cyber/transcriptions',{'audio':SimpleUploadedFile('voice.wav',data.getvalue())},{'notice_version':'2026-12-04'},token=self.token)
         self.assertEqual(response.status_code,200)
         question=self.ask(response.data['text'])
-        self.assertEqual(self.api('post',f'/cyber/questions/{question.pk}/cancel',token=self.token).data['state'],'CANCELLED')
+        self.assertEqual(self.api('post',f'/cyber/inquiries/{question.pk}/disconnect',token=self.token).data['state'],'CANCELLED')
         self.assertFalse(CyberJob.objects.filter(kind='RISK',object_id=str(question.pk)).exists())
         self.assertEqual(self.api('get',f'/admin/cyber/audits/{question.pk}',token=self.admin_token).data['results'][0]['delivery_state'],'INTERRUPTED')
         self.upload_doc();question=self.ask('公开历史');self.assertEqual(self.process_and_stream(question)[-1]['type'],'done');self.risk(question)

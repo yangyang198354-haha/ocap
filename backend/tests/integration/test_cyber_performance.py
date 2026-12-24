@@ -30,7 +30,7 @@ class PerformanceIntegrationTests(helpers.CyberJourneyTests):
         for seq in (1,2):
             CyberEvent.objects.create(question=question,seq=seq,type='process',payload={'stage':'plan','status':'COMPLETE'})
         draft=CyberEvent.objects.create(question=question,seq=3,type='draft',payload={'text':'不可发送'})
-        response=self.api('get',f'/cyber/questions/{question.pk}/stream',token=self.token)
+        response=self.api('get',f'/cyber/inquiries/{question.pk}/response',token=self.token)
         stream=iter(response.streaming_content)
         payload=next(stream).decode()
         frames=[json.loads(frame[6:]) for frame in payload.split('\n\n') if frame.startswith('data: ')]
@@ -163,7 +163,7 @@ class PerformanceIntegrationTests(helpers.CyberJourneyTests):
         first = delivery_ms(question)
         self.assertLessEqual(first['draft'], first['delta'])
         self.assertLessEqual(first['delta'], first['done'])
-        replay = self.api('get', f'/cyber/questions/{question.pk}/stream', token=self.token)
+        replay = self.api('get', f'/cyber/inquiries/{question.pk}/response', token=self.token)
         self.assertIn(b'"done"', b''.join(replay.streaming_content))
         record = self.api('get', f'/admin/cyber/audits/{question.pk}', token=self.admin_token).data['results'][0]
         self.assertEqual(record['delivery_ms'], first)

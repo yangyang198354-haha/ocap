@@ -35,10 +35,10 @@
           <template v-if="capability.eligible">
             <div class="query-head">
               <strong><span aria-hidden="true">✦</span> 冥想灵感</strong>
-              <button :disabled="!canCompose" @click="batch = (batch + 1) % recommendations.length">↻ 换一批</button>
+              <button :disabled="!canCompose" @click="batch = (batch + 1) % inspirations.length">↻ 换一批</button>
             </div>
             <div class="query-grid" aria-live="polite">
-              <button v-for="(item,i) in recommendations[batch]" :key="item" :disabled="!canCompose" @click="ask(item)">
+              <button v-for="(item,i) in inspirations[batch]" :key="item" :disabled="!canCompose" @click="ask(item)">
                 <UiIcon :name="marks[batch][i]" /><span aria-hidden="true">›</span>{{ item }}
               </button>
             </div>
@@ -76,7 +76,7 @@
           </button>
         </div>
         <el-drawer v-if="topic" :model-value="!!topic" :title="topic?.name" size="min(420px, 92vw)" append-to-body @close="topic = null">
-          <button v-for="item in topic?.questions" :key="item" class="topic-question" :disabled="!canCompose" @click="ask(item)">{{ item }} ›</button>
+          <button v-for="item in topic?.inquiries" :key="item" class="topic-question" :disabled="!canCompose" @click="ask(item)">{{ item }} ›</button>
         </el-drawer>
         <form class="composer" @submit.prevent="send">
           <textarea ref="inputArea" v-model="question" aria-label="问题" placeholder="此刻，你想探寻什么？" maxlength="2000" rows="2" :disabled="!canCompose" @keydown="onKeydown" />
@@ -95,11 +95,11 @@
 import { ref, computed, reactive, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { cyberApi } from '@/shared/api'
 import { PORTAL_TITLES } from '@/layout/menus'
-import { streamAnswer } from '@/shared/cyberStream'
+import { receiveResponse } from '@/shared/cyberStream'
 import {createProcessState,reduceProcess,restoreProcess} from '@/shared/cyberProcess'
 import { toWav } from '@/shared/cyberAudio'
 import CyberOrb from './CyberOrb.vue'
-import { recommendations, topics } from '../../../shared/cyberQuestions.mjs'
+import { inspirations, topics } from '../../../shared/cyberInspirations.mjs'
 import UiIcon from './UiIcon.vue'
 const capability = ref({}), loading = ref(true), question = ref(''), error = ref(''), state = ref('')
 const chargingOrb = ref(null)
@@ -132,14 +132,14 @@ function pendingStatus(message) {
   if (message?.text) return '正在接收回应'
   return message?.progress || (message?.serverQuestion ? '主脑正在寻找线索' : '正在连接主脑')
 }
-const stages = { route: '识别查询目的', plan: '安排查询任务', retrieve: '正在查找小区档案', expert: '主脑正在整理回应', fuse: '汇总证据', review: '审核答复' }
+const stages = { route: '识别查询目的', plan: '安排查询任务', retrieve: '正在查找小区档案', expert: '主脑正在整理回应', fuse: '汇总证据', review: '复核回应' }
 const cacheKey = () => capability.value.user_id ? `ocap_cyber_current:${capability.value.user_id}` : null
 function remember(active, request, seq = 0) { const key = cacheKey(); if (key && active.serverId) localStorage.setItem(key, JSON.stringify({ session: active.serverId, question: request?.id || null, cursor: seq })) }
 function selectSession(item) { sessionId.value = item.id; sidebarOpen.value = false; remember(item, null) }
 function toMessages(turn) {
   return [
-    { id: ++sequence, role: 'user', text: turn.question },
-    { id: ++sequence, role: 'assistant', question: turn.question, text: turn.text || '', sources: turn.sources || [], steps: [], process:restoreProcess(turn.process,turn.id), pending: false, status: turn.unavailable ? '资料已失效' : outcomeLabels[turn.outcome] || incomplete, serverQuestion: turn.id }
+    { id: ++sequence, role: 'user', text: turn.inquiry },
+    { id: ++sequence, role: 'assistant', question: turn.inquiry, text: turn.text || '', sources: turn.sources || [], steps: [], process:restoreProcess(turn.process,turn.id), pending: false, status: turn.unavailable ? '资料已失效' : outcomeLabels[turn.outcome] || incomplete, serverQuestion: turn.id }
   ]
 }
 async function loadOlder() {
@@ -148,13 +148,13 @@ async function loadOlder() {
   active.loadingOlder = true
   active.historyError = ''
   try {
-    const data = await cyberApi.session(active.serverId, { before: active.before })
+    const data = await cyberApi.meditation(active.serverId, { before: active.before })
     if (leaving) return
     const existing = new Set(active.messages.map(message => message.serverQuestion))
     const area = session.value === active ? messageArea.value : null
     const anchor = area?.querySelector('.chat-message')
     const top = anchor?.getBoundingClientRect().top
-    active.messages.unshift(...[...data.messages].reverse().filter(turn => !existing.has(turn.id)).flatMap(toMessages))
+    active.messages.unshift(...[...data.rounds].reverse().filter(turn => !existing.has(turn.id)).flatMap(toMessages))
     active.before = data.next_before || null
     await nextTick()
     if (anchor && session.value === active) {
@@ -175,14 +175,14 @@ async function restoreSession() {
   try { saved = JSON.parse(localStorage.getItem(key) || 'null') } catch { localStorage.removeItem(key) }
   if (!saved?.session) return
   try {
-    const data = await cyberApi.session(saved.session)
+    const data = await cyberApi.meditation(saved.session)
     if (leaving) return
     const active = session.value
     active.serverId = data.id
-    active.messages = [...data.messages].reverse().flatMap(toMessages)
+    active.messages = [...data.rounds].reverse().flatMap(toMessages)
     active.before = data.next_before || null
-    active.title = data.messages.at(-1)?.question.slice(0, 22) || newSessionTitle
-    const running = data.messages.find(turn => ['QUEUED', 'RUNNING'].includes(turn.state))
+    active.title = data.rounds.at(-1)?.inquiry.slice(0, 22) || newSessionTitle
+    const running = data.rounds.find(turn => ['QUEUED', 'RUNNING'].includes(turn.state))
     if (running && !running.unavailable) {
       const message = active.messages.find(item => item.serverQuestion === running.id)
       await receive(active, message, running.id, running.last_seq || 0)
@@ -203,7 +203,7 @@ async function receive(active, message, id, after = 0) {
 async function consume(request, active, after = 0) {
   request.message.serverQuestion ||= request.id
   request.message.process ||= createProcessState(request.id)
-  await streamAnswer(request.id, event => {
+  await receiveResponse(request.id, event => {
     if (leaving || request.cancelled || current !== request) return
     remember(active, request, event.seq)
     request.message.process=reduceProcess(request.message.process,event)
@@ -286,7 +286,7 @@ onMounted(async () => {
 async function newSession() {
   batch.value = 0
   search.value = ''
-  const item = makeSession(); sessions.value.unshift(item); sessionId.value = item.id; question.value = ''; error.value = ''; sidebarOpen.value = false; followBottom.value = true; if (cacheKey()) { try { const response = await cyberApi.createSession(); item.serverId = response.id; remember(item, null) } catch (reason) { error.value = reason.message } } nextTick(() => inputArea.value?.focus()) }
+  const item = makeSession(); sessions.value.unshift(item); sessionId.value = item.id; question.value = ''; error.value = ''; sidebarOpen.value = false; followBottom.value = true; if (cacheKey()) { try { const response = await cyberApi.createMeditation(); item.serverId = response.id; remember(item, null) } catch (reason) { error.value = reason.message } } nextTick(() => inputArea.value?.focus()) }
 function trackScroll() { const el = messageArea.value; if (el) followBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 90 }
 async function scrollBottom() { await nextTick(); if (followBottom.value && messageArea.value) messageArea.value.scrollTop = messageArea.value.scrollHeight }
 function step(message, text) { if (message.steps.at(-1) !== text) message.steps.push(text); scrollBottom() }
@@ -350,10 +350,10 @@ async function send() {
   const request = { controller: new AbortController(), cancelled: false, id: null, message, characters: [], shown: 0, typingTimer: null, thinkingBlocks: {}, thinkingChars: {}, thinkingShown: {}, thinkingTimer: null, drain: null }
   current = request
   try {
-    const response = await cyberApi.ask({ question: prompt, session_id: active.serverId || undefined, notice_version: capability.value.notice_version, client_request_id: crypto.randomUUID() })
+    const response = await cyberApi.connect({ inquiry: prompt, meditation_id: active.serverId || undefined, notice_version: capability.value.notice_version, client_request_id: crypto.randomUUID() })
     request.id = response.id
-    active.serverId = response.session_id || active.serverId; remember(active, request)
-    if (leaving || request.cancelled || current !== request) { try { await cyberApi.cancel(request.id) } catch {} return }
+    active.serverId = response.meditation_id || active.serverId; remember(active, request)
+    if (leaving || request.cancelled || current !== request) { try { await cyberApi.disconnect(request.id) } catch {} return }
     await consume(request, active)
     if (request.typingTimer) await new Promise(resolve => { request.drain = resolve })
     if (!request.cancelled && !leaving) { message.status ||= '连接完成'; state.value = message.status; step(message, message.status) }
@@ -376,7 +376,7 @@ async function cancel() {
   request.message.pending = false; request.message.status = '连接已断开，回应未接收完整'
   if(request.message.process)request.message.process={...request.message.process,terminal:true,events:request.message.process.events.map(row=>['RUNNING','WAITING','PENDING'].includes(row.status)?{...row,status:'CANCELLED',title:row.title.replace(/进行中|等待前序任务|待执行/g,'已停止')}:row)}
   if (!leaving) { busy.value = false; state.value = '连接已断开，回应未接收完整' }
-  if (request.id) { try { await cyberApi.cancel(request.id) } catch {} }
+  if (request.id) { try { await cyberApi.disconnect(request.id) } catch {} }
 }
 async function record() {
   if (leaving || busy.value || transcribing.value || !capability.value.eligible) return

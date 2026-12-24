@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { streamAnswer } from '../utils/cyberStream'
+import { receiveResponse } from '../utils/cyberStream'
 const frame = (seq, type, data = {}) => `data: ${JSON.stringify({ seq, type, data })}\n\n`
 afterEach(() => vi.unstubAllGlobals())
 describe('UNIT AC-433-01/02', () => {
@@ -9,7 +9,7 @@ describe('UNIT AC-433-01/02', () => {
       response = options
       return { abort: vi.fn(), onChunkReceived: fn => { chunk = fn } }
     } })
-    const events = [], stream = streamAnswer('id', e => events.push(e))
+    const events = [], stream = receiveResponse('id', e => events.push(e))
     const wire = frame(1, 'thinking') + ': live\n\n' + frame(2, 'draft', { text: '首段' }) +
       frame(3, 'delta', { text: '回答' }) + frame(4, 'done')
     for (const byte of new TextEncoder().encode(wire)) chunk({ data: new Uint8Array([byte]).buffer })
@@ -22,7 +22,7 @@ describe('UNIT AC-433-01/02', () => {
     let chunk, response
     const abort = vi.fn()
     vi.stubGlobal('uni', { getStorageSync: () => '', request: vi.fn(options => { response = options; return { abort, onChunkReceived: fn => { chunk = fn } } }) })
-    const events = [], stream = streamAnswer('id', e => events.push(e))
+    const events = [], stream = receiveResponse('id', e => events.push(e))
     const bytes = new TextEncoder().encode(frame(1, 'delta', { text: '中文案件' }) + frame(2, 'done'))
     for (const value of bytes) chunk({ data: new Uint8Array([value]).buffer })
     response.success({ statusCode: 200 })
@@ -35,10 +35,10 @@ describe('UNIT AC-433-01/02', () => {
     let response, chunk
     const abort = vi.fn()
     vi.stubGlobal('uni', { getStorageSync: () => '', request: options => { response = options; return { abort, onChunkReceived: fn => { chunk = fn } } } })
-    const first = streamAnswer('id', () => {})
+    const first = receiveResponse('id', () => {})
     response.success({ statusCode: 200 })
     await expect(first.promise).rejects.toThrow('未完成')
-    const second = streamAnswer('id', () => {})
+    const second = receiveResponse('id', () => {})
     chunk({ data: new TextEncoder().encode(frame(1, 'error', { message: '不可用' })).buffer })
     await expect(second.promise).rejects.toThrow('不可用')
     expect(abort).toHaveBeenCalled()

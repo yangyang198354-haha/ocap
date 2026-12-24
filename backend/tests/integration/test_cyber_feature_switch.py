@@ -21,10 +21,10 @@ class CyberFeatureSwitchTests(ApiTestBase):
         self.assertEqual(self.api('get', self.config, token=self.admin_token).data, {'enabled': True})
         self.assertEqual(self.api('put', self.config, {'enabled': False}, token=self.token).status_code, 403)
         self.assertEqual(self.api('put', self.config, {'enabled': 'false'}, token=self.admin_token).status_code, 400)
-        question = self.api('post', '/cyber/questions', {'question': '公开资料', 'client_request_id': str(uuid.uuid4())}, token=self.token)
+        question = self.api('post', '/cyber/inquiries', {'inquiry': '公开资料', 'client_request_id': str(uuid.uuid4())}, token=self.token)
         self.assertEqual(question.status_code, 201)
-        qid, sid = question.data['id'], question.data['session_id']
-        stream = self.api('get', f'/cyber/questions/{qid}/stream', token=self.token)
+        qid, sid = question.data['id'], question.data['meditation_id']
+        stream = self.api('get', f'/cyber/inquiries/{qid}/response', token=self.token)
         self.assertEqual(stream.status_code, 200)
         iterator = iter(stream.streaming_content)
         self.assertIn(b'thinking', next(iterator))
@@ -36,10 +36,10 @@ class CyberFeatureSwitchTests(ApiTestBase):
         self.assertIn(b'CYBER_DISABLED', b''.join(iterator))
         stream.close()
         for method, path, data in [
-            ('post', '/cyber/questions', {}), ('post', '/cyber/transcriptions', {}),
-            ('post', '/cyber/sessions', {}), ('get', '/cyber/sessions', None),
-            ('get', f'/cyber/sessions/{sid}', None), ('put', f'/cyber/sessions/{sid}', {'title': '新标题'}),
-            ('delete', f'/cyber/sessions/{sid}', None), ('get', f'/cyber/questions/{qid}/stream', None),
+            ('post', '/cyber/inquiries', {}), ('post', '/cyber/transcriptions', {}),
+            ('post', '/cyber/meditations', {}), ('get', '/cyber/meditations', None),
+            ('get', f'/cyber/meditations/{sid}', None), ('put', f'/cyber/meditations/{sid}', {'title': '新标题'}),
+            ('delete', f'/cyber/meditations/{sid}', None), ('get', f'/cyber/inquiries/{qid}/response', None),
         ]:
             response = self.api(method, path, data, token=self.token)
             self.assertEqual((response.status_code, response.data['code']), (403, 'CYBER_DISABLED'))
@@ -53,5 +53,5 @@ class CyberFeatureSwitchTests(ApiTestBase):
         self.assertEqual(failed.events.get(type='error').payload['code'], 'CYBER_DISABLED')
         self.assertEqual(self.api('put', self.config, {'enabled': True}, token=self.admin_token).data, {'enabled': True})
         self.assertTrue(self.api('get', '/cyber/capabilities', token=self.token).data['eligible'])
-        self.assertEqual(self.api('get', f'/cyber/sessions/{sid}', token=self.token).status_code, 200)
+        self.assertEqual(self.api('get', f'/cyber/meditations/{sid}', token=self.token).status_code, 200)
         self.assertEqual(CyberConfigAudit.objects.filter(action='FEATURE_CONFIG').count(), 2)

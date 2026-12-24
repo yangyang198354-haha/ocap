@@ -40,7 +40,7 @@ class SSEDeliveryTests(TransactionTestCase):
         return CyberEvent.objects.create(question=self.q, seq=seq, type=kind, payload={'text':'test-payload'})
 
     def stream(self):
-        return iter(self.client.get(f'/api/v1/cyber/questions/{self.q.pk}/stream').streaming_content)
+        return iter(self.client.get(f'/api/v1/cyber/inquiries/{self.q.pk}/response').streaming_content)
 
     def test_progress_and_draft_piggyback_on_next_protected_commit(self):
         self.event(1, 'process')
@@ -138,15 +138,15 @@ class SSEDeliveryTests(TransactionTestCase):
 
     def test_wakeup_only_after_admission_commit_and_not_for_replay(self):
         from apps.cyber.conf import NOTICE_VERSION
-        data = dict(question='test', client_request_id=str(uuid.uuid4()), notice_version=NOTICE_VERSION)
+        data = dict(inquiry='test', client_request_id=str(uuid.uuid4()), notice_version=NOTICE_VERSION)
         with patch.object(live_stream, 'notify_question_ready') as wake:
             with transaction.atomic():
-                self.assertEqual(self.client.post('/api/v1/cyber/questions', data, format='json').status_code, 201)
+                self.assertEqual(self.client.post('/api/v1/cyber/inquiries', data, format='json').status_code, 201)
                 wake.assert_not_called()
                 transaction.set_rollback(True)
             wake.assert_not_called()
             for _ in range(2):
-                self.assertEqual(self.client.post('/api/v1/cyber/questions', data, format='json').status_code, 201)
+                self.assertEqual(self.client.post('/api/v1/cyber/inquiries', data, format='json').status_code, 201)
             wake.assert_called_once()
             self.assertTrue(CyberQuestion.objects.filter(pk=wake.call_args.args[0]).exists())
 
@@ -242,7 +242,7 @@ class SSEDeliveryTests(TransactionTestCase):
         self.assertEqual(pipe.xadd.call_args.kwargs['id'], '2-0')
         pipe.expire.assert_called_once_with(live_stream._key(self.q.pk), live_stream.TTL)
         redis.xread.return_value = [('key', [('2-0', {'frame': token})])]
-        request = self.client.get(f'/api/v1/cyber/questions/{self.q.pk}/stream?after=1')
+        request = self.client.get(f'/api/v1/cyber/inquiries/{self.q.pk}/response?after=1')
         stream = iter(request.streaming_content)
         frame = next(stream)
         self.assertTrue(frame.startswith(b': live\n\ndata: '))

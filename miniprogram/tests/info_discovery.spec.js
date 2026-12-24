@@ -37,16 +37,15 @@ it('独立展示置顶与精选，分类和关键词组合时高亮标题及正�
   expect(wrapper.find('.spotlight').exists()).toBe(false)
 })
 
-it('关闭互动后普通和精选文章都隐藏赞与留言计数，并移除评论排序', async () => {
+it('关闭互动后普通和精选文章隐藏全部互动计数及排序', async () => {
   await start({ ...result, interaction_enabled: false, results: [
     { ...article, id: 11, placement: 'feature', publication: {} }, article
   ] })
   for (const row of wrapper.findAll('.spotlight, .info-record')) {
-    expect(row.text()).toContain('阅读 8')
-    expect(row.text()).not.toMatch(/赞|留言/)
+    expect(row.text()).not.toMatch(/阅读|赞|留言/)
   }
   await wrapper.get('.filter-button').trigger('click')
-  expect(wrapper.text()).not.toContain('评论最多')
+  expect(wrapper.text()).not.toMatch(/阅读最多|评论最多/)
 })
 
 it('筛选草稿可取消、预览数量、应用后按未读与留言数检索', async () => {

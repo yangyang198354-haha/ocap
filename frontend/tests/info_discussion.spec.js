@@ -41,11 +41,12 @@ it('显示去重阅读数、独立点赞状态及安全的作者和纯文本留�
   expect(infoApi.like).toHaveBeenLastCalledWith('5', false)
 })
 
-it('关闭互动时仅显示阅读数，不请求留言', async () => {
+it('关闭互动时隐藏整个面板，不请求留言', async () => {
   infoApi.read.mockResolvedValue({ read_count: 8, interaction_enabled: false })
   await open()
-  expect(wrapper.text()).toBe('阅读 8')
-  expect(wrapper.find('button, textarea, .info-comment').exists()).toBe(false)
+  expect(wrapper.text()).toBe('')
+  expect(wrapper.find('.info-discussion').exists()).toBe(false)
+  expect(infoApi.read).toHaveBeenCalledTimes(1)
   expect(infoApi.comments).not.toHaveBeenCalled()
 })
 

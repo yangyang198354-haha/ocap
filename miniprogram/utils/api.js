@@ -134,7 +134,7 @@ export const api = {
     void: () => http.post(`/admin/ledger/historical-expenses/batches/${id}/void`, data)
   }[action]()),
   // publication 附带 cover_url 原图及 cover_thumbnail_url 小图（已应用 cover_crop），正文契约不变。
-  // 发现列表、详情和阅读统计返回 interaction_enabled，关闭时不返回互动数量。
+  // 发现列表、详情和阅读统计返回 interaction_enabled，关闭时省略全部互动及阅读计数。
   infoPosts: (params) => http.get('/info/posts', params),
   infoPost: (id) => http.get(`/info/posts/${id}`, { fmt: 'blocks' }),
   infoEngagement: (id) => http.get(`/info/posts/${id}/engagement`),

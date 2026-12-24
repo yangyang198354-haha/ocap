@@ -1,17 +1,16 @@
 <template>
-  <view class="card">
-    <view v-if="enabled" class="discussion-bar">
+  <view v-if="enabled" class="card">
+    <view class="discussion-bar">
       <button class="bar-action write-entry" @click="compose">写留言…</button>
       <button class="bar-action" :disabled="!stats || postLiking" :class="{ liked: stats?.liked }" @click="likePost">{{ stats?.liked ? '已点赞' : '点赞' }} {{ stats?.like_count ?? '' }}</button>
       <button class="bar-action" @click="toComments">留言 {{ stats?.comment_count ?? '' }}</button>
     </view>
     <view class="row" v-if="stats">
       <text>阅读 {{ stats.read_count }}</text>
-      <text v-if="enabled">留言与回复 {{ stats.comment_count }}</text>
+      <text>留言与回复 {{ stats.comment_count }}</text>
     </view>
     <view v-else-if="statsError">{{ statsError }} <text class="link" @click="loadStats">重试</text></view>
     <view v-else class="muted">正在加载阅读信息…</view>
-    <template v-if="enabled">
     <view v-if="editing" class="composer-shade" @click="dismiss">
       <view class="composer" @click.stop>
         <view class="row"><text class="title">{{ replyTarget ? '发表回复' : '写留言' }}</text><text class="link" @click="dismiss">关闭</text></view>
@@ -51,7 +50,6 @@
       </view>
     </view>
     <button v-if="comments.length < total" class="btn btn--compact btn--secondary mt-16" :disabled="loading" @click="loadComments(page + 1)">加载更多留言</button>
-    </template>
   </view>
 </template>
 
@@ -77,7 +75,7 @@ watch(stats, value => {
 function interactionClosed(error) {
   if (error.code !== 'INFO_INTERACTION_DISABLED') return false
   emit('interaction-closed')
-  if (stats.value) stats.value = { read_count: stats.value.read_count, interaction_enabled: false }
+  if (stats.value) stats.value = { interaction_enabled: false }
   return true
 }
 function toComments() {

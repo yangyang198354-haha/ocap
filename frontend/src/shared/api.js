@@ -355,7 +355,7 @@ const admin = {
 export const infoApi = {
   // publication 含 cover_url 原图、cover_thumbnail_url 独立小图；小图已应用 cover_crop，不再次裁剪。
   list: (params) => http.get('/info/posts', { params }),
-  // 详情和阅读统计返回 interaction_enabled，关闭时统计只提供阅读数。
+  // 详情和阅读统计返回 interaction_enabled，关闭时省略全部互动及阅读计数。
   detail: (id, fmt = 'html') => http.get(`/info/posts/${id}`, { params: { fmt } }),
   engagement: (id) => http.get(`/info/posts/${id}/engagement`),
   read: (id) => http.post(`/info/posts/${id}/read`),

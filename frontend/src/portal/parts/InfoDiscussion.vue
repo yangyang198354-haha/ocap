@@ -1,17 +1,16 @@
 <template>
-  <section class="info-discussion" :aria-labelledby="enabled ? 'info-discussion-title' : undefined">
+  <section v-if="enabled" class="info-discussion" aria-labelledby="info-discussion-title">
     <div v-if="stats" class="info-engagement" aria-live="polite">
       <span>阅读 {{ stats.read_count }}</span>
-      <button v-if="enabled" type="button" class="info-action info-post-like" :aria-pressed="stats.liked" :disabled="postLiking" @click="likePost">
+      <button type="button" class="info-action info-post-like" :aria-pressed="stats.liked" :disabled="postLiking" @click="likePost">
         {{ stats.liked ? '已点赞' : '点赞' }} {{ stats.like_count }}
       </button>
-      <span v-if="enabled">留言与回复 {{ stats.comment_count }}</span>
+      <span>留言与回复 {{ stats.comment_count }}</span>
     </div>
     <p v-else-if="statsError" role="alert" class="info-discussion-error">
       {{ statsError }} <button type="button" class="info-action" @click="loadStats">重试</button>
     </p>
     <p v-else class="info-discussion-note">正在加载阅读信息…</p>
-    <template v-if="enabled">
     <h2 id="info-discussion-title">留言</h2>
     <form class="info-comment-form" @submit.prevent="submit">
       <div v-if="replyTarget" class="info-reply-target">
@@ -52,7 +51,6 @@
       </InfoComment>
     </div>
     <button v-if="comments.length < total" type="button" class="info-action" :disabled="loading" @click="loadComments(page + 1)">{{ loading ? '加载中…' : '加载更多留言' }}</button>
-    </template>
   </section>
 </template>
 

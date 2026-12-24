@@ -10,8 +10,8 @@
       </view>
       <template v-else>
       <view class="nav" :style="navStyle">
-        <button class="cy-btn icon-button" aria-label="历史对话" :disabled="locked || !allowed" @click="showHistory"><view class="menu-icon" /></button>
-        <button class="cy-btn icon-button" aria-label="新对话" :disabled="locked || !allowed" @click="newSession"><view class="new-icon" /></button>
+        <button class="cy-btn icon-button" aria-label="历史冥想" :disabled="locked || !allowed" @click="showHistory"><view class="menu-icon" /></button>
+        <button class="cy-btn icon-button" aria-label="新的冥想" :disabled="locked || !allowed" @click="newSession"><view class="new-icon" /></button>
         <view class="nav-title">赛博宇宙</view>
       </view>
       <scroll-view id="chat-scroll" class="conversation" scroll-y :scroll-top="scrollTop" :scroll-into-view="target"
@@ -69,27 +69,27 @@
         <view class="sheet" :class="{drawer:sheet==='history'}" @click.stop>
           <view class="between"><view class="heading">{{ sheetTitle }}</view><button class="cy-btn icon-button" aria-label="关闭" @click="closeSheet">×</button></view>
           <template v-if="sheet==='history'">
-            <button class="cy-btn primary" @click="newSession">＋ 新对话</button>
-            <input v-model="search" class="field" type="text" placeholder="搜索历史对话" :maxlength="50" />
+            <button class="cy-btn primary" @click="newSession">＋ 新的冥想</button>
+            <input v-model="search" class="field" type="text" placeholder="搜索历史冥想" :maxlength="50" />
             <scroll-view class="history-list" scroll-y @scrolltolower="loadSessions">
               <view v-for="group in groups" :key="group.name">
                 <view class="group-label">{{ group.name }}</view>
                 <view v-for="row in group.rows" :key="row.id" class="between history-row" :class="{active:row.id===sessionId}">
-                  <button class="cy-btn grow" @click="openSession(row.id)">{{ row.title || '新对话' }}</button>
-                  <button class="cy-btn icon-button" aria-label="管理对话" @click="manage(row)">•••</button>
+                  <button class="cy-btn grow" @click="openSession(row.id)">{{ row.title || '新的冥想' }}</button>
+                  <button class="cy-btn icon-button" aria-label="管理冥想" @click="manage(row)">•••</button>
                 </view>
               </view>
-              <view v-if="!groups.length && !listLoading" class="desc">{{ search ? '未找到匹配的对话' : '还没有对话' }}</view>
-              <button v-if="hasMore" class="cy-btn link" :disabled="listLoading" @click="loadSessions">{{ listLoading ? '正在加载…' : '加载更多对话' }}</button>
+              <view v-if="!groups.length && !listLoading" class="desc">{{ search ? '未找到匹配的冥想' : '还没有冥想记录' }}</view>
+              <button v-if="hasMore" class="cy-btn link" :disabled="listLoading" @click="loadSessions">{{ listLoading ? '正在加载…' : '加载更多冥想' }}</button>
             </scroll-view>
           </template>
           <template v-else-if="sheet==='options'">
             <view class="desc">{{ selected.title }}</view>
-            <view class="actions"><button class="cy-btn" @click="sheet='remove'">删除对话</button><button class="cy-btn primary" @click="sheet='rename'">重命名</button></view>
+            <view class="actions"><button class="cy-btn" @click="sheet='remove'">删除冥想</button><button class="cy-btn primary" @click="sheet='rename'">重命名</button></view>
           </template>
           <template v-else-if="sheet==='rename' || sheet==='remove'">
-            <input v-if="sheet==='rename'" v-model="name" class="field" :maxlength="50" placeholder="输入对话名称" />
-            <view v-else class="desc">将「{{ selected.title }}」从你的历史对话中移除，移除后无法恢复。</view>
+            <input v-if="sheet==='rename'" v-model="name" class="field" :maxlength="50" placeholder="输入冥想名称" />
+            <view v-else class="desc">将「{{ selected.title }}」从你的历史冥想中移除，移除后无法恢复。</view>
             <view class="actions"><button class="cy-btn" :disabled="saving" @click="sheet='history'">取消</button>
               <button class="cy-btn primary" :disabled="saving || (sheet==='rename' && !name.trim())" @click="saveSession">{{ sheet==='rename'?'保存':'确认删除' }}</button></view>
           </template>
@@ -147,7 +147,7 @@ const keyboard = ref(0), focused = ref(false)
 const layout = computed(() => ({ bottom: keyboard.value ? keyboard.value+'px' : 'calc(64px + env(safe-area-inset-bottom))' }))
 const batch = ref(0), topic = ref(topics[0]), source = ref({}), sheet = ref(''), sheetError = ref('')
 const sourceUrl = computed(() => sourcePath(source.value))
-const titles = { history:'历史对话', options:'管理对话', rename:'重命名对话', remove:'删除这段对话？', voice:'语音输入', source:'参考资料' }
+const titles = { history:'历史冥想', options:'管理冥想', rename:'重命名冥想', remove:'删除这次冥想？', voice:'语音输入', source:'参考资料' }
 const sheetTitle = computed(() => sheet.value==='topic' ? topic.value.name : titles[sheet.value])
 const capability = ref({}), checking = ref(true), error = ref('')
 const chargingOrb = ref(null)
@@ -276,7 +276,7 @@ async function openSession(id) {
   } catch (e) {
     if (version !== epoch) return
     if ([404,410].includes(e.status) && cacheKey() && !sessionId.value) uni.removeStorageSync(cacheKey())
-    error.value = e.message || '打开对话失败'
+    error.value = e.message || '打开冥想失败'
   } finally { if (version === epoch) restoring.value = false }
 }
 
@@ -377,7 +377,7 @@ async function loadSessions() {
     page++
     hasMore.value = result.has_more
   } catch (e) {
-    if (version === listVersion) sheetError.value = e.message || '无法加载对话'
+    if (version === listVersion) sheetError.value = e.message || '无法加载冥想记录'
   } finally { if (version === listVersion) listLoading.value = false }
 }
 function manage(row) {

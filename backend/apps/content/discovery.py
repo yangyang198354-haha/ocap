@@ -53,9 +53,9 @@ def _entry(post, keyword, enabled, placement=""):
             summary = ("…" if pos > 10 else "") + text[max(0, pos - 10):pos + len(keyword) + 60].strip()
     entry = {"id": post.id, "title": post.title, "published_at": post.published_at,
             "publication": PostService.publication_out(post), "summary": summary, "placement": placement,
-            "is_read": post.is_read, "read_count": post.read_count}
+            "is_read": post.is_read}
     if enabled:
-        entry.update(like_count=post.like_count, comment_count=post.comment_count)
+        entry.update(read_count=post.read_count, like_count=post.like_count, comment_count=post.comment_count)
     return entry
 
 
@@ -67,15 +67,14 @@ def discover(request, size):
             "", "read_count", "comment_count"):
         raise ApiError("INVALID_QUERY", "筛选参数不合法", 400)
     enabled = interaction_enabled()
-    if not enabled and sort == "comment_count":
+    if not enabled and sort:
         if params.get("cursor"):
             raise ApiError("INFO_INTERACTION_DISABLED", "信息公开互动已关闭，请刷新列表", 403)
         sort = ""
     qs = PostService.member_queryset().annotate(
-        is_read=Exists(PostRead.objects.filter(user=request.user, post_id=OuterRef("pk"))),
-        read_count=_count(PostRead))
+        is_read=Exists(PostRead.objects.filter(user=request.user, post_id=OuterRef("pk"))))
     if enabled:
-        qs = qs.annotate(like_count=_count(PostLike), comment_count=_count(PostComment))
+        qs = qs.annotate(read_count=_count(PostRead), like_count=_count(PostLike), comment_count=_count(PostComment))
     try:
         if start:
             qs = qs.filter(published_at__date__gte=date.fromisoformat(start))

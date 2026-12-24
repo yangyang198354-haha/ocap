@@ -92,15 +92,17 @@ class DiscoveryTests(ContentTestBase):
         self.assert_ok(update(False, self.admin_token))
 
         self.assertFalse(self.api("get", path, token=token).data["interaction_enabled"])
-        for sort in ("", "comment_count"):
+        for sort in ("", "read_count", "comment_count"):
             data = self.feed(sort=sort)
             self.assertFalse(data["interaction_enabled"])
             self.assertEqual(len(data["results"]), 1)
+            self.assertNotIn("read_count", data["results"][0])
             self.assertNotIn("like_count", data["results"][0])
             self.assertNotIn("comment_count", data["results"][0])
         for method, suffix in (("post", "read"), ("get", "engagement")):
             response = self.api(method, f"{path}/{suffix}", token=token)
-            self.assertEqual(response.data, {"read_count": 1, "interaction_enabled": False})
+            self.assertEqual(response.data, {"interaction_enabled": False})
+        self.assertTrue(self.feed(read="read")["results"][0]["is_read"])
         for method, suffix, body in (
             ("get", "comments", None), ("post", "comments", {"body": "新留言"}),
             ("put", "like", {"liked": False}), ("put", f"comments/{comment['id']}/like", {"liked": True}),

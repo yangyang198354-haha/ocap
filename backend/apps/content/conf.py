@@ -7,7 +7,7 @@ from apps.core.errors import ApiError
 # key: (default, type, min, max, confirmed, note)
 INFO_INTERACTION_KEY = "content.info.interaction_enabled"
 SPEC: dict[str, tuple] = {
-    INFO_INTERACTION_KEY: (True, "bool", None, None, True, "控制居民端信息公开的留言、回复、点赞及相关计数。"),
+    INFO_INTERACTION_KEY: (True, "bool", None, None, True, "控制居民端详情互动面板及列表中的阅读、点赞和留言计数。"),
     "content.media.image_max_bytes": (10485760, "int", 1048576, 52428800, True, "C-29"),
     "content.media.image_exts": (["jpg", "jpeg", "png"], "list", None, None, True, "C-29"),
     "content.media.video_max_bytes": (10485760, "int", 1048576, 209715200, False, "OQ-6"),

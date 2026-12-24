@@ -3,9 +3,9 @@ export { recommendations, topics }
 
 export const gates = {
   PHONE: ['绑定手机号', '绑定后即可继续申请住户认证。', '去绑定', '/pages/phone/index'],
-  CERTIFY: ['完成住户认证', '绑定手机号并完成有效业主或同住人认证后，即可在赛博宇宙提问。', '去认证', '/pages/units/index?view=auth'],
-  OWNER_PENDING: ['认证审核中', '申请通过后即可在赛博宇宙提问。', '查看申请', '/pages/units/index?view=records'],
-  RESIDENT_PENDING: ['同住申请审核中', '申请通过后即可在赛博宇宙提问。', '查看申请', '/pages/units/index?view=mine'],
+  CERTIFY: ['完成住户认证', '绑定手机号并完成有效业主或同住人认证后，即可在赛博宇宙冥想。', '去认证', '/pages/units/index?view=auth'],
+  OWNER_PENDING: ['认证审核中', '申请通过后即可在赛博宇宙冥想。', '查看申请', '/pages/units/index?view=records'],
+  RESIDENT_PENDING: ['同住申请审核中', '申请通过后即可在赛博宇宙冥想。', '查看申请', '/pages/units/index?view=mine'],
   EXPIRED: ['登录已过期', '请重新登录后继续。', '重新登录', '/pages/login/index'],
   ERROR: ['暂时无法确认身份', '请检查网络，稍后再试。', '重新加载']
 }
@@ -30,7 +30,7 @@ export function sessionGroups(items, search, now = new Date()) {
   const groups = ['今天', '昨天', '最近七天', '更早'].map(name => ({ name, rows: [] }))
   const day = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
   for (const row of items) {
-    if (!(row.title || '新对话').toLowerCase().includes(search.trim().toLowerCase())) continue
+    if (!(row.title || '新的冥想').toLowerCase().includes(search.trim().toLowerCase())) continue
     const age = (day(now) - day(new Date(row.updated_at))) / 86400000
     groups[age <= 0 ? 0 : age === 1 ? 1 : age < 7 ? 2 : 3].rows.push(row)
   }

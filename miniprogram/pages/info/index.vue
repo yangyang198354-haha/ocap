@@ -33,7 +33,7 @@
             <view class="title"><text class="feature-label" :class="{ floating: item.cover }">精选</text>{{ item.title }}</view>
             <view class="byline">
               <text class="source">{{ item.author }}{{ item.author ? ' · ' : '' }}{{ item.date }}</text>
-              <text v-if="item.read_count != null">阅读 {{ item.read_count }}</text>
+              <text v-if="interactionEnabled && item.read_count != null">阅读 {{ item.read_count }}</text>
               <text v-if="interactionEnabled && item.like_count != null">赞 {{ item.like_count }}</text>
               <text v-if="interactionEnabled && item.comment_count != null">留言 {{ item.comment_count }}</text>
             </view>
@@ -60,7 +60,7 @@
             <view v-if="item.summary" class="info-summary"><text v-for="(part,i) in item.excerpt" :key="i" :class="{ hit: part.hit }">{{ part.value }}</text></view>
             <view class="byline">
               <text class="source">{{ item.date }}</text>
-              <text v-if="item.read_count != null">阅读 {{ item.read_count }}</text>
+              <text v-if="interactionEnabled && item.read_count != null">阅读 {{ item.read_count }}</text>
               <text v-if="interactionEnabled && item.like_count != null">赞 {{ item.like_count }}</text>
               <text v-if="interactionEnabled && item.comment_count != null">留言 {{ item.comment_count }}</text>
             </view>
@@ -147,8 +147,10 @@ const groups = computed(() => [
     { label: '自定义', value: 'custom' }
   ] },
   { key: 'sort', title: '排序方式', options: [
-    { label: '最新发布', value: '' }, { label: '阅读最多', value: 'read_count' },
-    ...(interactionEnabled.value ? [{ label: '评论最多', value: 'comment_count' }] : [])
+    { label: '最新发布', value: '' },
+    ...(interactionEnabled.value ? [
+      { label: '阅读最多', value: 'read_count' }, { label: '评论最多', value: 'comment_count' }
+    ] : [])
   ] },
   { key: 'read', title: '阅读状态', options: [
     { label: '全部', value: '' }, { label: '未读', value: 'unread' }, { label: '已读', value: 'read' }
@@ -210,7 +212,7 @@ async function fetchPage(params) {
   let data
   try { data = await api.infoPosts({ ...params, ...criteria(filter.value) }) }
   catch (error) {
-    if (error.code !== 'INFO_INTERACTION_DISABLED' || filter.value.sort !== 'comment_count') throw error
+    if (error.code !== 'INFO_INTERACTION_DISABLED' || !filter.value.sort) throw error
     setInteraction(false)
     return reset()
   }
@@ -234,8 +236,8 @@ function setInteraction(enabled) {
   if (typeof enabled !== 'boolean') return
   interactionEnabled.value = enabled
   if (enabled) return
-  if (draft.value.sort === 'comment_count') draft.value.sort = ''
-  if (filter.value.sort === 'comment_count') filter.value.sort = ''
+  draft.value.sort = ''
+  filter.value.sort = ''
 }
 function reload() {
   panel.value = ''

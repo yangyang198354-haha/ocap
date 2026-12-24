@@ -1,16 +1,16 @@
 <template>
-  <section class="cyber-workspace" aria-label="赛博宇宙对话">
+  <section class="cyber-workspace" aria-label="赛博宇宙冥想">
     <div v-if="disabledMode" class="charging-mode">
       <button class="charging-orb" aria-label="为赛博宇宙充能" @click="chargingOrb?.charge()"><CyberOrb ref="chargingOrb" /></button>
       <h1>赛博宇宙充能中</h1>
     </div>
     <template v-else>
     <aside class="chat-sidebar" :class="{ 'is-open': sidebarOpen }">
-      <div class="sidebar-heading">对话空间<button class="icon-button mobile-close" aria-label="关闭对话列表" @click="sidebarOpen = false">×</button></div>
-      <button class="new-chat" :disabled="locked" @click="newSession">＋ 开启新对话</button>
-      <input v-model="search" class="session-search" type="search" aria-label="搜索对话" placeholder="搜索对话" />
-      <p class="sidebar-caption">{{ shownSessions.length ? '最近对话' : '未找到对话' }}</p>
-      <nav class="session-list" aria-label="本页会话">
+      <div class="sidebar-heading">历史冥想<button class="icon-button mobile-close" aria-label="关闭历史冥想" @click="sidebarOpen = false">×</button></div>
+      <button class="new-chat" :disabled="locked" @click="newSession">＋ 新的冥想</button>
+      <input v-model="search" class="session-search" type="search" aria-label="搜索历史冥想" placeholder="搜索历史冥想" />
+      <p class="sidebar-caption">{{ shownSessions.length ? '最近冥想' : '未找到冥想记录' }}</p>
+      <nav class="session-list" aria-label="冥想记录">
         <button v-for="item in shownSessions" :key="item.id" class="session-item" :class="{ selected: item.id === sessionId }" :disabled="locked" :aria-current="item.id === sessionId ? 'true' : undefined" @click="selectSession(item)">
           <UiIcon name="doc" /><span>{{ item.title }}</span><small>{{ item.messages.length / 2 }} 问</small>
         </button>
@@ -20,12 +20,12 @@
     <div class="chat-main">
       <header class="chat-header">
         <div class="header-identity">
-          <button class="icon-button sidebar-toggle" aria-label="展开对话列表" @click="sidebarOpen = !sidebarOpen"><UiIcon name="menu" /></button>
+          <button class="icon-button sidebar-toggle" aria-label="展开历史冥想" @click="sidebarOpen = !sidebarOpen"><UiIcon name="menu" /></button>
           <div><h1>{{ PORTAL_TITLES.cyber }}</h1><p>向星海发问，静候回音</p></div>
         </div>
-        <span class="connection-status"><i :class="{ ready: capability.eligible }" />{{ loading ? '正在连接' : capability.eligible ? '可以开始对话' : '暂不可提问' }}</span>
+        <span class="connection-status"><i :class="{ ready: capability.eligible }" />{{ loading ? '正在连接' : capability.eligible ? '可以开始冥想' : '暂不可开始冥想' }}</span>
       </header>
-      <div ref="messageArea" :class="{ 'is-empty': !session.messages.length }" class="chat-messages" tabindex="0" aria-label="对话内容" @scroll="trackScroll">
+      <div ref="messageArea" :class="{ 'is-empty': !session.messages.length }" class="chat-messages" tabindex="0" aria-label="冥想内容" @scroll="trackScroll">
         <button v-if="session.before" class="older-turns" type="button" :disabled="session.loadingOlder" @click="loadOlder">{{ session.loadingOlder ? '正在加载…' : '加载更早消息' }}</button>
         <p v-if="session.historyError" class="chat-error" role="alert">{{ session.historyError }}</p>
         <div v-if="!session.messages.length" class="chat-welcome">
@@ -68,7 +68,7 @@
       </div>
       <footer class="composer-area">
         <button v-if="!followBottom && session.messages.length" class="jump-bottom" @click="followBottom = true; scrollBottom()">↓ 回到最新回复</button>
-        <p v-if="!loading && !capability.eligible && !error" class="access-hint">绑定手机号并完成有效业主或同住人认证后，即可在赛博宇宙提问。</p>
+        <p v-if="!loading && !capability.eligible && !error" class="access-hint">绑定手机号并完成有效业主或同住人认证后，即可在赛博宇宙冥想。</p>
         <p v-if="error" class="chat-error" role="alert">{{ error }}<button v-if="!capability.eligible" @click="loadCapability">重试连接</button></p>
         <div v-if="capability.eligible && !session.messages.length" class="topic-bar">
           <button v-for="(item,i) in topics" :key="item.name" :disabled="!canCompose" @click="topic = item">
@@ -107,7 +107,8 @@ const disabledMode = computed(() => capability.value.enabled === false)
 const busy = ref(false), recording = ref(false), transcribing = ref(false), sidebarOpen = ref(false)
 const inputArea = ref(), messageArea = ref(), followBottom = ref(true)
 let sequence = 0
-const makeSession = () => ({ id: ++sequence, serverId: null, title: '新的对话', messages: [], before: null, loadingOlder: false, historyError: '' })
+const newSessionTitle = '新的冥想'
+const makeSession = () => ({ id: ++sequence, serverId: null, title: newSessionTitle, messages: [], before: null, loadingOlder: false, historyError: '' })
 const sessions = ref([makeSession()]), sessionId = ref(sessions.value[0].id)
 const session = computed(() => sessions.value.find(item => item.id === sessionId.value))
 const locked = computed(() => busy.value || recording.value || transcribing.value)
@@ -174,7 +175,7 @@ async function restoreSession() {
     active.serverId = data.id
     active.messages = [...data.messages].reverse().flatMap(toMessages)
     active.before = data.next_before || null
-    active.title = data.messages.at(-1)?.question.slice(0, 22) || '新的对话'
+    active.title = data.messages.at(-1)?.question.slice(0, 22) || newSessionTitle
     const running = data.messages.find(turn => ['QUEUED', 'RUNNING'].includes(turn.state))
     if (running && !running.unavailable) {
       const message = active.messages.find(item => item.serverQuestion === running.id)

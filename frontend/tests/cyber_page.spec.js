@@ -22,10 +22,17 @@ async function finishTyping() { await vi.runAllTimersAsync(); await flushPromise
 it('opens the Cyber Universe with a community question instead of an assistant introduction', async () => {
   await ready()
   expect(wrapper.get('.chat-header h1').text()).toBe('赛博宇宙')
+  expect(wrapper.get('.sidebar-heading').text()).toContain('历史冥想')
+  expect(wrapper.get('.new-chat').text()).toBe('＋ 新的冥想')
   expect(wrapper.get('.cyber-greeting').text()).toBe('在赛博宇宙，洞悉身边事')
   expect(wrapper.get('.chat-welcome p').text()).toContain('小区档案')
   expect(wrapper.get('textarea').attributes('placeholder')).toBe('此刻，你想探寻什么？')
   expect(wrapper.text()).not.toMatch(/助手|你好，我是/)
+})
+it('tells unverified residents how to unlock meditation', async () => {
+  api.capabilities.mockResolvedValue({ enabled: true, eligible: false })
+  wrapper = mount(Cyber); await flushPromises()
+  expect(wrapper.get('.access-hint').text()).toBe('绑定手机号并完成有效业主或同住人认证后，即可在赛博宇宙冥想。')
 })
 it('shows only the charging universe when the feature is disabled', async () => {
   api.capabilities.mockResolvedValue({ enabled:false, eligible:false, gate:'DISABLED' })

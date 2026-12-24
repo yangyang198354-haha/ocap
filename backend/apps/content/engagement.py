@@ -18,9 +18,9 @@ def published_post(post_id, *, lock=False):
 
 def summary(post, user):
     enabled = interaction_enabled()
-    result = {"read_count": post.reads.count(), "interaction_enabled": enabled}
+    result = {"interaction_enabled": enabled}
     if enabled:
-        result.update(like_count=post.likes.count(), comment_count=post.comments.count(),
+        result.update(read_count=post.reads.count(), like_count=post.likes.count(), comment_count=post.comments.count(),
                       liked=post.likes.filter(user=user).exists())
     return result
 

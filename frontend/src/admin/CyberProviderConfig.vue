@@ -6,7 +6,7 @@
       <h2>赛博功能开关</h2>
       <el-switch v-if="featureEnabled !== null" :model-value="featureEnabled" :disabled="featureSaving" :loading="featureSaving" aria-label="启用赛博功能" active-text="已开启" inactive-text="已关闭" @change="toggleFeature" />
       <p v-else-if="featureSaving" class="muted">正在读取开关状态…</p>
-      <p class="muted">关闭后，居民端暂停问答、语音输入及历史对话，显示赛博宇宙充能中。保存后即时生效，无需重启服务。</p>
+      <p class="muted">关闭后，居民端暂停问答、语音输入及历史冥想，显示赛博宇宙充能中。保存后即时生效，无需重启服务。</p>
       <p v-if="featureError" role="alert" class="warn">{{ featureError }} <el-button :disabled="featureSaving" @click="loadFeature">重试</el-button></p>
     </div>
     <p v-if="conflict" class="warn" role="alert">历史对话与向量密钥不同，请填写统一火山 API Key 后保存。</p>

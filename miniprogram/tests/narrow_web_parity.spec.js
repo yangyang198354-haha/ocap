@@ -428,6 +428,19 @@ describe('信息公开阅读与互动', () => {
     expect(request('POST', '/info/posts/7/comments').data).toEqual({ body: '回复内容', parent_id: 4 })
   })
 
+  it('互动关闭时详情保留正文和阅读数，无留言请求或操作区', async () => {
+    respondWith({
+      'GET /info/posts/7': { title: '公告', interaction_enabled: false, pages: [{ blocks: [] }] },
+      'POST /info/posts/7/read': { read_count: 7, interaction_enabled: false }
+    })
+    const { wrapper } = await mountPage(InfoDetail, { query: { id: '7' } })
+    expect(wrapper.text()).toContain('公告')
+    expect(wrapper.text()).toContain('阅读 7')
+    expect(wrapper.text()).not.toMatch(/留言|点赞/)
+    expect(wrapper.find('.discussion-bar, .composer-shade').exists()).toBe(false)
+    expect(request('GET', '/info/posts/7/comments')).toBeUndefined()
+  })
+
   it('触底出错后保留列表，重试同一批，下拉刷新作废旧响应', async () => {
     const first = { id: 9, title: '首批公告' }
     let pending

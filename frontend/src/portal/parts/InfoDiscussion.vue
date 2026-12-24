@@ -1,16 +1,17 @@
 <template>
-  <section class="info-discussion" aria-labelledby="info-discussion-title">
+  <section class="info-discussion" :aria-labelledby="enabled ? 'info-discussion-title' : undefined">
     <div v-if="stats" class="info-engagement" aria-live="polite">
       <span>阅读 {{ stats.read_count }}</span>
-      <button type="button" class="info-action info-post-like" :aria-pressed="stats.liked" :disabled="postLiking" @click="likePost">
+      <button v-if="enabled" type="button" class="info-action info-post-like" :aria-pressed="stats.liked" :disabled="postLiking" @click="likePost">
         {{ stats.liked ? '已点赞' : '点赞' }} {{ stats.like_count }}
       </button>
-      <span>留言与回复 {{ stats.comment_count }}</span>
+      <span v-if="enabled">留言与回复 {{ stats.comment_count }}</span>
     </div>
     <p v-else-if="statsError" role="alert" class="info-discussion-error">
       {{ statsError }} <button type="button" class="info-action" @click="loadStats">重试</button>
     </p>
-    <p v-else class="info-discussion-note">正在加载阅读与点赞信息…</p>
+    <p v-else class="info-discussion-note">正在加载阅读信息…</p>
+    <template v-if="enabled">
     <h2 id="info-discussion-title">留言</h2>
     <form class="info-comment-form" @submit.prevent="submit">
       <div v-if="replyTarget" class="info-reply-target">
@@ -51,35 +52,44 @@
       </InfoComment>
     </div>
     <button v-if="comments.length < total" type="button" class="info-action" :disabled="loading" @click="loadComments(page + 1)">{{ loading ? '加载中…' : '加载更多留言' }}</button>
+    </template>
   </section>
 </template>
 
 <script setup>
-import { nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { infoApi } from '@/shared/api'
 import InfoComment from './InfoComment.vue'
 
-const props = defineProps({ postId: { type: [String, Number], required: true } })
+const props = defineProps({ postId: { type: [String, Number], required: true }, interactionEnabled: { type: Boolean, default: true } })
 const stats = ref(null), statsError = ref(''), postLiking = ref(false)
+const disabledByServer = ref(false)
+const enabled = computed(() => props.interactionEnabled && stats.value?.interaction_enabled !== false && !disabledByServer.value)
 const comments = ref([]), total = ref(0), page = ref(0), loading = ref(false), commentsError = ref('')
 const threads = ref({}), commentLiking = ref(new Set())
 const draft = ref(''), replyTarget = ref(null), sending = ref(false), actionError = ref(''), success = ref('')
 const textarea = ref(null), showEmoji = ref(false)
 const emojis = ['😀', '😊', '😂', '🥰', '😎', '🤔', '😢', '🙏', '👍', '👏', '💪', '🎉', '❤️', '🌹', '☀️', '✅']
 
+function interactionClosed(error) {
+  if (error.code !== 'INFO_INTERACTION_DISABLED') return false
+  disabledByServer.value = true
+  return true
+}
+
 async function loadStats() {
   statsError.value = ''
   try { stats.value = await infoApi.read(props.postId) }
-  catch (e) { statsError.value = e.message || '阅读与点赞信息加载失败' }
+  catch (e) { statsError.value = e.message || '阅读信息加载失败' }
 }
 async function loadComments(nextPage = 1) {
-  if (loading.value) return
+  if (!enabled.value || loading.value) return
   loading.value = true; commentsError.value = ''
   try {
     const data = await infoApi.comments(props.postId, { page: nextPage, page_size: 20 })
     comments.value = nextPage === 1 ? data.results : [...comments.value, ...data.results.filter(row => !comments.value.some(old => old.id === row.id))]
     total.value = data.count; page.value = nextPage
-  } catch (e) { commentsError.value = e.message || '留言加载失败' }
+  } catch (e) { if (!interactionClosed(e)) commentsError.value = e.message || '留言加载失败' }
   finally { loading.value = false }
 }
 async function loadReplies(rootId, nextPage = 1) {
@@ -91,7 +101,7 @@ async function loadReplies(rootId, nextPage = 1) {
     const data = await infoApi.comments(props.postId, { thread_id: rootId, page: nextPage, page_size: 20 })
     thread.items = nextPage === 1 ? data.results : [...thread.items, ...data.results.filter(row => !thread.items.some(old => old.id === row.id))]
     thread.page = nextPage
-  } catch (e) { thread.error = e.message || '回复加载失败' }
+  } catch (e) { if (!interactionClosed(e)) thread.error = e.message || '回复加载失败' }
   finally { thread.loading = false }
 }
 function toggleThread(comment) {
@@ -103,14 +113,14 @@ async function likePost() {
   if (!stats.value || postLiking.value) return
   postLiking.value = true; actionError.value = ''
   try { stats.value = await infoApi.like(props.postId, !stats.value.liked) }
-  catch (e) { actionError.value = e.message || '点赞失败，请重试' }
+  catch (e) { if (!interactionClosed(e)) actionError.value = e.message || '点赞失败，请重试' }
   finally { postLiking.value = false }
 }
 async function likeComment(comment) {
   if (commentLiking.value.has(comment.id)) return
   commentLiking.value.add(comment.id); actionError.value = ''
   try { Object.assign(comment, await infoApi.likeComment(props.postId, comment.id, !comment.liked)) }
-  catch (e) { actionError.value = e.message || '点赞失败，请重试' }
+  catch (e) { if (!interactionClosed(e)) actionError.value = e.message || '点赞失败，请重试' }
   finally { commentLiking.value.delete(comment.id) }
 }
 async function reply(comment) {
@@ -143,8 +153,8 @@ async function submit() {
       }
       await loadReplies(rootId)
     }
-  } catch (e) { actionError.value = e.message || '发表失败，留言已保留，请重试' }
+  } catch (e) { if (!interactionClosed(e)) actionError.value = e.message || '发表失败，留言已保留，请重试' }
   finally { sending.value = false }
 }
-onMounted(() => { loadStats(); loadComments() })
+onMounted(async () => { await loadStats(); await loadComments() })
 </script>

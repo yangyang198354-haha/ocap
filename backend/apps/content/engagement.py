@@ -4,6 +4,7 @@ from django.db.models import Count, Exists, IntegerField, OuterRef, Subquery
 from django.db.models.functions import Coalesce
 
 from apps.core.errors import ApiError, NotFound
+from .conf import interaction_enabled
 from .models import CommentLike, ContentPost, PostComment, PostLike, PostRead
 
 
@@ -16,8 +17,17 @@ def published_post(post_id, *, lock=False):
 
 
 def summary(post, user):
-    return {"read_count": post.reads.count(), "like_count": post.likes.count(),
-            "comment_count": post.comments.count(), "liked": post.likes.filter(user=user).exists()}
+    enabled = interaction_enabled()
+    result = {"read_count": post.reads.count(), "interaction_enabled": enabled}
+    if enabled:
+        result.update(like_count=post.likes.count(), comment_count=post.comments.count(),
+                      liked=post.likes.filter(user=user).exists())
+    return result
+
+
+def require_interaction():
+    if not interaction_enabled():
+        raise ApiError("INFO_INTERACTION_DISABLED", "信息公开互动已关闭", 403)
 
 
 def author(user):
@@ -74,6 +84,7 @@ def record_read(post_id, user):
 
 @transaction.atomic
 def like_post(post_id, user, liked):
+    require_interaction()
     post = published_post(post_id, lock=True)
     if liked:
         PostLike.objects.get_or_create(post=post, user=user)
@@ -84,6 +95,7 @@ def like_post(post_id, user, liked):
 
 @transaction.atomic
 def create_comment(post_id, user, data):
+    require_interaction()
     body = data.get("body")
     if not isinstance(body, str) or not body.strip() or len(body.strip()) > 1000:
         raise ApiError("INVALID_VALUE", "留言需为 1–1000 字的文本", 400)
@@ -102,6 +114,7 @@ def create_comment(post_id, user, data):
 
 @transaction.atomic
 def like_comment(post_id, comment_id, user, liked):
+    require_interaction()
     post = published_post(post_id, lock=True)
     row = PostComment.objects.filter(post=post, id=comment_id).first()
     if row is None:

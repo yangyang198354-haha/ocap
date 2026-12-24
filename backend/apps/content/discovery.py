@@ -11,6 +11,7 @@ from django.utils.dateparse import parse_datetime
 from apps.core.errors import ApiError
 from apps.core.models import SystemConfig
 
+from .conf import interaction_enabled
 from .models import PostRead, PostLike, PostComment
 from .posts import PostService
 from .richtext import render_text
@@ -43,17 +44,19 @@ def _search(qs, keyword):
     return qs.filter(Q(title__icontains=keyword) | Q(pk__in=ids))
 
 
-def _entry(post, keyword, placement=""):
+def _entry(post, keyword, enabled, placement=""):
     summary = PostService.summary(post)
     if keyword:
         text = render_text(post.doc, include_placeholders=False)
         pos = text.casefold().find(keyword.casefold())
         if pos >= 0:
             summary = ("…" if pos > 10 else "") + text[max(0, pos - 10):pos + len(keyword) + 60].strip()
-    return {"id": post.id, "title": post.title, "published_at": post.published_at,
+    entry = {"id": post.id, "title": post.title, "published_at": post.published_at,
             "publication": PostService.publication_out(post), "summary": summary, "placement": placement,
-            "is_read": post.is_read, "read_count": post.read_count, "like_count": post.like_count,
-            "comment_count": post.comment_count}
+            "is_read": post.is_read, "read_count": post.read_count}
+    if enabled:
+        entry.update(like_count=post.like_count, comment_count=post.comment_count)
+    return entry
 
 
 def discover(request, size):
@@ -63,9 +66,16 @@ def discover(request, size):
     if len(keyword) > 80 or len(category) > 16 or read not in ("", "read", "unread") or sort not in (
             "", "read_count", "comment_count"):
         raise ApiError("INVALID_QUERY", "筛选参数不合法", 400)
+    enabled = interaction_enabled()
+    if not enabled and sort == "comment_count":
+        if params.get("cursor"):
+            raise ApiError("INFO_INTERACTION_DISABLED", "信息公开互动已关闭，请刷新列表", 403)
+        sort = ""
     qs = PostService.member_queryset().annotate(
         is_read=Exists(PostRead.objects.filter(user=request.user, post_id=OuterRef("pk"))),
-        read_count=_count(PostRead), like_count=_count(PostLike), comment_count=_count(PostComment))
+        read_count=_count(PostRead))
+    if enabled:
+        qs = qs.annotate(like_count=_count(PostLike), comment_count=_count(PostComment))
     try:
         if start:
             qs = qs.filter(published_at__date__gte=date.fromisoformat(start))
@@ -84,7 +94,7 @@ def discover(request, size):
         qs = _search(qs, keyword)
     total = qs.count()
     if params.get("count_only") == "1":
-        return {"count": total}
+        return {"count": total, "interaction_enabled": enabled}
     context = [request.user.pk, keyword, category, read, sort, start, end]
     salt = "content.discovery." + sha256(str(context).encode()).hexdigest()
     cursor = params.get("cursor")
@@ -105,11 +115,11 @@ def discover(request, size):
         qs = qs.filter(after)
     elif not any(context[1:]):
         for post in qs.filter(publication__pin_until__gte=timezone.localdate().isoformat())[:2]:
-            special.append(_entry(post, "", "pin"))
+            special.append(_entry(post, "", enabled, "pin"))
             excluded.append(post.pk)
         feature = qs.exclude(pk__in=excluded).filter(publication__featured=True).first()
         if feature:
-            special.append(_entry(feature, "", "feature"))
+            special.append(_entry(feature, "", enabled, "feature"))
             excluded.append(feature.pk)
     order = ["-" + sort] if sort else []
     rows = list(qs.exclude(pk__in=excluded).order_by(*order, F("published_at").desc(nulls_last=True), "-id")[:size + 1])
@@ -118,5 +128,5 @@ def discover(request, size):
         last = rows[size - 1]
         stamp = last.published_at.isoformat() if last.published_at else None
         following = signing.dumps([stamp, last.pk, getattr(last, sort, None), excluded], salt=salt)
-    return {"results": special + [_entry(row, keyword) for row in rows[:size]], "next_cursor": following,
-            "count": total, "categories": labels}
+    return {"results": special + [_entry(row, keyword, enabled) for row in rows[:size]], "next_cursor": following,
+            "count": total, "categories": labels, "interaction_enabled": enabled}

@@ -5,7 +5,9 @@ from apps.core.config import SystemConfig
 from apps.core.errors import ApiError
 
 # key: (default, type, min, max, confirmed, note)
+INFO_INTERACTION_KEY = "content.info.interaction_enabled"
 SPEC: dict[str, tuple] = {
+    INFO_INTERACTION_KEY: (True, "bool", None, None, True, "控制居民端信息公开的留言、回复、点赞及相关计数。"),
     "content.media.image_max_bytes": (10485760, "int", 1048576, 52428800, True, "C-29"),
     "content.media.image_exts": (["jpg", "jpeg", "png"], "list", None, None, True, "C-29"),
     "content.media.video_max_bytes": (10485760, "int", 1048576, 209715200, False, "OQ-6"),
@@ -121,3 +123,7 @@ class ContentSettings:
             SystemConfig.set(key, value, admin_id)
             changed.append(key)
         return changed
+
+
+def interaction_enabled() -> bool:
+    return ContentSettings.get(INFO_INTERACTION_KEY)

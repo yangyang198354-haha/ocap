@@ -41,6 +41,14 @@ it('显示去重阅读数、独立点赞状态及安全的作者和纯文本留�
   expect(infoApi.like).toHaveBeenLastCalledWith('5', false)
 })
 
+it('关闭互动时仅显示阅读数，不请求留言', async () => {
+  infoApi.read.mockResolvedValue({ read_count: 8, interaction_enabled: false })
+  await open()
+  expect(wrapper.text()).toBe('阅读 8')
+  expect(wrapper.find('button, textarea, .info-comment').exists()).toBe(false)
+  expect(infoApi.comments).not.toHaveBeenCalled()
+})
+
 it('加载回复后可以继续回复并点赞，显示被回复者，发送后刷新线程', async () => {
   await open()
   await button(wrapper, '查看回复（2）').trigger('click'); await flushPromises()

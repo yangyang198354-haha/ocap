@@ -3,6 +3,7 @@ from urllib.parse import urlencode
 
 from django.utils import timezone
 
+from apps.content.conf import INFO_INTERACTION_KEY
 from apps.content.models import ContentPost, PostComment, PostRead
 from tests.integration.test_content_api import ContentTestBase, para
 
@@ -66,13 +67,51 @@ class DiscoveryTests(ContentTestBase):
     def test_filter_count_validation_and_cursor_scope(self):
         self.article("一")
         self.article("二")
-        self.assertEqual(self.feed(q="公共收益", count_only=1), {"count": 2})
+        self.assertEqual(self.feed(q="公共收益", count_only=1), {"count": 2, "interaction_enabled": True})
         cursor = self.feed(page_size=1)["next_cursor"]
         for params in ({"start": "2026-03-01", "end": "2026-02-01"}, {"sort": "id"},
                        {"cursor": cursor, "read": "unread"}, {"q": "a" * 81}):
             response = self.api("get", "/info/posts?" + urlencode({"discovery": 1, **params}),
                                 token=self.member_token)
             self.assertEqual(response.status_code, 400)
+
+    def test_interaction_setting_hides_public_data_and_preserves_history(self):
+        pk = self.article("公告", featured=True)
+        path = f"/info/posts/{pk}"
+        token = self.member_token
+        admin_path = "/admin/content/settings"
+
+        def update(enabled, actor):
+            return self.api("put", admin_path, {"values": {INFO_INTERACTION_KEY: enabled}}, token=actor)
+
+        self.assertTrue(self.api("get", path, token=token).data["interaction_enabled"])
+        comment = self.api("post", f"{path}/comments", {"body": "已有留言"}, token=token).data["comment"]
+        self.assert_ok(self.api("put", f"{path}/like", {"liked": True}, token=token))
+        self.assertEqual(update(False, token).status_code, 403)
+        self.assertEqual(update("false", self.admin_token).status_code, 400)
+        self.assert_ok(update(False, self.admin_token))
+
+        self.assertFalse(self.api("get", path, token=token).data["interaction_enabled"])
+        for sort in ("", "comment_count"):
+            data = self.feed(sort=sort)
+            self.assertFalse(data["interaction_enabled"])
+            self.assertEqual(len(data["results"]), 1)
+            self.assertNotIn("like_count", data["results"][0])
+            self.assertNotIn("comment_count", data["results"][0])
+        for method, suffix in (("post", "read"), ("get", "engagement")):
+            response = self.api(method, f"{path}/{suffix}", token=token)
+            self.assertEqual(response.data, {"read_count": 1, "interaction_enabled": False})
+        for method, suffix, body in (
+            ("get", "comments", None), ("post", "comments", {"body": "新留言"}),
+            ("put", "like", {"liked": False}), ("put", f"comments/{comment['id']}/like", {"liked": True}),
+        ):
+            response = self.api(method, f"{path}/{suffix}", body, token=token)
+            self.assertEqual((response.status_code, response.data["code"]), (403, "INFO_INTERACTION_DISABLED"))
+
+        self.assert_ok(update(True, self.admin_token))
+        row = self.feed()["results"][0]
+        self.assertEqual((row["read_count"], row["like_count"], row["comment_count"]), (1, 1, 1))
+        self.assertEqual(self.api("get", f"{path}/comments", token=token).data["results"][0]["body"], "已有留言")
 
     def test_placement_changes_only_on_publish(self):
         pk = self.article("公示")

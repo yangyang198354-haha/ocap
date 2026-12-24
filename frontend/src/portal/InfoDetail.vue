@@ -24,7 +24,7 @@
     <PagerBar v-if="pageCount > 1" panel unit="页" role="navigation" aria-label="文章分页"
               :total="pageCount" :page="page" :page-size="1" :sizable="false" @change="page = $event" />
     <InfoDiscussion v-if="loaded && articleId" :key="articleId"
-                    class="info-reading-sheet" :post-id="articleId" />
+                    class="info-reading-sheet" :post-id="articleId" :interaction-enabled="interactionEnabled" />
   </div>
 </template>
 
@@ -47,6 +47,7 @@ const pages = ref([])
 const page = ref(1)
 const failed = ref(false)
 const loaded = ref(false)
+const interactionEnabled = ref(true)
 const pageCount = computed(() => pages.value.length)
 const pageHtml = computed(() => pages.value[page.value - 1]?.html || '')
 
@@ -57,6 +58,7 @@ onMounted(async () => {
     publishedAt.value = data.published_at
     publication.value = data.publication || {}
     pages.value = data.pages || []
+    interactionEnabled.value = data.interaction_enabled !== false
     loaded.value = true
   } catch (e) {
     failed.value = true // 404 或任意错误：显示"内容不存在或已下线"，不留空白（REQ-FUNC-160）

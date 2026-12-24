@@ -14,6 +14,7 @@ from .covers import serve_cover, verify_cover_sig
 from .models import MediaItem
 from .posts import PostService
 from .discovery import discover
+from .conf import interaction_enabled
 from . import engagement
 
 
@@ -82,7 +83,7 @@ class InfoDetailView(APIView):
         post = PostService.member_queryset().filter(id=post_id).first()
         if post is None:
             raise NotFound("内容不存在")
-        return Response(PostService.render_for_member(post, fmt))
+        return Response({**PostService.render_for_member(post, fmt), "interaction_enabled": interaction_enabled()})
 
 
 def interaction_data(request):
@@ -117,6 +118,7 @@ class InfoCommentsView(APIView):
     permission_classes = [IsMember]
 
     def get(self, request, post_id):
+        engagement.require_interaction()
         post = engagement.published_post(post_id)
         try:
             page = max(1, int(request.query_params.get("page", 1)))

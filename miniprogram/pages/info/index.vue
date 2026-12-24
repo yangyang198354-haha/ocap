@@ -33,7 +33,9 @@
             <view class="title"><text class="feature-label" :class="{ floating: item.cover }">精选</text>{{ item.title }}</view>
             <view class="byline">
               <text class="source">{{ item.author }}{{ item.author ? ' · ' : '' }}{{ item.date }}</text>
-              <text>阅读 {{ item.read_count }}</text><text>赞 {{ item.like_count }}</text><text>留言 {{ item.comment_count }}</text>
+              <text v-if="item.read_count != null">阅读 {{ item.read_count }}</text>
+              <text v-if="interactionEnabled && item.like_count != null">赞 {{ item.like_count }}</text>
+              <text v-if="interactionEnabled && item.comment_count != null">留言 {{ item.comment_count }}</text>
             </view>
           </view>
         </view>
@@ -59,8 +61,8 @@
             <view class="byline">
               <text class="source">{{ item.date }}</text>
               <text v-if="item.read_count != null">阅读 {{ item.read_count }}</text>
-              <text v-if="item.like_count != null">赞 {{ item.like_count }}</text>
-              <text v-if="item.comment_count != null">留言 {{ item.comment_count }}</text>
+              <text v-if="interactionEnabled && item.like_count != null">赞 {{ item.like_count }}</text>
+              <text v-if="interactionEnabled && item.comment_count != null">留言 {{ item.comment_count }}</text>
             </view>
           </view>
           <image v-if="item.cover" class="thumb" :src="item.cover" mode="aspectFill" lazy-load @error="item.cover = ''" />
@@ -132,6 +134,7 @@ const labels = ref(['全部'])
 const selectedIndex = computed(() => Math.max(0, labels.value.indexOf(category.value)))
 const filter = ref(defaults())
 const draft = ref(defaults())
+const interactionEnabled = ref(true)
 const panel = ref('')
 const localDate = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
 const today = ref(localDate())
@@ -144,7 +147,8 @@ const groups = computed(() => [
     { label: '自定义', value: 'custom' }
   ] },
   { key: 'sort', title: '排序方式', options: [
-    { label: '最新发布', value: '' }, { label: '阅读最多', value: 'read_count' }, { label: '评论最多', value: 'comment_count' }
+    { label: '最新发布', value: '' }, { label: '阅读最多', value: 'read_count' },
+    ...(interactionEnabled.value ? [{ label: '评论最多', value: 'comment_count' }] : [])
   ] },
   { key: 'read', title: '阅读状态', options: [
     { label: '全部', value: '' }, { label: '未读', value: 'unread' }, { label: '已读', value: 'read' }
@@ -203,7 +207,13 @@ watch([panel, draft], (_, previous, cancel) => {
 }, { deep: true })
 async function fetchPage(params) {
   const q = query.value
-  const data = await api.infoPosts({ ...params, ...criteria(filter.value) })
+  let data
+  try { data = await api.infoPosts({ ...params, ...criteria(filter.value) }) }
+  catch (error) {
+    if (error.code !== 'INFO_INTERACTION_DISABLED' || filter.value.sort !== 'comment_count') throw error
+    setInteraction(false)
+    return reset()
+  }
   return { ...data, results: data.results.map(item => {
     const pub = item.publication || {}
     const cover = item.placement === 'feature' ? pub.cover_url || pub.cover_thumbnail_url : pub.cover_thumbnail_url || pub.cover_url
@@ -214,11 +224,19 @@ async function fetchPage(params) {
   }) }
 }
 const { loadMore, reset } = createInfoFeed(feed, fetchPage, (data, page) => {
+  setInteraction(data.interaction_enabled)
   if (page === 1) {
     labels.value = ['全部', ...(data.categories || [])]
     total.value = data.count ?? data.results.length
   }
 })
+function setInteraction(enabled) {
+  if (typeof enabled !== 'boolean') return
+  interactionEnabled.value = enabled
+  if (enabled) return
+  if (draft.value.sort === 'comment_count') draft.value.sort = ''
+  if (filter.value.sort === 'comment_count') filter.value.sort = ''
+}
 function reload() {
   panel.value = ''
   uni.pageScrollTo?.({ scrollTop: 0, duration: 0 })
@@ -260,6 +278,9 @@ function open(item) {
   navigatePortal('/pages/info/detail?id=' + item.id)
 }
 function updateStats({ id, stats }) {
+  const changed = typeof stats.interaction_enabled === 'boolean' && stats.interaction_enabled !== interactionEnabled.value
+  setInteraction(stats.interaction_enabled)
+  if (changed) return reset()
   const item = feed.items.find(row => String(row.id) === String(id))
   if (!item) return
   if (filter.value.read === 'unread') {
@@ -268,18 +289,26 @@ function updateStats({ id, stats }) {
     if (!feed.items.length && feed.hasMore) loadMore()
   } else Object.assign(item, stats, { is_read: true })
 }
-let owner
+let owner, hasShown = false
 onLoad(() => {
   owner = getToken()
   uni.$on?.('info:read', updateStats)
   return loadMore()
 })
 onUnmounted(() => uni.$off?.('info:read', updateStats))
-onShow(() => {
+onShow(async () => {
   if (owner !== getToken()) {
     owner = getToken()
     return clearAll()
   }
+  if (!hasShown) { hasShown = true; return }
+  const token = owner
+  try {
+    const data = await api.infoPosts({ discovery: 1, count_only: 1 })
+    if (token !== owner || typeof data.interaction_enabled !== 'boolean' || data.interaction_enabled === interactionEnabled.value) return
+    setInteraction(data.interaction_enabled)
+    return reset()
+  } catch { /* 列表下次刷新时会重新读取互动配置。 */ }
 })
 onReachBottom(() => { if (!feed.error) return loadMore() })
 onPullDownRefresh(async () => {

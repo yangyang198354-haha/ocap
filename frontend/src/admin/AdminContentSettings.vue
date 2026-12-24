@@ -2,10 +2,12 @@
   <div class="page">
     <PageHead title="内容参数" />
     <el-table :data="items" border>
-      <el-table-column prop="key" label="参数" min-width="260" />
+      <el-table-column prop="key" label="参数" min-width="260">
+        <template #default="{ row }">{{ row.key === interactionKey ? '信息公开留言与点赞' : row.key }}</template>
+      </el-table-column>
       <el-table-column label="值" width="260">
         <template #default="{ row }">
-          <el-switch v-if="row.type === 'bool'" v-model="row.value" />
+          <el-switch v-if="row.type === 'bool'" v-model="row.value" :aria-label="row.key === interactionKey ? '信息公开留言与点赞' : row.key" />
           <el-input v-else-if="row.type === 'int'" v-model.number="row.value" />
           <el-input v-else-if="row.type === 'list'" :model-value="JSON.stringify(row.value)"
                     @update:model-value="row.value = parseList($event)" />
@@ -33,6 +35,7 @@ import { ElMessage } from 'element-plus'
 import { admin } from '@/shared/api'
 
 const items = ref([])
+const interactionKey = 'content.info.interaction_enabled'
 function parseList(value) {
   try { return JSON.parse(value) } catch { return value }
 }

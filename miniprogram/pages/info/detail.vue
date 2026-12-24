@@ -1,6 +1,6 @@
 <template>
   <ThemeRoot hide-tabs>
-    <view class="article-reader">
+    <view class="article-reader" :class="{ 'with-interaction': interactionEnabled }">
       <view v-if="failed" class="card">内容不存在或已下线</view>
       <view v-else-if="!loaded" class="card muted">加载中…</view>
       <template v-else>
@@ -15,7 +15,8 @@
           <rich-blocks :blocks="pages[index]?.blocks || []" :theme="theme" :api-base="apiBase" />
         </view>
         <PagerBar v-if="pages.length > 1" :total="pages.length" :page="index + 1" :page-size="1" :sizable="false" @page="index = $event - 1" />
-        <view id="article-comments"><InfoDiscussion v-if="id" :post-id="id" /></view>
+        <view id="article-comments"><InfoDiscussion v-if="id" :post-id="id" :interaction-enabled="interactionEnabled"
+          @interaction-closed="interactionEnabled = false" /></view>
       </template>
     </view>
   </ThemeRoot>
@@ -39,6 +40,7 @@ const index = ref(0)
 const id = ref('')
 const publication = ref({})
 const loaded = ref(false)
+const interactionEnabled = ref(false)
 const failed = ref(false)
 const apiBase = import.meta.env.VITE_API_BASE || '/api/v1'
 
@@ -52,6 +54,7 @@ onLoad(async (options) => {
     pages.value = data.pages || []
     theme.value = data.theme || {}
     publication.value = data.publication || {}
+    interactionEnabled.value = data.interaction_enabled !== false
     loaded.value = true
   } catch (e) {
     failed.value = true
@@ -60,7 +63,8 @@ onLoad(async (options) => {
 </script>
 
 <style scoped>
-.article-reader { padding-bottom:calc(78px + env(safe-area-inset-bottom)); overflow-wrap:anywhere }
+.article-reader { padding-bottom:env(safe-area-inset-bottom); overflow-wrap:anywhere }
+.article-reader.with-interaction { padding-bottom:calc(78px + env(safe-area-inset-bottom)) }
 .reading-card { padding:18px 16px }
 .article-tag { display:inline-block; background:var(--welcome-tint); padding:4px 9px; color:var(--accent-text); font-size:12px; border-radius:var(--radius-sm); margin-bottom:8px }
 .article-heading { font-size:21px; font-weight:700; line-height:1.5 }

@@ -1,4 +1,4 @@
-import { http, setToken, getToken, upload, uploadForm, apiUrl } from '@/utils/http'
+import { http, setToken, getToken, upload, uploadForm } from '@/utils/http'
 import { PRIVACY_VERSION } from '@/utils/privacy'
 
 const loginOptions = (rememberMe, privacyAgreed) => ({
@@ -6,22 +6,7 @@ const loginOptions = (rememberMe, privacyAgreed) => ({
   privacy_agreed: privacyAgreed === true, privacy_version: PRIVACY_VERSION
 })
 
-export const cyberTranscribe = (filePath, noticeVersion) => new Promise((resolve, reject) => uni.uploadFile({
-    url: apiUrl('/cyber/transcriptions'), filePath, name: 'audio', formData: { notice_version: noticeVersion },
-    header: { Authorization: `Bearer ${getToken()}` },
-    success: response => { try { const body = JSON.parse(response.data); if (response.statusCode !== 200) throw new Error(body.message || '识别失败'); resolve(body) } catch (error) { reject(error) } },
-    fail: () => reject(new Error('语音上传失败'))
-  }))
-
 export const api = {
-  cyberNewMeditation: () => http.post('/cyber/meditations', {}),
-  cyberMeditations: (page, q = '') => http.get('/cyber/meditations', { page, page_size: 30, q }),
-  cyberRenameMeditation: (id, title) => http.put(`/cyber/meditations/${id}`, { title }),
-  cyberRemoveMeditation: id => http.delete(`/cyber/meditations/${id}`),
-  cyberMeditation: (id, params) => http.get(`/cyber/meditations/${id}`, params),
-  cyberCapabilities: () => http.get('/cyber/capabilities'),
-  cyberConnect: data => http.post('/cyber/inquiries', data),
-  cyberDisconnect: id => http.post(`/cyber/inquiries/${id}/disconnect`, {}),
   sendCode: (target, purpose, targetType = 'PHONE') =>
     http.post('/auth/codes', { target, purpose, target_type: targetType }),
   // 勾选记住我为 15 天；三种登录方式均提交隐私同意。
@@ -146,9 +131,3 @@ export const api = {
 }
 
 export { setToken, getToken }
-
-// Cyber SourceRef: optional article, chunk_ids and excerpt_hash are passed through unchanged.
-
-// Cyber SourceRef v2 publication evidence: evidence_version=2, images[{media_id,sha256,text_hash}].
-
-// Cyber orchestration.react: bounded state, gaps, stop_reason, observed_tasks and append-only plan revisions pass through unchanged.

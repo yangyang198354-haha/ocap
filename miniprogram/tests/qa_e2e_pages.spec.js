@@ -120,8 +120,8 @@ describe('TC-E2E-202 小程序注册页面 × 三套风格逐页走查（AC-083-
   })
 
   const pages = pagesJson.pages.map(p => p.path)
-  it('pages.json 注册了 26 个页面', () => {
-    expect(pages).toHaveLength(26)
+  it('pages.json 注册了 25 个页面', () => {
+    expect(pages).toHaveLength(25)
   })
 
   it.each(pages)('%s 三主题的类名、CSS 变量、文本和内联颜色', async page => {

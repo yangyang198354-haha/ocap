@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 describe('主导航换页动效', () => {
-  it.each([[0, 3], [3, 1], [1, 2], [2, 0]])('从 %i 切到 %i 时正文按方向移动，底栏独立滑动', async (from, to) => {
+  it.each([[0, 2], [2, 1], [0, 1], [1, 0], [1, 2], [2, 0]])('从 %i 切到 %i 时正文按方向移动，底栏独立滑动', async (from, to) => {
     vi.useFakeTimers()
     const source = page(from)
     await triggerPageHook('show')

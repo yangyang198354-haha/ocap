@@ -19,14 +19,6 @@
       }
     },
     {
-      "path": "pages/cyber/index",
-      "style": {
-        "navigationBarTitleText": "赛博宇宙",
-        "navigationStyle": "custom",
-        "disableScroll": true
-      }
-    },
-    {
       "path": "pages/privacy/index",
       "style": {
         "navigationBarTitleText": "隐私保护"
@@ -188,12 +180,6 @@
         "text": "信息公开",
         "iconPath": "static/navigation/doc-bento-idle.png",
         "selectedIconPath": "static/navigation/doc-bento-active.png"
-      },
-      {
-        "pagePath": "pages/cyber/index",
-        "text": "赛博宇宙",
-        "iconPath": "static/navigation/orbit-bento-idle.png",
-        "selectedIconPath": "static/navigation/orbit-bento-active.png"
       },
       {
         "pagePath": "pages/me/index",

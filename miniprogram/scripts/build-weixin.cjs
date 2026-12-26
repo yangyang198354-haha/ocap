@@ -26,6 +26,19 @@ function publishFiles(source, destination, skip = []) {
   }
 }
 
+// 增量发布会保留旧文件，必须同时检查暂存包和开发者工具实际打开的目录。
+function checkPersonalRelease(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      checkPersonalRelease(file)
+    } else if (/\.(js|json|wxml)$/.test(entry.name) &&
+      /\/cyber\/|cyberTranscribe|赛博宇宙|getRecorderManager/.test(fs.readFileSync(file, 'utf8'))) {
+      throw new Error(`个人主体包检测到问答或录音功能，请移走旧产物并重新构建：${file}`)
+    }
+  }
+}
+
 function build() {
   fs.mkdirSync(buildDir, { recursive: true })
   const stage = fs.mkdtempSync(path.join(buildDir, '.mp-weixin-'))
@@ -42,8 +55,10 @@ function build() {
     if (!Array.isArray(app.pages) || !app.pages.length) throw new Error('微信小程序构建缺少页面配置')
     checkComponentStyles(stage)
     checkComponentScripts(stage)
+    checkPersonalRelease(stage)
     publishFiles(stage, output, [appConfig, 'project.private.config.json'])
     publish(path.join(stage, appConfig), path.join(output, appConfig))
+    checkPersonalRelease(output)
     console.log(`已更新微信开发者工具项目目录 ${output}`)
     return 0
   } finally {

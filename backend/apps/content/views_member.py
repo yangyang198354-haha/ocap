@@ -15,7 +15,7 @@ from .models import MediaItem
 from .posts import PostService
 from .discovery import discover
 from .conf import interaction_enabled
-from . import engagement
+from . import engagement, sync
 
 
 INFO_CURSOR_SALT = "content.info-list"
@@ -61,13 +61,18 @@ class InfoListView(APIView):
             page_size = min(max(int(request.query_params.get("page_size", 20)), 1), 100)
         except (TypeError, ValueError):
             page, page_size = 1, 20
+        def respond(data):
+            if request.query_params.get("sync") == "1" and "results" in data:
+                data = sync.window(data, request.query_params.get("known", ""))
+            return Response(data)
+
         if request.query_params.get("discovery") == "1":
-            return Response(discover(request, page_size))
+            return respond(discover(request, page_size))
         qs = PostService.member_queryset()
         if request.query_params.get("feed") == "1":
             return _info_feed(qs, request.query_params.get("cursor"), page_size)
         rows = qs[(page - 1) * page_size: page * page_size]
-        return Response({
+        return respond({
             "count": qs.count(), "page": page, "page_size": page_size,
             "results": [_info_row(row) for row in rows],
         })
@@ -83,6 +88,8 @@ class InfoDetailView(APIView):
         post = PostService.member_queryset().filter(id=post_id).first()
         if post is None:
             raise NotFound("内容不存在")
+        if fmt == "blocks" and request.query_params.get("sync") == "1":
+            return Response(sync.detail(post, interaction_enabled(), request.query_params.get("known")))
         return Response({**PostService.render_for_member(post, fmt), "interaction_enabled": interaction_enabled()})
 
 

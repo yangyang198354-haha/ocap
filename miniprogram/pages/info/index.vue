@@ -28,7 +28,10 @@
           <text class="muted">›</text>
         </view>
         <view v-else>
-          <image v-if="item.cover" class="feature-image" :src="item.cover" mode="aspectFill" @error="item.cover = ''" />
+          <view v-if="item.cover && item.publication.image_version" class="feature-image">
+            <CachedImage priority :src="item.cover" :version="item.publication.image_version" @error="item.cover = ''" />
+          </view>
+          <image v-else-if="item.cover" class="feature-image" :src="item.cover" mode="aspectFill" @error="item.cover = ''" />
           <view class="feature-copy">
             <view class="title"><text class="feature-label" :class="{ floating: item.cover }">精选</text>{{ item.title }}</view>
             <view class="byline">
@@ -65,7 +68,10 @@
               <text v-if="interactionEnabled && item.comment_count != null">留言 {{ item.comment_count }}</text>
             </view>
           </view>
-          <image v-if="item.cover" class="thumb" :src="item.cover" mode="aspectFill" lazy-load @error="item.cover = ''" />
+          <view v-if="item.cover && item.publication.image_version" class="thumb">
+            <CachedImage :src="item.cover" :version="item.publication.image_version" @error="item.cover = ''" />
+          </view>
+          <image v-else-if="item.cover" class="thumb" :src="item.cover" mode="aspectFill" lazy-load @error="item.cover = ''" />
         </view>
       </view>
       <view class="info-list-footer muted">
@@ -121,6 +127,8 @@ import { usePortalMotion } from '@/utils/portalMotion'
 import { onLoad, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref, onUnmounted, watch } from 'vue'
 import { api } from '@/utils/api'
+import CachedImage from '@/components/CachedImage.vue'
+import { newsWindow } from '@/utils/contentCache'
 import { getToken, mediaUrl } from '@/utils/http'
 import { createInfoFeed, newInfoFeedState } from '../../../shared/info-feed.mjs'
 
@@ -207,10 +215,18 @@ watch([panel, draft], (_, previous, cancel) => {
   }, 300)
   cancel(() => { current = false; clearTimeout(timer) })
 }, { deep: true })
+let forceRefresh = false, supportsSync = false
+function defaultFeed() { return !query.value && !category.value && !Object.values(filter.value).some(Boolean) }
 async function fetchPage(params) {
   const q = query.value
   let data
-  try { data = await api.infoPosts({ ...params, ...criteria(filter.value) }) }
+  try {
+    const request = { ...params, ...criteria(filter.value) }
+    if (params.page === 1 && defaultFeed()) {
+      data = await newsWindow('feed', request, forceRefresh)
+      supportsSync = Array.isArray(data.order)
+    } else data = await api.infoPosts({ ...request, sync: 1 })
+  }
   catch (error) {
     if (error.code !== 'INFO_INTERACTION_DISABLED' || !filter.value.sort) throw error
     setInteraction(false)
@@ -225,7 +241,7 @@ async function fetchPage(params) {
       heading: highlight(item.title, q), excerpt: highlight(item.summary, q) }
   }) }
 }
-const { loadMore, reset } = createInfoFeed(feed, fetchPage, (data, page) => {
+const { loadMore, reset, refreshHead } = createInfoFeed(feed, fetchPage, (data, page) => {
   setInteraction(data.interaction_enabled)
   if (page === 1) {
     labels.value = ['全部', ...(data.categories || [])]
@@ -304,6 +320,7 @@ onShow(async () => {
     return clearAll()
   }
   if (!hasShown) { hasShown = true; return }
+  if (supportsSync && defaultFeed()) return refreshHead()
   const token = owner
   try {
     const data = await api.infoPosts({ discovery: 1, count_only: 1 })
@@ -314,8 +331,9 @@ onShow(async () => {
 })
 onReachBottom(() => { if (!feed.error) return loadMore() })
 onPullDownRefresh(async () => {
-  await reset()
-  uni.stopPullDownRefresh()
+  forceRefresh = true
+  try { await reset() }
+  finally { forceRefresh = false; uni.stopPullDownRefresh() }
 })
 const motion = usePortalMotion('/pages/info/index')
 </script>

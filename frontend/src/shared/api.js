@@ -49,7 +49,7 @@ export const authApi = {
 }
 
 export const meApi = {
-  me: () => get('/me'),
+  me: (params) => get('/me', params),
   // 我的房屋聚合（IFC-261）：汇总身份、各房屋身份、同住人名单、待审数量
   housing: () => get('/me/housing'),
   // 手机号匹配清册后的引导确认（IFC-332/333/334）：请求不带手机号与姓名，服务端按本人已验证手机号重算
@@ -217,7 +217,7 @@ export const accountApi = {
 export const pollApi = {
   list: (params) => get('/polls', params),
   create: (data) => post('/polls', data),
-  detail: (id) => get(`/polls/${id}`),
+  detail: (id, params) => get(`/polls/${id}`, params),
   // answers: [{ question_id, value }]；多选题 value 为选项数组
   respond: (id, answers) => post(`/polls/${id}/responses`, { answers }),
   result: (id) => get(`/polls/${id}/result`)
@@ -356,7 +356,7 @@ export const infoApi = {
   // publication 含 cover_url 原图、cover_thumbnail_url 独立小图；小图已应用 cover_crop，不再次裁剪。
   list: (params) => http.get('/info/posts', { params }),
   // 详情和阅读统计返回 interaction_enabled，关闭时省略全部互动及阅读计数。
-  detail: (id, fmt = 'html') => http.get(`/info/posts/${id}`, { params: { fmt } }),
+  detail: (id, fmt = 'html', params) => http.get(`/info/posts/${id}`, { params: { fmt, ...params } }),
   engagement: (id) => http.get(`/info/posts/${id}/engagement`),
   read: (id) => http.post(`/info/posts/${id}/read`),
   like: (id, liked) => http.put(`/info/posts/${id}/like`, { liked }),

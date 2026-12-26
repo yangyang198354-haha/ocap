@@ -16,7 +16,10 @@
         <rich-blocks :blocks="block.children || []" :theme="theme" :api-base="apiBase" />
       </view>
       <view v-else-if="block.type === 'hr'" class="hr" />
-      <image class="block-media" v-else-if="block.type === 'image'" :src="mediaUrl(block.src)" mode="widthFix" @tap="preview(block.src)" />
+      <view class="block-media" v-else-if="block.type === 'image' && block.image_version">
+        <CachedImage zoom :src="mediaUrl(block.src)" :version="block.image_version" mode="widthFix" />
+      </view>
+      <image class="block-media" v-else-if="block.type === 'image'" :src="mediaUrl(block.src)" mode="widthFix" lazy-load @tap="preview(block.src)" />
       <video class="block-media" v-else-if="block.type === 'video'" :src="mediaUrl(block.src)" controls />
       <view v-else-if="block.type === 'page_break'" class="page-break" />
     </template>
@@ -25,6 +28,7 @@
 
 <script setup>
 import { mediaUrl } from '@/utils/http'
+import CachedImage from '@/components/CachedImage.vue'
 
 defineProps({
   blocks: { type: Array, default: () => [] },

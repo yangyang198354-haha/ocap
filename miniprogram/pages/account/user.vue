@@ -39,7 +39,8 @@ import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import { api } from '@/utils/api'
-import { mediaUrl, getToken } from '@/utils/http'
+import { getToken } from '@/utils/http'
+import { avatarFile } from '@/utils/imageCache'
 import { useAccountTheme } from '@/utils/accountTheme'
 
 const { theme, icons, accent } = useAccountTheme()
@@ -61,12 +62,9 @@ function previewAvatar() {
 
 function loadAvatar(source) {
   if (!source || !uni.downloadFile) return
-  uni.downloadFile({
-    url: mediaUrl(source),
-    header: /^https?:\/\//i.test(source) ? {} : { Authorization: 'Bearer ' + getToken() },
-    success: ({ statusCode, tempFilePath }) => {
-      if (statusCode === 200) avatar.value = tempFilePath
-    }
+  const token = getToken()
+  avatarFile(source).then(file => {
+    if (token === getToken() && profile.value?.avatar_url === source) avatar.value = file
   })
 }
 

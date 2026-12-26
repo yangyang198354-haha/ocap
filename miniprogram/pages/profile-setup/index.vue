@@ -17,6 +17,7 @@
 </template>
 
 <script setup>
+import { shareDestination } from '@/utils/share'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import AvatarChooser from '@/components/AvatarChooser.vue'
 import { ref } from 'vue'
@@ -43,7 +44,7 @@ async function save(event) {
       ...(chosenNickname ? { nickname: chosenNickname } : {}),
       ...(avatar ? { avatar_attachment_id: avatar.id } : {})
     })
-    uni.reLaunch({ url: '/pages/index/index' })
+    uni.reLaunch({ url: shareDestination() })
   } catch (e) {
     issue.value=e.message || '保存失败，可重试或稍后完善'
     uni.showToast({title:issue.value,icon:'none'})
@@ -54,6 +55,6 @@ async function save(event) {
 
 function skip() {
   if (saving.value) return
-  uni.reLaunch({ url: '/pages/index/index' })
+  uni.reLaunch({ url: shareDestination() })
 }
 </script>

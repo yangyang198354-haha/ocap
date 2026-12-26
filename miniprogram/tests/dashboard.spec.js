@@ -90,7 +90,7 @@ describe('窄屏首页', () => {
 
   it('公告封面优先缩略图，两个决议来源按时间排序且同号记录独立跳转', async () => {
     await render()
-    expect(requests().find(r => r.path === '/info/posts').data).toEqual({ page_size: 3 })
+    expect(requests().find(r => r.path === '/info/posts').data).toEqual({ page_size: 3, sync: 1 })
     const story = wrapper.get('.home-info .story')
     expect(story.get('.story-cover').attributes('src')).toBe('/api/v1/thumb')
     expect(story.text()).toContain('业委会')
@@ -131,7 +131,7 @@ describe('窄屏首页', () => {
       publication: { author: '业委会', cover_thumbnail_url: `/ocap/api/v1/content/media/m${i + 1}/cover?sig=s` }
     }))
     await render({ 'GET /info/posts': { results: posts } })
-    expect(requests().find(r => r.path === '/info/posts').data).toEqual({ page_size: 3 })
+    expect(requests().find(r => r.path === '/info/posts').data).toEqual({ page_size: 3, sync: 1 })
     const stories = wrapper.findAll('.home-info .story')
     expect(stories).toHaveLength(3)
     expect(stories[0].get('.story-cover').attributes('src')).toBe('/ocap/api/v1/content/media/m1/cover?sig=s')

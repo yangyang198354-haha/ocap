@@ -201,7 +201,7 @@ onLoad(query => {
   return refresh()
 })
 onPullDownRefresh(async()=>{ try { await refresh() } finally { uni.stopPullDownRefresh() } })
-onReachBottom(()=>{ if (!busy.value && !sheet.value && !error.value) next() })
+onReachBottom(()=>{ if (!busy.value && !sheet.value && !error.value) return next() })
 </script>
 <style scoped>
 .theme-root .wb .funds {padding-right:var(--ui-inset);padding-top:6px}

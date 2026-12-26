@@ -162,7 +162,16 @@ onMounted(async () => {
     emit('tick', now.value.getTime())
   }, 30000)
   try {
-    const result = await fetchCurrentWeather(DEFAULT_COORDS)
+    // 只复用默认社区天气，不存储用户定位。
+    const key = 'ocap_weather_default_v1'
+    let cached
+    try { cached = uni.getStorageSync(key) } catch {}
+    const age = Date.now() - cached?.at
+    const fresh = cached?.value && age >= 0 && age < 900000
+    const result = fresh ? cached.value : await fetchCurrentWeather(DEFAULT_COORDS)
+    if (!fresh && result) {
+      try { uni.setStorageSync(key, { at: Date.now(), value: result }) } catch {}
+    }
     if (active) defaultWeather.value = result
   } catch {
     // The calendar is independent of the weather request.

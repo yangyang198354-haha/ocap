@@ -1,3 +1,5 @@
+import { shareDestination } from './share'
+import { clearSession, invalidate, singleFlight } from './sessionCache'
 const BASE = import.meta.env.VITE_API_BASE || '/api/v1'
 export const TOKEN_KEY = 'ocap_token'
 export const REMEMBER_UNTIL_KEY = 'ocap_remember_until'
@@ -42,6 +44,7 @@ export function setRememberedSession(rememberMe) {
 }
 
 export function setToken(token) {
+  if (!token || token !== uni.getStorageSync(TOKEN_KEY)) clearSession()
   if (!token || (uni.getStorageSync(TOKEN_KEY) && uni.getStorageSync(TOKEN_KEY) !== token)) for (const key of uni.getStorageInfoSync?.().keys || []) if (key.startsWith('ocap_cyber_')) uni.removeStorageSync(key)
   if (token) uni.setStorageSync(TOKEN_KEY, token)
   else {
@@ -56,7 +59,7 @@ export function redirectToLogin() {
   openingLogin = true
   const finished = () => { openingLogin = false }
   try {
-    uni.reLaunch({ url: `/${LOGIN_ROUTE}`, complete: finished })
+    uni.reLaunch({ url: shareDestination(`/${LOGIN_ROUTE}`), complete: finished })
   } catch {
     finished()
   }
@@ -78,9 +81,16 @@ function handleFailure(resp, reject, requestToken, path) {
 }
 
 export function request(method, url, data) {
+  const token = getToken()
+  if (method === 'GET' && token) {
+    return singleFlight(JSON.stringify([token, url, data]), () => send(method, url, data, token))
+  }
+  return send(method, url, data, token)
+}
+
+function send(method, url, data, token) {
   return new Promise((resolve, reject) => {
     const header = { 'content-type': 'application/json' }
-    const token = getToken()
     if (token) header.Authorization = `Bearer ${token}`
     uni.request({
       url: `${BASE}${url}`,
@@ -89,6 +99,7 @@ export function request(method, url, data) {
       header,
       success: (resp) => {
         if (resp.statusCode >= 200 && resp.statusCode < 300) {
+          if (method !== 'GET' && token === getToken()) invalidate(url)
           resolve(resp.data)
           return
         }

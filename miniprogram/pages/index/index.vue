@@ -1,6 +1,10 @@
 <template>
   <ThemeRoot :motion="motion">
-    <view v-if="ready" class="home-grid">
+    <view v-if="!ready" class="home-placeholder" aria-label="正在加载首页">
+      <image class="placeholder-hero" :src="'/static/login/' + theme.current + '-scene.jpg'" mode="aspectFill" />
+      <view class="placeholder-row" /><view class="placeholder-row" />
+    </view>
+    <view v-else class="home-grid">
       <view class="dashboard-tools">
         <view class="dashboard-brand" aria-label="赛博红枫" role="img">
           <image class="dashboard-name" :src="theme.current === 'bento' ? '/static/login/name-dark.png' : '/static/login/name-light.png'" mode="aspectFit" aria-hidden="true" />
@@ -63,18 +67,21 @@
         </view>
         <view v-if="!showResolutions" class="home-info">
           <view v-if="infoError" class="home-empty muted">公告加载失败，<text class="link" @click="reloadInfo">重试</text></view>
-          <view v-else-if="!infoPosts.length" class="home-empty muted">暂无公告</view>
+          <view v-else-if="!infoPosts.length" class="home-empty muted">{{ infoLoaded ? '暂无公告' : '正在加载…' }}</view>
           <view v-for="item in infoPosts" :key="item.id" class="story" @click="go('/pages/info/detail?id=' + item.id)">
             <view class="story-body">
               <view class="story-title"><text v-if="item.important" class="story-priority">重要</text>{{ item.displayTitle }}</view>
               <view class="story-meta"><text v-if="item.publication?.author" class="story-author">{{ item.publication.author }}</text>{{ formatDateTime(item.published_at) }}</view>
             </view>
-            <image v-if="item.cover" class="story-cover" :src="item.cover" mode="aspectFill" lazy-load />
+            <view v-if="item.cover && item.publication.image_version" class="story-cover">
+              <CachedImage priority :src="item.cover" :version="item.publication.image_version" />
+            </view>
+            <image v-else-if="item.cover" class="story-cover" :src="item.cover" mode="aspectFill" lazy-load />
           </view>
         </view>
         <view v-else class="home-latest">
           <view v-if="resolutionError" class="home-empty muted" @click="go('/pages/resolutions/index')">加载失败，进入公开决议重试 ›</view>
-          <view v-else-if="!publicFeed.length" class="home-empty muted">暂无公开决议</view>
+          <view v-else-if="!publicFeed.length" class="home-empty muted">{{ resolutionsLoaded ? '暂无公开决议' : '正在加载…' }}</view>
           <view v-for="item in publicFeed" :key="item.key" class="story" @click="go(item.to)">
             <view class="story-body">
               <view class="story-title">{{ item.title }}</view>
@@ -91,6 +98,7 @@
           <text class="link">查看全部 ›</text>
         </view>
         <view v-if="accountsError" class="muted">加载失败<text class="link" @click="loadAccounts"> 重试</text></view>
+        <view v-else-if="!accountsLoaded" class="muted">正在加载…</view>
         <block v-else>
           <view @click="go('/pages/reports/index')">
             <view class="label">账户总余额（元）<text v-if="asOf"> · 截至 {{ asOf }}</text></view>
@@ -196,18 +204,27 @@ import InboxList from '@/components/InboxList.vue'
 import { buildInbox, committeeInbox } from '../../../shared/inbox.mjs'
 import CyberMaple from '@/components/CyberMaple.vue'
 import { computed, ref } from 'vue'
-import { onHide, onReady, onShow } from '@dcloudio/uni-app'
+import { onShareAppMessage, onShareTimeline, onHide, onReady, onShow, onPullDownRefresh } from '@dcloudio/uni-app'
+import { homeModule, invalidate } from '@/utils/sessionCache'
+import { newsWindow } from '@/utils/contentCache'
+import { usePageShare } from '@/utils/usePageShare'
 import { POLLS_TITLE } from '../../../shared/portal-titles.mjs'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import PortalDialog from '@/components/PortalDialog.vue'
 import { usePortalMotion } from '@/utils/portalMotion'
 import HomeWeather from '@/components/HomeWeather.vue'
+import CachedImage from '@/components/CachedImage.vue'
+import { avatarFile } from '@/utils/imageCache'
 import { navigatePortal as go } from '@/utils/menu'
 import { api } from '@/utils/api'
 import { useAuthStore } from '@/store/auth'
 import { useThemeStore } from '@/store/theme'
 import { getToken, mediaUrl, redirectToLogin } from '@/utils/http'
 import { formatDateTime } from '@/utils/labels'
+
+const sharePage = usePageShare('home')
+onShareAppMessage(sharePage.message)
+onShareTimeline(sharePage.timeline)
 
 const auth = useAuthStore()
 const showPhoneGuide = ref(false)
@@ -231,6 +248,9 @@ const polls = ref([])
 const accounts = ref([])
 const accountsTotal = ref('0.00')
 const accountsError = ref(false)
+const accountsLoaded = ref(false)
+const infoLoaded = ref(false)
+const resolutionsLoaded = ref(false)
 const expanded = ref(false)
 const trend = ref(null)
 const work = ref({})
@@ -269,11 +289,8 @@ function loadAvatar(token) {
     avatar.value = source
     return
   }
-  uni.downloadFile?.({
-    url: mediaUrl(source), header: { Authorization: 'Bearer ' + token },
-    success({ statusCode, tempFilePath }) {
-      if (statusCode === 200 && getToken() === token && avatarSource === source) avatar.value = tempFilePath
-    }
+  avatarFile(source).then(file => {
+    if (getToken() === token && avatarSource === source) avatar.value = file
   })
 }
 const rows = data => Array.isArray(data) ? data : data?.results || []
@@ -339,15 +356,17 @@ const recent = computed(() => accounts.value.flatMap(a => (a.recent_entries || [
   date: entry.occurred_on.slice(5).replace('-', '/')
 }))).sort((a,b) => b.occurred_on.localeCompare(a.occurred_on) || b.id - a.id).slice(0, 2))
 
-async function loadAccounts() {
+async function loadAccounts(sync) {
   const token = getToken()
   try {
-    const data = await api.accounts({ status: 'ENABLED', recent: showAccountDetails.value ? 2 : 0, trend: showAccountDetails.value ? 1 : 0 })
+    const data = await homeModule('finance', sync, 30, () =>
+      api.accounts({ status: 'ENABLED', recent: showAccountDetails.value ? 2 : 0, trend: showAccountDetails.value ? 1 : 0 }))
     if (getToken() !== token) return
     accounts.value = showAccountDetails.value ? data?.accounts || [] : []
     trend.value = showAccountDetails.value ? data?.trend : null
     accountsTotal.value = data?.total_balance ?? '0.00'
     accountsError.value = false
+    accountsLoaded.value = true
   } catch {
     if (getToken() !== token) return
     accounts.value = []
@@ -356,10 +375,10 @@ async function loadAccounts() {
   }
 }
 
-async function reloadInfo() {
+async function reloadInfo(sync, force = false) {
   const token = getToken()
   try {
-    const data = await api.infoPosts({ page_size: 3 })
+    const data = await homeModule('info', sync, 300, () => newsWindow('home', { page_size: 3 }, force, sync?.info))
     if (getToken() !== token) return
     // 仅识别发布者明确写入标题的标记，不从正文推断重要程度。
     const marker = /^(?:【重要】|\[重要\])\s*/
@@ -369,6 +388,7 @@ async function reloadInfo() {
       return { ...item, important: marker.test(title), displayTitle: title.replace(marker, ''), cover: cover ? mediaUrl(cover) : '' }
     }).sort((a, b) => Number(b.important) - Number(a.important))
     infoError.value = false
+    infoLoaded.value = true
   } catch {
     if (getToken() !== token) return
     infoPosts.value = []
@@ -378,7 +398,7 @@ async function reloadInfo() {
 
 let loading
 let activeToken
-function load() {
+function load(force = false) {
   const token = getToken()
   now.value = Date.now()
   if (!token) {
@@ -391,6 +411,7 @@ function load() {
   if (activeToken !== token) {
     showPhoneGuide.value = false
     ready.value = false
+    infoLoaded.value = accountsLoaded.value = resolutionsLoaded.value = false
     avatar.value = ''
     expanded.value = false
     accounts.value = []
@@ -410,34 +431,66 @@ function load() {
     showResolutions.value = false
   }
   activeToken = token
-  loading = loadHome(token).finally(() => { if (activeToken === token) loading = null })
+  loading = loadHome(token, force === true).finally(() => { if (activeToken === token) loading = null })
   return loading
 }
 
-async function loadHome(token) {
+async function loadHome(token, force) {
+  const oldScope = auth.sync?.permissions
   try {
-    await auth.fetchMe()
+    await auth.fetchMe('home')
     meError.value = false
   } catch { meError.value = true }
   if (getToken() !== token) return
+  const sync = meError.value ? null : auth.sync
+  if (meError.value || (oldScope && oldScope !== sync?.permissions)) {
+    accounts.value = []
+    accountsLoaded.value = false
+    accountsTotal.value = '0.00'
+    polls.value = []
+    pollsLoaded.value = false
+    trend.value = null
+    work.value = {}
+    housingUnits.value = []
+    pendingReview.value = 0
+    sheet.value = ''
+    avatar.value = ''
+  }
+  if (sync && 'theme' in sync && theme.current !== sync.theme) theme.reconcileAfterLogin(sync)
   if (!meError.value) loadAvatar(token)
   if (auth.me?.profile?.phone) showPhoneGuide.value = false
   inboxLoading.value = true
   ready.value = true
-  const [resolutionResult, pollResult, housingResult, taskResult] = await Promise.allSettled([
-    api.resolutions('public', { discovery: 1, page_size: 3 }),
-    api.polls({ home: 1 }),
-    !meError.value && auth.hasOwnerUnit ? api.housing() : null,
-    !meError.value && auth.isCommittee ? committeeInbox(api) : null,
-    loadAccounts(), reloadInfo()
+  // 每块完成即展示，避免慢速审批或房屋接口拖住决议和调查。
+  const [, , housingResult, taskResult] = await Promise.allSettled([
+    homeModule('resolutions', sync, 300, () => api.resolutions('public', { discovery: 1, page_size: 3 }))
+      .then(data => {
+        if (getToken() !== token) return
+        resolutions.value = rows(data).slice(0, 3)
+        resolutionsLoaded.value = true
+        resolutionError.value = false
+      }).catch(() => {
+        if (getToken() !== token) return
+        resolutions.value = []
+        resolutionError.value = true
+      }),
+    homeModule('polls', sync, 30, () => api.polls({ home: 1 }))
+      .then(data => {
+        if (getToken() !== token) return
+        polls.value = rows(data)
+        pollsLoaded.value = true
+        pollError.value = false
+        historyAvailable.value = !!data?.has_history
+      }).catch(() => {
+        if (getToken() !== token) return
+        polls.value = []
+        pollError.value = true
+      }),
+    !meError.value && auth.hasOwnerUnit ? homeModule('housing', sync, 30, () => api.housing()) : null,
+    !meError.value && auth.isCommittee ? homeModule('approvals', sync, 15, () => committeeInbox(api)) : null,
+    reloadInfo(sync, force), loadAccounts(sync)
   ])
   if (getToken() !== token) return
-  resolutionError.value = resolutionResult.status === 'rejected'
-  resolutions.value = rows(resolutionResult.value).slice(0, 3)
-  polls.value = rows(pollResult.value)
-  pollsLoaded.value = true
-  pollError.value = pollResult.status === 'rejected'
-  historyAvailable.value = !!pollResult.value?.has_history
   inboxLoading.value = false
   work.value = taskResult.value || {}
   inboxError.value = !meError.value && (pollError.value || taskResult.status === 'rejected' ||
@@ -460,10 +513,20 @@ onReady(() => {
   return initialLoad
 })
 const motion = usePortalMotion('/pages/index/index')
+onPullDownRefresh(async () => {
+  try {
+    if (loading) await loading
+    invalidate()
+    await load(true)
+  } finally { uni.stopPullDownRefresh() }
+})
 </script>
 
 <style src="../../theme/welcome-layout.css"></style>
 <style scoped>
+.home-placeholder { padding: 22px 16px }
+.placeholder-hero,.placeholder-row { display:block; width:100%; height:150px; background:var(--surface); border-radius:var(--ui-radius); margin-bottom:16px }
+.placeholder-row { height:106px }
 .inbox-bell { position:relative; margin-left:auto; width:40px; height:40px; display:flex; align-items:center; justify-content:center }
 .inbox-bell .desk-badge { position:absolute; top:0; right:-3px }
 .bell-shape { width:13px; height:14px; border:2px solid currentColor; border-radius:10px 10px 2px 2px; position:relative }

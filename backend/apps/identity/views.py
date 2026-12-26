@@ -31,7 +31,11 @@ class MeView(APIView):
     permission_classes = [IsMember]
 
     def get(self, request):
-        return Response(IdentityService.me(request.user))
+        me = IdentityService.me(request.user)
+        if request.query_params.get("sync") == "1":
+            from .sync import snapshot
+            return Response(snapshot(request.user, me, request.query_params.get("known")))
+        return Response(me)
 
 
 class UserProfileView(APIView):

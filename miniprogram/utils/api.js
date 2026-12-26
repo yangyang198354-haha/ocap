@@ -36,7 +36,7 @@ export const api = {
   resetPassword: (email, code, password, passwordConfirm) =>
     http.post('/auth/password/reset', { email, code, password, confirm_password: passwordConfirm }),
   logout: () => http.post('/auth/logout', {}),
-  me: () => http.get('/me'),
+  me: (params) => http.get('/me', params),
   // 我的房屋聚合（IFC-261）与当前规则限制（IFC-272）
   housing: () => http.get('/me/housing'),
   // 手机号匹配清册后的引导确认（IFC-332/333/334）：请求不带手机号与姓名，服务端按本人已验证手机号重算
@@ -85,7 +85,7 @@ export const api = {
   vote: (id, choice, revision) => http.post(`/resolutions/${id}/votes`, { choice, ...(revision ? { revision } : {}) }),
   polls: (params) => http.get('/polls', params),
   createPoll: (data) => http.post('/polls', data),
-  poll: (id) => http.get(`/polls/${id}`),
+  poll: (id, params) => http.get(`/polls/${id}`, params),
   // answers: [{ question_id, value }]；多选题 value 为选项数组
   respond: (id, answers) => http.post(`/polls/${id}/responses`, { answers }),
   pollResult: (id) => http.get(`/polls/${id}/result`),
@@ -136,7 +136,7 @@ export const api = {
   // publication 附带 cover_url 原图及 cover_thumbnail_url 小图（已应用 cover_crop），正文契约不变。
   // 发现列表、详情和阅读统计返回 interaction_enabled，关闭时省略全部互动及阅读计数。
   infoPosts: (params) => http.get('/info/posts', params),
-  infoPost: (id) => http.get(`/info/posts/${id}`, { fmt: 'blocks' }),
+  infoPost: (id, params) => http.get(`/info/posts/${id}`, { fmt: 'blocks', ...params }),
   infoEngagement: (id) => http.get(`/info/posts/${id}/engagement`),
   infoRead: (id) => http.post(`/info/posts/${id}/read`),
   infoLike: (id, liked) => http.put(`/info/posts/${id}/like`, { liked }),

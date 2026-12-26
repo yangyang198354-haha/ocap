@@ -27,8 +27,11 @@ import ThemeRoot from '@/components/ThemeRoot.vue'
 import InfoDiscussion from '@/components/InfoDiscussion.vue'
 import PagerBar from '@/components/PagerBar.vue'
 import { ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
-import { api } from '@/utils/api'
+import { onShareAppMessage, onShareTimeline, onLoad } from '@dcloudio/uni-app'
+import { usePageShare } from '@/utils/usePageShare'
+import { validShareId } from '@/utils/share'
+import { article } from '@/utils/contentCache'
+import { getToken } from '@/utils/http'
 import RichBlocks from '@/components/RichBlocks.vue'
 import { formatDateTime } from '@/utils/labels'
 
@@ -42,13 +45,20 @@ const publication = ref({})
 const loaded = ref(false)
 const interactionEnabled = ref(false)
 const failed = ref(false)
+const sharePage = usePageShare('info', () => loaded.value ? { id: id.value } : null)
+onShareAppMessage(sharePage.message)
+onShareTimeline(sharePage.timeline)
+
+
 const apiBase = import.meta.env.VITE_API_BASE || '/api/v1'
 
 onLoad(async (options) => {
   id.value = options?.id || ''
   try {
-    if (!id.value) throw new Error('缺少文章编号')
-    const data = await api.infoPost(id.value)
+    if (!validShareId(id.value)) throw new Error('缺少文章编号')
+    const token = getToken()
+    const data = await article(id.value)
+    if (token !== getToken()) return
     title.value = data.title
     publishedAt.value = data.published_at
     pages.value = data.pages || []

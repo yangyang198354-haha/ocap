@@ -77,7 +77,9 @@
 </template>
 <script setup>
 import { computed, ref, onUnmounted } from 'vue'
-import { onLoad, onShow, onHide } from '@dcloudio/uni-app'
+import { onShareAppMessage, onShareTimeline, onLoad, onShow, onHide } from '@dcloudio/uni-app'
+import { usePageShare } from '@/utils/usePageShare'
+import { validShareId } from '@/utils/share'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import WorkFiles from '@/components/WorkFiles.vue'
 import ResolutionForm from './ResolutionForm.vue'
@@ -98,6 +100,11 @@ const share=computed(()=>voteShare(item.value?.vote_counts))
 const expired=computed(()=>closed(item.value,now.value))
 const isInitiator=computed(()=>!!item.value?.initiator?.id && item.value.initiator.id===auth.me?.profile?.id)
 const canVote=computed(()=>pending(item.value) && collective(item.value) && item.value.can_vote===true && auth.isCommittee && !expired.value)
+const refreshing = ref(false)
+const sharePage = usePageShare('resolutions', () => editing.value || error.value || refreshing.value ? null : item.value)
+onShareAppMessage(sharePage.message)
+onShareTimeline(sharePage.timeline)
+
 let id, version=0, timer
 function clearTimer() { clearTimeout(timer) }
 function schedule() {
@@ -107,6 +114,8 @@ function schedule() {
   if (pending(item.value) && left>0) timer=setTimeout(schedule,Math.min(left,2147483647))
 }
 async function load() {
+  if (!validShareId(id)) { error.value='无效的决议编号'; return }
+  refreshing.value=true
   const seq=++version
   error.value=''
   try {
@@ -116,6 +125,7 @@ async function load() {
     item.value=data
     schedule()
   } catch (e) { if(seq===version)error.value=e.message || '加载失败' }
+  finally { if(seq===version)refreshing.value=false }
 }
 function related(target) { uni.navigateTo({url:'/pages/resolutions/detail?id='+target}) }
 function openApproval(readonly) {

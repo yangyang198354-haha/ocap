@@ -100,7 +100,8 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { api } from '@/utils/api'
-import { getToken, mediaUrl } from '@/utils/http'
+import { getToken } from '@/utils/http'
+import { avatarFile } from '@/utils/imageCache'
 import LogoutButton from '@/components/LogoutButton.vue'
 import { isOwner, maskPhone, MP_HOUSING_ENTRIES, navigatePortal, STYLE_URL } from '@/utils/menu'
 import { useAuthStore } from '@/store/auth'
@@ -170,12 +171,9 @@ async function load() {
   const source = profile.avatar_url
   if (profile.id !== previousId || source !== previousAvatar) avatar.value = ''
   if (source && uni.downloadFile && !avatar.value) {
-    uni.downloadFile({
-      url: mediaUrl(source),
-      header: /^https?:\/\//i.test(source) ? {} : { Authorization: 'Bearer ' + getToken() },
-      success: ({ statusCode, tempFilePath }) => {
-        if (statusCode === 200 && !avatar.value && source === profile.avatar_url) avatar.value = tempFilePath
-      }
+    const token = getToken()
+    avatarFile(source).then(file => {
+      if (getToken() === token && !avatar.value && source === profile.avatar_url) avatar.value = file
     })
   }
 }

@@ -201,7 +201,17 @@ class PollDetailView(APIView):
         poll = Poll.objects.filter(id=poll_id).first()
         if poll is None:
             raise ApiError("NOT_FOUND", "投票不存在", 404)
-        return Response(poll_detail_view(poll, viewer=request.user))
+        data = poll_detail_view(poll, viewer=request.user)
+        if poll.status == "CLOSED" and request.query_params.get("sync") == "1":
+            # 主体和本人作答也参与版本校验，不按投票编号共享个人结果。
+            from django.utils.crypto import salted_hmac
+            from rest_framework.renderers import JSONRenderer
+            revision = salted_hmac(f"closed.poll.{request.user.pk}", JSONRenderer().render(data),
+                                   algorithm="sha256").hexdigest()[:24]
+            if request.query_params.get("known") == revision:
+                return Response({"unchanged": True, "revision": revision})
+            data["revision"] = revision
+        return Response(data)
 
 
 def poll_detail_view(poll: Poll, viewer=None) -> dict:

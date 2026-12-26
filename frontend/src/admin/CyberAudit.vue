@@ -9,7 +9,8 @@
         <label>问答状态<select v-model="filterState" aria-label="问答状态"><option value="">所有状态</option><option v-for="value in states" :key="value" :value="value">{{ stateLabels[value] }}</option></select></label>
         <el-button type="primary" native-type="submit" :disabled="loading">查询</el-button><el-button :disabled="loading" @click="clearFilters">重置</el-button>
       </form>
-      <el-table :data="audits" v-loading="loading" row-key="id" class="cyber-table" empty-text="暂无符合条件的问答记录" aria-label="问答审计列表">
+      <el-table v-records="1090" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="audits" v-loading="loading" row-key="id" class="cyber-table" empty-text="暂无符合条件的问答记录" aria-label="问答审计列表">
         <el-table-column label="用户" width="100"><template #default="{ row }">#{{ row.user_id }}</template></el-table-column>
         <el-table-column label="问题 / 会话" min-width="250"><template #default="{ row }"><p class="cyber-question">{{ row.question }}</p><small class="cyber-session-id">{{ row.id }}</small></template></el-table-column>
         <el-table-column label="问答状态" width="120"><template #default="{ row }"><el-tag :type="stateType(row.state)">{{ stateLabels[row.state] || row.state }}</el-tag></template></el-table-column>
@@ -36,6 +37,7 @@
   </div>
 </template>
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { cyberApi } from '@/shared/api'
 import PagerBar from '@/shared/PagerBar.vue'

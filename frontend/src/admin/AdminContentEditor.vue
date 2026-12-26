@@ -171,7 +171,8 @@
       </el-checkbox-group>
       <el-button type="primary" :loading="syncing" :disabled="busy" @click="pushDrafts">开始同步</el-button>
       <p v-if="syncJob && jobMessage" role="status">{{ jobMessage }}</p>
-      <el-table :data="pushResults" border style="margin-top: 12px">
+      <el-table v-records="780" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="pushResults" border style="margin-top: 12px">
         <el-table-column label="平台" width="120">
           <template #default="{ row }">{{ platformText(row.platform) }}</template>
         </el-table-column>
@@ -198,7 +199,8 @@
     </el-dialog>
 
     <el-dialog v-model="historyVisible" title="同步记录" width="min(760px, 94vw)">
-      <el-table :data="historyRows" border>
+      <el-table v-records="780" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="historyRows" border>
         <el-table-column label="平台" width="120">
           <template #default="{ row }">{{ platformText(row.platform) }}</template>
         </el-table-column>
@@ -226,6 +228,7 @@
 </template>
 
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -741,7 +744,14 @@ dialog.editor-sidebar::backdrop { background: var(--el-overlay-color-lighter); }
   min-width: 0; border-width: 1px; border-style: solid; border-color: var(--line);
   border-radius: var(--radius-md); background: var(--surface);
 }
-.editor-canvas { overflow: clip; }
+.editor-canvas { overflow: clip; container: editor-canvas / inline-size }
+.editor-status { padding: 12px 16px; border-radius: var(--admin-control); background: var(--admin-tint); }
+.editor-footer { padding-bottom: max(10px, env(safe-area-inset-bottom)) }
+@container editor-canvas (max-width: 560px) {
+  .editor-footer .editor-footer-actions { display: grid; grid-template-columns: 1fr auto 1fr; width: 100% }
+  .editor-footer .editor-footer-actions :deep(.el-button) { min-width: 0; padding-inline: 6px; min-height: 44px }
+  .editor-title { padding: 16px 12px 0 }
+}
 .editor-title { display: flex; width: 100%; padding: 24px 20px 0; margin-inline: auto; box-sizing: border-box; }
 .editor-title :deep(.el-input__wrapper) {
   min-width: 0; padding-inline: 0; font-size: clamp(18px, 2vw, 27px); font-weight: 650;

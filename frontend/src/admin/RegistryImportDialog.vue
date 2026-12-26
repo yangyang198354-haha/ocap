@@ -21,7 +21,8 @@
         </el-descriptions-item>
       </el-descriptions>
 
-      <el-table :data="spec.columns || []" size="small" style="margin-bottom: 12px">
+      <el-table v-records="680" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="spec.columns || []" size="small" style="margin-bottom: 12px">
         <el-table-column prop="name" label="列名" width="180" />
         <el-table-column prop="required" label="是否必填" width="120" />
         <el-table-column prop="allowed" label="允许取值" />
@@ -50,7 +51,8 @@
       <div>{{ formatImportResult(preview) }}（预检结果，尚未写入）</div>
       <div v-if="preview.errors && preview.errors.length" style="margin-top: 8px">
         <div class="muted">以下行不会写入，其余行将正常导入：</div>
-        <el-table :data="preview.errors" size="small" max-height="240">
+        <el-table v-records="680" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="preview.errors" size="small" max-height="240">
           <el-table-column prop="row" label="行号" width="80" />
           <el-table-column prop="field" label="字段" width="150" />
           <el-table-column prop="reason" label="原因" />
@@ -68,7 +70,8 @@
     <div v-if="result" style="margin-top: 12px">
       <el-alert :type="result.failed ? 'warning' : 'success'" :closable="false" :title="formatImportResult(result)" />
       <div v-if="result.errors && result.errors.length" style="margin-top: 8px">
-        <el-table :data="result.errors" size="small" max-height="240">
+        <el-table v-records="680" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="result.errors" size="small" max-height="240">
           <el-table-column prop="row" label="行号" width="80" />
           <el-table-column prop="field" label="字段" width="150" />
           <el-table-column prop="reason" label="原因" />
@@ -94,6 +97,7 @@
 </template>
 
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { admin } from '@/shared/api'

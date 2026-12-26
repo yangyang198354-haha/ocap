@@ -2,24 +2,29 @@
 <template>
   <nav class="side-nav" :aria-label="ariaLabel">
     <template v-for="node in menu" :key="node.key">
+      <span v-if="!compact && sections[node.key]" class="side-section">{{ sections[node.key] }}</span>
       <button
         v-if="node.children"
         type="button"
         class="side-item side-group-toggle"
+        :title="compact ? node.label : undefined"
+        :aria-label="compact ? node.label : undefined"
         :class="{ 'is-active': active.node && active.node.key === node.key }"
-        :aria-expanded="openKey === node.key ? 'true' : 'false'"
+        :aria-expanded="!compact && openKey === node.key ? 'true' : 'false'"
         :aria-controls="submenuId(node.key)"
         :aria-current="active.node && active.node.key === node.key ? 'true' : undefined"
         @click="toggle(node.key)"
       >
         <UiIcon class="side-icon" :name="iconFor(node.key)" />
         <span class="side-label">{{ node.label }}</span>
-        <span class="side-caret" aria-hidden="true">{{ openKey === node.key ? '▾' : '▸' }}</span>
+        <span class="side-caret" aria-hidden="true">{{ !compact && openKey === node.key ? '▾' : '▸' }}</span>
       </button>
       <router-link
         v-else
         :to="node.to"
         class="side-item"
+        :title="compact ? node.label : undefined"
+        :aria-label="compact ? node.label : undefined"
         :class="{ 'is-active': active.node && active.node.key === node.key }"
         :aria-current="active.node && active.node.key === node.key ? 'page' : undefined"
       >
@@ -27,7 +32,7 @@
         <span class="side-label">{{ node.label }}</span>
       </router-link>
       <Transition name="side-sub" :css="false" @enter="onEnter" @leave="onLeave">
-        <ul v-if="node.children && openKey === node.key" :id="submenuId(node.key)" class="side-sub" @keydown.esc="collapse(node.key, $event)">
+        <ul v-if="!compact && node.children && openKey === node.key" :id="submenuId(node.key)" class="side-sub" @keydown.esc="collapse(node.key, $event)">
           <li v-for="(leaf, index) in node.children" :key="leaf.key" :style="{ '--i': index }">
             <router-link
               :to="leaf.to"
@@ -54,7 +59,10 @@ import UiIcon from '@/portal/UiIcon.vue'
 const ICONS = { home: 'home', units: 'home', resolutions: 'doc', polls: 'vote', claims: 'receipt', income: 'income', reports: 'chart', tasks: 'task', info: 'doc', registry: 'doc', appeals: 'task', memberships: 'home', seats: 'user', flows: 'chart', finance: 'wallet', 'portal.finance': 'wallet', users: 'user', content: 'doc', audit: 'task', cyber: 'orbit', 'admin.cyber': 'orbit', 'admin.home': 'home' }
 const iconFor = (key) => ICONS[key] || 'doc'
 
+const emit = defineEmits(['expand'])
 const props = defineProps({
+  compact: Boolean,
+  sections: { type: Object, default: () => ({}) },
   menu: { type: Array, required: true },
   badges: { type: Object, default: () => ({}) },
   ariaLabel: { type: String, default: '主导航' },
@@ -72,6 +80,11 @@ watch(() => route.path, (path) => {
 })
 
 function toggle(key) {
+  if (props.compact) {
+    openKey.value = key
+    emit('expand')
+    return
+  }
   openKey.value = openKey.value === key ? null : key
 }
 

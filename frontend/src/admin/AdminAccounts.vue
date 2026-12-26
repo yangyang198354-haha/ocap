@@ -8,13 +8,16 @@
     </div>
 
     <div class="card">
-      <el-table :data="accounts" size="small">
-        <el-table-column prop="name" label="账户名称" min-width="180" />
+      <el-table v-records="880" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="accounts" size="small">
+        <el-table-column label="账户名称" min-width="180">
+          <template #default="{ row }"><strong>{{ row.name }}</strong></template>
+        </el-table-column>
         <el-table-column class-name="data-number" label="账户号" min-width="140">
           <template #default="{ row }">{{ row.account_no || '—' }}</template>
         </el-table-column>
         <el-table-column label="余额" min-width="120" align="right" class-name="business-money">
-          <template #default="{ row }"><span class="mono">¥{{ row.balance }}</span></template>
+          <template #default="{ row }"><strong class="mono">¥{{ row.balance }}</strong></template>
         </el-table-column>
         <el-table-column label="状态" width="90">
           <template #default="{ row }">
@@ -67,6 +70,7 @@
 </template>
 
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
 import PageHead from '@/shared/PageHead.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'

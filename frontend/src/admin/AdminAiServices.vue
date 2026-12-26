@@ -2,7 +2,9 @@
   <div class="page">
     <PageHead title="AI 服务配置" :description="isPrompts ? '提示词模板' : '模型与生成服务'" />
     <div>
-      <div v-if="!isPrompts">
+      <div v-if="loadError" role="alert" class="card">{{ loadError }} <el-button @click="load">重试</el-button></div>
+      <div v-if="!isPrompts" class="settings-grid">
+        <el-empty v-if="!loading && !loadError && !services.length" description="暂无可配置的服务" />
         <el-card v-for="item in services" :key="item.service_type" style="margin-bottom: 12px">
           <div class="row" style="justify-content: space-between">
             <strong>{{ item.label }}</strong>
@@ -29,10 +31,11 @@
       <div v-else>
         <div class="row" style="margin-bottom: 12px">
           <el-input v-model="newPrompt.name" placeholder="名称" style="width: 200px" />
-          <el-input v-model="newPrompt.prompt" placeholder="提示词" style="width: 420px" />
-          <el-button @click="createPrompt">新增</el-button>
+          <el-input type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" v-model="newPrompt.prompt" placeholder="提示词" style="width: 420px" />
+          <el-button type="primary" @click="createPrompt">新增</el-button>
         </div>
-        <el-table :data="prompts" border>
+        <el-table v-records="680" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="prompts" border>
           <el-table-column prop="name" label="名称" width="180" />
           <el-table-column prop="prompt" label="提示词" />
           <el-table-column label="操作" width="160">
@@ -48,6 +51,7 @@
 </template>
 
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -57,15 +61,25 @@ import { admin } from '@/shared/api'
 const props = defineProps({ section: { type: String, default: 'models' } })
 const isPrompts = computed(() => props.section === 'prompts')
 const services = ref([])
+const loading = ref(true)
+const loadError = ref('')
 const prompts = ref([])
 const newPrompt = reactive({ name: '', prompt: '' })
 
 // 只请求当前分区所需数据（兄弟路由复用同一实例）
 async function load() {
-  if (isPrompts.value) {
-    prompts.value = await admin.promptTemplates()
-  } else {
-    services.value = (await admin.contentServices()).map((item) => ({ ...item, _secrets: {} }))
+  loading.value = true
+  loadError.value = ''
+  try {
+    if (isPrompts.value) {
+      prompts.value = await admin.promptTemplates()
+    } else {
+      services.value = (await admin.contentServices()).map((item) => ({ ...item, _secrets: {} }))
+    }
+  } catch (error) {
+    loadError.value = error.message || '加载 AI 服务失败'
+  } finally {
+    loading.value = false
   }
 }
 async function save(item) {
@@ -101,14 +115,23 @@ async function createPrompt() {
 }
 async function editPrompt(row) {
   try {
-    const { value } = await ElMessageBox.prompt('新的提示词', row.name, { inputValue: row.prompt })
+    const { value } = await ElMessageBox.prompt('新的提示词', row.name, { inputType: 'textarea', inputValue: row.prompt })
     await admin.updatePromptTemplate(row.id, { prompt: value })
     prompts.value = await admin.promptTemplates()
-  } catch { /* cancelled */ }
+  } catch (err) {
+    if (err !== 'cancel' && err !== 'close') ElMessage.error(err.message || '编辑失败')
+  }
 }
 async function deletePrompt(row) {
-  await admin.deletePromptTemplate(row.id)
-  prompts.value = await admin.promptTemplates()
+  try {
+    await ElMessageBox.confirm(`确认删除提示词模板「${row.name}」？`, '删除模板', {
+      type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消', confirmButtonClass: 'button-confirm-danger'
+    })
+    await admin.deletePromptTemplate(row.id)
+    prompts.value = await admin.promptTemplates()
+  } catch (err) {
+    if (err !== 'cancel' && err !== 'close') ElMessage.error(err.message || '删除失败')
+  }
 }
 watch(() => props.section, load)
 onMounted(load)

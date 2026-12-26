@@ -1,16 +1,14 @@
 <template>
   <div class="page">
     <PageHead title="产权申诉审核" />
-    <div class="card">
-      <el-select v-model="status" placeholder="全部状态" clearable style="width: 180px" @change="resetAndLoad">
-        <el-option label="待审核" value="PENDING" />
-        <el-option label="已通过" value="APPROVED" />
-        <el-option label="已驳回" value="REJECTED" />
-        <el-option label="已关闭（申请人已注销）" value="CLOSED" />
-      </el-select>
-    </div>
-    <div class="card">
-      <el-table :data="items" size="small" empty-text="暂无申诉" class="appeal-table">
+    <AdminListPanel label="产权申诉" :loading="loading" :error="listError" @retry="load">
+      <template #filters>
+        <div class="appeal-tabs" role="group" aria-label="申诉状态">
+          <button v-for="option in options" :key="option.value" type="button" :aria-pressed="status === option.value"
+                  @click="status = option.value; resetAndLoad()">{{ option.label }}</button>
+        </div>
+      </template>
+      <el-table v-records="880" :cell-style="recordCell" :cell-class-name="recordField" :data="items" size="small" empty-text="暂无申诉" class="appeal-table">
         <el-table-column label="申诉编码" width="100">
           <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>
         </el-table-column>
@@ -25,17 +23,6 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="联系电话" width="180">
-          <template #default="{ row }">
-            <div>{{ row.applicant?.phone || '未绑定' }}</div>
-            <div v-if="row.status === 'PENDING' && row.applicant?.has_phone === false" class="muted hint">
-              通过后清册只写姓名、不写联系电话
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="产权人姓名" width="120">
-          <template #default="{ row }">{{ row.owner_name || '未提供' }}</template>
-        </el-table-column>
         <el-table-column label="专有部分" min-width="180">
           <template #default="{ row }">{{ row.unit?.specific_part || row.unit_id }}</template>
         </el-table-column>
@@ -43,52 +30,50 @@
           <template #default="{ row }">{{ formatDateTime(row.submitted_at) }}</template>
         </el-table-column>
         <el-table-column label="状态" width="110">
-          <template #default="{ row }"><el-tag size="small">{{ statusLabel('appeal', row.status) }}</el-tag></template>
+          <template #default="{ row }"><AdminStatusTag :tone="appealTone[row.status]">{{ statusLabel('appeal', row.status) }}</AdminStatusTag></template>
         </el-table-column>
-        <el-table-column label="证明材料" width="340">
+        <el-table-column label="操作" width="100" align="right">
           <template #default="{ row }">
-            <ProofThumbs v-if="row.proof?.length" :proofs="row.proof" :max="3" />
-            <span v-else class="muted">无</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="拒绝原因" width="180" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.reject_reason || '—' }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="150">
-          <template #default="{ row }">
-            <div v-if="row.status === 'PENDING'" class="row-actions">
-              <el-input v-model="notes[row.id]" maxlength="500" size="small" placeholder="处理备注（选填）"
-                        style="width: 130px; margin-bottom: 6px" />
-              <div>
-                <el-button size="small" type="success" @click="decide(row.id, 'APPROVE')">通过</el-button>
-                <el-button size="small" type="danger" @click="decide(row.id, 'REJECT')">拒绝</el-button>
-              </div>
-            </div>
+            <el-button :type="row.status === 'PENDING' ? 'primary' : 'default'" @click="review = row">
+              {{ row.status === 'PENDING' ? '审核' : '查看' }}
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
-      <PagerBar :total="total" :page="page" :page-size="pageSize" sizable
-                @change="gotoPage" @update:page-size="changePageSize" />
-    </div>
+      <template #pagination>
+        <PagerBar :total="total" :page="page" :page-size="pageSize" sizable
+                  @change="gotoPage" @update:page-size="changePageSize" />
+      </template>
+    </AdminListPanel>
+    <AppealReview v-model="review" @decided="load" />
   </div>
 </template>
 
 <script setup>
+import AdminListPanel from './components/AdminListPanel.vue'
+import { useAdminList } from './components/useAdminList'
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import AppealReview from './components/AppealReview.vue'
 import { admin } from '@/shared/api'
 import PagerBar from '@/shared/PagerBar.vue'
-import { errorText, formatDateTime } from '@/shared/format'
+import { formatDateTime } from '@/shared/format'
 import { statusLabel } from '@/shared/labels'
-import { usePaging } from '@/shared/usePaging'
+import AdminStatusTag from './components/AdminStatusTag.vue'
 import avatarDefault from '@/assets/avatar-default.svg'
-import ProofThumbs from './parts/ProofThumbs.vue'
+import { vRecords, recordCell, recordField, appealTone } from './components/recordLayout'
 
+const options = [
+  { value: 'PENDING', label: '待审核' }, { value: 'APPROVED', label: '已通过' },
+  { value: 'REJECTED', label: '已驳回' }, { value: 'CLOSED', label: '已关闭（申请人已注销）' },
+  { value: '', label: '全部' }
+]
+const review = ref(null)
 const status = ref('PENDING')
-const notes = reactive({})
 const filters = computed(() => (status.value ? { status: status.value } : {}))
-const { items, total, page, pageSize, reload, goto, resetAndLoad: pagingReset, setPageSize } = usePaging({
+const {
+  items, total, page, pageSize, loading, listError, load, resetAndLoad, gotoPage, changePageSize
+} = useAdminList({
   fetch: (params) => admin.appeals(params), filters
 })
 
@@ -125,56 +110,6 @@ onBeforeUnmount(() => {
   for (const url of Object.values(avatarUrls)) if (url) URL.revokeObjectURL(url)
 })
 
-function changePageSize(n) {
-  setPageSize(n).catch((e) => ElMessage.error(errorText(e)))
-}
-
-async function load() {
-  try {
-    await reload()
-  } catch (e) {
-    ElMessage.error(errorText(e))
-  }
-}
-
-async function resetAndLoad() {
-  try {
-    await pagingReset()
-  } catch (e) {
-    ElMessage.error(errorText(e))
-  }
-}
-
-async function gotoPage(n) {
-  try {
-    await goto(n)
-  } catch (e) {
-    ElMessage.error(errorText(e))
-  }
-}
-
-async function decide(id, decision) {
-  try {
-    const note = (notes[id] || '').trim() || undefined
-    if (note && note.length > 500) {
-      ElMessage.warning('备注不超过 500 字')
-      return
-    }
-    let rejectReason
-    if (decision === 'REJECT') {
-      const { value } = await ElMessageBox.prompt('请输入拒绝原因（必填，≤500 字）', '拒绝申诉', { inputPattern: /\S+/, inputErrorMessage: '必填', confirmButtonText: '确认拒绝', confirmButtonClass: 'button-confirm-danger' })
-      rejectReason = value
-    }
-    const result = await admin.decideAppeal(id, decision, rejectReason, note)
-    ElMessage.success('已处理')
-    delete notes[id]
-    if (result?.registry_update?.notice) ElMessage.warning(result.registry_update.notice)
-    load()
-  } catch (e) {
-    if (e !== 'cancel') ElMessage.error(errorText(e))
-  }
-}
-
 onMounted(load)
 </script>
 
@@ -184,6 +119,7 @@ onMounted(load)
 .avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: none; }
 .applicant-text { display: flex; flex-direction: column; min-width: 0; }
 .applicant-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hint { font-size: 12px; line-height: 1.3; }
-.row-actions { white-space: nowrap; }
+.appeal-tabs { display: flex; gap: 6px; flex-wrap: wrap }
+.appeal-tabs button { cursor: pointer; padding: 9px 12px; border: var(--admin-border); color: var(--text); background: var(--surface); border-radius: var(--admin-control); font: inherit }
+.appeal-tabs button[aria-pressed=true] { background: var(--admin-tint); color: var(--accent-text); border-color: var(--accent); }
 </style>

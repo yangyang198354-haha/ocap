@@ -1,0 +1,111 @@
+html[data-surface=admin]:has(.admin-shell) { --admin-border: 1px solid var(--line) }
+/* Cards reflow the same table cells. Column labels come from Element Plus' column definitions. */
+.admin-shell :is(.registry-scroll, .membership-scroll, .seat-scroll) {
+  container: filter-area / inline-size;
+}
+.admin-shell :is(.registry-scroll, .membership-scroll, .seat-scroll) .el-table {
+  min-width: 0;
+}
+.admin-shell .registry-sort { display: none }
+@container filter-area (width < 980px) {
+  .admin-shell .registry-sort { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px }
+  .admin-shell .registry-sort .el-button { margin: 0; padding-inline: 9px }
+}
+.admin-shell :is(.registry-scroll, .membership-scroll, .seat-scroll):has([data-record-cards]) .filter-grid {
+  display: grid; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr)); gap: 8px;
+}
+.admin-shell .filter-grid:has(+ [data-record-cards]) .filter-cell,
+.admin-shell .registry-scroll:has([data-record-cards]) .filter-cell { padding: 0 }
+.admin-shell :is(.registry-scroll, .membership-scroll, .seat-scroll):has([data-record-cards]) .filter-cell:empty { display: none }
+.admin-shell .registry-scroll:has([data-record-cards]) .owner-cell { grid-column: 1 / -1 }
+.admin-shell .filter-cell > * { min-width: 0 }
+.admin-shell [data-record-cards], .el-dialog [data-record-cards] { container: record / inline-size }
+.el-table[data-record-cards] .el-table__header-wrapper {
+  position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
+}
+.el-table[data-record-cards] :is(.el-table__body, .el-table__empty-block, .el-scrollbar__view) {
+  /* Element Plus writes the sum of desktop column widths inline. */
+  width: 100% !important; min-width: 0 !important;
+}
+.el-table[data-record-cards] .el-table__body { display: block }
+.el-table[data-record-cards] .el-table__body colgroup { display: none }
+.el-table[data-record-cards] .el-table__body tbody { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) }
+.el-table[data-record-cards] .el-table__body tr.el-table__row {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 18px;
+  border: 1px solid var(--line); padding: 16px; border-radius: var(--admin-control); background: var(--surface);
+}
+@container record (width < 760px) {
+  .el-table[data-record-cards] .el-table__body tr.el-table__row { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+@container record (width < 540px) {
+  .el-table[data-record-cards] .el-table__body tr.el-table__row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; gap: 12px }
+}
+@container record (width < 260px) {
+  .el-table[data-record-cards] .el-table__body tr.el-table__row { grid-template-columns: minmax(0, 1fr) }
+}
+.el-table[data-record-cards] .el-table__body tr.el-table__row td.el-table__cell {
+  display: block; border: 0; padding: 0; min-width: 0; position: static; text-align: start;
+  box-shadow: none; background: transparent;
+}
+.el-table[data-record-cards] .el-table__body tr td.el-table__cell::before {
+  content: var(--record-label); display: block; color: var(--muted); margin-bottom: 3px; font-size: 12px; line-height: 1.5;
+}
+.el-table[data-record-cards] .el-table__body tr td.el-table__cell .cell {
+  width: auto !important; padding: 0; overflow: visible; overflow-wrap: anywhere; white-space: normal; line-height: 1.6;
+}
+.el-table[data-record-cards] :is(.el-table__inner-wrapper, .el-table__cell, .el-table__body-wrapper)::after,
+.el-table[data-record-cards] .el-table__inner-wrapper::before, .el-table[data-record-cards]::before,
+.el-table[data-record-cards]::after, .el-table[data-record-cards] .el-table__border-left-patch { display: none }
+.el-table[data-record-cards] .el-table__body tr td:is(.record-actions, .record-wide) { grid-column: 1 / -1 }
+.el-table[data-record-cards] .el-table__body tr.el-table__row td.record-actions {
+  border-top: 1px solid var(--line); padding-top: 10px;
+}
+.el-table[data-record-cards] .el-table__body tr td.record-actions::before { content: none }
+.el-table[data-record-cards] td.record-actions :is(.cell, .op-actions, .row-actions) {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: flex-end; white-space: normal;
+}
+.el-table[data-record-cards] .record-actions .el-button { margin: 0; min-height: 40px }
+.el-table[data-record-cards] .el-table__body tr:focus-within { border-color: var(--accent) }
+.el-table[data-record-cards] .el-table__body tr td:first-child .cell { font-weight: 650 }
+html[data-theme] .admin-shell .business-page .el-table[data-record-cards] { background: transparent; border: 0 }
+.admin-shell .business-page .toolbar { flex-wrap: wrap; gap: 10px }
+.admin-shell .business-page .toolbar > * { max-width: 100%; min-width: 0 }
+.admin-shell .page :is(.el-card, .cyber-panel, .media-card, .editor-canvas, .side-panel) {
+  border-radius: var(--admin-radius); border-color: var(--line); box-shadow: var(--admin-shadow);
+}
+.admin-shell .page .el-card { background: var(--admin-panel); color: var(--text) }
+.admin-shell .page .el-card__body { min-width: 0; overflow-wrap: anywhere }
+.admin-shell .page .el-card .row { flex-wrap: wrap }
+.admin-shell .page .el-card .row > * { max-width: 100% }
+.admin-shell .settings-narrow { max-width: 860px }
+.admin-shell .settings-narrow .row { gap: 12px; flex-wrap: wrap }
+.admin-shell .settings-narrow h2 { font-size: 17px; margin: 0 0 12px }
+.admin-shell .settings-narrow strong { color: var(--accent-text); font-variant-numeric: tabular-nums }
+.admin-shell .business-page .settings-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit,minmax(min(460px, 100%), 1fr)) }
+.admin-shell .settings-grid .el-card .el-input { flex: 1 1 180px }
+.admin-shell .settings-grid .el-card .el-select { max-width: 100% }
+@container admin-main (max-width: 600px) {
+  .admin-shell .business-page .toolbar > :is(.el-select, .el-input) { flex: 1 1 130px }
+  .admin-shell .business-page .row .el-button { margin-left: 0 }
+  .admin-shell .business-page .row { flex-wrap: wrap; min-width: 0 }
+  .admin-shell .business-page .row > * { max-width: 100% }
+}
+
+.admin-shell :is(.section-summary, .settings-summary) { margin: 8px 0 16px; justify-content: space-between }
+.admin-shell .category-order { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2ch }
+.admin-shell .audit-detail summary { cursor: pointer; overflow-wrap: anywhere; color: var(--accent-text) }
+.admin-shell .audit-detail pre { white-space: pre-wrap; font: inherit; overflow-wrap: anywhere }
+html[data-surface=admin] .sample-paper { padding: 22px; background: var(--content-preview-paper); overflow-wrap: anywhere }
+html[data-surface=admin] .sample-paper p { margin: var(--sample-gap) 0 0 }
+html[data-surface=admin] .appeal-review { background: var(--overlay); color: var(--text) }
+html[data-surface=admin] .appeal-review .el-drawer__header { color: var(--text); margin: 0; padding: 20px; border-bottom: 1px solid var(--line) }
+html[data-surface=admin] .appeal-review .el-drawer__footer { border-top: 1px solid var(--line); padding: 14px 20px max(14px, env(safe-area-inset-bottom)) }
+html[data-surface=admin] .appeal-review .el-drawer__footer .el-button { min-height: 44px; min-width: 90px }
+.admin-shell .page.cyber-admin .cyber-panel { background: var(--admin-panel); border-radius: var(--admin-radius); box-shadow: var(--admin-shadow) }
+.admin-shell .page.cyber-admin .cyber-admin-head h1 { font-size: clamp(21px, 2vw, 26px) }
+.admin-shell .page.cyber-admin .knowledge-workspace { align-items: start }
+.admin-shell [data-record-cards] .cyber-question { display: block; overflow-wrap: anywhere }
+.admin-shell [data-record-cards] .cyber-session-id { white-space: normal; overflow-wrap: anywhere }
+@container admin-main (max-width: 900px) {
+  .admin-shell .page.cyber-admin :is(.knowledge-workspace, .knowledge-upload) { grid-template-columns: minmax(0, 1fr) }
+}

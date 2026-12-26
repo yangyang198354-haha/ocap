@@ -1,7 +1,7 @@
 <!-- MOD-161 / IFC-374：用户房屋关系（身份 + 楼栋/单元/楼层过滤 + 姓名/电话/专有部分搜索） -->
 <template>
   <div class="page">
-    <PageHead title="用户房屋关系" />
+    <PageHead title="用户房屋关系" description="按住户、房屋或身份筛选认证记录，变更前请核对户主与同住人。" />
     <div class="card">
       <!-- REQ-FUNC-292：管理后台展示实名与完整手机号；筛选区与表格列共用宽度网格 -->
       <div class="membership-scroll">
@@ -57,7 +57,8 @@
             <el-button @click="resetFilters">重置</el-button>
           </div>
         </div>
-        <el-table :data="items" size="small" empty-text="暂无匹配记录" class="membership-table">
+        <el-table v-records="1550" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="items" size="small" empty-text="暂无匹配记录" class="membership-table">
           <el-table-column label="用户" min-width="160">
             <template #default="{ row }">
               <router-link :to="`/users/${row.user?.id}/profile`" class="user-link">
@@ -114,6 +115,7 @@
 </template>
 
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'

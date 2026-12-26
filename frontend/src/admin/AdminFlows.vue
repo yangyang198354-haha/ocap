@@ -7,7 +7,8 @@
       <p class="muted">审批人只能从业委会成员中选择；财务类（报销/备用金/收入）不得自审，决议不回避。</p>
     </div>
     <div class="card">
-      <el-table :data="flows" size="small">
+      <el-table v-records="870" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="flows" size="small">
         <el-table-column prop="name" label="名称" min-width="160" />
         <el-table-column label="适用" width="130">
           <template #default="{ row }">{{ textOf(FLOW_SCOPE_TEXT, row.scope) }}</template>
@@ -19,11 +20,11 @@
           <template #default="{ row }">{{ row.step_count || 0 }}</template>
         </el-table-column>
         <el-table-column label="启用" width="90">
-          <template #default="{ row }">{{ yesNo(row.is_active) }}</template>
+          <template #default="{ row }"><el-tag :type="row.is_active ? 'success' : 'info'">{{ yesNo(row.is_active) }}</el-tag></template>
         </el-table-column>
         <el-table-column label="操作" width="260">
           <template #default="{ row }">
-            <el-button link size="small" @click="openDetail(row)">查看详情</el-button>
+            <el-button link type="primary" size="small" @click="openDetail(row)">查看详情</el-button>
             <el-button size="small" @click="toggle(row)">{{ row.is_active ? '停用' : '启用' }}</el-button>
             <el-button size="small" type="danger" @click="remove(row)">删除</el-button>
           </template>
@@ -85,7 +86,7 @@
           <el-form-item v-if="editForm.mode !== 'HALF_MAJORITY'" label="审批步骤">
             <div style="width: 100%">
               <div v-if="!editing">
-                <div v-for="step in editSteps" :key="step.order" class="list-item">
+                <div v-for="step in editSteps" :key="step.order" class="list-item flow-step">
                   <span><b>第 {{ step.order }} 步 · {{ step.name }}</b></span>
                   <span class="muted">{{ textOf(STEP_STRATEGY_LABELS, step.strategy) }} · {{ step.approvers.length }} 人</span>
                 </div>
@@ -118,6 +119,7 @@
 </template>
 
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -286,3 +288,8 @@ onMounted(load)
 </script>
 
 
+
+<style scoped>
+.flow-step { display: grid; gap: 4px; padding: 12px 14px; border-inline-start: 3px solid var(--accent); background: var(--admin-tint); }
+.flow-step + .flow-step { margin-top: 10px }
+</style>

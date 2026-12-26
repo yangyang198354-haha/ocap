@@ -55,7 +55,14 @@
           </div>
         </div>
         <!-- MOD-151：楼栋/单元/楼层/房号四列服务端排序（升序与降序两态），其余列不可排序 -->
-        <el-table ref="tableRef" :data="items" size="small" empty-text="暂无数据" class="registry-table"
+        <div class="registry-sort" role="group" aria-label="清册排序">
+          <el-button v-for="(name, key) in sortFields" :key="key" :aria-label="name + '排序'"
+                     :type="sort.prop === key ? 'primary' : 'default'" @click="cycleSort(key)">
+            {{ name }} {{ sort.prop !== key ? '↕' : sort.order === 'ascending' ? '↑' : '↓' }}
+          </el-button>
+        </div>
+        <el-table v-records="980" :cell-style="recordCell" :cell-class-name="recordField"
+                ref="tableRef" :data="items" size="small" empty-text="暂无数据" class="registry-table"
                   style="width: 100%" @sort-change="onSort">
           <el-table-column prop="specific_part" label="专有部分" min-width="154" show-overflow-tooltip />
           <el-table-column class-name="data-number" prop="building" label="楼栋" min-width="78" sortable="custom" :sort-orders="SORT_ORDERS" />
@@ -129,6 +136,7 @@
 </template>
 
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -273,6 +281,12 @@ function resetFilters() {
   search()
 }
 
+const sortFields = { building: '楼栋', unit_no: '单元', floor: '楼层', room: '房号' }
+function cycleSort(prop) {
+  const order = sort.prop === prop && sort.order === 'ascending' ? 'descending' : 'ascending'
+  tableRef.value.sort(prop, order)
+}
+
 function onSort({ prop, order }) {
   Object.assign(sort, { prop: order ? prop : null, order: order || null })
   page.value = 1
@@ -414,7 +428,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* REQ-FUNC-281：筛选区与表格同宽，按 min-width 比例伸展；窄屏仅本容器横向滚动 */
+/* REQ-FUNC-281：宽屏筛选区与表格同宽，窄屏使用卡片与独立排序按钮 */
 .registry-scroll { --registry-min-width: 980px; overflow-x: auto; }
 .filter-grid {
   display: grid;

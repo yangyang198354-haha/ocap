@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { ElMessageBox } from 'element-plus'
 import { defineComponent } from 'vue'
 import ProviderConfig from '../src/admin/CyberProviderConfig.vue'
 const api = vi.hoisted(() => ({ providerConfig:vi.fn(), saveProviderConfig:vi.fn(), featureConfig:vi.fn(), saveFeatureConfig:vi.fn(), servicesStatus:vi.fn(), checkProviderConfig:vi.fn(), restartCyber:vi.fn() }))
@@ -10,9 +11,10 @@ const Switch=defineComponent({props:['modelValue','disabled'],emits:['change'],t
 let wrapper
 const config={configured:false, mode:'ark_local',api_key_masked:'',llm:{model:'chat-preset'},embed:{model:'embed-preset'},capacity:{max_file_bytes:10485760,max_chunks:5000,max_queued:20}}
 beforeEach(()=>{vi.clearAllMocks();api.providerConfig.mockResolvedValue(config);api.featureConfig.mockResolvedValue({enabled:true});api.servicesStatus.mockResolvedValue({worker:{active:true},backend:{active:true},local:{asr:{ready:true},ocr:{ready:false,state:'SERVICE_UNAVAILABLE'}}})})
-afterEach(()=>wrapper?.unmount())
+afterEach(()=>{ wrapper?.unmount(); vi.restoreAllMocks() })
 async function ready(){wrapper=mount(ProviderConfig,{global:{components:{'el-input':Input,'el-button':Button,'el-switch':Switch}}});await flushPromises()}
 it('saves the feature switch independently and keeps the previous state on failure',async()=>{
+ vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm')
  api.saveFeatureConfig.mockResolvedValueOnce({enabled:false}).mockRejectedValueOnce(new Error('保存失败'))
  await ready()
  const toggle=wrapper.get('[role=switch]')
@@ -68,4 +70,29 @@ it('does not probe a draft provider and preserves fields after save failure',asy
  await ready();await wrapper.find('select').setValue('deepseek');await wrapper.findAll('input[type=password]')[1].setValue('ds-draft')
  await wrapper.findAll('button').find(b=>b.text()==='检测连接').trigger('click');await flushPromises();expect(api.checkProviderConfig).not.toHaveBeenCalled()
  await wrapper.findAll('button').find(b=>b.text()==='保存配置').trigger('click');await flushPromises();expect(wrapper.text()).toContain('保存失败');expect(wrapper.find('select').element.value).toBe('deepseek');expect(wrapper.findAll('input[type=password]')[1].element.value).toBe('ds-draft')
+})
+
+it('取消关闭或重启均不提交；确认重启后进入冷却', async () => {
+  await ready()
+  vi.spyOn(ElMessageBox, 'confirm').mockRejectedValueOnce('cancel').mockRejectedValueOnce('cancel').mockResolvedValue('confirm')
+  await wrapper.get('[role=switch]').trigger('click')
+  await flushPromises()
+  expect(api.saveFeatureConfig).not.toHaveBeenCalled()
+  const restart = wrapper.findAll('button').find(b => b.text() === '重启 Worker')
+  await restart.trigger('click')
+  await flushPromises()
+  expect(api.restartCyber).not.toHaveBeenCalled()
+  await restart.trigger('click')
+  await flushPromises()
+  expect(api.restartCyber).toHaveBeenCalledWith('worker')
+  expect(restart.attributes('disabled')).toBeDefined()
+})
+
+it('容量变化后必须先保存再检测', async () => {
+  api.providerConfig.mockResolvedValue({ ...config, configured: true })
+  await ready()
+  await wrapper.get('.capacity input').setValue('15')
+  const check = wrapper.findAll('button').find(b => b.text() === '检测连接')
+  expect(check.attributes('disabled')).toBeDefined()
+  expect(api.checkProviderConfig).not.toHaveBeenCalled()
 })

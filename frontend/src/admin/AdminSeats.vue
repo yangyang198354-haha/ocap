@@ -19,6 +19,7 @@
         当前半数以上参与者同意决议无法通过
       </p>
       <!-- REQ-FUNC-291：昵称/姓名/电话/专有部分搜索与业主清册一致；筛选区与主表共用列宽网格 -->
+      <div class="row section-summary"><strong>当前席位</strong><span class="muted">含尚未到任期的席位</span></div>
       <div class="seat-scroll">
         <div class="filter-grid">
           <div class="filter-cell">
@@ -65,7 +66,8 @@
           <div class="filter-cell" />
         </div>
 
-        <el-table :data="seats" size="small" class="seat-table">
+        <el-table v-records="1590" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="seats" size="small" class="seat-table">
           <el-table-column label="昵称" min-width="100">
             <template #default="{ row }">
               <router-link v-if="row.user?.id" :to="`/users/${row.user.id}/profile`" class="user-link">{{ nicknameText(row) }}</router-link>
@@ -132,7 +134,8 @@
       <el-collapse v-model="openedEnded" @change="onEndedToggle">
         <el-collapse-item name="ended" :title="`资格失效 / 已结束（${endedTotal}）`">
           <el-empty v-if="!endedSeats.length" description="暂无记录" />
-          <el-table v-else :data="endedSeats" size="small">
+          <el-table v-records="1600" :cell-style="recordCell" :cell-class-name="recordField"
+                v-else :data="endedSeats" size="small">
             <el-table-column label="昵称" min-width="110">
               <template #default="{ row }">{{ row.holder_detail?.nickname || '-' }}</template>
             </el-table-column>
@@ -206,6 +209,7 @@
 </template>
 
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'

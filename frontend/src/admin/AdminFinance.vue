@@ -16,15 +16,17 @@
         </el-select>
       </div>
     </div>
-    <div v-if="isLimit" class="card amount-limit-card">
+    <div v-if="isLimit" class="card settings-narrow amount-limit-card">
+      <h2>当前上限　<strong>{{ savedMax ? '¥' + savedMax : '—' }}</strong></h2>
       <p class="muted">报销、备用金与收入表共用的单笔金额上限（元，正数、最多两位小数）；修改后对此后的新提交立即生效，已提交的记录不受影响。</p>
       <div class="row">
-        <el-input v-model="amountMax" placeholder="金额上限" style="max-width: 220px" />
-        <el-button type="primary" @click="saveAmountMax">保存</el-button>
+        <el-input v-model="amountMax" aria-label="新的金额上限（元）" placeholder="金额上限" style="max-width: 220px" />
+        <el-button type="primary" :loading="savingLimit" @click="saveAmountMax">保存</el-button>
       </div>
     </div>
     <div v-if="!isLimit" class="card">
-      <el-table :data="claims" size="small">
+      <el-table v-records="740" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="claims" size="small">
         <el-table-column class-name="data-number" prop="id" label="ID" width="70" />
         <el-table-column label="类型" width="130">
           <template #default="{ row }">{{ textOf(CLAIM_TYPE_TEXT, row.type) }}</template>
@@ -32,7 +34,7 @@
         <el-table-column prop="amount" label="金额" min-width="120" align="right" class-name="business-money" />
         <el-table-column prop="reason" label="事由" min-width="180" />
         <el-table-column label="状态" width="110">
-          <template #default="{ row }">{{ textOf(CLAIM_STATUS_TEXT, row.status) }}</template>
+          <template #default="{ row }"><AdminStatusTag :tone="claimTone[row.status]">{{ textOf(CLAIM_STATUS_TEXT, row.status) }}</AdminStatusTag></template>
         </el-table-column>
         <el-table-column label="审批过程" width="120">
           <template #default="{ row }"><el-button v-if="row.approval_instance_id" size="small" @click="approvalId = row.approval_instance_id; showApproval = true">审批过程</el-button></template>
@@ -47,6 +49,8 @@
 </template>
 
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
+import AdminStatusTag from './components/AdminStatusTag.vue'
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -61,8 +65,11 @@ import { usePaging } from '@/shared/usePaging'
 // 分区由路由 props 决定（MOD-126 / IFC-324）：claims 报销/备用金记录 / limit 金额上限
 const props = defineProps({ section: { type: String, default: 'claims' } })
 const isLimit = computed(() => props.section === 'limit')
+const claimTone = { PENDING: 'warning', APPROVED: 'success', REJECTED: 'danger' }
 const type = ref('')
 const status = ref('')
+const savedMax = ref('')
+const savingLimit = ref(false)
 const amountMax = ref('')
 const approvalId = ref(null), showApproval = ref(false)
 const filters = computed(() => ({ type: type.value || undefined, status: status.value || undefined }))
@@ -97,22 +104,24 @@ async function gotoPage(n) {
 async function loadConfig() {
   try {
     const data = await admin.systemConfigAll()
-    amountMax.value = moneyText(data?.['claim.amount_max'])
+    savedMax.value = amountMax.value = moneyText(data?.['claim.amount_max'])
   } catch (e) {
-    amountMax.value = ''
+    savedMax.value = amountMax.value = ''
   }
 }
 
 // 非法输入由后端 INVALID_VALUE 文案提示，原值不变（REQ-FUNC-161）
 async function saveAmountMax() {
+  if (savingLimit.value) return
+  savingLimit.value = true
   try {
     const result = await admin.updateSystemConfig('claim.amount_max', amountMax.value)
-    amountMax.value = moneyText(result?.value)
+    savedMax.value = amountMax.value = moneyText(result?.value)
     ElMessage.success('金额上限已保存')
   } catch (e) {
     ElMessage.error(errorText(e))
     await loadConfig()
-  }
+  } finally { savingLimit.value = false }
 }
 
 // 兄弟路由复用同一实例：切换分区时只请求该分区所需数据

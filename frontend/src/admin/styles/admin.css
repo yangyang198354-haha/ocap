@@ -1,0 +1,177 @@
+/* Also covers Element Plus overlays mounted under body. Keep login and portal isolated. */
+html[data-surface="admin"]:has(.admin-shell) {
+  --admin-radius: 14px;
+  --admin-control: 8px;
+  --admin-gap: 18px;
+  --admin-pad: 22px;
+  --admin-tint: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --admin-panel: var(--surface);
+  --admin-shadow: 0 10px 30px -18px #0009;
+}
+html[data-surface="admin"][data-theme="neon"]:not([data-perf="low"]):has(.admin-shell) {
+  --admin-panel: linear-gradient(125deg, #19283bde, #151e31ed 66%, #1b2036ee);
+}
+html[data-surface="admin"][data-theme="bento"]:has(.admin-shell) {
+  --admin-radius: 22px;
+  --admin-control: 12px;
+  --admin-shadow: 0 6px 24px -16px #4a429842;
+}
+html[data-surface="admin"][data-theme="terminal"]:has(.admin-shell) {
+  --admin-radius: 4px;
+  --admin-control: 4px;
+  --admin-shadow: none;
+}
+
+html[data-theme] .shell.admin-shell {
+  --panel-max: 1900px;
+  --panel-gutter: clamp(20px, 3vw, 54px);
+  --panel-radius: var(--admin-radius);
+  --panel-bg: var(--admin-panel);
+  --panel-edge: var(--line);
+  --panel-shadow: var(--admin-shadow);
+  --radius-btn: var(--admin-control);
+  --topbar-h: 68px;
+}
+html[data-theme] .admin-shell .admin-bar-inner {
+  min-height: var(--topbar-h);
+  padding-block: 8px;
+  gap: 14px;
+}
+.admin-location { display: flex; align-items: center; min-width: 0; margin-right: auto; gap: 14px }
+.admin-parent { display: flex; gap: 14px; color: var(--muted); font-size: 14px; white-space: nowrap }
+.admin-shell .shell-caption { font-size: 16px }
+.admin-avatar {
+  display: grid; place-items: center; flex: none;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--admin-tint); color: var(--accent-text); font-weight: 700;
+}
+html[data-theme] .admin-shell .admin-side { background: color-mix(in srgb, var(--surface) 68%, var(--bg)) }
+html[data-theme] .admin-shell .admin-brand { padding-inline: 14px }
+html[data-theme] :is(.admin-shell, .admin-drawer) .side-section {
+  margin: 14px 12px 4px; font-size: 12px; letter-spacing: 1.5px; color: var(--muted);
+}
+html[data-theme] :is(.admin-shell, .admin-drawer) .side-item {
+  font-size: 14px; min-height: 44px; justify-content: flex-start; gap: 10px;
+  padding-inline: 10px; border-radius: var(--admin-control);
+}
+.admin-drawer .side-icon { width: 20px; height: 20px; flex: none }
+.admin-drawer .side-caret { margin-left: auto }
+.admin-drawer .el-drawer__body { padding: 8px }
+.admin-drawer-close {
+  float: right; width: 44px; height: 44px; margin-top: 10px;
+  border: 0; background: transparent; color: var(--text); font-size: 24px; cursor: pointer;
+}
+html[data-theme] .admin-shell.is-compact .admin-side :is(.side-item, .admin-brand) {
+  padding: 0; justify-content: center;
+}
+.admin-shell.is-compact .admin-side :is(.side-label, .side-caret, .admin-brand-copy) { display: none }
+html[data-theme] .admin-shell .admin-side .side-item.is-active,
+html[data-theme] .admin-drawer .side-item.is-active {
+  background: var(--admin-tint); color: var(--accent-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--accent) 30%,var(--line));
+}
+html[data-theme] .admin-shell .business-page {
+  container: admin-main / inline-size;
+  max-width: var(--panel-max); margin-inline: auto;
+}
+/* Reserve the larger gutters for reading pages. Keep wide data grids usable. */
+@media (min-width: 1001px) {
+  html[data-theme] .admin-shell .business-page > .page:has(.el-table) {
+    --panel-gutter: clamp(20px, 2vw, 36px);
+  }
+}
+html[data-theme] .admin-shell .business-page > .page {
+  padding: 24px var(--panel-gutter) 40px;
+}
+html[data-theme] .admin-shell .business-page .page > .page-head:not(.sr-only) {
+  padding: 0; margin: 0 0 var(--admin-gap); align-items: center;
+  background: none; border: 0; box-shadow: none; backdrop-filter: none;
+}
+html[data-theme] .admin-shell .business-page .page > .page-head:not(.sr-only)::before,
+html[data-theme] .admin-shell .business-page .page > .card::before { content: none }
+html[data-theme] .admin-shell .page-head .page-title { font-size: 26px; margin: 0; line-height: 1.4 }
+.admin-shell .page-head .page-actions { flex-wrap: wrap; gap: 8px; min-width: 0 }
+.admin-shell .page-actions .el-button + .el-button { margin-left: 0 }
+html[data-theme] .admin-shell .business-page :is(.page > .card, .admin-list, section.card) {
+  padding: var(--admin-pad); margin-bottom: var(--admin-gap); min-width: 0;
+  border: 1px solid var(--line); border-radius: var(--admin-radius);
+  background: var(--admin-panel); box-shadow: var(--admin-shadow); backdrop-filter: none;
+}
+html[data-theme="terminal"] .admin-shell .page-head .page-title {
+  border-inline-start: 3px solid var(--accent); padding-left: 10px;
+}
+html[data-theme] .admin-shell .business-page .el-table {
+  --el-table-header-bg-color: color-mix(in srgb, var(--bg) 52%, var(--surface));
+  --el-table-header-text-color: var(--muted);
+  --el-table-row-hover-bg-color: var(--admin-tint);
+  --el-table-border-color: var(--line);
+  --el-table-bg-color: var(--surface);
+  --el-table-tr-bg-color: var(--surface);
+  --el-table-text-color: var(--text);
+  font-size: 14px; font-variant-numeric: tabular-nums;
+  border-radius: var(--admin-control); max-width: 100%;
+}
+.admin-shell .business-page .el-table .el-table__cell { padding-block: 10px }
+.admin-shell .business-page .el-table th.el-table__cell { font-size: 13px; font-weight: 600 }
+.admin-shell .el-table .cell { overflow-wrap: anywhere }
+.admin-shell .el-table .el-table__empty-block { min-height: 120px; color: var(--muted) }
+.admin-shell .pager-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px }
+.admin-shell .pager-bar .el-pagination { margin-left: auto; max-width: 100%; overflow-x: auto }
+.admin-shell .pager-bar .pager-total { font-variant-numeric: tabular-nums; font-size: 13px }
+html[data-surface="admin"]:has(.admin-shell) .el-form-item__label { color: var(--text); font-weight: 600 }
+html[data-surface="admin"]:has(.admin-shell) .el-dialog .el-form-item:last-child { margin-bottom: 0 }
+html[data-surface="admin"]:has(.admin-shell) .el-dialog .el-form-item:has(.el-form-item__error) { margin-bottom: 20px }
+html[data-surface="admin"]:has(.admin-shell) :is(.el-dialog, .el-message-box, .el-drawer, .el-popper) {
+  --el-border-radius-base: var(--admin-control);
+  --el-bg-color-overlay: var(--overlay);
+  --el-text-color-primary: var(--text);
+  --el-border-color-light: var(--line);
+}
+html[data-surface="admin"]:has(.admin-shell) :is(.el-dialog, .el-message-box) {
+  box-sizing: border-box; max-width: calc(100vw - 28px);
+  border: 1px solid var(--line); border-radius: var(--admin-radius);
+  background: var(--overlay); padding: var(--admin-pad); color: var(--text);
+}
+html[data-theme][data-surface="admin"]:has(.admin-shell) .el-overlay :is(.el-dialog, .el-message-box)::before { content: none }
+html[data-surface="admin"]:has(.admin-shell) :is(.el-dialog__footer, .el-message-box__btns) {
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px;
+}
+html[data-surface="admin"]:has(.admin-shell) :is(.el-dialog__footer, .el-message-box__btns) .el-button { margin: 0 }
+html[data-surface="admin"]:has(.admin-shell) :is(.el-input__wrapper, .el-select__wrapper, .el-textarea__inner, .el-button) {
+  border-radius: var(--admin-control);
+}
+html[data-surface="admin"]:has(.admin-shell) :is(button, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+@container admin-main (max-width: 820px) {
+  html[data-theme] .admin-shell .business-page .page > .page-head:not(.sr-only) {
+    flex-direction: column; align-items: flex-start; gap: 12px;
+  }
+  .admin-shell .business-page .page-actions { width: 100% }
+}
+@media (max-width: 1000px) {
+  html[data-theme] .shell.admin-shell { display: block; --panel-gutter: 18px }
+  html[data-theme] .admin-shell .admin-menu-btn { display: inline-flex }
+  .admin-parent { display: none }
+  .admin-shell .admin-sidebar-frame, .admin-shell .desktop-nav-toggle { display: none }
+}
+@media (max-width: 720px) {
+  html[data-surface="admin"]:has(.admin-shell) { --admin-pad: 15px; --admin-gap: 13px }
+  html[data-theme] .shell.admin-shell { --panel-gutter: 12px; --topbar-h: 58px }
+  html[data-theme] .admin-shell .admin-bar-inner { gap: 6px; padding-block: 6px }
+  html[data-theme] .admin-shell .page-head .page-title { font-size: 21px }
+  /* Reserve the larger gutters for reading pages. Keep wide data grids usable. */
+@media (min-width: 1001px) {
+  html[data-theme] .admin-shell .business-page > .page:has(.el-table) {
+    --panel-gutter: clamp(20px, 2vw, 36px);
+  }
+}
+html[data-theme] .admin-shell .business-page > .page { padding-top: 15px }
+  .admin-shell .shell-caption { font-size: 14px }
+  .admin-shell .admin-theme-trigger .user-menu-name { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
+  .admin-shell .pager-bar .el-pagination { margin-left: 0 }
+  .admin-shell .page-actions .el-button, .admin-shell .admin-menu-btn { min-height: 44px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell :is(.side-item, .card, .el-button, .page-head) { animation: none; transition: none }
+}

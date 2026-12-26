@@ -8,6 +8,8 @@
       class="proof-cell"
       :data-proof-id="p.id"
       :title="p.name"
+      role="button" tabindex="0" :aria-label="'查看材料 ' + p.name"
+      @keydown.enter.prevent="openAt(index)" @keydown.space.prevent="openAt(index)"
       @click="openAt(index)"
     >
       <template v-if="isPdf(p)">
@@ -130,7 +132,7 @@ function observeAll() {
   observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue
-      const proof = list.find((p) => p.id === entry.target.dataset.proofId)
+      const proof = list.find((p) => String(p.id) === entry.target.dataset.proofId)
       if (proof) enqueue(proof)
       observer.unobserve(entry.target)
     }

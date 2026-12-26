@@ -22,6 +22,15 @@ export function setToken(token, admin = false) {
   else localStorage.removeItem(key)
 }
 
+function adminFallback(status, code) {
+  if (status === 401) return '身份验证失败，请重新登录'
+  if (status === 403) return '无权访问该资源'
+  if (status === 404) return '未找到该资源'
+  if (status >= 500) return '服务暂时不可用，请稍后重试'
+  if (code === 'ECONNABORTED') return '请求超时，请重试'
+  return status ? '请求失败，请重试' : '网络连接失败，请检查网络后重试'
+}
+
 function makeClient(admin) {
   const client = axios.create({ baseURL: API_BASE, timeout: 15000 })
   client.interceptors.request.use((config) => {
@@ -42,7 +51,7 @@ function makeClient(admin) {
         const loginPath = admin ? `${BASE}admin/login` : `${BASE}login`
         if (!location.pathname.startsWith(loginPath)) location.href = loginPath
       }
-      const err = new Error(body.message || error.message || '请求失败')
+      const err = new Error(body.message || (admin ? adminFallback(status, error.code) : error.message || '请求失败'))
       err.code = body.code || 'NETWORK_ERROR'
       err.details = body.details || {}
       err.status = status

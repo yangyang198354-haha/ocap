@@ -3,6 +3,7 @@
 <template>
   <el-dropdown :trigger="['hover', 'click']" @command="onCommand">
     <button type="button" class="user-menu-trigger admin-theme-trigger" :title="fullName">
+      <span aria-hidden="true" class="admin-avatar">{{ Array.from(displayName)[0] }}</span>
       <span class="user-menu-name">{{ displayName }}</span>
       <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true">
         <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />

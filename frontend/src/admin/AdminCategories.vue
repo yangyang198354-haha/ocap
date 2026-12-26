@@ -12,8 +12,9 @@
         <el-button @click="load">刷新</el-button>
       </form>
       <p class="muted">共 {{ group.length }} 种，已启用 {{ enabled }} 种</p>
+      <el-empty v-if="!busy && !group.length" description="暂无类型，可在上方新增" />
       <div class="row list-item" v-for="(item,i) in group" :key="item.id">
-        <strong class="name">{{ item.name }}</strong>
+        <span class="category-order">{{ i + 1 }}</span><strong class="name">{{ item.name }}</strong>
         <el-tag :type="item.enabled?'success':'info'">{{ item.enabled?'启用中':'已停用' }}</el-tag>
         <el-button link :disabled="!i" @click="update(item,{move:'up'})">上移</el-button>
         <el-button link :disabled="i===group.length-1" @click="update(item,{move:'down'})">下移</el-button>

@@ -7,7 +7,10 @@
         <EditorIcon :name="item.icon" /><span>{{ item.label }}</span>
       </el-button>
     </div>
-    <div class="toolbar-row toolbar-format" role="group" aria-label="文字与段落格式">
+    <button type="button" class="format-toggle" :aria-expanded="expanded" @mousedown.prevent @click="expanded = !expanded">
+      {{ expanded ? '收起格式工具' : '文字与段落格式' }}
+    </button>
+    <div class="toolbar-row toolbar-format" :class="{ expanded }" role="group" aria-label="文字与段落格式">
       <div class="toolbar-group" role="group" aria-label="编辑历史">
         <el-button v-for="item in historyTools" :key="item.icon" text class="icon-button" :title="item.label" :aria-label="item.label"
                    :disabled="!editor || (item.command && (!editorState || !editor?.can()[item.command]()))" @mousedown.prevent
@@ -58,6 +61,7 @@
 </template>
 
 <script setup>
+const expanded = ref(false)
 import { computed, ref, shallowRef, watch } from 'vue'
 import EditorIcon from './EditorIcon.vue'
 import { COLOR_PALETTE as palette, toHexColor } from './colors.js'
@@ -233,4 +237,13 @@ function setLineHeight(value) {
 .emoji-grid button { background: transparent; border: var(--border-none); border-radius: 4px; min-height: 38px; font-size: 24px; cursor: pointer; }
 .emoji-grid button:hover, .emoji-grid button:focus-visible { background: var(--glass); outline: 2px solid var(--accent-text); }
 @media (pointer: coarse) { .toolbar-row :deep(.el-button), .toolbar-row :deep(.el-select__wrapper), .emoji-grid button { min-height: var(--hit-min); } }
+.format-toggle { display: none }
+@container editor-canvas (max-width: 620px) {
+  .format-toggle { display: block; cursor: pointer; width: 100%; background: var(--admin-tint); color: var(--accent-text); padding: 10px; font: inherit; border: var(--border-none); }
+  .toolbar-format:not(.expanded) { display: none }
+  .toolbar-format.expanded { max-height: 32dvh; overflow-y: auto }
+  .toolbar-insert { padding: 6px; gap: 2px }
+  .toolbar-insert .toolbar-label { display: none }
+  .toolbar-insert :deep(.el-button) { padding: 0 6px }
+}
 </style>

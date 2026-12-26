@@ -5,7 +5,7 @@
         <el-button type="primary" :loading="uploading">{{ uploading ? '处理并上传中' : '上传素材' }}</el-button>
       </el-upload>
     </PageHead>
-    <div class="row" style="margin: 12px 0">
+    <div class="card toolbar">
       <el-checkbox v-model="preserveOriginal" :disabled="uploading">保留原图（文字、公告截图建议勾选）</el-checkbox>
       <el-select v-model="mediaType" placeholder="全部类型" clearable style="width: 140px" @change="load(resetAndLoad)">
         <el-option label="图片" value="IMAGE" />
@@ -23,8 +23,10 @@
     <el-empty v-else-if="!loading && !items.length" description="素材库为空" />
     <div v-else v-loading="loading" class="media-grid" :aria-busy="loading">
       <div v-for="item in items" :key="item.id" class="media-card">
-        <img v-if="item.media_type === 'IMAGE'" :src="item.url" alt="" />
-        <div v-else class="video-placeholder">视频</div>
+        <button type="button" class="media-preview" :aria-label="'预览' + item.title" @click="preview = item">
+          <img v-if="item.media_type === 'IMAGE'" :src="item.url" alt="" loading="lazy" />
+          <span v-else class="video-placeholder">▶　预览视频</span>
+        </button>
         <div class="media-title">{{ item.title }}</div>
         <div class="row">
           <el-button size="small" @click="rename(item)">重命名</el-button>
@@ -32,6 +34,10 @@
         </div>
       </div>
     </div>
+    <el-dialog :model-value="!!preview" :title="preview?.title || '素材预览'" width="min(840px, 94vw)" @close="preview = null">
+      <img v-if="preview?.media_type === 'IMAGE'" class="media-large" :src="preview.url" :alt="preview.title" />
+      <video v-else-if="preview" class="media-large" :src="preview.url" controls preload="metadata" />
+    </el-dialog>
     <PagerBar panel :total="total" :page="page" :page-size="pageSize"
               @change="load(() => goto($event))" @update:page-size="load(() => setPageSize($event))" />
   </div>
@@ -45,6 +51,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { admin } from '@/shared/api'
 import { usePaging } from '@/shared/usePaging'
 
+const preview = ref(null)
 const mediaType = ref('')
 const source = ref('')
 const preserveOriginal = ref(false)
@@ -105,8 +112,11 @@ onMounted(load)
 </script>
 
 <style scoped>
+.media-preview { display: block; width: 100%; cursor: zoom-in; padding: 0; border: var(--border-none); background: transparent; color: var(--text); border-radius: var(--admin-control); overflow: hidden }
+.media-large { display: block; width: 100%; max-height: 70vh; object-fit: contain }
+.media-card { background: var(--admin-panel); }
 .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
-.media-card { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.media-card { border: var(--admin-border); border-radius: 8px; padding: 8px; }
 .media-card img { width: 100%; height: 120px; object-fit: cover; }
 .video-placeholder { height: 120px; display: flex; align-items: center; justify-content: center; background: var(--glass); }
 .media-title { font-size: 13px; margin: 6px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

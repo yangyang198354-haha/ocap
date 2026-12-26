@@ -8,8 +8,13 @@
       <p class="muted">自定义模板保存后可在信息公开内容编辑器的模板列表中选用；被内容引用的模板不能删除；内置模板只读。</p>
     </div>
     <div class="card">
-      <el-table :data="items" size="small">
-        <el-table-column prop="name" label="名称" min-width="160" />
+      <el-table v-records="560" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="items" size="small">
+        <el-table-column label="名称" min-width="160">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="preview = row">{{ row.name }} · 预览</el-button>
+          </template>
+        </el-table-column>
         <el-table-column label="类型" width="100">
           <template #default="{ row }">{{ row.builtin ? '内置' : '自定义' }}</template>
         </el-table-column>
@@ -27,6 +32,12 @@
       </el-table>
     </div>
 
+    <el-dialog :model-value="!!preview" title="版式预览" width="540px" @close="preview = null">
+      <article v-if="preview" class="sample-paper content-preview-article" :style="sampleStyle(preview.tokens)">
+        <strong :style="{ color: mergeTokens(preview.tokens).heading_color }">{{ preview.name }}</strong>
+        <p>社区花园养护公告</p><p>请在养护期间留意现场标识，感谢各位居民的理解与配合。</p>
+      </article>
+    </el-dialog>
     <el-dialog v-model="showForm" :title="editingId ? '编辑模板' : '新建模板'" width="560px">
       <el-form label-width="96px">
         <el-form-item label="名称">
@@ -53,6 +64,8 @@
 </template>
 
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
+import './editor/preview-colors.css'
 import PageHead from '@/shared/PageHead.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -61,6 +74,13 @@ import { errorText } from '@/shared/format'
 import { COLOR_FIELDS, DEFAULT_TOKENS, FONT_OPTIONS, NUMERIC_FIELDS, mergeTokens } from './styleTemplate'
 
 const items = ref([])
+const preview = ref(null)
+function sampleStyle(values) {
+  const t = mergeTokens(values)
+  return { fontFamily: t.font_family_key === 'serif' ? 'serif' : 'sans-serif',
+    fontSize: t.font_size + 'px', lineHeight: t.line_height, color: t.text_color,
+    '--sample-gap': t.paragraph_spacing + 'px' }
+}
 const showForm = ref(false)
 const editingId = ref(null)
 const form = reactive({ name: '', tokens: { ...DEFAULT_TOKENS } })

@@ -3,7 +3,7 @@
 // TC-UNIT-667 起。jsdom 无 createImageBitmap / IntersectionObserver / URL.createObjectURL：用桩，行为不代表真实浏览器（CR-001，需 E2 人工核对）。
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const mocked = await vi.hoisted(async () => {
   const { createHttpMock } = await import('./http.mock.js')
@@ -274,16 +274,24 @@ describe('AdminAppeals.vue', () => {
     return wrapper
   }
 
-  it('TC-UNIT-677 / AC-197-01、REQ-FUNC-285：每条申诉以表格行显示编码、账号、昵称、产权人、申诉时间、专有部分与缩略图（最多 3 个）；无完整手机号', async () => {
+  async function openReview(wrapper, index) {
+    await wrapper.findAll('tbody tr')[index].get('button').trigger('click')
+    await flush()
+    return wrapper.get('.appeal-review')
+  }
+
+  it('TC-UNIT-677 / AC-197-01、REQ-FUNC-285：每条申诉以表格行显示编码、账号、昵称、申诉时间和专有部分；抽屉展示产权人与缩略图；无完整手机号', async () => {
     const wrapper = await mountAppeals()
     const first = wrapper.findAll('tbody tr')[0]
     expect(first.text()).toContain('#123')
     expect(first.text()).toContain('A001')
     expect(first.text()).toContain('小明')
-    expect(first.text()).toContain('张三')
+    const review = await openReview(wrapper, 0)
+    expect(review.text()).toContain('张三')
+    expect(review.text()).toContain('138****0009')
     expect(first.text()).toContain('2026-11-16 10:00')
     expect(first.text()).toContain('商铺建设南路142号1号')
-    expect(first.findAll('.proof-cell')).toHaveLength(3)
+    expect(review.findAll('.proof-cell')).toHaveLength(3)
     expect(wrapper.text()).not.toMatch(/1[3-9]\d{9}/)
   })
 
@@ -291,15 +299,17 @@ describe('AdminAppeals.vue', () => {
     const wrapper = await mountAppeals()
     const second = wrapper.findAll('tbody tr')[1]
     expect(second.text()).toContain('未设置')
-    expect(second.text()).toContain('未提供')
-    expect(second.findAll('.proof-cell')).toHaveLength(0)
+    const review = await openReview(wrapper, 1)
+    expect(review.text()).toContain('未提供')
+    expect(review.findAll('.proof-cell')).toHaveLength(0)
   })
 
   it('TC-UNIT-679 / AC-203-02：待审且申请人无手机号显示提示；通过后请求 decision=APPROVE，响应 notice 以 warning 展示并重新加载', async () => {
     const warn = vi.spyOn(ElMessage, 'warning').mockImplementation(() => {})
     vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     const wrapper = await mountAppeals()
-    const second = wrapper.findAll('tbody tr')[1]
+    const second = await openReview(wrapper, 1)
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm')
     expect(second.text()).toContain('通过后清册只写姓名、不写联系电话')
     expect(wrapper.findAll('tbody tr')[0].text()).not.toContain('通过后清册')
     adminHttp.post.mockResolvedValue({ status: 'APPROVED', registry_update: { result: 'OWNER_ADDED', owner_phone_written: false, notice: '该产权人无联系电话' } })
@@ -315,10 +325,12 @@ describe('AdminAppeals.vue', () => {
     const error = vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
     const success = vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     const wrapper = await mountAppeals()
+    const review = await openReview(wrapper, 0)
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm')
     for (const [code, message] of [['PHONE_OWNED_BY_OTHER', '该手机号已登记在本专有部分的另一位业主名下，无法更新清册'], ['REGISTRY_UPDATE_FAILED', '清册更新失败，申诉保持待审']]) {
       adminHttp.post.mockRejectedValueOnce({ code, message })
       const before = adminHttp.get.mock.calls.filter((c) => c[0] === '/admin/appeals').length
-      await wrapper.findAll('tbody tr')[0].findAll('button').find((b) => b.text() === '通过').trigger('click')
+      await review.findAll('button').find((b) => b.text() === '通过').trigger('click')
       await flush()
       expect(error).toHaveBeenLastCalledWith(message)
       expect(adminHttp.get.mock.calls.filter((c) => c[0] === '/admin/appeals').length).toBe(before)
@@ -327,11 +339,31 @@ describe('AdminAppeals.vue', () => {
     expect(wrapper.findAll('tbody tr')).toHaveLength(2)
   })
 
+  it('取消确认不发请求，保留备注，拒绝时提交原因与备注', async () => {
+    const wrapper = await mountAppeals()
+    const review = await openReview(wrapper, 0)
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    await review.get('textarea').setValue('已核实')
+    await review.get('.el-button--primary').trigger('click')
+    await flush()
+    expect(confirm.mock.calls[0][0]).toContain('商铺建设南路142号1号')
+    expect(adminHttp.post).not.toHaveBeenCalled()
+    expect(review.get('textarea').element.value).toBe('已核实')
+    vi.spyOn(ElMessageBox, 'prompt').mockResolvedValue({ value: '材料不全' })
+    adminHttp.post.mockResolvedValue({ status: 'REJECTED' })
+    await review.get('.el-button--danger').trigger('click')
+    await flush()
+    expect(adminHttp.post).toHaveBeenCalledWith('/admin/appeals/123/decision', {
+      decision: 'REJECT', reject_reason: '材料不全', note: '已核实'
+    })
+  })
+
   it('TC-UNIT-681 / AC-198-01：点击第 2 张缩略图弹出大图（取该资料原图），上一份/下一份可切换；关闭后列表不重新加载、筛选保持', async () => {
     const wrapper = await mountAppeals()
     const listCalls = () => adminHttp.get.mock.calls.filter((c) => c[0] === '/admin/appeals').length
     const before = listCalls()
-    await wrapper.findAll('.proof-cell')[1].trigger('click')
+    const review = await openReview(wrapper, 0)
+    await review.findAll('.proof-cell')[1].trigger('click')
     await flush()
     const dialog = document.body
     expect(dialog.textContent).toContain('b.png')
@@ -351,7 +383,7 @@ describe('AdminAppeals.vue', () => {
     close.click()
     await flush()
     expect(listCalls()).toBe(before)
-    expect(wrapper.find('.el-select').exists()).toBe(true)
+    expect(wrapper.get('.appeal-tabs [aria-pressed=true]').text()).toBe('待审核')
     expect(wrapper.findAll('tbody tr')).toHaveLength(2)
   })
 })
@@ -436,7 +468,9 @@ describe('ProofThumbs.vue', () => {
     }
     try {
       adminHttp.get.mockResolvedValue(new Blob(['x']))
-      const wrapper = await mountThumbs(proofs(4))
+      const list = proofs(4)
+      list[3].id = 42
+      const wrapper = await mountThumbs(list)
       expect(observed).toHaveLength(4)
       expect(adminHttp.get).not.toHaveBeenCalled()
       callback([{ isIntersecting: true, target: observed[1] }])
@@ -446,6 +480,9 @@ describe('ProofThumbs.vue', () => {
       callback([{ isIntersecting: false, target: observed[2] }])
       await flush()
       expect(adminHttp.get).toHaveBeenCalledTimes(1)
+      callback([{ isIntersecting: true, target: observed[3] }])
+      await flush()
+      expect(adminHttp.get.mock.calls[1][0]).toBe('/attachments/42/download')
       wrapper.unmount()
     } finally {
       delete global.IntersectionObserver

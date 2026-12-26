@@ -71,7 +71,8 @@
           <label>按标题搜索<input v-model="keyword" maxlength="200" :disabled="loading" aria-label="搜索标题" placeholder="输入资料标题关键字"></label>
           <div class="cyber-actions"><el-button type="primary" native-type="submit" :disabled="loading">搜索</el-button><el-button :disabled="loading || !appliedKeyword" @click="clearSearch">清除搜索</el-button></div>
         </form>
-        <el-table :data="documents" v-loading="loading" row-key="id" class="cyber-table" :empty-text="emptyText" aria-label="知识库资料列表">
+        <el-table v-records="1020" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="documents" v-loading="loading" row-key="id" class="cyber-table" :empty-text="emptyText" aria-label="知识库资料列表">
           <el-table-column prop="title" label="资料标题" min-width="220" show-overflow-tooltip />
           <el-table-column label="分类" width="120"><template #default="{ row }">{{ kindLabels[row.kind] || row.kind }}</template></el-table-column>
           <el-table-column label="资料日期" width="140"><template #default="{ row }">{{ row.source_date || '未填写' }}</template></el-table-column>
@@ -105,6 +106,7 @@
   </div>
 </template>
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { cyberApi } from '@/shared/api'

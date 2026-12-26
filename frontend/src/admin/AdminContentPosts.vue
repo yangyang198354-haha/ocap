@@ -27,7 +27,8 @@
         </el-select>
         <el-input v-model="q" placeholder="搜索标题" style="width: 220px" clearable @change="gotoPage(1)" />
       </div>
-      <el-table :data="items" border empty-text="暂无内容">
+      <el-table v-records="1080" :cell-style="recordCell" :cell-class-name="recordField"
+                :data="items" border empty-text="暂无内容">
         <el-table-column label="封面" width="128">
           <template #default="{ row }">
             <CoverImage v-if="row.publication?.cover_thumbnail_url || row.publication?.cover_url"
@@ -40,7 +41,7 @@
         <el-table-column prop="title" label="标题" min-width="220" />
         <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }">
-            {{ statusText(row.status) }}
+            <el-tag :type="row.status === 'PUBLISHED' ? 'success' : 'info'">{{ statusText(row.status) }}</el-tag>
             <div v-if="row.has_revision" class="muted">有修订稿</div>
           </template>
         </el-table-column>
@@ -52,7 +53,7 @@
         </el-table-column>
         <el-table-column label="操作" width="260">
           <template #default="{ row }">
-            <el-button size="small" @click="$router.push(`/admin/content/posts/${row.id}`)">编辑与发布</el-button>
+            <el-button size="small" type="primary" @click="$router.push(`/admin/content/posts/${row.id}`)">编辑与发布</el-button>
             <el-button v-if="row.status === 'PUBLISHED'" size="small" @click="offline(row)">下线</el-button>
             <el-button size="small" type="danger" @click="remove(row)">删除</el-button>
           </template>
@@ -64,6 +65,7 @@
 </template>
 
 <script setup>
+import { vRecords, recordCell, recordField } from './components/recordLayout'
 import PageHead from '@/shared/PageHead.vue'
 import CoverImage from '@/shared/CoverImage.vue'
 import PagerBar from '@/shared/PagerBar.vue'
@@ -95,7 +97,7 @@ async function saveCategories() {
     ElMessage.success('分类已更新')
   } finally { saving.value = false }
 }
-const status = ref('')
+const status = ref(router?.currentRoute?.value?.query?.status === 'PUBLISHED' ? 'PUBLISHED' : '')
 const q = ref('')
 const page = ref(1)
 const count = ref(0)

@@ -28,9 +28,9 @@ export const useThemeStore = defineStore('theme', {
       this.current = resolveKey(readDevice())
       this.applyNative(this.current)
     },
-    async reconcileAfterLogin() {
+    async reconcileAfterLogin(sync) {
       try {
-        const data = await api.theme()
+        const data = sync && 'theme' in sync ? sync : await api.theme()
         const key = resolveKey(data?.theme)
         this.current = key
         writeDevice(key)

@@ -138,8 +138,8 @@ onShow(async () => {
   visible.value = true
   if (!isRememberedSession()) return
   try {
-    await auth.fetchMe()
-    await themeStore.reconcileAfterLogin()
+    await auth.fetchMe('login')
+    await themeStore.reconcileAfterLogin(auth.sync)
     uni.reLaunch({ url: shareDestination() })
   } catch (e) { toast(e.message) }
 })
@@ -167,9 +167,9 @@ async function send() {
 async function afterLogin(result, remembered, source) {
   authenticated.value = true
   auth.setAuth(result.token, null, remembered)
-  await auth.fetchMe()
+  await auth.fetchMe('login')
   // 先对账账号级风格再跳转（ADR-027 第 4 条）
-  await themeStore.reconcileAfterLogin()
+  await themeStore.reconcileAfterLogin(auth.sync)
   // 仅本次微信新建账号进入资料页的绑手机步骤，不持久化。
   auth.pendingPhoneGuide = source === 'wechat' && result.is_new === true && !auth.me?.profile?.phone
   uni.reLaunch({ url: result.is_new === true ? shareDestination('/pages/profile-setup/index') : shareDestination() })

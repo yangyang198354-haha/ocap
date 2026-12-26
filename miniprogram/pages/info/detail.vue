@@ -30,7 +30,8 @@ import { ref } from 'vue'
 import { onShareAppMessage, onShareTimeline, onLoad } from '@dcloudio/uni-app'
 import { usePageShare } from '@/utils/usePageShare'
 import { validShareId } from '@/utils/share'
-import { api } from '@/utils/api'
+import { article } from '@/utils/contentCache'
+import { getToken } from '@/utils/http'
 import RichBlocks from '@/components/RichBlocks.vue'
 import { formatDateTime } from '@/utils/labels'
 
@@ -55,7 +56,9 @@ onLoad(async (options) => {
   id.value = options?.id || ''
   try {
     if (!validShareId(id.value)) throw new Error('缺少文章编号')
-    const data = await api.infoPost(id.value)
+    const token = getToken()
+    const data = await article(id.value)
+    if (token !== getToken()) return
     title.value = data.title
     publishedAt.value = data.published_at
     pages.value = data.pages || []

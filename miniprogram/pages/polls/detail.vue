@@ -48,6 +48,7 @@ import { onShareAppMessage, onShareTimeline, onLoad } from '@dcloudio/uni-app'
 import { usePageShare } from '@/utils/usePageShare'
 import { validShareId } from '@/utils/share'
 import { api } from '@/utils/api'
+import { pollDetail } from '@/utils/contentCache'
 import { formatDateTime } from '@/utils/labels'
 import { toast } from '@/utils/workbench'
 
@@ -72,7 +73,7 @@ async function load() {
   loading.value=true
   failure.value=''
   try {
-    const data=await api.poll(id.value)
+    const data=await pollDetail(id.value)
     poll.value=data
     for (const row of data.my_response || []) {
       const q=data.questions.find(q=>q.id===row.question_id)

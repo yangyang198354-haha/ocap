@@ -5,7 +5,8 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { getToken, mediaUrl } from '@/utils/http'
+import { getToken } from '@/utils/http'
+import { avatarFile } from '@/utils/imageCache'
 
 defineOptions({ options: { virtualHost: true } })
 const props = defineProps({ person: Object })
@@ -19,12 +20,9 @@ watch(() => props.person?.avatar_url, (source, _, cleanup) => {
   const token = getToken()
   if (!token) return
   let current = true
-  const task = uni.downloadFile?.({
-    url: mediaUrl(source), header: { Authorization: 'Bearer ' + token },
-    success: res => {
-      if (current && res.statusCode === 200 && token === getToken()) path.value = res.tempFilePath
-    }
+  avatarFile(source).then(file => {
+    if (current && token === getToken()) path.value = file
   })
-  cleanup(() => { current = false; task?.abort?.() })
+  cleanup(() => { current = false })
 }, { immediate: true })
 </script>

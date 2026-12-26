@@ -1,9 +1,10 @@
 import { defineStore } from 'pinia'
 import { api, setToken, getToken } from '@/utils/api'
 import { setRememberedSession } from '@/utils/http'
+import { acceptScope, revision } from '@/utils/sessionCache'
 
 export const useAuthStore = defineStore('auth', {
-  state: () => ({ token: getToken(), me: null, loading: false, pendingPhoneGuide: false }),
+  state: () => ({ token: getToken(), me: null, sync: null, prepared: null, loading: false, pendingPhoneGuide: false }),
   getters: {
     // 业委会成员：主任、副主任、委员（业主代表不是成员），与接口权限一致（IFC-262 / REQ-FUNC-146）
     isCommittee: (s) => ['CHAIR', 'VICE_CHAIR', 'MEMBER'].includes(s.me?.identities?.committee?.position),
@@ -20,17 +21,29 @@ export const useAuthStore = defineStore('auth', {
   },
   actions: {
     setAuth(token, user, rememberMe) {
+      this.sync = this.prepared = null
       this.pendingPhoneGuide = false
       this.token = token
       this.me = user || null
       setToken(token)
       if (rememberMe !== undefined) setRememberedSession(rememberMe)
     },
-    async fetchMe() {
+    async fetchMe(mode = '') {
       if (!this.token) return null
+      const token = this.token
+      const prepared = this.prepared
+      this.prepared = null
+      if (mode === 'home' && prepared && prepared.revision === revision() &&
+          Date.now() - prepared.at < 10000 && token === getToken()) return this.me
       this.loading = true
       try {
-        this.me = await api.me()
+        const known = mode === 'home' && this.me && this.sync?.profile
+        const data = await api.me(mode ? { sync: 1, ...(known ? { known } : {}) } : undefined)
+        if (token !== getToken() || this.token !== token) return null
+        this.sync = data.sync || null
+        acceptScope(this.sync?.permissions)
+        if (!known || known !== this.sync?.profile || data.profile) this.me = data
+        if (mode === 'login') this.prepared = { at: Date.now(), revision: revision() }
         return this.me
       } catch (e) {
         if (!getToken()) this.clear()
@@ -40,6 +53,7 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     clear() {
+      this.sync = this.prepared = null
       this.pendingPhoneGuide = false
       this.token = ''
       this.me = null

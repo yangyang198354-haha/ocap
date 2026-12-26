@@ -362,7 +362,7 @@ describe('首次微信登录后设置头像昵称（US-070）', () => {
     first.wrapper.unmount()
 
     const setup = await mountPage(ProfileSetup)
-    await setup.wrapper.findAll('button').find(button => button.text() === '稍后再说').trigger('click')
+    await setup.wrapper.findAll('button').find(button => button.text() === '稍后设置').trigger('click')
     expect(uni.reLaunch).toHaveBeenLastCalledWith({ url: '/pages/index/index' })
     expect(requests().filter(row => row.path === '/me/profile')).toHaveLength(0)
     expect(uni.uploadFile).not.toHaveBeenCalled()

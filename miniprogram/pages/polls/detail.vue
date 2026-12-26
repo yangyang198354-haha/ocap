@@ -44,13 +44,19 @@ import RepresentativeResult from '../resolutions/RepresentativeResult.vue'
 import Questions from './Questions.vue'
 import { scopeLabel, answerText } from './pollPresentation'
 import { computed,reactive,ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onShareAppMessage, onShareTimeline, onLoad } from '@dcloudio/uni-app'
+import { usePageShare } from '@/utils/usePageShare'
+import { validShareId } from '@/utils/share'
 import { api } from '@/utils/api'
 import { formatDateTime } from '@/utils/labels'
 import { toast } from '@/utils/workbench'
 
 const poll=ref(null),result=ref(null),answers=reactive({}),id=ref('')
 const loading=ref(false),failure=ref(''),sending=ref(false),issue=ref(''),invalid=ref(null),checking=ref(false),submitted=ref(false)
+const sharePage = usePageShare('polls', () => loading.value || failure.value ? null : poll.value)
+onShareAppMessage(sharePage.message)
+onShareTimeline(sharePage.timeline)
+
 const rep=computed(()=>poll.value?.kind==='REP_VOTE')
 const canAnswer=computed(()=>poll.value?.status==='OPEN' && poll.value.can_respond && !poll.value.my_response && !submitted.value)
 const required=computed(()=>poll.value.questions.filter(q=>q.required))
@@ -62,6 +68,7 @@ function choose(key,value) {
   if (invalid.value===key && filled(value)) invalid.value=null
 }
 async function load() {
+  if (!validShareId(id.value)) { failure.value='无效的活动编号'; return }
   loading.value=true
   failure.value=''
   try {

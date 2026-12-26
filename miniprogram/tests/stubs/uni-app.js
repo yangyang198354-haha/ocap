@@ -1,6 +1,9 @@
 // @dcloudio/uni-app 生命周期钩子的最小桩（真实实现依赖 uni 运行时，本机不可执行）。
 // onShow / onLoad 在组件 setup 中同步登记，由测试用 runLifecycle() 触发，便于控制时序。
-const hooks = { show: [], hide: [], load: [], ready: [], reachBottom: [], pullDownRefresh: [] }
+const hooks = { message: [], timeline: [], show: [], hide: [], load: [], ready: [], reachBottom: [], pullDownRefresh: [] }
+
+export function onShareAppMessage(fn) { hooks.message.push(fn) }
+export function onShareTimeline(fn) { hooks.timeline.push(fn) }
 
 export function onHide(fn) {
   hooks.hide.push(fn)

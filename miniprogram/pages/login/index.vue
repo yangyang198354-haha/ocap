@@ -82,6 +82,7 @@
 </template>
 
 <script setup>
+import { shareDestination } from '@/utils/share'
 import CyberMaple from '@/components/CyberMaple.vue'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
@@ -139,7 +140,7 @@ onShow(async () => {
   try {
     await auth.fetchMe()
     await themeStore.reconcileAfterLogin()
-    uni.reLaunch({ url: '/pages/index/index' })
+    uni.reLaunch({ url: shareDestination() })
   } catch (e) { toast(e.message) }
 })
 
@@ -169,9 +170,9 @@ async function afterLogin(result, remembered, source) {
   await auth.fetchMe()
   // 先对账账号级风格再跳转（ADR-027 第 4 条）
   await themeStore.reconcileAfterLogin()
-  // 仅本次微信新建账号有效，跨完善资料页传递，不写入本地存储。
+  // 仅本次微信新建账号进入资料页的绑手机步骤，不持久化。
   auth.pendingPhoneGuide = source === 'wechat' && result.is_new === true && !auth.me?.profile?.phone
-  uni.reLaunch({ url: result.is_new === true ? '/pages/profile-setup/index' : '/pages/index/index' })
+  uni.reLaunch({ url: result.is_new === true ? shareDestination('/pages/profile-setup/index') : shareDestination() })
 }
 
 async function submitForm(request) {

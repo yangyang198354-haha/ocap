@@ -180,6 +180,26 @@ class SingleAccountAcrossEntriesTests(ApiTestBase):
         self.assert_ok(by_phone)
         self.assertEqual(by_phone.data["user"]["id"], user_id)
 
+    def test_guided_bind_requires_valid_sms_then_explicit_confirmation(self):
+        user, _ = self.make_user()
+        wx = self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True,
+                      "privacy_version": "2026-12-02", "code": "wx-code-guided"})
+        token = wx.data["token"]
+        code = self.request_me_code(token, "BIND_PHONE", target=user.phone)
+        path = "/me/phone/bind-guided"
+        body = {"phone": user.phone, "code": code}
+        wrong = "111111" if code != "111111" else "222222"
+        self.assert_error(self.api("post", path, {**body, "code": wrong}, token=token), 400, "CODE_INVALID")
+        for flag in (False, "false"):
+            preview = self.api("post", path, {**body, "confirm_merge": flag}, token=token)
+            self.assertEqual(preview.data, {"requires_merge_confirmation": True})
+            self.assertFalse(self.api("get", "/me", token=token).data["profile"]["phone"])
+        bound = self.api("post", path, {**body, "confirm_merge": True}, token=token)
+        self.assert_ok(bound)
+        self.assertTrue(bound.data["merged"])
+        self.assertEqual(bound.data["user"]["id"], user.id)
+        self.assert_ok(self.api("get", "/me", token=bound.data["token"]))
+
     def test_second_account_for_same_phone_rejected(self):
         """AC-010-03：同一手机号不能再创建第二个账号：取注册码 409；微信账号绑定该号 → 合并为一个账号（总数不增加）。"""
         user, _ = self.make_user()

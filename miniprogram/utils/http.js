@@ -1,3 +1,4 @@
+import { shareDestination } from './share'
 const BASE = import.meta.env.VITE_API_BASE || '/api/v1'
 export const TOKEN_KEY = 'ocap_token'
 export const REMEMBER_UNTIL_KEY = 'ocap_remember_until'
@@ -56,7 +57,7 @@ export function redirectToLogin() {
   openingLogin = true
   const finished = () => { openingLogin = false }
   try {
-    uni.reLaunch({ url: `/${LOGIN_ROUTE}`, complete: finished })
+    uni.reLaunch({ url: shareDestination(`/${LOGIN_ROUTE}`), complete: finished })
   } catch {
     finished()
   }

@@ -74,13 +74,13 @@ describe('REQ-NFUNC-041：9 处用户可见产品名位置残留旧名为 0', ()
 
   it('TC-UNIT-845 / AC-208-02：小程序 tabBar 文案与功能页标题同步', () => {
     const cfg = JSON.parse(read('miniprogram/pages.json'))
-    expect(cfg.tabBar.list.map((t) => t.text)).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
+    expect(cfg.tabBar.list.map((t) => t.text)).toEqual(['首页', '信息公开', '财务公开', '我的'])
     const titleOf = (p) => cfg.pages.find((x) => x.path === p).style.navigationBarTitleText
     expect(titleOf('pages/resolutions/index')).toBe('公开决议')
     expect(titleOf('pages/reports/index')).toBe('财务公开')
     expect(titleOf('pages/polls/index')).toBe('意见收集')
     expect(titleOf('pages/info/index')).toBe('信息公开')
-    expect(titleOf('pages/cyber/index')).toBe('赛博宇宙')
+    expect(cfg.pages.some(p => p.path.startsWith('pages/cyber/'))).toBe(false)
     expect(titleOf('pages/claims/index')).toBe('报销与备用金')
     expect(titleOf('pages/login/index')).toBe('登录')
   })

@@ -1,0 +1,83 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mountPage, respondWith } from './helpers'
+import { triggerPageHook } from './stubs/uni-app'
+import { shareDestination, shareTarget } from '../utils/share'
+import { redirectToLogin } from '../utils/http'
+import Article from '../pages/info/detail.vue'
+import Poll from '../pages/polls/detail.vue'
+import Home from '../pages/index/index.vue'
+
+const imageUrl = '/static/app-icon.png'
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete uni.showShareMenu
+  delete uni.hideShareMenu
+})
+
+describe('微信分享权限', () => {
+  it('首页不携带身份和路由参数', async () => {
+    respondWith({})
+    await mountPage(Home, { query: { token: 'private' } })
+    expect(await triggerPageHook('message')).toEqual([{ title: '赛博红枫', path: '/pages/index/index', imageUrl }])
+    expect(await triggerPageHook('timeline')).toEqual([{ title: '赛博红枫', query: '', imageUrl }])
+  })
+
+  it('资讯仅分享文章编号，禁用默认截图', async () => {
+    uni.showShareMenu = vi.fn()
+    respondWith({ 'GET /info/posts/12': { title: '内部标题', pages: [], interaction_enabled: false } })
+    await mountPage(Article, { query: { id: '12', token: 'private' } })
+    expect(uni.showShareMenu).toHaveBeenCalledWith({ menus: ['shareAppMessage', 'shareTimeline'] })
+    const card = { title: '赛博红枫 · 社区资讯', imageUrl }
+    expect(await triggerPageHook('message')).toEqual([{ ...card, path: '/pages/info/detail?id=12' }])
+    expect(await triggerPageHook('timeline')).toEqual([{ ...card, query: 'id=12' }])
+  })
+
+  it('下线文章隐藏两个菜单，回调不泄露编号', async () => {
+    uni.hideShareMenu = vi.fn()
+    respondWith({})
+    await mountPage(Article, { query: { id: '12' } })
+    expect(uni.hideShareMenu).toHaveBeenCalledWith({ menus: ['shareAppMessage', 'shareTimeline'] })
+    expect(await triggerPageHook('timeline')).toMatchObject([{ query: '', imageUrl }])
+    expect(await triggerPageHook('message')).toMatchObject([{ path: '/pages/index/index' }])
+  })
+
+  it('分享投票不携带答案、邀请和作答权限', async () => {
+    respondWith({ 'GET /polls/7': { id: 7, kind: 'REP_VOTE', status: 'OPEN', questions: [],
+      can_respond: false, my_response: [{ question_id: 1, value: 'private' }] } })
+    await mountPage(Poll, { query: { id: '7', invite: 'private' } })
+    const card = { title: '赛博红枫 · 业主代表表决', imageUrl }
+    expect(await triggerPageHook('message')).toEqual([{ ...card, path: '/pages/polls/detail?id=7' }])
+    expect(await triggerPageHook('timeline')).toEqual([{ ...card, query: 'id=7' }])
+  })
+
+  it('按公开范围和活动状态放行', () => {
+    const resolution = (status, approval_mode) => shareTarget('resolutions', { id: 3, status, approval_mode })
+    for (const status of ['APPROVED', 'REJECTED']) expect(resolution(status).query).toBe('id=3')
+    expect(resolution('PENDING', 'HALF_MAJORITY').path).toBe('/pages/resolutions/detail?id=3')
+    expect(resolution('PENDING', 'DESIGNATED')).toBeNull()
+    expect(resolution('WITHDRAWN', 'HALF_MAJORITY')).toBeNull()
+    const poll = (kind, status) => shareTarget('polls', { id: 7, kind, status })
+    expect(poll('SURVEY', 'OPEN').query).toBe('id=7')
+    expect(poll('SURVEY', 'CLOSED')).toBeNull()
+    expect(poll('REP_VOTE', 'CLOSED').title).toContain('决议')
+    expect(poll('REP_VOTE', 'DRAFT')).toBeNull()
+    expect(shareTarget('reports', { id: 1 })).toBeNull()
+  })
+
+  it('登录和完善资料只保留允许的详情路径', () => {
+    const page = { route: 'pages/info/detail', options: { id: '3', token: 'private' } }
+    vi.stubGlobal('getCurrentPages', () => [page])
+    redirectToLogin()
+    expect(uni.reLaunch).toHaveBeenCalledWith(expect.objectContaining({ url: '/pages/login/index?shareSection=info&id=3' }))
+    page.route = 'pages/login/index'
+    page.options = { shareSection: 'info', id: '3' }
+    expect(shareDestination('/pages/profile-setup/index')).toBe('/pages/profile-setup/index?shareSection=info&id=3')
+    expect(shareDestination()).toBe('/pages/info/detail?id=3')
+    page.options.shareSection = 'approvals'
+    expect(shareDestination()).toBe('/pages/index/index')
+  })
+
+  it.each(['0', '1&token=x', '../2', '1.5', '9999999999999999999'])('拒绝非法编号 %s', id => {
+    expect(shareTarget('info', { id })).toBeNull()
+  })
+})

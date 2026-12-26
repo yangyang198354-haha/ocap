@@ -178,16 +178,6 @@
         <view v-if="inboxError" class="muted" @click="load">部分待办加载失败，<text class="link">重试</text></view>
       </view>
     </PortalDialog>
-    <PortalDialog v-if="ready && showPhoneGuide" :open="true" label="绑定手机号" @close="showPhoneGuide = false">
-      <view class="phone-guide">
-        <view class="ui-heading">绑定手机号</view>
-        <view class="phone-guide-note">绑定手机号，发现你的社区身份</view>
-        <view class="phone-benefit"><text aria-hidden="true">✓</text>自动识别身份标识</view>
-        <view class="phone-benefit"><text aria-hidden="true">✓</text>支持手机号验证码登录</view>
-        <button class="btn phone-bind" @click="bindPhone">立即绑定</button>
-        <button class="btn btn--secondary phone-skip" @click="showPhoneGuide = false">稍后再说</button>
-      </view>
-    </PortalDialog>
   </ThemeRoot>
 </template>
 
@@ -196,7 +186,8 @@ import InboxList from '@/components/InboxList.vue'
 import { buildInbox, committeeInbox } from '../../../shared/inbox.mjs'
 import CyberMaple from '@/components/CyberMaple.vue'
 import { computed, ref } from 'vue'
-import { onHide, onReady, onShow } from '@dcloudio/uni-app'
+import { onShareAppMessage, onShareTimeline, onHide, onReady, onShow } from '@dcloudio/uni-app'
+import { usePageShare } from '@/utils/usePageShare'
 import { POLLS_TITLE } from '../../../shared/portal-titles.mjs'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import PortalDialog from '@/components/PortalDialog.vue'
@@ -209,12 +200,11 @@ import { useThemeStore } from '@/store/theme'
 import { getToken, mediaUrl, redirectToLogin } from '@/utils/http'
 import { formatDateTime } from '@/utils/labels'
 
+const sharePage = usePageShare('home')
+onShareAppMessage(sharePage.message)
+onShareTimeline(sharePage.timeline)
+
 const auth = useAuthStore()
-const showPhoneGuide = ref(false)
-function bindPhone() {
-  showPhoneGuide.value = false
-  go('/pages/phone/index')
-}
 const theme = useThemeStore()
 const mapleVisible = ref(true)
 onHide(() => { mapleVisible.value = false })
@@ -389,7 +379,6 @@ function load() {
   }
   if (activeToken === token && loading) return loading
   if (activeToken !== token) {
-    showPhoneGuide.value = false
     ready.value = false
     avatar.value = ''
     expanded.value = false
@@ -421,7 +410,6 @@ async function loadHome(token) {
   } catch { meError.value = true }
   if (getToken() !== token) return
   if (!meError.value) loadAvatar(token)
-  if (auth.me?.profile?.phone) showPhoneGuide.value = false
   inboxLoading.value = true
   ready.value = true
   const [resolutionResult, pollResult, housingResult, taskResult] = await Promise.allSettled([
@@ -453,11 +441,7 @@ onShow(() => {
 })
 onReady(() => {
   pageReady = true
-  const initialLoad = load()
-  // 只在登录后首次打开首页时消费，切换标签、刷新和从绑定页返回均不再提示。
-  showPhoneGuide.value = auth.pendingPhoneGuide
-  auth.pendingPhoneGuide = false
-  return initialLoad
+  return load()
 })
 const motion = usePortalMotion('/pages/index/index')
 </script>
@@ -481,10 +465,4 @@ const motion = usePortalMotion('/pages/index/index')
 .inbox-all { text-align:center; color:var(--accent-text); padding:14px 0 2px }
 .home-actions .total { color:var(--accent-text); font-size:14px; font-weight:600 }
 
-.phone-guide { padding:24px 20px 16px; background:var(--ui-paper); color:var(--text); border-radius:var(--ui-radius); }
-.phone-guide-note { margin:6px 0 18px; color:var(--muted); font-size:var(--ui-body); }
-.phone-benefit { display:flex; align-items:center; gap:10px; min-height:32px; font-size:var(--ui-body); }
-.phone-benefit text { color:var(--accent-text); font-weight:700; }
-.phone-guide .phone-bind { margin-top:22px; }
-.phone-guide .phone-skip { margin-top:8px; background:transparent; color:var(--muted); border:0; }
 </style>

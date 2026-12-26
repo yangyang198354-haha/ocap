@@ -45,12 +45,17 @@ class UserProfileView(APIView):
 
 class PhoneBindView(APIView):
     permission_classes = [IsMember]
+    guided = False
 
     def post(self, request):
         data = request.data or {}
         kind = AccountService.session_kind_of(request.auth)  # 合并后旧令牌会被删除，先取类型
-        result = IdentityService.bind_phone(request.user, str(data.get("phone", "")),
-                                            str(data.get("code", "")))
+        result = IdentityService.bind_phone(
+            request.user, str(data.get("phone", "")), str(data.get("code", "")),
+            allow_merge=not self.guided or data.get("confirm_merge") is True,
+        )
+        if result.get("requires_merge_confirmation"):
+            return Response(result)
         response = _merge_response(kind, result)
         # ADR-130：auto_bound 已弃用、恒为空（保留仅为兼容）；首次绑定（非合并）开启待确认状态，合并则不触发并使其失效
         response["auto_bound"] = []

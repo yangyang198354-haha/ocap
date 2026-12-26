@@ -42,6 +42,7 @@ export const api = {
   verifyEmail: (email, code) => http.post('/me/email/verify', { email, code }),
   cancelAccount: (phone, code) => http.post('/me/cancel', { phone, code }),
   bindPhone: (phone, code) => http.post('/me/phone/bind', { phone, code }),
+  bindPhoneGuided: (phone, code, confirm_merge) => http.post('/me/phone/bind-guided', { phone, code, confirm_merge }),
   changePhone: (oldPhone, newPhone, oldCode, newCode) =>
     http.post('/me/phone/change', { old_phone: oldPhone, new_phone: newPhone, old_code: oldCode, new_code: newCode }),
   // 返回 { level, skipped, has_empty, options }；level=room 时每项含 label/unit_type_label/area（IFC-152）

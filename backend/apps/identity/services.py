@@ -114,13 +114,16 @@ class IdentityService:
         }
 
     @staticmethod
-    def bind_phone(user, phone: str, code: str) -> dict:
+    def bind_phone(user, phone: str, code: str, *, allow_merge: bool = True) -> dict:
         if not PHONE_RE.match(phone):
             raise ApiError("INVALID_TARGET", "手机号格式不正确")
         if user.phone:
             raise ApiError("PHONE_ALREADY_BOUND", "已绑定手机号，请使用换绑", 409)
-        AccountService.verify_code(target=phone, purpose="BIND_PHONE", code=code)
         other = User.objects.filter(phone=phone).first()
+        if other is not None and not allow_merge:
+            AccountService.verify_code(target=phone, purpose="BIND_PHONE", code=code, consume=False)
+            return {"requires_merge_confirmation": True}
+        AccountService.verify_code(target=phone, purpose="BIND_PHONE", code=code)
         if other is not None:
             # REQ-FUNC-026：手机号属于其他账号 → 合并，主账号为手机号原有账号
             return IdentityService._merge_by_phone(current=user, other=other, trigger="WECHAT_BIND")

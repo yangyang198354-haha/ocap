@@ -23,6 +23,7 @@ WEB = {
     "units": REPO / "frontend/src/portal/Units.vue",
     "cascader": REPO / "frontend/src/portal/parts/UnitCascader.vue",
     "appeals": REPO / "frontend/src/admin/AdminAppeals.vue",
+    "appeal_review": REPO / "frontend/src/admin/components/AppealReview.vue",
     "thumbs": REPO / "frontend/src/admin/parts/ProofThumbs.vue",
     "seats": REPO / "frontend/src/admin/AdminSeats.vue",
 }
@@ -170,12 +171,16 @@ class AppealContractTests(ApiTestBase):
         self.assertEqual(Appeal.objects.get(id=resp.data["id"]).owner_name, "契约产权人")
 
     def test_tc_int_715_admin_appeals_page_reads_only_fields_backend_returns(self):
-        """AC-197-01 契约：AdminAppeals.vue 读取的 item.* / item.applicant.* / item.unit.* 字段 ⊆ 后端 /admin/appeals 真实响应；
+        """AC-197-01 契约：申诉列表与审核抽屉读取的字段 ⊆ 后端 /admin/appeals 真实响应；
         item.unit_id 仅作回退（后端不返回顶层 unit_id）；注册更新提示读取 registry_update.notice 与决定响应一致。"""
-        source = text(WEB["appeals"])
-        top = set(re.findall(r"row\.(\w+)", source))
-        applicant = set(re.findall(r"row\.applicant\??\.(\w+)", source))
-        unit = set(re.findall(r"row\.unit\??\.(\w+)", source))
+        review = text(WEB["appeal_review"])
+        source = text(WEB["appeals"]) + "\n" + review
+        # 模板自动解包 row，脚本通过 row.value 或其快照 current 访问同一条申诉。
+        source = re.sub(r"\brow\.value\b", "row", source)
+        prefix = r"\b(?:row|current)\??\."
+        top = set(re.findall(prefix + r"(\w+)", source))
+        applicant = set(re.findall(prefix + r"applicant\??\.(\w+)", source))
+        unit = set(re.findall(prefix + r"unit\??\.(\w+)", source))
         _, admin_token = self.make_admin()
         unit_row = RegistryUnit.objects.create(building="3", unit_no="1", floor="1", room="103")
         user, token = self.make_user(nickname="契约昵称")
@@ -191,7 +196,7 @@ class AppealContractTests(ApiTestBase):
         self.assertEqual({"account_no", "id", "nickname", "has_phone"} & applicant, {"account_no", "id", "nickname", "has_phone"})
         self.assertEqual(applicant - set(row["applicant"]), set())
         self.assertEqual(unit - set(row["unit"]), set())
-        self.assertIn("registry_update", text(WEB["appeals"]))
+        self.assertIn("registry_update", review)
         decided = self.api("post", f"/admin/appeals/{created.data['id']}/decision", {"decision": "APPROVE"},
                            token=admin_token).json()
         self.assertIn("notice", decided["registry_update"])

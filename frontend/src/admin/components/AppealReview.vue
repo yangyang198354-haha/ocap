@@ -12,7 +12,6 @@
         <dt>申诉时间</dt><dd>{{ formatDateTime(row.submitted_at) }}</dd>
         <template v-if="row.decided_at"><dt>处理时间</dt><dd>{{ formatDateTime(row.decided_at) }}</dd></template>
         <template v-if="row.reject_reason"><dt>拒绝原因</dt><dd>{{ row.reject_reason }}</dd></template>
-        <template v-if="row.decision_note"><dt>处理备注</dt><dd>{{ row.decision_note }}</dd></template>
       </dl>
       <p v-if="row.status === 'PENDING' && row.applicant?.has_phone === false" class="warning">通过后清册只写姓名、不写联系电话</p>
       <h3>证明材料 · {{ row.proof?.length || 0 }} 份</h3>

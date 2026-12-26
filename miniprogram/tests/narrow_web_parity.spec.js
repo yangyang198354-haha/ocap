@@ -55,7 +55,7 @@ describe('窄屏导航与主题契约', () => {
     const webTabs = [...source.matchAll(/label: (?:'([^']+)'|PORTAL_TITLES\.(\w+)), to: '([^']+)', icon: '([^']+)'/g)]
       .map(([, label, key, to, icon]) => ({ label: label ?? PORTAL_TITLES[key], to, icon }))
     expect(webTabs[2]).toEqual({ label: '赛博宇宙', to: '/cyber', icon: 'orbit' })
-    expect(MP_BOTTOM_TABS.map(({ label, icon }) => ({ label, icon }))).toEqual(
+    expect(MP_BOTTOM_TABS.filter(tab => tab.icon !== 'wallet').map(({ label, icon }) => ({ label, icon }))).toEqual(
       webTabs.filter(tab => tab.to !== '/cyber').map(({ label, icon }) => ({ label, icon }))
     )
     expect(config.tabBar.list.map(tab => [tab.text, '/' + tab.pagePath])).toEqual(MP_BOTTOM_TABS.map(tab => [tab.label, tab.path]))

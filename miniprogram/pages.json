@@ -111,6 +111,13 @@
       }
     },
     {
+      "path": "pages/reports/overview",
+      "style": {
+        "navigationBarTitleText": "财务公开",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
       "path": "pages/reports/index",
       "style": {
         "navigationBarTitleText": "财务公开",
@@ -180,6 +187,12 @@
         "text": "信息公开",
         "iconPath": "static/navigation/doc-bento-idle.png",
         "selectedIconPath": "static/navigation/doc-bento-active.png"
+      },
+      {
+        "pagePath": "pages/reports/overview",
+        "text": "财务公开",
+        "iconPath": "static/navigation/wallet-bento-idle.png",
+        "selectedIconPath": "static/navigation/wallet-bento-active.png"
       },
       {
         "pagePath": "pages/me/index",

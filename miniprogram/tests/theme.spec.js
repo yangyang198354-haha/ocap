@@ -33,7 +33,7 @@ describe('页面不含颜色字面量（ADR-029）', () => {
   it('所有注册页面根节点均套 ThemeRoot', () => {
     const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'pages.json'), 'utf8'))
     const pages = config.pages.map(page => path.join(ROOT, `${page.path}.vue`))
-    expect(pages).toHaveLength(25)
+    expect(pages).toHaveLength(26)
     for (const file of pages) expect(fs.readFileSync(file, 'utf8'), file).toMatch(/<ThemeRoot(?:\s[^>]*)?>/)
   })
 })

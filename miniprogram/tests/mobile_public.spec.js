@@ -4,6 +4,7 @@ import { byText, mountPage, requests, respondWith } from './helpers'
 import { triggerPageHook } from './stubs/uni-app'
 import { useMobileList } from '@/utils/mobileList'
 import Reports from '../pages/reports/index.vue'
+import Overview from '../pages/reports/overview.vue'
 import Polls from '../pages/polls/index.vue'
 import Detail from '../pages/polls/detail.vue'
 import Phone from '../pages/phone/index.vue'
@@ -20,6 +21,19 @@ async function tap(wrapper,selector,label) {
   await flushPromises()
 }
 describe('财务公开与意见收集 · 移动端',()=>{
+  it('财务底栏首次只加载一次，下拉更新余额并保留金额隐藏状态', async () => {
+    respondWith({'GET /me':me,'GET /ledger/accounts/summary':accounts,'GET /ledger/reports':{results:[]}})
+    const {wrapper}=await mountPage(Overview)
+    const loads=()=>requests().filter(r=>r.path==='/ledger/accounts/summary')
+    expect(loads()).toHaveLength(1)
+    await tap(wrapper,'.ui-inline','隐藏')
+    await triggerPageHook('pullDownRefresh')
+    await flushPromises()
+    expect(loads()).toHaveLength(2)
+    expect(wrapper.get('.funds').text()).not.toContain('1,200.30')
+    await tap(wrapper,'.ui-inline','查看全部')
+    expect(uni.navigateTo).toHaveBeenCalledWith({url:'/pages/reports/index?view=ledger&masked=1'})
+  })
   it('金额按分汇总，隐藏余额后明细和下钻也保持隐藏',async()=>{
     respondWith({'GET /me':me,'GET /ledger/accounts/summary':accounts,'GET /ledger/reports':{results:[]}})
     const {wrapper}=await mountPage(Reports)

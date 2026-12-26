@@ -159,6 +159,8 @@ describe('窄屏首页', () => {
     expect(wrapper.text()).not.toContain('2026123')
     await wrapper.get('.account-toggle').trigger('click')
     expect(wrapper.text()).toContain('2026123')
+    await wrapper.get('.home-accounts .card-head').trigger('click')
+    expect(uni.switchTab).toHaveBeenCalledWith({ url: '/pages/reports/overview' })
     await wrapper.get('.home-accounts .story').trigger('click')
     expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/reports/index?account_id=4' })
   })

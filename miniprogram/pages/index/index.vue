@@ -86,13 +86,13 @@
       </view>
 
       <view class="card home-accounts">
-        <view class="card-head" @click="go('/pages/reports/index')">
+        <view class="card-head" @click="go('/pages/reports/overview')">
           <view class="line-icon wallet-icon" /><view class="title">财务公开</view>
           <text class="link">查看全部 ›</text>
         </view>
         <view v-if="accountsError" class="muted">加载失败<text class="link" @click="loadAccounts"> 重试</text></view>
         <block v-else>
-          <view @click="go('/pages/reports/index')">
+          <view @click="go('/pages/reports/overview')">
             <view class="label">账户总余额（元）<text v-if="asOf"> · 截至 {{ asOf }}</text></view>
             <view class="stat-value">¥{{ money(accountsTotal) }}</view>
           </view>

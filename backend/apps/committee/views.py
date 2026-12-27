@@ -37,7 +37,7 @@ def seat_view(seat: Seat, holder_detail: dict | None = None) -> dict:
     detail = holder_detail if holder_detail is not None else _holder_detail_single(seat)
     return {
         "id": seat.id, "position": seat.position,
-        "user": ({"id": user.id, "account_no": user.account_no, "nickname": user.nickname,
+        "user": ({"id": user.id, "account_no": user.identity_label, "nickname": user.nickname,
                   "phone": user.phone or None} if user is not None else None),
         "term_start": seat.term_start, "term_end": seat.term_end, "status": seat.status,
         "end_reason": seat.end_reason,
@@ -109,7 +109,7 @@ def _build_holder_detail(seat: Seat, membership, owner, owner_phone=None) -> dic
         name = _certified_real_name(membership, seat.user.phone)
     nickname = None
     if seat.user is not None:
-        nickname = seat.user.nickname or seat.user.account_no
+        nickname = seat.user.nickname or seat.user.identity_label
     phone = None
     if seat.user_id and seat.user.phone:
         phone = seat.user.phone

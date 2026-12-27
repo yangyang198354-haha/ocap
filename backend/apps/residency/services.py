@@ -21,7 +21,7 @@ class PendingRequestService:
     def close_for_cancelled_user(user) -> ClosedCounts:
         """注销时关闭本人待处理的同住人申请与产权申诉（IFC-277）；须在调用方事务内。"""
         now = timezone.now()
-        actor = AuditActor("MEMBER", user.id, f"用户{user.account_no}")
+        actor = AuditActor("MEMBER", user.id, user.identity_label)
         applications = list(ResidentApplication.objects.filter(applicant=user, status="PENDING"))
         appeals = list(Appeal.objects.filter(user=user, status="PENDING"))
         for row in applications:

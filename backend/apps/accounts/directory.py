@@ -90,14 +90,14 @@ def person_refs(user_ids) -> dict[int, dict]:
     for uid in ids:
         user = users.get(uid)
         names = real_names(user=user, memberships=memberships.get(uid, [])) if user else []
-        fallback = f"用户{user.account_no}" if user else f"用户#{uid}"
+        fallback = user.identity_label if user else f"用户#{uid}"
         refs[uid] = {
             "id": uid,
             "display_name": names[0] if names else fallback,
             "real_name": names[0] if names else "",
             "nickname": getattr(user, "nickname", "") or "",
             "avatar_url": user.avatar_url if user else None,
-            "account_no": user.account_no if user else "",
+            "account_no": user.identity_label if user else "",
         }
     return refs
 

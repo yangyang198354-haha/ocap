@@ -59,13 +59,13 @@ class RegistrationAndLoginTests(ApiTestBase):
         self.assert_ok(resp, 204)
         for _ in range(4):
             resp = self.api("post", "/auth/login/password",
-                            {"identifier": user.account_no, "password": "Wrong0000"})
+                            {"identifier": user.maple_id, "password": "Wrong0000"})
             self.assertEqual(resp.status_code, 400, resp.content)
         resp = self.api("post", "/auth/login/password",
-                        {"identifier": user.account_no, "password": "Wrong0000"})
+                        {"identifier": user.maple_id, "password": "Wrong0000"})
         self.assert_error(resp, 429, "LOGIN_LOCKED")
         resp = self.api("post", "/auth/login/password",
-                        {"identifier": user.account_no, "password": password})
+                        {"identifier": user.maple_id, "password": password})
         self.assert_error(resp, 429, "LOGIN_LOCKED")
 
     def test_login_by_password_after_set(self):
@@ -74,7 +74,7 @@ class RegistrationAndLoginTests(ApiTestBase):
         self.assert_ok(self.api("put", "/me/password", {"password": password,
                                                         "password_confirm": password}, token=token), 204)
         resp = self.api("post", "/auth/login/password",
-                        {"identifier": user.account_no, "password": password})
+                        {"identifier": user.maple_id, "password": password})
         self.assert_ok(resp)
         self.assertTrue(resp.data["token"])
 

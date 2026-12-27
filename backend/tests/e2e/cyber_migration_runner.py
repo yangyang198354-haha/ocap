@@ -9,9 +9,17 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 executor=MigrationExecutor(connection)
 leaves=executor.loader.graph.leaf_nodes()
+old=[('accounts','0005_authtoken_remember_kind')]
+executor.migrate(old)
+LegacyUser=executor.loader.project_state(old).apps.get_model('accounts','User')
+for i in range(2):
+    LegacyUser.objects.create(account_no=str(1000000000+i))
+executor=MigrationExecutor(connection)
 executor.migrate([(app,name) for app,name in leaves if app!='cyber']+[('cyber','0003_chat_provider_deepseek_key')])
-state=executor.loader.project_state([('cyber','0003_chat_provider_deepseek_key')])
+state=executor.loader.project_state([(app,name) for app,name in leaves if app!='cyber']+[('cyber','0003_chat_provider_deepseek_key')])
 User=state.apps.get_model('accounts','User'); Question=state.apps.get_model('cyber','CyberQuestion')
+ids=set(User.objects.filter(account_no__in=['1000000000','1000000001']).values_list('maple_id',flat=True))
+assert len(ids)==2 and all(v.startswith('hf_') and len(v)==9 for v in ids)
 u=User.objects.create(account_no='migration440',phone='13999994400')
 qs=[Question.objects.create(user_id=u.pk,question='legacy',notice_version='test',client_request_id=uuid.uuid4()) for _ in range(2)]
 executor=MigrationExecutor(connection);executor.migrate([('cyber','0004_orchestration_sessions')])

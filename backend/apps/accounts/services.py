@@ -56,7 +56,7 @@ def validate_password(password: str, *, user: User | None = None) -> None:
     if password.lower() in WEAK_PASSWORDS:
         errors.append("不能是常见弱口令")
     if user is not None and password in {user.username if hasattr(user, "username") else "",
-                                        user.account_no if hasattr(user, "account_no") else "",
+                                        getattr(user, "maple_id", ""),
                                         user.phone if hasattr(user, "phone") else ""}:
         errors.append("不能与账号或手机号相同")
     if errors:
@@ -200,13 +200,17 @@ class AccountService:
 
     @classmethod
     def login_by_password(cls, *, identifier: str, password: str) -> User:
+        identifier = identifier.strip().lower()
         key = f"pwfail:{identifier}"
         locked = RateLimiter.is_locked(key)
         if not locked.allowed:
             raise ApiError("LOGIN_LOCKED", "登录失败次数过多，请稍后再试", 429,
                            {"retry_after": locked.retry_after})
-        user = (User.objects.filter(account_no=identifier, status="ACTIVE").first()
-                or User.objects.filter(phone=identifier, status="ACTIVE").first())
+        user = None
+        if PHONE_RE.fullmatch(identifier):
+            user = User.objects.filter(phone=identifier, status="ACTIVE").first()
+        elif identifier.isascii() and identifier[:1].isalpha():
+            user = User.objects.filter(maple_id=identifier, status="ACTIVE").first()
         if user is None or not user.password or not check_password(password, user.password):
             decision = RateLimiter.register_failure(
                 key, limit=int(SystemConfig.get("login.password_fail_limit")),
@@ -257,7 +261,7 @@ class AccountService:
                         AuthToken.objects.filter(user=user).delete()
                         VerificationCode.objects.filter(target=email, purpose="PASSWORD_RESET",
                             consumed_at__isnull=True).update(consumed_at=timezone.now())
-                        RateLimiter.reset(f"pwfail:{user.account_no}")
+                        RateLimiter.reset(f"pwfail:{user.maple_id}")
                         if user.phone:
                             RateLimiter.reset(f"pwfail:{user.phone}")
         if error is not None:

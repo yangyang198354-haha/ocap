@@ -10,6 +10,7 @@ import { useNumberedPaging } from '../utils/paging.js'
 import { mountPage, respondWith, requests, byText } from './helpers.js'
 import { runLifecycle, triggerPageHook } from './stubs/uni-app.js'
 import Account from '../pages/account/index.vue'
+import Login from '../pages/login/index.vue'
 import Auth from '../pages/auth/index.vue'
 import Approvals from '../pages/approvals/index.vue'
 import Claims from '../pages/claims/index.vue'
@@ -123,13 +124,16 @@ describe('账号和房屋流程', () => {
   })
 
   it('注册完成后命中清册，应进入认证入口', async () => {
-    respondWith({ 'POST /auth/register': { token: 'new-token', registry_match: { pending: true } }, 'GET /me': user(), 'GET /me/theme': { theme: 'bento' } })
-    const { wrapper } = await mountPage(Auth, { token: '' })
+    respondWith({ 'POST /auth/register': { token: 'new-token', user: { maple_id: 'hf_test12' }, registry_match: { pending: true } }, 'GET /me': user(), 'GET /me/theme': { theme: 'bento' } })
+    const { wrapper } = await mountPage(Login, { token: '', query: { mode: 'register' } })
+    wrapper.vm.privacyAgreed = true
     await input(wrapper, '手机号', '13800000000')
     await input(wrapper, '验证码', '123456')
     await input(wrapper, '邮箱（选填，用于找回密码）', 'fixture@example.com')
     await click(wrapper, '注册并登录')
-    expect(request('POST', '/auth/register').data).toEqual({ phone: '13800000000', code: '123456', email: 'fixture@example.com' })
+    expect(request('POST', '/auth/register').data).toEqual({ phone: '13800000000', code: '123456', email: 'fixture@example.com', client: 'miniapp', privacy_agreed: true, privacy_version: '2026-12-02', remember_me: false })
+    expect(wrapper.text()).toContain('hf_test12')
+    await click(wrapper, '暂不设置，直接进入')
     expect(uni.reLaunch).toHaveBeenCalledWith({ url: '/pages/units/index' })
   })
 

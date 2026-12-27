@@ -23,6 +23,7 @@ from apps.integrations.wechat import WeChatError, get_wechat_client
 from apps.residency.models import Membership
 from apps.residency.phone_match import PhoneMatchService
 
+from .maple import maple_info
 from .directory import real_name_q
 from .models import AdminAccount, User
 from .services import (
@@ -33,7 +34,7 @@ from .serializers import AdminAccountSerializer, AdminUserSerializer
 
 
 def user_brief(user: User) -> dict:
-    return {"id": user.id, "account_no": user.account_no, "nickname": user.nickname,
+    return {"id": user.id, **maple_info(user), "nickname": user.nickname,
             "avatar_url": user.avatar_url, "status": user.status}
 
 
@@ -103,10 +104,10 @@ class MeCodeRequestView(APIView):
     def post(self, request):
         data = request.data or {}
         purpose = data.get("purpose", "")
-        if purpose not in {"BIND_PHONE", "CHANGE_PHONE", "CANCEL", "EMAIL_VERIFY"}:
+        if purpose not in {"BIND_PHONE", "CHANGE_PHONE", "CANCEL", "EMAIL_VERIFY", "MAPLE_CHANGE"}:
             raise ApiError("INVALID_VALUE", "purpose 不合法")
         user: User = request.user
-        if purpose == "CANCEL":
+        if purpose in {"CANCEL", "MAPLE_CHANGE"}:
             if not user.phone:
                 raise ApiError("PHONE_REQUIRED", "请先绑定手机号", 409)
             target, target_type = user.phone, "PHONE"
@@ -132,8 +133,13 @@ class RegisterView(APIView):
             raise ApiError("INVALID_TARGET", "手机号格式不正确")
         if not (len(code) == int(6) and code.isdigit()):
             raise ApiError("CODE_INVALID", "验证码错误")
+        if data.get("client") == "miniapp":
+            _check_miniapp_privacy(data)
+        kind = _session_kind(data)
         user = AccountService.register_by_phone(phone=phone, code=code, email=data.get("email"))
-        token = AccountService.issue_token(user)
+        if data.get("client") == "miniapp":
+            _record_miniapp_privacy(request, user)
+        token = AccountService.issue_token(user, session_kind=kind)
         result = auth_result(user, token, is_new=True)
         # ADR-130：auto_bound 已弃用、恒为空（保留仅为兼容）；改为开启待确认状态，由用户在引导页确认后绑定
         result["auto_bound"] = []
@@ -310,7 +316,7 @@ class ProfileView(APIView):
 def profile_view(user: User) -> dict:
     return {
         "id": user.id,
-        "account_no": user.account_no,
+        **maple_info(user),
         "phone": mask_phone(user.phone) if user.phone else None,
         "nickname": user.nickname,
         "avatar_url": user.avatar_url,
@@ -477,6 +483,8 @@ class AdminUserListView(APIView):
         )
         if q:
             condition = Q(account_no__icontains=q) | Q(nickname__icontains=q)
+            if q.startswith("用户#") and q[3:].isdigit() and len(q) <= 21:
+                condition |= Q(pk=int(q[3:]))
             if PHONE_RE.match(q):
                 condition |= Q(phone=q)
             elif q.isdigit() and len(q) == 4:

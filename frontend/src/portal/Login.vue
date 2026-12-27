@@ -17,8 +17,8 @@
         </el-tab-pane>
         <el-tab-pane label="密码" name="password">
           <form v-if="tab === 'password'" id="portal-password-login" method="post" @submit.prevent="loginPassword">
-            <label class="neon-login-field-label" for="portal-login-identifier">账号或手机号</label>
-            <el-input id="portal-login-identifier" v-model="form.identifier" name="identifier" autocomplete="username" placeholder="账号或手机号" aria-label="账号或手机号" />
+            <label class="neon-login-field-label" for="portal-login-identifier">手机号或红枫号</label>
+            <el-input id="portal-login-identifier" v-model="form.identifier" name="identifier" autocomplete="username" placeholder="手机号或红枫号" aria-label="手机号或红枫号" />
             <label class="neon-login-field-label" for="portal-login-password">密码</label>
             <el-input id="portal-login-password" v-model="form.password" name="password" type="password" autocomplete="current-password" placeholder="密码" aria-label="密码" style="margin-top: 10px" show-password />
             <el-checkbox v-model="form.remember" style="margin-top: 10px">记住我（15 天）</el-checkbox>

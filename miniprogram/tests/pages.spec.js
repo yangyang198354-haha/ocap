@@ -228,7 +228,7 @@ describe('投票提交（CR-014）', () => {
 describe('验证码发送提示', () => {
   it.each([
     ['登录', Login, '获取验证码', '手机号'],
-    ['注册', Auth, '获取验证码', '手机号'],
+    ['注册', Login, '获取验证码', '手机号'],
     ['绑定', Phone, '发送验证码', '手机号'],
     ['换绑原号', Phone, '发送原号验证码', '原手机号'],
     ['换绑新号', Phone, '发送新号验证码', '新手机号'],
@@ -237,7 +237,10 @@ describe('验证码发送提示', () => {
     const routes = { 'GET /me': ME(['游客'], scene === '绑定' ? null : '138****0000') }
     respondWith(routes)
     const { wrapper } = await mountPage(page)
-    if (page === Login) wrapper.vm.privacyAgreed = true
+    if (page === Login) {
+      wrapper.vm.privacyAgreed = true
+      await wrapper.get(scene === '注册' ? '.login-register' : '#login-tab-code').trigger('click')
+    }
     if (scene === '换绑新号') {
       await wrapper.get('[placeholder="原手机号"]').setValue('13800000000')
       await wrapper.get('[placeholder="原号验证码"]').setValue('111111')

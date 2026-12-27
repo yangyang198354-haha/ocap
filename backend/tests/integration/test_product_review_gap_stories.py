@@ -40,7 +40,7 @@ class AccountStoryTests(ApiTestBase):
         user.refresh_from_db()
         self.assertFalse(user.password)
         self.assertEqual(put({"password": "Passw0rd123", "password_confirm": "Passw0rd123"}).status_code, 204)
-        for ident in (user.account_no, user.phone):
+        for ident in (user.maple_id, user.phone):
             self.assert_ok(self.api("post", "/auth/login/password", {"identifier": ident, "password": "Passw0rd123"}))
         self.assertGreaterEqual(self.api("post", "/auth/login/password", {
             "identifier": "x@y.com", "password": "Passw0rd123"}).status_code, 400)
@@ -48,7 +48,7 @@ class AccountStoryTests(ApiTestBase):
         for pwd in (eight, sixty4):
             resp = put({"password": pwd, "password_confirm": pwd, "current_password": "Passw0rd123"})
             self.assertEqual(resp.status_code, 204, pwd)
-            self.assertEqual(self.api("post", "/auth/login/password", {"identifier": user.account_no, "password": pwd}).status_code, 200)
+            self.assertEqual(self.api("post", "/auth/login/password", {"identifier": user.maple_id, "password": pwd}).status_code, 200)
             put = lambda body, p=pwd: self.api("put", "/me/password", {**body, "current_password": p}, token=token)
 
     def test_tc_int_500_us_015_merge_keeps_primary_and_fills_empty_fields(self):

@@ -1,4 +1,5 @@
 """身份聚合与账号合并（IFC-030~034 / REQ-FUNC-067）。"""
+from apps.accounts.maple import maple_info
 from django.db import transaction
 from django.utils import timezone
 
@@ -63,7 +64,7 @@ class IdentityService:
         labels = CommitteeQuery.identity_labels(user.id)
         return {
             "profile": {
-                "id": user.id, "account_no": user.account_no, "nickname": user.nickname,
+                "id": user.id, **maple_info(user), "nickname": user.nickname,
                 "avatar_url": user.avatar_url,
                 "phone": mask_phone(user.phone) if user.phone else None,
                 "gender": user.gender, "birthday": user.birthday,
@@ -192,7 +193,7 @@ class IdentityService:
                 seat.end_reason = "ACCOUNT_CANCELLED"
                 seat.save()
             AccountService.tombstone(user)
-            AuditService.record(actor=AuditActor("MEMBER", user.id, f"用户{user.account_no}"),
+            AuditService.record(actor=AuditActor("MEMBER", user.id, user.identity_label),
                                 action="ACCOUNT_CANCELLED", object_type="user",
                                 object_id=str(user.id), result="SUCCESS")
         for unit_id in head_unit_ids:

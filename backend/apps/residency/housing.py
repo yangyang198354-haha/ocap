@@ -117,7 +117,7 @@ def housing_view(user) -> HousingPayload:
         for row in rows:
             residents_by_unit.setdefault(row.unit_id, []).append({
                 "user_id": row.user_id, "nickname": row.user.nickname,
-                "account_no": row.user.account_no,
+                "account_no": row.user.identity_label,
                 "real_name": names.get((row.unit_id, row.user_id)) or None,
                 "joined_at": row.certified_at,
             })

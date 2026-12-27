@@ -106,7 +106,7 @@ class ShopAppealJourney(OwnerAuthJourneyBase):
         row = next(r for r in self.api("get", "/admin/appeals?status=PENDING", token=self.admin_token).json()["results"]
                    if r["id"] == appeal_id)
         self.assertEqual((row["owner_name"], row["applicant"]["account_no"], row["applicant"]["nickname"],
-                          row["unit"]["specific_part"]), ("王五", user.account_no, "小明", "商铺建设南路142号1号"))
+                          row["unit"]["specific_part"]), ("王五", user.identity_label, "小明", "商铺建设南路142号1号"))
         self.assertEqual(len(row["proof"]), 1)
         path = f"/api/v1/attachments/{row['proof'][0]['id']}/download"
         self.assertEqual(self.client_for(self.admin_token).get(path).status_code, 200)

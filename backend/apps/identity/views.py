@@ -21,7 +21,7 @@ def _merge_response(kind: str, result: dict) -> dict:
     result.pop("report", None)
     if result["merged"]:
         result["token"] = AccountService.issue_token(primary, session_kind=kind)
-        result["user"] = {"id": primary.id, "account_no": primary.account_no,
+        result["user"] = {"id": primary.id, "maple_id": primary.maple_id,
                           "nickname": primary.nickname, "avatar_url": primary.avatar_url,
                           "status": primary.status}
     return result
@@ -129,7 +129,7 @@ class MembershipSerializer:
             # REQ-FUNC-292：管理后台显示实名与完整手机号
             "real_name": real_name_by_user.get(m.user_id)
             or (m.registry_owner.name if m.registry_owner_id else None),
-            "user": {"id": m.user_id, "account_no": m.user.account_no,
+            "user": {"id": m.user_id, "account_no": m.user.identity_label,
                      "nickname": m.user.nickname,
                      "phone": m.user.phone or None},
         } for m in rows]

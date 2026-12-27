@@ -292,7 +292,7 @@ class AccountLifecycleJourneyTests(ApiTestBase):
                                 {"password": password, "password_confirm": password},
                                 token=token), 204)
         login = self.api("post", "/auth/login/password",
-                         {"identifier": reg.data["user"]["account_no"], "password": password})
+                         {"identifier": reg.data["user"]["maple_id"], "password": password})
         self.assert_ok(login)
         RateLimit.objects.filter(key__contains=phone).delete()
         cancel_code = self.request_me_code(token, "CANCEL")

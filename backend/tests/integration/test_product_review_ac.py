@@ -373,7 +373,7 @@ class AdminSearchAndPagingTests(PRBase):
             hit = [r for r in rows if r["id"] == user.id]
             self.assertTrue(hit, q)
         r = hit[0]
-        self.assertEqual((r["nickname"], r["account_no"], r["identity_label"]), ("e2e_甲", user.account_no, "产权业主"))
+        self.assertEqual((r["nickname"], r["account_no"], r["identity_label"]), ("e2e_甲", user.identity_label, "产权业主"))
         self.assertEqual(r["real_names"], ["清册实名丙"])
         self.assertEqual(r["phone"], phone)  # REQ-FUNC-292：管理后台显示完整手机号
 
@@ -913,5 +913,5 @@ class TemplatePreflightAndRegressionTests(PRBase):
         housing = self.assert_ok(self.api("get", "/me/housing", token=token)).data
         self.assertEqual(set(housing), {"summary", "units", "pending_review_count", "real_names"})  # B5：新增 real_names（AC-247-01）
         prof = self.assert_ok(self.api("get", "/me/profile", token=token)).data
-        self.assertTrue({"account_no", "phone", "nickname", "avatar_url", "gender", "birthday", "email",
+        self.assertTrue({"maple_id", "phone", "nickname", "avatar_url", "gender", "birthday", "email",
                          "email_state"} <= set(prof))

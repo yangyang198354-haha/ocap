@@ -337,7 +337,7 @@ class AppealAdminSerializer:
             "submitted_at": appeal.submitted_at, "decided_at": appeal.decided_at,
             "reject_reason": appeal.reject_reason,
             "owner_name": appeal.owner_name or None,  # 历史申诉为 None（前端显示"未提供"）
-            "applicant": {"id": appeal.user_id, "account_no": user.account_no, "nickname": user.nickname,
+            "applicant": {"id": appeal.user_id, "account_no": user.identity_label, "nickname": user.nickname,
                           "avatar_url": user.avatar_url,
                           "phone": user.phone or None,
                           "has_phone": bool(user.phone)},
@@ -472,7 +472,7 @@ def application_view(application: ResidentApplication) -> dict:
 def _review_application_view(application: ResidentApplication) -> dict:
     return {
         **application_view(application),
-        "applicant": {"id": application.applicant_id, "account_no": application.applicant.account_no,
+        "applicant": {"id": application.applicant_id, "account_no": application.applicant.identity_label,
                       "nickname": application.applicant.nickname,
                       "phone": mask_phone(application.applicant.phone) if application.applicant.phone else None},
     }

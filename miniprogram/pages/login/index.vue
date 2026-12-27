@@ -1,19 +1,28 @@
 <template>
   <ThemeRoot auth>
-  <view class="auth-page login-aligned" :class="[`login-${themeStore.current}`, { 'is-editing': editing, 'is-paused': !visible, 'is-success': authenticated }]">
-  <image class="login-scene" :src="`/static/login/${themeStore.current}-scene.jpg`" mode="aspectFill" aria-hidden="true" />
-  <view v-if="terminal" class="login-binary-flow" aria-hidden="true">
-    <text class="login-binary-column" style="--flow-x: 4%; --flow-time: 19s; --flow-delay: -7s">01001101011010010100101100110101</text>
-    <text class="login-binary-column" style="--flow-x: 14%; --flow-time: 25s; --flow-delay: -18s">10110100101011001011010010110110</text>
-    <text class="login-binary-column" style="--flow-x: 24%; --flow-time: 21s; --flow-delay: -3s">00101101001011010110100101001101</text>
-    <text class="login-binary-column" style="--flow-x: 34%; --flow-time: 28s; --flow-delay: -14s">11010010110100101100110101001011</text>
-    <text class="login-binary-column" style="--flow-x: 44%; --flow-time: 23s; --flow-delay: -20s">01011010010100110110100101101001</text>
-    <text class="login-binary-column" style="--flow-x: 54%; --flow-time: 26s; --flow-delay: -9s">10010110100101100101011001010011</text>
-    <text class="login-binary-column" style="--flow-x: 64%; --flow-time: 20s; --flow-delay: -16s">01101001011010010110100100101101</text>
-    <text class="login-binary-column" style="--flow-x: 74%; --flow-time: 29s; --flow-delay: -4s">10100101101001011001010110100110</text>
-    <text class="login-binary-column" style="--flow-x: 84%; --flow-time: 24s; --flow-delay: -12s">00110101001011010010110100101101</text>
-    <text class="login-binary-column" style="--flow-x: 94%; --flow-time: 22s; --flow-delay: -19s">11001010011010010110101001011010</text>
+  <view class="auth-page login-aligned" :class="[`login-${themeStore.current}`, { 'is-paused': !visible }]">
+  <view v-if="registered" class="wb registration-result">
+    <view class="wb-card">
+      <view class="ui-heading">注册成功</view>
+      <view class="ui-help">已为你生成红枫号，可在「我的」中查看或修改。</view>
+      <MapleId :profile="registered" @saved="Object.assign(registered, $event)" />
+      <view class="ui-help">设置密码后，可使用手机号或红枫号登录。也可以稍后在「账号安全」中设置。</view>
+      <button v-if="!settingPassword" class="btn mt-16" @click="settingPassword = true">设置登录密码</button>
+      <PasswordPane v-else first @saved="finishRegistration" />
+      <button class="btn btn--secondary mt-16" @click="finishRegistration">暂不设置，直接进入</button>
+    </view>
   </view>
+  <template v-else>
+  <view class="login-hero">
+    <image class="login-scene" :src="scene" mode="aspectFill" aria-hidden="true" />
+    <view v-if="!terminal" class="login-land" aria-hidden="true">
+      <image class="login-landscape" :src="scene" mode="scaleToFill" />
+    </view>
+    <view v-else class="login-binary-flow" aria-hidden="true">
+      <view v-for="column in columns" :key="column.x" class="login-binary-column" :style="column.style">
+        <text>{{ column.bits }}</text><text class="rain-head">{{ column.head }}</text>
+      </view>
+    </view>
   <view class="login-brand-art" aria-hidden="true">
     <view class="login-leaf">
       <CyberMaple :theme="themeStore.current" :paused="!visible" />
@@ -21,39 +30,46 @@
     <image class="login-wordmark" :src="`/static/login/${themeStore.current}-wordmark.png`" mode="aspectFit" />
   </view>
   <view class="auth-brand"><text class="auth-brand-name">赛博红枫</text></view>
-  <view class="card login-card">
     <view class="login-heading">
       <text v-if="terminal" aria-hidden="true">&gt; </text>
       <text class="login-title">{{ terminal ? '欢迎接入' : '欢迎回家' }}</text>
       <text v-if="terminal" class="login-cursor" aria-hidden="true">_</text>
     </view>
+  </view>
+  <view v-if="mode" class="login-shade" @click="switchMode('')" />
+  <view class="login-card" :class="{ 'login-sheet': mode }">
+    <template v-if="!mode">
     <button class="btn login-wechat" :disabled="busy" :loading="wechatBusy" @click="loginWechat">
       <image class="login-wechat-icon" src="/static/login/wechat.png" mode="aspectFit" aria-hidden="true" />
       <text>微信一键登录</text>
     </button>
-    <view class="login-divider">其他登录方式</view>
-    <view class="login-tabs" role="tablist" aria-label="登录方式">
-      <button id="login-tab-code" class="login-tab" :disabled="busy" :class="{ 'is-active': mode === 'code' }" role="tab" :aria-selected="mode === 'code'" aria-controls="login-panel" @click="mode = 'code'">验证码登录</button>
-      <button id="login-tab-password" class="login-tab" :disabled="busy" :class="{ 'is-active': mode === 'password' }" role="tab" :aria-selected="mode === 'password'" aria-controls="login-panel" @click="mode = 'password'">密码登录</button>
-    </view>
-    <view id="login-panel" role="tabpanel" :aria-labelledby="mode === 'code' ? 'login-tab-code' : 'login-tab-password'">
-      <template v-if="mode === 'code'">
+      <view class="login-hint">首次使用微信登录将自动注册</view>
+    </template>
+    <view v-else id="login-panel">
+      <view class="login-sheet-title">
+        <text>{{ titles[mode] }}</text>
+        <button class="login-action" aria-label="关闭" :disabled="busy" @click="switchMode('')">×</button>
+      </view>
+      <template v-if="mode !== 'password'">
         <view class="login-field">
           <input :value="phone" type="number" placeholder="手机号" maxlength="11" @input="phone = numericInput($event)"
-            @focus="editing = true" @blur="editing = false" :cursor-spacing="64" @confirm="send" />
+            :cursor-spacing="64" @confirm="send" />
         </view>
         <view class="login-field">
           <input :value="code" type="number" placeholder="验证码" maxlength="6" @input="code = numericInput($event)"
-            :focus="focusCode" @focus="editing = true" @blur="editing = false; focusCode = false" :cursor-spacing="64" @confirm="loginCode" />
+            :focus="focusCode" @blur="focusCode = false" :cursor-spacing="64" @confirm="loginCode" />
           <button class="login-action" :disabled="busy || sending || left > 0" :loading="sending" @click="send">{{ left ? `${left}s 后重发` : '获取验证码' }}</button>
+        </view>
+        <view v-if="mode === 'register'" class="login-field">
+          <input v-model="email" placeholder="邮箱（选填，用于找回密码）" />
         </view>
       </template>
       <template v-else>
         <view class="login-field">
-          <input v-model="identifier" placeholder="账号或手机号" @focus="editing = true" @blur="editing = false" :cursor-spacing="64" />
+          <input v-model="identifier" placeholder="手机号或红枫号" :cursor-spacing="64" />
         </view>
         <view class="login-field">
-          <input v-model="password" :password="!reveal" placeholder="密码" @focus="editing = true" @blur="editing = false" :cursor-spacing="64" @confirm="loginPassword" />
+          <input v-model="password" :password="!reveal" placeholder="密码" :cursor-spacing="64" @confirm="loginPassword" />
           <button class="login-action" :aria-label="reveal ? '隐藏密码' : '显示密码'" @click="reveal = !reveal">
             <view class="login-eye" :class="{ masked: !reveal }" />
           </button>
@@ -61,22 +77,41 @@
       </template>
     </view>
     <view class="login-options">
-      <checkbox-group @change="rememberMe = $event.detail.value.includes('remember')">
-        <label class="login-check"><checkbox value="remember" :checked="rememberMe" /><text>记住我（15 天）</text></label>
-      </checkbox-group>
       <view class="login-privacy-row">
         <checkbox-group @change="privacyAgreed = $event.detail.value.includes('privacy')">
           <label class="login-check"><checkbox value="privacy" :checked="privacyAgreed" /><text>已阅读并同意</text></label>
         </checkbox-group>
         <button class="login-privacy-link" @click="openPrivacy">《{{ MP_USER_TITLES.privacy }}》</button>
       </view>
+      <checkbox-group @change="rememberMe = $event.detail.value.includes('remember')">
+        <label class="login-check"><checkbox value="remember" :checked="rememberMe" /><text>15 天内自动登录</text></label>
+      </checkbox-group>
     </view>
-    <button class="btn btn--secondary login-submit" :disabled="busy" :loading="formBusy" @click="mode === 'code' ? loginCode() : loginPassword()">登录</button>
-    <view class="login-footer">
-      <text class="link" @click="openAuth('register')">用户注册</text>
-      <text class="link" @click="openAuth('reset')">忘记密码</text>
+    <template v-if="!mode">
+      <view class="login-tabs">
+        <button id="login-tab-code" class="login-tab" :disabled="busy" @click="switchMode('code')">手机验证码登录</button>
+        <button id="login-tab-password" class="login-tab" :disabled="busy" @click="switchMode('password')">密码登录</button>
+      </view>
+      <button class="login-action login-register" :disabled="busy" @click="switchMode('register')">新用户注册</button>
+    </template>
+    <template v-else>
+      <button class="btn login-submit" :disabled="busy" :loading="formBusy" @click="submit">{{ mode === 'register' ? '注册并登录' : '登录' }}</button>
+      <view class="login-footer">
+        <text class="link" @click="switchMode(mode === 'code' ? 'password' : 'code')">{{ mode === 'code' ? '密码登录' : '手机验证码登录' }}</text>
+        <text v-if="mode === 'password'" class="link" @click="openAuth('reset')">忘记密码</text>
+        <text v-else-if="mode === 'code'" class="link" @click="switchMode('register')">新用户注册</text>
+      </view>
+    </template>
+  </view>
+  <view v-if="pendingConsent" class="login-shade consent">
+    <view class="consent-card">
+      <view class="ui-heading">隐私保护提示</view>
+      <view class="mt-16">请先阅读并同意<text class="link" @click="openPrivacy">《{{ MP_USER_TITLES.privacy }}》</text></view>
+      <button class="btn mt-16" @click="accept">同意并{{ pendingConsent }}</button>
+      <button class="btn btn--secondary mt-16" @click="pendingConsent = ''">暂不同意</button>
     </view>
   </view>
+  </template>
   </view>
   </ThemeRoot>
 </template>
@@ -86,7 +121,9 @@ import { shareDestination } from '@/utils/share'
 import CyberMaple from '@/components/CyberMaple.vue'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { onHide, onShow } from '@dcloudio/uni-app'
+import MapleId from '@/components/MapleId.vue'
+import PasswordPane from '../account/panes/PasswordPane.vue'
+import { onHide, onShow, onLoad } from '@dcloudio/uni-app'
 import { isRememberedSession } from '@/utils/http'
 import { MP_USER_TITLES } from '@/utils/menu'
 import { PRIVACY_URL } from '@/utils/privacy'
@@ -97,7 +134,26 @@ import { useAuthStore } from '@/store/auth'
 import { useThemeStore } from '@/store/theme'
 
 const auth = useAuthStore()
-const mode = ref('code')
+const mode = ref('')
+const titles = { code: '手机验证码登录', password: '密码登录', register: '手机号注册' }
+const email = ref('')
+const registered = ref(null)
+const settingPassword = ref(false)
+const pendingConsent = ref('')
+let resume
+let pendingUnits = false
+onLoad(query => { if (query?.mode === 'register') mode.value = 'register' })
+
+function switchMode(next) {
+  if (busy.value || sending.value) return
+  if (next === 'register' || mode.value === 'register') code.value = ''
+  reveal.value = focusCode.value = false
+  mode.value = next
+}
+
+function finishRegistration() {
+  uni.reLaunch({ url: pendingUnits ? '/pages/units/index' : shareDestination() })
+}
 const phone = ref('')
 const code = ref('')
 const identifier = ref('')
@@ -108,11 +164,15 @@ const privacyAgreed = ref(false)
 const sending = ref(false)
 const themeStore = useThemeStore()
 const terminal = computed(() => themeStore.current === 'terminal')
+const scene = computed(() => '/static/login/' + themeStore.current + '-portrait.jpg')
+const bit = () => Math.random() < .5 ? '0' : '1'
+const columns = computed(() => terminal.value ? Array.from({ length: 24 }, (_, x) => ({
+  x, style: { left: (x * 4 + 2) + '%', animationDelay: -(x * 7 % 13) + 's', animationDuration: (6 + x % 7) + 's' },
+  bits: Array.from({ length: 10 + x % 12 }, bit).join(''), head: bit()
+})) : [])
 const visible = ref(true)
-const editing = ref(false)
 const reveal = ref(false)
 const focusCode = ref(false)
-const authenticated = ref(false)
 const wechatBusy = ref(false)
 const formBusy = ref(false)
 const busy = computed(() => wechatBusy.value || formBusy.value)
@@ -125,18 +185,25 @@ function toast(title) {
 
 function openPrivacy() { uni.navigateTo({ url: PRIVACY_URL }) }
 function openAuth(mode) { uni.navigateTo({ url: `/pages/auth/index?mode=${mode}` }) }
-function checkPrivacy() {
+function accept() {
+  privacyAgreed.value = true
+  pendingConsent.value = ''
+  resume()
+}
+
+function checkPrivacy(action = loginWechat, label = '登录') {
   if (privacyAgreed.value) return true
-  toast(`请阅读并同意《${MP_USER_TITLES.privacy}》`)
+  resume = action
+  pendingConsent.value = label
   return false
 }
 
 onHide(() => {
-  visible.value = editing.value = reveal.value = focusCode.value = false
+  visible.value = reveal.value = focusCode.value = false
 })
 onShow(async () => {
   visible.value = true
-  if (!isRememberedSession()) return
+  if (registered.value || !isRememberedSession()) return
   try {
     await auth.fetchMe('login')
     await themeStore.reconcileAfterLogin(auth.sync)
@@ -145,12 +212,12 @@ onShow(async () => {
 })
 
 async function send() {
-  if (busy.value || sending.value || left.value || !checkPrivacy()) return
+  if (busy.value || sending.value || left.value || !checkPrivacy(send, '获取验证码')) return
   sending.value = true
   try {
-    await api.sendCode(phone.value, 'LOGIN')
+    await api.sendCode(phone.value, mode.value === 'register' ? 'REGISTER' : 'LOGIN')
     showSmsCodeSent()
-    focusCode.value = visible.value && mode.value === 'code'
+    focusCode.value = visible.value && !!mode.value
     left.value = 60
     timer = setInterval(() => {
       left.value -= 1
@@ -165,8 +232,14 @@ async function send() {
 
 // 登录响应的 is_new 为 true（仅新建账号的那一次登录）才进入头像昵称设置页（REQ-FUNC-065 / IFC-027）
 async function afterLogin(result, remembered, source) {
-  authenticated.value = true
-  auth.setAuth(result.token, null, remembered)
+  auth.setAuth(result.token, source === 'register' ? result.user : null, remembered)
+  if (source === 'register') {
+    pendingUnits = !!result.registry_match?.pending
+    registered.value = { ...result.user, phone: phone.value }
+    await auth.fetchMe('login').catch(() => null)
+    await themeStore.reconcileAfterLogin(auth.sync)
+    return
+  }
   await auth.fetchMe('login')
   // 先对账账号级风格再跳转（ADR-027 第 4 条）
   await themeStore.reconcileAfterLogin(auth.sync)
@@ -175,14 +248,17 @@ async function afterLogin(result, remembered, source) {
   uni.reLaunch({ url: result.is_new === true ? shareDestination('/pages/profile-setup/index') : shareDestination() })
 }
 
-async function submitForm(request) {
-  if (busy.value || !checkPrivacy()) return
+function submit() {
+  return mode.value === 'password' ? loginPassword() : loginCode()
+}
+
+async function submitForm(request, source) {
+  if (busy.value || !checkPrivacy(() => submitForm(request, source), source === 'register' ? '注册' : '登录')) return
   formBusy.value = true
   const remembered = rememberMe.value
   try {
-    await afterLogin(await request(remembered), remembered)
+    await afterLogin(await request(remembered), remembered, source)
   } catch (e) {
-    authenticated.value = false
     toast(e.message)
   } finally {
     formBusy.value = false
@@ -190,11 +266,15 @@ async function submitForm(request) {
 }
 
 function loginCode() {
+  if (mode.value === 'register') {
+    return submitForm(remembered => api.register(phone.value, code.value, email.value.trim() || undefined, remembered, privacyAgreed.value), 'register')
+  }
   return submitForm(remembered => api.loginByCode(phone.value, code.value, remembered, privacyAgreed.value))
 }
 
 function loginPassword() {
-  return submitForm(remembered => api.loginByPassword(identifier.value, password.value, remembered, privacyAgreed.value))
+  if (/^[0-9]{10}$/.test(identifier.value.trim())) return toast('请输入手机号或红枫号')
+  return submitForm(remembered => api.loginByPassword(identifier.value.trim(), password.value, remembered, privacyAgreed.value))
 }
 
 function getWechatCode() {
@@ -204,6 +284,17 @@ function getWechatCode() {
       success: result => resolve(typeof result?.code === 'string' ? result.code.trim() : ''),
       fail: () => reject(new Error('微信登录失败，请重试'))
     })
+  })
+}
+
+function offerSms() {
+  uni.showModal({
+    title: '微信登录暂时不可用', content: '可以重新尝试，或通过手机验证码登录。',
+    confirmText: '短信登录', cancelText: '重试',
+    success: result => {
+      if (result.confirm) switchMode('code')
+      else if (result.cancel) loginWechat()
+    }
   })
 }
 
@@ -234,6 +325,7 @@ async function loginWechat() {
       if (!wxCode || wxCode.length > 128 || wxCode === previousCode) {
         console.warn('[微信登录] 取码失败', wxCode === previousCode ? '重复凭证' : '凭证格式异常')
         toast('未获取有效微信凭证，请重新登录')
+        offerSms()
         return
       }
       let result
@@ -247,6 +339,7 @@ async function loginWechat() {
         console.warn('[微信登录] WECHAT_CODE_INVALID', { stage, attempt: attempt + 1 })
         if (attempt === 1) {
           toast('微信凭证无效，请重新登录或使用短信验证码')
+          offerSms()
           return
         }
         previousCode = wxCode
@@ -256,8 +349,8 @@ async function loginWechat() {
       return
     }
   } catch (e) {
-    authenticated.value = false
     toast(e.message)
+    if (!e.status || e.status >= 500) offerSms()
   } finally {
     wechatBusy.value = false
   }

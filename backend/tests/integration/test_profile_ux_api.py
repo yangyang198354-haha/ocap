@@ -240,7 +240,7 @@ class FlowDetailTests(ApiTestBase):
                          {"id", "display_name", "real_name", "nickname", "avatar_url",
                           "account_no", "identity_label"})
         # 无清册实名时回退账号占位，不回退昵称（昵称可重复）
-        self.assertEqual(row["approvers"][0]["display_name"], f"用户{approver.account_no}")
+        self.assertEqual(row["approvers"][0]["display_name"], approver.identity_label)
 
         other, _ = self.make_user(nickname="审批乙")
         self.make_seat(other)

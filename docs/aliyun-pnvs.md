@@ -30,6 +30,8 @@ ALIYUN_SMS_SIGN_NAME=<赠送签名名称，不带方括号>
 | `ALIYUN_SMS_TEMPLATE_CANCEL` | `100005` | 注销前验证已绑定号码 |
 | `ALIYUN_SMS_TEMPLATE_TTL_MINUTES` | `5` | 短信显示的有效分钟数，须与 `code.sms.ttl_seconds` 一致 |
 
+修改红枫号直接使用赠送的验证绑定手机号模板 `100005`，无需配置新模板。验证码用途为 `MAPLE_CHANGE`，与注销验证码分开核验。
+
 模板参数为 `code` 和 `min`。请保持默认的 6 位数字验证码和 5 分钟有效期，除非业务配置也同步调整。密码找回使用邮箱。
 
 ## 验证与排查

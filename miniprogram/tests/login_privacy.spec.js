@@ -13,7 +13,8 @@ const me = { profile: { id: 1, nickname: '用户' }, identities: { labels: ['游
 describe('小程序登录同意与记住我', () => {
   it.each(['register', 'reset'])('%s 页面品牌只显示赛博红枫', async mode => {
     const { wrapper } = await mountPage(Auth, { token: '', query: { mode } })
-    expect(wrapper.get('.ui-heading').text()).toBe(mode === 'reset' ? '找回密码' : '手机号注册')
+    if (mode === 'register') expect(uni.reLaunch).toHaveBeenCalledWith({ url: '/pages/login/index?mode=register' })
+    else expect(wrapper.get('.ui-heading').text()).toBe('找回密码')
     expect(wrapper.get('.wb-note').text()).toBe('赛博红枫')
     expect(wrapper.text()).not.toContain('红枫岭')
     wrapper.unmount()
@@ -106,7 +107,8 @@ describe('小程序登录同意与记住我', () => {
     wrapper.vm.loginWechat()
     expect(uni.login).not.toHaveBeenCalled()
     expect(requests()).toHaveLength(0)
-    expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '请阅读并同意《隐私保护》' }))
+    await flushPromises()
+    expect(wrapper.get('.consent').text()).toContain('请先阅读并同意《隐私保护》')
     expect(wrapper.get('.login-privacy-row').html()).toBe(privacyRow)
     wrapper.unmount()
   })
@@ -132,8 +134,8 @@ describe('小程序登录同意与记住我', () => {
     uni.login.mockImplementation(({ success }) => success({ code: 'wx-login' }))
     const { wrapper } = await mountPage(Login, { token: '' })
     const groups = wrapper.findAll('checkbox-group')
-    await groups[0].trigger('change', { detail: { value: ['remember'] } })
-    await groups[1].trigger('change', { detail: { value: ['privacy'] } })
+    await groups[1].trigger('change', { detail: { value: ['remember'] } })
+    await groups[0].trigger('change', { detail: { value: ['privacy'] } })
     wrapper.vm.loginWechat()
     await flushPromises()
     expect(requests().find(r => r.path === '/auth/wechat/miniapp').data).toEqual({

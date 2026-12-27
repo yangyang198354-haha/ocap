@@ -108,8 +108,8 @@ class PublicScopeTests(ResBase):
         self.initiator.nickname = None
         self.initiator.save()
         row = self.api("get", "/resolutions", {"scope": "public"}, token=gtoken).json()["results"][0]
-        self.assertEqual(row["initiator"]["display_name"], self.initiator.account_no)
-        self.assertEqual(self.api("get", f"/resolutions/{res.id}", token=gtoken).json()["initiator"]["display_name"], self.initiator.account_no)
+        self.assertEqual(row["initiator"]["display_name"], self.initiator.identity_label)
+        self.assertEqual(self.api("get", f"/resolutions/{res.id}", token=gtoken).json()["initiator"]["display_name"], self.initiator.identity_label)
 
     def test_tc_int_1063_votes_array_removed_from_list_and_detail(self):
         """TC-INT-1063 / AC-251-06、NFUNC-046(3)：列表与详情响应都不含 votes 键、不含任何 voter 标识或 choice（"谁投了什么"出现数 0）；只有聚合 vote_counts。"""
@@ -247,7 +247,7 @@ class ParticipantsEndpointTests(ResBase):
         for item in body["results"]:
             self.assertEqual(set(item), {"user_id", "display_name", "avatar_url", "voted_at"})
         self.assertEqual([i["user_id"] for i in body["results"]], [u.id for u, _ in self.members])
-        self.assertEqual([i["display_name"] for i in body["results"]], ["委员甲", "委员乙", self.members[2][0].account_no])
+        self.assertEqual([i["display_name"] for i in body["results"]], ["委员甲", "委员乙", self.members[2][0].identity_label])
         self.assertEqual(body["results"][0]["avatar_url"], "/api/v1/attachments/00000000-0000-0000-0000-000000000001/download")
         self.assertIsNone(body["results"][2]["avatar_url"])
         text = resp.content.decode()

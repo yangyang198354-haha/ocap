@@ -17,7 +17,7 @@ export const api = {
     http.post('/auth/login/password', { identifier, password, ...loginOptions(rememberMe, privacyAgreed) }),
   loginByWechat: (code, rememberMe = false, privacyAgreed = false) =>
     http.post('/auth/wechat/miniapp', { code, ...loginOptions(rememberMe, privacyAgreed) }),
-  register: (phone, code, email) => http.post('/auth/register', { phone, code, email }),
+  register: (phone, code, email, rememberMe, privacyAgreed) => http.post('/auth/register', { phone, code, email, ...loginOptions(rememberMe, privacyAgreed) }),
   resetPassword: (email, code, password, passwordConfirm) =>
     http.post('/auth/password/reset', { email, code, password, confirm_password: passwordConfirm }),
   logout: () => http.post('/auth/logout', {}),

@@ -75,7 +75,8 @@ class PnvsTests(ApiTestBase):
     def test_templates_preserve_leading_zero_and_minutes(self):
         with override_settings(ALIYUN_SMS_TEMPLATE_TTL_MINUTES=3):
             for purpose, template in (("LOGIN", "100001"), ("REGISTER", "100001"),
-                                      ("CHANGE_PHONE", "100002"), ("CANCEL", "100005")):
+                                      ("CHANGE_PHONE", "100002"), ("MAPLE_CHANGE", "100005"),
+                                      ("CANCEL", "100005")):
                 with self.subTest(purpose=purpose):
                     get_sms_gateway().send_code(next_phone(), "001234", purpose)
                     req = self.send.call_args.args[0]

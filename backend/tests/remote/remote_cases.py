@@ -62,7 +62,7 @@ class ReadOnlyChecks(RemoteBase):
         housing = self.j(R.get("/me/housing", "e2e_guest"))
         self.assertEqual(set(housing), {"summary", "units", "pending_review_count"})
         prof = self.j(R.get("/me/profile", "e2e_guest"))
-        self.assertTrue({"account_no", "phone", "nickname", "avatar_url", "birthday", "email"} <= set(prof))
+        self.assertTrue({"maple_id", "phone", "nickname", "avatar_url", "birthday", "email"} <= set(prof))
 
     def test_321_ac_157_01_03_04_identity_consistent_across_views(self):
         """TC-E2E-321 / AC-157-01、03、04：e2e_multi 两行（产权业主 + 同住人）、汇总"产权业主"且多次刷新不变；游客汇总"游客"；管理端标签一致。"""
@@ -78,7 +78,7 @@ class ReadOnlyChecks(RemoteBase):
         self.assertEqual(h["summary"]["label"], "产权业主")
         guest = self.j(R.get("/me/housing", "e2e_guest"))
         self.assertEqual((guest["summary"]["label"], guest["units"]), ("游客", []))
-        account_no = self.j(R.get("/me/profile", "e2e_multi"))["account_no"]
+        account_no = "用户#" + str(self.j(R.get("/me/profile", "e2e_multi"))["id"])
         users = self.j(R.get("/admin/users", "admin", params={"q": account_no}))["results"]
         self.assertEqual([u["identity_label"] for u in users if u["account_no"] == account_no], ["产权业主"])
 
@@ -103,7 +103,7 @@ class ReadOnlyChecks(RemoteBase):
 
     def test_324_ac_159_01_06_user_search_masks_phone_and_requires_admin(self):
         """TC-E2E-324 / AC-159-01、AC-159-06：管理员按账号、手机号后四位、昵称搜索均命中 e2e_owner_a；手机号脱敏；非管理员 403。"""
-        account_no = self.j(R.get("/me/profile", "e2e_owner_a"))["account_no"]
+        account_no = "用户#" + str(self.j(R.get("/me/profile", "e2e_owner_a"))["id"])
         for q in (account_no, "0001", "e2e_owner_a"):
             rows = self.j(R.get("/admin/users", "admin", params={"q": q}))["results"]
             hit = [r for r in rows if r["account_no"] == account_no]

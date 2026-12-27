@@ -345,7 +345,7 @@ class AdminAppealListTests(OwnerAuthBase):
         body = self.listing()
         row = next(r for r in body["results"] if r["id"] == appeal_id)
         self.assertEqual(row["owner_name"], "张三测")
-        self.assertEqual((row["applicant"]["account_no"], row["applicant"]["nickname"]), (user.account_no, "小明"))
+        self.assertEqual((row["applicant"]["account_no"], row["applicant"]["nickname"]), (user.identity_label, "小明"))
         self.assertEqual(row["unit"], {"unit_id": self.unit.id, "specific_part": self.unit.specific_part})
         self.assertTrue(row["submitted_at"])
         self.assertEqual(len(row["proof"]), 3)

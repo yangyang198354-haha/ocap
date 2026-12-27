@@ -43,7 +43,7 @@ def resolution_view(row: Resolution, *, with_content: bool = True, stats: VoteSt
         "id": row.id, "title": row.title, "status": row.status, "approval_mode": row.approval_mode,
         "vote_deadline": row.vote_deadline,
         "initiator": {"id": row.initiator_id, "labels": row.initiator_labels,
-                      "display_name": initiator.nickname or initiator.account_no},
+                      "display_name": initiator.nickname or initiator.identity_label},
         "revision": row.revision, "decided_at": row.decided_at, "result": row.result,
         "created_at": row.created_at, "attachments": linked_attachment_list("resolution", row.id),
         "participation": None,
@@ -183,7 +183,7 @@ class ResolutionParticipantsView(APIView):
             return Response({"mode": row.approval_mode, "count": 0, "results": []})
         votes = (row.votes.filter(revision=row.revision).select_related("voter").order_by("voted_at", "id"))
         results = [{"user_id": v.voter_id,
-                    "display_name": v.voter.nickname or v.voter.account_no,
+                    "display_name": v.voter.nickname or v.voter.identity_label,
                     "avatar_url": v.voter.avatar_url, "voted_at": v.voted_at} for v in votes]
         return Response({"mode": row.approval_mode, "count": len(results), "results": results})
 

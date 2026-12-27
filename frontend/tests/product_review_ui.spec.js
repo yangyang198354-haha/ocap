@@ -291,11 +291,11 @@ describe('个人中心 me/* 各页（原 Me.vue）', () => {
 
 // ------------------------------------------------------------------ 登录页 / 导航 / 详情
 describe('登录页、导航与内容详情', () => {
-  it('TC-UNIT-535 / AC-163-01：密码登录输入框提示为"账号或手机号"，不含"邮箱"', async () => {
+  it('TC-UNIT-535 / AC-163-01：密码登录输入框提示为"手机号或红枫号"，不含"邮箱"', async () => {
     const { wrapper } = await mountPage(Login)
     await wrapper.get('#tab-password').trigger('click')
     const form = wrapper.get('#portal-password-login')
-    expect(form.get('input[name="identifier"]').attributes('placeholder')).toBe('账号或手机号')
+    expect(form.get('input[name="identifier"]').attributes('placeholder')).toBe('手机号或红枫号')
     expect(form.html()).not.toContain('邮箱')
   })
 

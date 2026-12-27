@@ -10,6 +10,7 @@
           <div class="profile-cover"></div>
           <AuthImage :src="profile.avatar_url" alt="我的头像" :size="88" />
           <h1>{{ profile.nickname || '个人中心' }}</h1>
+          <div v-if="profile.maple_id">红枫号 {{ profile.maple_id }}</div>
           <span class="identity">{{ auth.identitySummary.label }}</span>
           <router-link v-if="profile.id && !profile.phone" to="/me/phone">绑定手机号 ›</router-link>
           <button class="bio" @click="router.push('/me/profile?edit=1')">{{ profile.signature || '写一句个性签名 ›' }}</button>

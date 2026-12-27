@@ -3,7 +3,7 @@
     <div class="card auth-form-card">
       <template v-if="complete">
         <h2>密码已重置</h2>
-        <p class="muted">请使用账号或手机号和新密码重新登录。</p>
+        <p class="muted">请使用手机号或红枫号和新密码重新登录。</p>
         <router-link to="/login">返回登录</router-link>
       </template>
       <form v-else @submit.prevent="submit">

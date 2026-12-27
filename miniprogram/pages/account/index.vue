@@ -1,11 +1,13 @@
 <template>
   <ThemeRoot>
     <view v-if="tab === 'security'" class="account-list">
+      <MapleId :profile="details" @saved="Object.assign(details, $event)" />
       <view v-for="item in security" :key="item.key" class="account-row" role="button"
             hover-class="account-pressed" @click="navigatePortal('/pages/account/index?tab=' + item.key)">
         <text :class="{ 'account-danger': item.key === 'cancel' }">{{ item.label }}</text>
         <text v-if="item.key === 'phone'" class="account-value">{{ details.phone || '未绑定' }}</text>
         <text v-if="item.key === 'email'" class="account-value">{{ details.email || '未填写' }}</text>
+        <text v-if="item.key === 'password' && details.has_password != null" class="account-value">{{ details.has_password ? '已设置' : '未设置' }}</text>
         <view class="account-arrow" />
       </view>
     </view>
@@ -19,6 +21,7 @@
 </template>
 
 <script setup>
+import MapleId from '@/components/MapleId.vue'
 import { ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'

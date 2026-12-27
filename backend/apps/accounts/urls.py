@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .maple import MapleView
 from .views import (
     AdminAccountListCreateView, AdminLoginView, AdminPasswordResetView, AdminThemePreferenceView,
     AdminUserListView, CodeRequestView, EmailVerifyView, LoginByCodeView, PasswordResetView,
@@ -9,6 +10,7 @@ from .views import (
 
 urlpatterns = [
     path("auth/codes", CodeRequestView.as_view()),
+    path("me/maple-id", MapleView.as_view()),
     path("me/codes", MeCodeRequestView.as_view()),
     path("auth/register", RegisterView.as_view()),
     path("auth/login/code", LoginByCodeView.as_view()),

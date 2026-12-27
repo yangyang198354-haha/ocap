@@ -16,7 +16,7 @@ function fail(message) { emit('error',message); toast(message) }
 async function send() {
   if (sending.value || left.value || props.disabled) return
   const email=props.purpose==='EMAIL_VERIFY'
-  if (!email && !/^\d{11}$/.test(props.target)) return fail('请输入 11 位手机号')
+  if (!email && props.purpose!=='MAPLE_CHANGE' && !/^\d{11}$/.test(props.target)) return fail('请输入 11 位手机号')
   sending.value=true
   emit('error','')
   try {

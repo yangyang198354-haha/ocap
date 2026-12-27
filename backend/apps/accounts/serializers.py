@@ -11,6 +11,8 @@ class AdminAccountSerializer(serializers.ModelSerializer):
 
 
 class AdminUserSerializer(serializers.ModelSerializer):
+    account_no = serializers.ReadOnlyField(source="identity_label")
+
     class Meta:
         model = User
         fields = ["id", "account_no", "phone", "nickname", "status", "last_login_at"]
@@ -27,5 +29,5 @@ class AdminUserSerializer(serializers.ModelSerializer):
         data["avatar_url"] = instance.avatar_url
         # 审批等场景展示实名（无实名时回退账号），不回退昵称（昵称可重复）
         data["display_name"] = (data["real_names"][0] if data["real_names"]
-                                else f"用户{instance.account_no}")
+                                else instance.identity_label)
         return data

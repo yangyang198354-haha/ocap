@@ -1,10 +1,26 @@
 """账号主体与凭据（MOD-003）。"""
+import secrets
 import uuid
 
 from django.db import models
 
 
+def generate_maple_id():
+    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+    while True:
+        value = "hf_" + "".join(secrets.choice(alphabet) for _ in range(6))
+        if not User.objects.filter(maple_id=value).exists() and not RetiredMapleId.objects.filter(pk=value).exists():
+            return value
+
+
+class RetiredMapleId(models.Model):
+    value = models.CharField(max_length=20, primary_key=True)
+
+
 class User(models.Model):
+    maple_id = models.CharField(max_length=20, unique=True, default=generate_maple_id)
+    maple_changed_at = models.DateTimeField(null=True, blank=True)
+
     EMAIL_STATES = [
         ("NONE", "无"), ("UNVERIFIED_REG", "注册未验证"),
         ("UNVERIFIED_CHANGED", "修改未验证"), ("VERIFIED", "已验证"),
@@ -37,7 +53,7 @@ class User(models.Model):
 
     @property
     def identity_label(self) -> str:
-        return f"用户{self.account_no}"
+        return f"用户#{self.pk}"
 
     @property
     def avatar_url(self) -> str | None:

@@ -241,7 +241,7 @@ class SessionJourneyTests(ApiTestBase):
         user, _ = self.make_user()
         user.password = make_password("Passw0rd123")
         user.save()
-        token = self.api("post", "/auth/login/password", {"identifier": user.account_no,
+        token = self.api("post", "/auth/login/password", {"identifier": user.maple_id,
                                                           "password": "Passw0rd123",
                                                           "client": "miniapp", "privacy_agreed": True, "privacy_version": "2026-12-02"}).data["token"]
         row = AuthToken.objects.get(key_hash=_sha256(token))
@@ -339,7 +339,7 @@ class PagingAndRegressionJourneyTests(ApiTestBase):
         user.save()
         login = self.assert_ok(self.api("post", "/auth/login/password", {"identifier": user.phone, "password": "Passw0rd123"}))
         self.assertTrue({"token", "user", "is_new"} <= set(login.data))
-        self.assertEqual((login.data["user"]["account_no"], login.data["is_new"]), (user.account_no, False))
+        self.assertEqual((login.data["user"]["maple_id"], login.data["is_new"]), (user.maple_id, False))
         token = login.data["token"]
         listing = self.assert_ok(self.api("get", "/resolutions", {"scope": "public"}, token=token)).data
         self.assertTrue({"count", "page", "page_size", "results"} <= set(listing))
@@ -349,4 +349,4 @@ class PagingAndRegressionJourneyTests(ApiTestBase):
                          (True, ["游客"], "e2e_回归"))
         self.assertEqual(self.assert_ok(self.api("get", "/me/housing", token=token)).data["units"], [])
         prof = self.assert_ok(self.api("get", "/me/profile", token=token)).data
-        self.assertEqual((prof["account_no"], prof["nickname"], prof["phone"]), (user.account_no, "e2e_回归", "139****" + user.phone[-4:]))
+        self.assertEqual((prof["maple_id"], prof["nickname"], prof["phone"]), (user.maple_id, "e2e_回归", "139****" + user.phone[-4:]))

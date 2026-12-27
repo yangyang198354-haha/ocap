@@ -24,6 +24,7 @@
         </view>
         <view v-if="profile.id" class="public-profile" role="button" hover-class="pressed" @click="openProfile">预览主页</view>
       </view>
+      <MapleId :profile="profile" @saved="Object.assign(profile, $event)" />
       <view class="bio-row" :class="{ 'bio-empty': !bio }" role="button" hover-class="pressed"
             :aria-label="bio ? '编辑个性签名，' + bio : '添加个性签名'" @click="edit('signature')">
         <text v-if="terminal" class="bio-mark" aria-hidden="true">&gt;</text>
@@ -98,6 +99,7 @@
 </template>
 
 <script setup>
+import MapleId from '@/components/MapleId.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { api } from '@/utils/api'
 import { getToken } from '@/utils/http'

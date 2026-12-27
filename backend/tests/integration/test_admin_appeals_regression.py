@@ -33,7 +33,7 @@ class AdminAppealListRegressionTests(ApiTestBase):
         self.assertEqual(item["id"], appeal.id)
         self.assertEqual(item["status"], "PENDING")
         self.assertEqual(item["applicant"]["id"], user.id)
-        self.assertEqual(item["applicant"]["account_no"], user.account_no)
+        self.assertEqual(item["applicant"]["account_no"], user.identity_label)
         self.assertEqual(set(item["applicant"]), {"id", "account_no", "nickname", "avatar_url", "phone", "has_phone"})
         self.assertEqual(item["applicant"]["phone"], user.phone, "管理后台展示完整手机号")
         self.assertEqual(item["proof"], [])

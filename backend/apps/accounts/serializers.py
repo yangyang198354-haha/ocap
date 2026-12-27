@@ -15,7 +15,9 @@ class AdminUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "account_no", "phone", "nickname", "status", "last_login_at"]
+        fields = ["id", "account_no", "phone", "nickname", "status", "created_at", "last_login_at",
+                  "last_active_at", "login_count", "login_history_partial", "last_login_client",
+                  "last_login_method"]
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

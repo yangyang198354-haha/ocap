@@ -139,7 +139,8 @@ class RegisterView(APIView):
         user = AccountService.register_by_phone(phone=phone, code=code, email=data.get("email"))
         if data.get("client") == "miniapp":
             _record_miniapp_privacy(request, user)
-        token = AccountService.issue_token(user, session_kind=kind)
+        token = AccountService.login_session(
+            user, session_kind=kind, client=data.get("client", "web"), method="register")
         result = auth_result(user, token, is_new=True)
         # ADR-130：auto_bound 已弃用、恒为空（保留仅为兼容）；改为开启待确认状态，由用户在引导页确认后绑定
         result["auto_bound"] = []
@@ -159,7 +160,8 @@ class LoginByCodeView(APIView):
                                                   code=str(data.get("code", "")))
         if data.get("client") == "miniapp":
             _record_miniapp_privacy(request, user)
-        token = AccountService.issue_token(user, session_kind=kind)
+        token = AccountService.login_session(
+            user, session_kind=kind, client=data.get("client", "web"), method="sms")
         return Response(auth_result(user, token))
 
 
@@ -177,7 +179,8 @@ class LoginByPasswordView(APIView):
         user = AccountService.login_by_password(identifier=identifier, password=password)
         if data.get("client") == "miniapp":
             _record_miniapp_privacy(request, user)
-        token = AccountService.issue_token(user, session_kind=kind)
+        token = AccountService.login_session(
+            user, session_kind=kind, client=data.get("client", "web"), method="password")
         return Response(auth_result(user, token))
 
 
@@ -223,7 +226,8 @@ class MiniappLoginView(APIView):
             channel="MINIAPP", openid=session.openid, unionid=session.unionid,
         )
         _record_miniapp_privacy(request, user)
-        token = AccountService.issue_token(user, session_kind=kind)
+        token = AccountService.login_session(
+            user, session_kind=kind, client="miniapp", method="wechat")
         return Response(auth_result(user, token, is_new=is_new))
 
 
@@ -268,7 +272,8 @@ class WebWechatExchangeView(APIView):
     def post(self, request):
         data = request.data or {}
         user = verify_login_ticket(str(data.get("ticket", "")))
-        token = AccountService.issue_token(user, session_kind=_session_kind(data))
+        token = AccountService.login_session(
+            user, session_kind=_session_kind(data), client="web", method="wechat")
         return Response(auth_result(user, token))
 
 
@@ -481,6 +486,11 @@ class AdminUserListView(APIView):
                 queryset=Seat.objects.filter(effective_q(timezone.localdate())),
             ),
         )
+        user_status = request.query_params.get("status")
+        if user_status:
+            if user_status not in {"ACTIVE", "CANCELLED"}:
+                raise ApiError("INVALID_VALUE", "账号状态不合法")
+            qs = qs.filter(status=user_status)
         if q:
             condition = Q(account_no__icontains=q) | Q(nickname__icontains=q)
             if q.startswith("用户#") and q[3:].isdigit() and len(q) <= 21:

@@ -214,11 +214,11 @@ describe('管理端表格宽度（ADR-121，R-02，AC-231-02）', () => {
     expect(by['AdminMemberships.vue#0']).toMatchObject({ cols: 13, total: 1550 })
     expect(by['AdminSeats.vue#0']).toMatchObject({ cols: 15, total: 1590 })
     expect(by['AdminAppeals.vue#0']).toMatchObject({ cols: 6, total: 880 })
-    expect(by['AdminUsers.vue#1']).toMatchObject({ cols: 9, total: 990 })
+    expect(by['AdminUsers.vue#1']).toMatchObject({ cols: 9, total: 1085 })
     expect(by['AdminUsers.vue#0']).toMatchObject({ cols: 4, total: 480 })
     // 注册用户表列顺序与含义不变（AdminUsers.vue 注册用户表）
     const tpl = read('frontend/src/admin/AdminUsers.vue').split('<script')[0]
     const labelsOf = [...tpl.split('v-if="isRegistered"')[1].matchAll(/<el-table-column[^>]*\blabel="([^"]+)"/g)].map((m) => m[1])
-    expect(labelsOf).toEqual(['ID', '账号', '手机号', '昵称', '状态', '身份', '认证', '实名', '上次登录'])
+    expect(labelsOf).toEqual(['ID', '账号', '手机号', '昵称', '状态', '身份', '认证', '实名', '登录统计'])
   })
 })

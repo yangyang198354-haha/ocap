@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { usePageShare } from '../utils/usePageShare'
-import { mountPage, respondWith } from './helpers'
+import { byText, mountPage, respondWith } from './helpers'
 import { triggerPageHook } from './stubs/uni-app'
 import { shareDestination, shareTarget } from '../utils/share'
 import { redirectToLogin } from '../utils/http'
@@ -137,7 +137,7 @@ describe('微信分享权限', () => {
     respondWith({ 'PATCH /me/profile': fields => fields })
     const { wrapper } = await mountPage(Setup, { query: options })
     if (action === '保存') await wrapper.vm.save({ detail: { value: { nickname: '小枫' } } })
-    else await wrapper.get('.btn--secondary').trigger('click')
+    else await byText(wrapper, 'button', '稍后设置').trigger('click')
     expect(uni.reLaunch).toHaveBeenLastCalledWith({ url: '/pages/info/detail?id=12' })
     wrapper.unmount()
   })

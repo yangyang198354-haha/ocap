@@ -8,6 +8,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed
 
@@ -195,7 +196,6 @@ class AccountService:
         user = User.objects.filter(phone=phone, status="ACTIVE").first()
         if user is None:
             raise ApiError("PHONE_NOT_REGISTERED", "该手机号尚未注册", 404)
-        _touch_login(user)
         return user
 
     @classmethod
@@ -222,7 +222,6 @@ class AccountService:
                                {"retry_after": decision.retry_after})
             raise ApiError("LOGIN_FAILED", "账号或密码错误；若从未设置过密码，请使用验证码登录")
         RateLimiter.reset(key)
-        _touch_login(user)
         return user
 
     @classmethod
@@ -284,6 +283,21 @@ class AccountService:
             WeChatIdentity.objects.create(user=user, channel=channel, openid=openid, unionid=unionid)
             return user, True
 
+    @classmethod
+    @transaction.atomic
+    def login_session(cls, user: User, *, session_kind: str, client: str, method: str) -> str:
+        """仅真实登录调用。合并换发、管理员会话不计入用户登录。"""
+        member = User.objects.select_for_update().get(pk=user.pk)
+        if member.status != "ACTIVE":
+            raise AuthenticationFailed("账号不可用")
+        token = cls.issue_token(member, session_kind=session_kind)
+        now = timezone.now()
+        User.objects.filter(pk=member.pk).update(
+            last_login_at=now, last_active_at=now, login_count=F("login_count") + 1,
+            last_login_client=client, last_login_method=method,
+        )
+        return token
+
     @staticmethod
     def issue_token(principal, *, session_kind: str = "IDLE") -> str:
         is_admin = getattr(principal, "is_admin_principal", False)
@@ -328,6 +342,15 @@ class AccountService:
             raise AuthenticationFailed("账号已停用")
         if row.principal == "MEMBER" and principal.status != "ACTIVE":
             raise AuthenticationFailed("账号不可用")
+        if row.principal == "MEMBER":
+            # 所有终端共用同一个五分钟窗口，不影响各令牌独立的到期策略。
+            cutoff = now - timedelta(minutes=5)
+            if principal.last_active_at is None or principal.last_active_at <= cutoff:
+                updated = User.objects.filter(pk=principal.pk, status="ACTIVE").filter(
+                    Q(last_active_at__isnull=True) | Q(last_active_at__lte=cutoff)
+                ).update(last_active_at=now)
+                if updated:
+                    principal.last_active_at = now
         return principal
 
     @staticmethod
@@ -433,7 +456,7 @@ class AccountService:
             if visible and not AccountService._is_verified_owner(user):
                 raise ApiError("FORBIDDEN", "仅已验证产权业主可开启实名展示", 403)
             user.real_name_visible = visible
-        user.save()
+        user.save(update_fields=editable | {"email_state"})
         return user
 
     @staticmethod
@@ -478,7 +501,8 @@ class AccountService:
             user.birthday = None
             user.status = "CANCELLED"
             user.cancelled_at = timezone.now()
-            user.save()
+            user.save(update_fields=["phone", "email", "verified_email", "email_state", "nickname",
+                                     "avatar_attachment_id", "password", "gender", "birthday", "status", "cancelled_at"])
             AccountService.revoke_tokens(user.id)
 
     @staticmethod
@@ -497,20 +521,16 @@ class AccountService:
                 setattr(primary, field, getattr(secondary, field))
         if primary.email_state == "NONE" and secondary.email_state != "NONE":
             primary.email_state = secondary.email_state
-        primary.save()
-
-
-def _touch_login(user: User) -> None:
-    user.last_login_at = timezone.now()
-    user.save(update_fields=["last_login_at"])
+        primary.save(update_fields=fields + ["email_state"])
 
 
 def verify_login_ticket(ticket: str) -> User:
     row = LoginTicket.objects.select_related("user").filter(ticket_hash=_sha256(ticket)).first()
     if row is None or row.consumed_at is not None or row.expires_at <= timezone.now():
         raise ApiError("TICKET_INVALID", "票据无效或已过期")
-    row.consumed_at = timezone.now()
-    row.save(update_fields=["consumed_at"])
+    # 同一个扫码回调被并发兑换时，只允许一次登录。
+    if not LoginTicket.objects.filter(pk=row.pk, consumed_at__isnull=True).update(consumed_at=timezone.now()):
+        raise ApiError("TICKET_INVALID", "票据无效或已过期")
     return row.user
 
 

@@ -43,12 +43,14 @@ describe('注册用户目录展示', () => {
             {
               id: 1, account_no: '1000000001', phone: '138****0001', nickname: '甲',
               status: 'ACTIVE', identity_label: '户主', certified_units: 2,
-              real_names: ['张三', '李四'], last_login_at: '2026-11-10T09:05:00+08:00'
+              real_names: ['张三', '李四'], login_count: 7, last_login_client: 'miniapp', last_login_method: 'wechat',
+              created_at: '2026-09-01T10:00:00+08:00', last_active_at: '2026-11-10T11:06:00+08:00',
+              last_login_at: '2026-11-10T09:05:00+08:00'
             },
             {
               id: 2, account_no: '1000000002', phone: null, nickname: '乙',
               status: 'ACTIVE', identity_label: '游客', certified_units: 0,
-              real_names: [], last_login_at: null
+              real_names: [], last_login_at: null, login_count: 2, login_history_partial: true
             }
           ]
         }
@@ -69,7 +71,19 @@ describe('注册用户目录展示', () => {
     expect(text).toContain('游客')
     expect(text).toContain('未认证')
     expect(text).toContain('—')
-    expect(text).toContain('从未登录')
+    expect(text).toContain('暂无记录')
+    expect(text).not.toContain('从未登录')
+    expect(text).toContain('累计登录 7 次')
+    expect(text).toContain('约 2 次')
+    expect(text).toContain('小程序 · 微信')
+    expect(text).toContain('2026-09-01 10:00')
+    expect(text).toContain('2026-11-10 11:06')
+    expect(adminHttp.get.mock.calls.at(-1)[1].params.status).toBe('ACTIVE')
+    const select = wrapper.findComponent({ name: 'ElSelect' })
+    select.vm.$emit('update:modelValue', 'CANCELLED')
+    select.vm.$emit('change', 'CANCELLED')
+    await flushPromises()
+    expect(adminHttp.get.mock.calls.at(-1)[1].params).toMatchObject({ status: 'CANCELLED', page: 1 })
     wrapper.unmount()
   })
 })

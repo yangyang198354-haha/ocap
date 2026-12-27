@@ -40,6 +40,11 @@ class User(models.Model):
     status = models.CharField(max_length=16, choices=STATUSES, default="ACTIVE")
     created_at = models.DateTimeField(auto_now_add=True)
     last_login_at = models.DateTimeField(null=True, blank=True)
+    last_active_at = models.DateTimeField(null=True, blank=True)
+    login_count = models.PositiveBigIntegerField(default=0)
+    login_history_partial = models.BooleanField(default=False)
+    last_login_client = models.CharField(max_length=12, blank=True)
+    last_login_method = models.CharField(max_length=16, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     # MOD-023：界面风格偏好；NULL = 未选择（客户端按默认风格 bento 解释）
     theme_key = models.CharField(max_length=32, null=True, blank=True)

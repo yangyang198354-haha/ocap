@@ -71,6 +71,7 @@ export const meApi = {
   verifyEmail: (code, email) => post('/me/email/verify', email ? { email, code } : { code }),
   // 绑定/换绑：后端遇到已属他人的手机号会合并账号，返回 { merged, token?, user? }（REQ-FUNC-026/028）
   bindPhone: (phone, code) => post('/me/phone/bind', { phone, code }),
+  bindPhoneGuided: (phone, code, confirm_merge) => post('/me/phone/bind-guided', { phone, code, confirm_merge }),
   changePhone: (oldPhone, newPhone, oldCode, newCode) =>
     post('/me/phone/change', { old_phone: oldPhone, new_phone: newPhone, old_code: oldCode, new_code: newCode }),
   cancelAccount: (phone, code) => post('/me/cancel', { phone, code })

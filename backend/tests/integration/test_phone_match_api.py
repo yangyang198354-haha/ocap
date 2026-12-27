@@ -84,6 +84,17 @@ class BindChangeMergeTests(PhoneMatchBase):
         wx = self.assert_ok(self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": code}))
         return wx.data["user"]["id"], wx.data["token"]
 
+    def test_guided_bind_prompts_without_automatic_membership(self):
+        phone = next_phone()
+        unit = self.reg_unit([phone])
+        uid, token = self._wechat_user()
+        code = self.request_me_code(token, "BIND_PHONE", target=phone)
+        bound = self.assert_ok(self.api("post", "/me/phone/bind-guided",
+                                       {"phone": phone, "code": code, "confirm_merge": False}, token=token))
+        self.assertEqual(bound.data["registry_match"], {"pending": True, "count": 1})
+        self.assertEqual([u["unit_id"] for u in self.matches(token).data["units"]], [unit.id])
+        self.assertFalse(Membership.objects.filter(user_id=uid).exists())
+
     def test_tc_int_935_wechat_first_bind_triggers_and_no_phone_no_match(self):
         """TC-INT-935 / AC-239-05、AC-239-08、AC-242-04：微信用户无手机号时无匹配；首次绑定匹配手机号后出现 pending；响应 auto_bound==[]。"""
         phone = next_phone()

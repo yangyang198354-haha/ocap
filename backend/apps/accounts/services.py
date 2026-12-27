@@ -116,7 +116,7 @@ class AccountService:
         return {"resend_after": resend, "expires_in": ttl}
 
     @staticmethod
-    def verify_code(*, target: str, purpose: str, code: str) -> None:
+    def verify_code(*, target: str, purpose: str, code: str, consume: bool = True) -> None:
         locked = RateLimiter.is_locked(f"codefail:{target}")
         if not locked.allowed:
             raise ApiError("CODE_LOCKED", "验证码尝试过多，请稍后再试", 429,
@@ -158,6 +158,9 @@ class AccountService:
                 raise ApiError("CODE_LOCKED", "验证码尝试过多，请稍后再试", 429,
                                {"retry_after": decision.retry_after or 1})
             raise ApiError("CODE_INVALID", "验证码错误")
+        # 首次绑定需先确认合并时只校验，确认提交仍须重新验证有效期和验证码。
+        if not consume:
+            return
         row.consumed_at = timezone.now()
         row.save(update_fields=["consumed_at"])
         RateLimiter.reset(f"codefail:{target}")

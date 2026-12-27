@@ -170,7 +170,7 @@ async function afterLogin(result, remembered, source) {
   await auth.fetchMe('login')
   // 先对账账号级风格再跳转（ADR-027 第 4 条）
   await themeStore.reconcileAfterLogin(auth.sync)
-  // 仅本次微信新建账号有效，跨完善资料页传递，不写入本地存储。
+  // 仅本次微信新建账号进入资料页的绑手机步骤，不持久化。
   auth.pendingPhoneGuide = source === 'wechat' && result.is_new === true && !auth.me?.profile?.phone
   uni.reLaunch({ url: result.is_new === true ? shareDestination('/pages/profile-setup/index') : shareDestination() })
 }

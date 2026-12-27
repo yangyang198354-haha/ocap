@@ -1,0 +1,62 @@
+.guide {
+  position:relative; z-index:0; min-height:100vh; box-sizing:border-box;
+  padding:42vw 16px calc(24px + env(safe-area-inset-bottom));
+  background:var(--bg); color:var(--text); text-align:center;
+  --guide-paper:var(--ui-paper); --guide-fill:var(--ui-fill);
+  --guide-accent:var(--accent-text); --guide-ink:var(--on-accent);
+}
+.guide-neon {
+  --guide-paper:linear-gradient(150deg,#202d49,#171b31 80%);
+  --guide-fill:linear-gradient(110deg,#76ebff,#ac94ff);
+  --guide-accent:#77eaff; --guide-ink:#0d1731;
+}
+.guide-terminal { --guide-fill:#b9fa3b; --guide-ink:#111709; --guide-accent:#b9fa3b; text-align:left }
+.guide-terminal .heading::before { content:"> "; color:var(--guide-accent) }
+.skyline { position:absolute; top:0; left:0; width:100%; z-index:-1; pointer-events:none; mask-image:linear-gradient(black 48%,transparent) }
+.guide-panel { position:relative; background:var(--guide-paper); border-radius:var(--ui-radius); border:1px solid var(--line); padding:0 21px 14px; box-shadow:var(--shadow); max-width:440px; margin:auto }
+.stage { padding-top:1px; animation:guide-enter .26s ease-out }
+@keyframes guide-enter { from { opacity:.5; transform:translateY(5px) } }
+.portrait {
+  position:relative; display:flex; flex-shrink:0; justify-content:center; align-items:center;
+  width:88px; height:88px; border:4px solid var(--surface); border-radius:50%; margin:-49px auto 8px;
+  background:var(--bg); color:var(--guide-accent); box-shadow:0 0 0 1px var(--guide-accent),0 5px 22px #15123c24;
+}
+.guide-neon .portrait { box-shadow:0 0 0 1px var(--guide-accent),0 0 24px #77eaff44 }
+.photo { width:88px; height:88px; border-radius:50% }
+.photo.placeholder { width:58px; height:58px; border-radius:0 }
+.badge { position:absolute; bottom:0; right:-3px; background:var(--guide-fill); display:flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; border:2px solid var(--surface); color:var(--guide-ink) }
+.camera { width:14px; height:10px; border:2px solid currentColor; border-radius:3px; position:relative }
+.camera::before { content:""; position:absolute; width:7px; height:3px; background:currentColor; top:-4px; left:3px; border-radius:2px }
+.camera::after { content:""; position:absolute; width:5px; height:5px; border:1px solid currentColor; top:1px; left:3px; border-radius:50% }
+.mobile { font-size:21px; border:3px solid currentColor; border-radius:7px; width:26px; line-height:38px; text-align:center }
+.success { font-size:42px }
+.heading { font-size:23px; font-weight:700; line-height:1.5; margin:12px 0 4px }
+.summary,.note { color:var(--muted); font-size:13px; line-height:1.7; margin-bottom:16px }
+.note { text-align:left; font-size:12px; margin:10px 0 0 }
+.caption,.entry { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.caption { font-size:14px; font-weight:600 }
+.entry { border-radius:var(--ui-control); padding:0 12px; height:48px; margin:8px 0; border:1px solid var(--line); background:var(--bg); color:var(--muted); font-size:13px }
+.entry:focus-within { border-color:var(--guide-accent) }
+.entry input { flex:1; min-width:0; height:46px; font-size:16px; text-align:left; color:var(--text) }
+.action,.secondary,.previous { background:transparent; color:var(--guide-accent); font-size:13px; font-weight:600; line-height:26px; padding:0; margin:0 }
+.previous { position:absolute; left:0; top:0; padding:10px 14px }
+.caption .action { line-height:38px }
+.guide button::after { border:0 }
+.primary,.secondary,.unit { display:flex; justify-content:center; align-items:center; border-radius:var(--ui-control); min-height:48px; font-size:15px; line-height:1.5; padding:8px 12px }
+.primary { margin-top:18px; background:var(--guide-fill); color:var(--guide-ink); font-weight:700 }
+.secondary { color:var(--muted); font-weight:400; font-size:14px; margin-top:4px }
+.unit { margin-top:10px; background:var(--bg); color:var(--text); border:1px solid var(--line); text-align:left }
+.unit.chosen { color:var(--guide-accent); border-color:var(--guide-accent) }
+.guide button[disabled] { opacity:.5 }
+.progress { display:flex; justify-content:center; gap:6px; margin-top:22px }
+.dot { height:4px; width:10px; border-radius:4px; background:var(--line) }
+.dot.current { width:26px; background:var(--guide-accent) }
+@media (min-width:520px) {
+  .guide { padding-top:210px }
+  .skyline { max-width:520px; left:50%; transform:translateX(-50%) }
+}
+@media (max-width:355px) {
+  .guide { padding-left:12px; padding-right:12px }
+  .guide-panel { padding-left:14px; padding-right:14px }
+  .entry input { font-size:14px }
+}

@@ -56,6 +56,7 @@ export const api = {
   // MOD-182 / IFC-401：邮箱验证与账号注销（复用后端既有接口）
   verifyEmail: (email, code) => http.post('/me/email/verify', { email, code }),
   cancelAccount: (phone, code) => http.post('/me/cancel', { phone, code }),
+  bindPhoneGuided: (phone, code, confirm_merge) => http.post('/me/phone/bind-guided', { phone, code, confirm_merge }),
   bindPhone: (phone, code) => http.post('/me/phone/bind', { phone, code }),
   changePhone: (oldPhone, newPhone, oldCode, newCode) =>
     http.post('/me/phone/change', { old_phone: oldPhone, new_phone: newPhone, old_code: oldCode, new_code: newCode }),

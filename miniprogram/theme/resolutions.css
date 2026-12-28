@@ -37,17 +37,17 @@
 .res-deadline { color:var(--warning) }
 .res-card .wb-tail .wb-link { white-space:nowrap }
 .res-percent,.resolutions .res-toggle { color:var(--accent); font-weight:600 }
-.res-carrot { width:10rpx; height:10rpx; margin-left:4rpx; border-bottom:2rpx solid currentColor; border-right:2rpx solid currentColor; transform:rotate(45deg) translateY(-4rpx) }
-.res-carrot.up { transform:rotate(225deg) }
+.resolutions .res-toggle { padding-right:6rpx }
+.roster-chevron { display:inline-flex; align-items:center; justify-content:center; width:30rpx; height:30rpx; flex:none; vertical-align:middle }
+.roster-chevron::before { content:""; width:12rpx; height:12rpx; border-right:3rpx solid currentColor; border-bottom:3rpx solid currentColor; transform:translateY(-3rpx) rotate(45deg) }
+.roster-chevron.up::before { transform:translateY(3rpx) rotate(225deg) }
 .res-track { width:100%; border-radius:24rpx; height:14rpx; overflow:hidden; background:var(--line) }
 .res-progress { height:100%; background:var(--wb-fill) }
 .theme-terminal .res-track { border-radius:0; -webkit-mask-image:repeating-linear-gradient(90deg,#000 0 20rpx, transparent 20rpx 26rpx) }
 .res-roster { margin:24rpx 0 0; padding-top:20rpx; border-top:1px solid var(--line) }
-.res-people { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20rpx 0; margin:18rpx -10rpx 0 }
-.resolutions .res-person { flex-direction:column; gap:4rpx; color:var(--text); font-size:24rpx; min-width:0 }
-.res-person .res-name { width:100%; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; text-align:center }
-.res-time { color:var(--muted); line-height:1.2; font-weight:400; font-size:22rpx }
-.res-face,.res-mini,.res-big { width:80rpx; height:80rpx; font-size:34rpx; border-radius:50%; overflow:hidden; box-sizing:border-box }
+.res-people { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:10rpx }
+.resolutions .res-person { flex:0 0 68rpx; width:68rpx; height:68rpx; min-height:0; margin:0; padding:0; border-radius:50% }
+.res-face,.res-mini,.res-big { width:68rpx; height:68rpx; font-size:30rpx; border-radius:50%; overflow:hidden; box-sizing:border-box }
 .res-pile { margin-left:9rpx }
 .res-mini { width:48rpx; height:48rpx; margin-left:-10rpx; border:3rpx solid var(--surface); font-size:21rpx }
 .res-portrait { object-fit:cover; width:100%; height:100%; border-radius:50%; display:block }
@@ -85,4 +85,4 @@
 .res-counter { font-size:24rpx; text-align:right; color:var(--muted) }
 .res-hint { margin-bottom:20rpx }
 .resolutions .row picker { flex:1 }
-@media(max-width:350px){.res-people{grid-template-columns:repeat(3,minmax(0,1fr))}.resolutions .res-toggle{font-size:24rpx}.res-mini{width:42rpx;height:42rpx}}
+@media(max-width:350px){.resolutions .res-toggle{font-size:24rpx}.res-mini{width:42rpx;height:42rpx}}

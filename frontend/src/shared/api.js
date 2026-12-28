@@ -116,8 +116,8 @@ export const resolutionApi = {
   list: (scope = 'public', params = {}) => get('/resolutions', { scope, ...params }),
   create: (data) => post('/resolutions', data),
   detail: (id, params) => get(`/resolutions/${id}`, params),
-  // 参与人列表（IFC-359）：只含昵称、头像、参与时间
-  participants: (id) => get(`/resolutions/${id}/participants`),
+  // 参与人列表（IFC-359），按页获取，不含表决选项
+  participants: (id, params) => get(`/resolutions/${id}/participants`, params),
   withdraw: (id) => post(`/resolutions/${id}/withdraw`, {}),
   // 重新提交需带标题、正文、流程（半数以上参与者同意另需 vote_deadline），后端 _validate_submission
   resubmit: (id, data) => post(`/resolutions/${id}/resubmit`, data),
@@ -219,7 +219,7 @@ export const pollApi = {
   list: (params) => get('/polls', params),
   create: (data) => post('/polls', data),
   detail: (id, params) => get(`/polls/${id}`, params),
-  participants: (id) => get(`/polls/${id}/participants`),
+  participants: (id, params) => get(`/polls/${id}/participants`, params),
   // answers: [{ question_id, value }]；多选题 value 为选项数组
   respond: (id, answers, unitId) => post(`/polls/${id}/responses`, { answers, ...(unitId ? { unit_id: unitId } : {}) }),
   result: (id) => get(`/polls/${id}/result`)

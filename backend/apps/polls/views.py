@@ -1,4 +1,5 @@
 """投票视图（IFC-120/121/122）。"""
+from collections import Counter
 from datetime import timedelta
 
 from django.db import transaction
@@ -16,7 +17,7 @@ from apps.core.config import SystemConfig
 from apps.core.errors import ApiError
 from apps.core.limits import POLL_OPTIONS_MAX, POLL_OPTIONS_MIN
 from apps.core.permissions import IsChairOrVice, IsMember
-from apps.core.serializers import page_response
+from apps.core.serializers import page_response, participant_page
 from apps.registry.models import RegistryUnit
 from apps.registry.ordering import unit_sort_key
 from apps.residency.housing import public_participants
@@ -392,13 +393,21 @@ class PollParticipantsView(APIView):
             raise ApiError("NOT_CLOSED", "截止后才可查看参与名单", 409)
         if poll.kind == "REP_VOTE":
             rows = poll.responses.select_related("user").order_by("submitted_at", "pk")
+            rows, pagination = participant_page(rows, request.query_params)
             results = public_participants((r.user, r.submitted_at) for r in rows)
         else:
             units = RegistryUnit.objects.filter(pk__in=poll.responses.values("unit_id"))
-            results = [{"building": u.building, "specific_part": u.specific_part}
-                       for u in sorted(units, key=lambda u: unit_sort_key(
-                           u.building, u.unit_no, u.floor, u.room, u.pk))]
-        return Response({"kind": poll.kind, "count": len(results), "results": results},
+            building = request.query_params.get("building")
+            if building:
+                units = units.filter(building=building)
+            ordered = sorted(units.order_by(), key=lambda u: unit_sort_key(
+                u.building, u.unit_no, u.floor, u.room, u.pk))
+            rows, pagination = participant_page(ordered, request.query_params)
+            if pagination and not building and pagination["page"] == 1:
+                counts = Counter(unit.building for unit in ordered)
+                pagination["buildings"] = [{"value": key, "count": n} for key, n in counts.items()]
+            results = [{"building": u.building, "specific_part": u.specific_part} for u in rows]
+        return Response({"kind": poll.kind, "count": len(results), "results": results, **pagination},
                         headers={"Cache-Control": "private, no-store"})
 
 

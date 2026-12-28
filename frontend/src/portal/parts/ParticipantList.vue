@@ -2,24 +2,17 @@
   <div class="participant-list">
     <p v-if="mode === 'DESIGNATED'" class="muted">无表决参与人</p>
     <template v-else>
-      <p class="participant-count">已参与 {{ items.length }} 人</p>
-      <small v-if="items.length" class="muted">点击头像查看名片。仅显示本人允许公开的实名，名单不显示个人表决选项。</small>
+      <p v-if="!hideCount" class="participant-count">已参与 {{ count ?? items.length }} 人</p>
       <p v-if="!items.length" class="muted">暂无人参与</p>
       <ul v-else class="participant-items">
-        <li v-for="(p, index) in items" :key="index" class="participant-item">
-          <RouterLink v-if="p.user_id" :to="`/users/${p.user_id}/profile`" class="participant-person" @click.capture.exact.prevent="showCard(p)">
-            <AuthImage v-if="p.avatar_url" :src="p.avatar_url" :alt="p.display_name" :size="44" class="participant-avatar" />
+        <li v-for="(p, index) in items" :key="p.user_id ?? index" class="participant-item">
+          <component :is="p.user_id ? RouterLink : 'span'" class="participant-person"
+            :to="p.user_id ? '/users/' + p.user_id + '/profile' : undefined"
+            :aria-label="p.user_id ? '查看' + p.display_name + '的名片' : p.display_name"
+            @click.capture.exact.prevent="p.user_id && showCard(p)">
+            <AuthImage v-if="p.avatar_url" :src="p.avatar_url" alt="" :size="34" class="participant-avatar" />
             <span v-else class="participant-avatar participant-avatar-default" aria-hidden="true">{{ initial(p.display_name) }}</span>
-            <span class="participant-name">{{ p.real_name || p.display_name }}</span>
-            <small v-if="p.real_name && p.real_name !== p.display_name" class="muted">{{ p.display_name }}</small>
-          </RouterLink>
-          <template v-else>
-            <AuthImage v-if="p.avatar_url" :src="p.avatar_url" :alt="p.display_name" :size="44" class="participant-avatar" />
-            <span v-else class="participant-avatar participant-avatar-default" aria-hidden="true">{{ initial(p.display_name) }}</span>
-            <span class="participant-name">{{ p.real_name || p.display_name }}</span>
-            <small v-if="p.real_name && p.real_name !== p.display_name" class="muted">{{ p.display_name }}</small>
-          </template>
-          <span class="muted mono">{{ formatDateTime(p.voted_at) }}</span>
+          </component>
         </li>
       </ul>
     </template>
@@ -32,7 +25,6 @@
         <span v-if="publicName && profile.nickname">{{ profile.nickname }}</span>
         <el-tag>{{ profile.identity?.label || '游客' }}</el-tag>
         <span v-if="profile.signature">{{ profile.signature }}</span>
-        <small class="muted">{{ formatDateTime(selected.voted_at) }} 参与</small>
         <RouterLink :to="`/users/${selected.user_id}/profile`">查看个人主页 ›</RouterLink>
       </div>
     </el-dialog>
@@ -44,9 +36,10 @@ import { computed,ref } from 'vue'
 import { meApi } from '@/shared/api'
 import { RouterLink } from 'vue-router'
 import AuthImage from './AuthImage.vue'
-import { formatDateTime } from '@/shared/format'
 
 defineProps({
+  count: Number,
+  hideCount: Boolean,
   items: { type: Array, default: () => [] },
   mode: { type: String, default: 'HALF_MAJORITY' }
 })
@@ -65,21 +58,19 @@ async function showCard(person) {
     if (selected.value?.user_id===person.user_id) failed.value=true
   }
 }
-const initial = (name) => String(name || '?').slice(0, 1)
+const initial = (name) => Array.from(name || '?')[0]
 </script>
 
 <style scoped>
 .business{display:flex;flex-direction:column;align-items:center;gap:12px;overflow-wrap:anywhere}
 .business strong{font-size:20px}
-.participant-items { list-style: none; margin: 8px 0 0; padding: 0; display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:10px; max-height:460px; overflow:auto; }
-.participant-item { background:var(--tint); padding:14px 5px; border-radius:var(--radius-md); text-align:center; overflow-wrap:anywhere; display:flex; flex-direction:column; align-items: center; gap: 10px; }
-.participant-person { display:inline-flex; flex-direction:column; max-width:100%; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
-.participant-person:hover .participant-name { text-decoration: underline; }
-.participant-avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; }
+.participant-items { list-style:none; margin:10px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:5px; justify-content:flex-start }
+.participant-item, .participant-person { display:flex; padding:0; margin:0; border-radius:50%; text-decoration:none }
+a.participant-person:hover, a.participant-person:focus-visible { outline:2px solid var(--accent); outline-offset:1px }
+.participant-avatar { width:34px; height:34px; box-sizing:border-box; border-radius:50%; overflow:hidden }
 .participant-avatar-default {
   display: inline-flex; align-items: center; justify-content: center; font-size: 14px;
   color: var(--muted); background: var(--glass); border: 1px solid var(--line);
 }
-.participant-item .mono{font-size:12px}
 .participant-count { margin: 0; font-weight: 650; }
 </style>

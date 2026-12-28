@@ -46,7 +46,7 @@ class Batch1118ContractTests(SeatHolderBase):
             if cls_name != "AppealListCreateView":
                 self.assertEqual(set(match.func.cls.permission_classes), perms, key)
         self.assertRegex(text("shared/api.js"), r"submitAppeal:\s*\(form\)\s*=>\s*http\.post\('/appeals',\s*form")
-        self.assertRegex(text("shared/api.js"), r"participants:\s*\(id\)\s*=>\s*get\(`/resolutions/\$\{id\}/participants`\)")
+        self.assertRegex(text("shared/api.js"), r"participants:\s*\(id, params\)\s*=>\s*get\(`/resolutions/\$\{id\}/participants`, params\)")
 
     def test_tc_int_1131_appeal_formdata_keys_in_page_accepted_by_backend(self):
         """TC-INT-1131 / AC-244-02：UnitsAppeal.vue 的 FormData 键（form.append 读取）真实以 multipart 提交 → 201 并保存 owner_name、关联文件；
@@ -81,8 +81,8 @@ class Batch1118ContractTests(SeatHolderBase):
         parts = self.assert_ok(self.api("get", f"/resolutions/{res.id}/participants", token=token)).json()
         plist = text("portal/parts/ParticipantList.vue")
         read = set(re.findall(r"\bp\.(\w+)", plist))
-        self.assertEqual(read, {"user_id", "avatar_url", "display_name", "voted_at", "real_name"})
-        self.assertEqual(read - {"real_name"}, set(parts["results"][0]))
+        self.assertEqual(read, {"user_id", "avatar_url", "display_name"})
+        self.assertEqual(read | {"voted_at"}, set(parts["results"][0]))
         detail_src = text("portal/ResolutionDetail.vue")
         self.assertLessEqual(set(re.findall(r"data\??\.(\w+)", detail_src[detail_src.index("participants("):][:200])), {"results"})
         self.assertIn("results", parts)

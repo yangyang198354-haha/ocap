@@ -186,7 +186,44 @@ describe('投票提交（CR-014）', () => {
     ]
   }
 
-  it('代表表决截止后展开参与人，显示授权实名、昵称和名片入口', async () => {
+  it('滚动加载代表头像失败可重试同一页，总数与已加载头像保持独立', async () => {
+    let enter
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback) { this.callback = callback }
+      observe(el) { if (el.classList.contains('roster-more')) enter = this.callback }
+      disconnect() {}
+    })
+    try {
+      const pages = []
+      const people = Array.from({ length: 33 }, (_, i) => ({ user_id: i+1, display_name: '代表' + i }))
+      http.get.mockImplementation(routeTable({
+        '/polls/5': { ...POLL, kind:'REP_VOTE', status:'CLOSED', results:{responses:33,participants:40,questions:[]} },
+        '/polls/5/participants': ({params:{page, page_size}}) => {
+          pages.push(page)
+          if (pages.length === 2) throw new Error('网络中断')
+          return { count:33, page_size, results:people.slice((page-1)*page_size, page*page_size) }
+        }
+      }))
+      const { wrapper } = await mountPage(PollDetail, { path:'/polls/5' })
+      await wrapper.get('button.toggle').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('button.toggle').text()).toContain('33 人')
+      expect(wrapper.findAll('.participant-person')).toHaveLength(32)
+      enter([{isIntersecting:true}])
+      enter([{isIntersecting:true}])
+      await flushPromises()
+      expect(wrapper.findAll('.participant-person')).toHaveLength(32)
+      await wrapper.get('[role="alert"] button').trigger('click')
+      await flushPromises()
+      expect(pages).toEqual([1, 2, 2])
+      expect(wrapper.findAll('.participant-person')).toHaveLength(33)
+      expect(wrapper.find('.roster-more').exists()).toBe(false)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('代表表决截止后仅显示头像，打开名片后可见授权实名和昵称', async () => {
     http.get.mockImplementation(routeTable({
       '/polls/5': { ...POLL, kind:'REP_VOTE', status:'CLOSED', creator_name:'王主任',
         attachments:[{id:'a',name:'预算.pdf'}], results:{responses:1,participants:3,questions:[]} },
@@ -199,14 +236,44 @@ describe('投票提交（CR-014）', () => {
     expect(http.get.mock.calls.some(c=>c[0].endsWith('/participants'))).toBe(false)
     await wrapper.find('button.toggle').trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('听竹')
-    expect(wrapper.text()).toContain('张林')
+    expect(wrapper.get('.participant-items').text()).not.toMatch(/听竹|张林|10-10|01:00/)
+    expect(wrapper.get('button.toggle .roster-chevron').exists()).toBe(true)
     expect(wrapper.find('.participant-person').attributes('href')).toBe('/users/8/profile')
     await wrapper.find('.participant-person').trigger('click')
     await flushPromises()
     expect(document.body.textContent).toContain('邻里互助')
     expect(document.querySelector('.business').textContent).toContain('张林')
     wrapper.unmount()
+  })
+
+  it('意见收集从完整楼栋列表筛选，忽略切换前迟到的下一页', async () => {
+    let finish
+    const requests = []
+    http.get.mockImplementation(routeTable({
+      '/polls/5': { ...POLL, kind:'SURVEY', status:'CLOSED', results:{responses:33, questions:[]} },
+      '/polls/5/participants': ({ params }) => {
+        requests.push(params)
+        if (params.building === '2') return { page_size:32, count:1, results:[{building:'2', specific_part:'2栋202'}] }
+        if (params.page === 2) return new Promise(resolve => { finish = resolve })
+        return {
+          page_size:32, count:33, buildings:[{value:'1',count:32},{value:'2',count:1}],
+          results:Array.from({length:32}, (_, i) => ({building:'1',specific_part:'1栋'+(101+i)}))
+        }
+      }
+    }))
+    const { wrapper } = await mountPage(PollDetail, { path:'/polls/5' })
+    await wrapper.get('button.toggle').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('共 33 个专有部分')
+    expect(wrapper.text()).not.toContain('部分历史反馈')
+    await wrapper.get('.roster-more').trigger('click')
+    await wrapper.findAll('.buildings button').find(b => b.text()==='2栋').trigger('click')
+    await flushPromises()
+    expect(requests[2]).toEqual({page:1, page_size:32, building:'2'})
+    finish({page_size:32, count:33, results:[{building:'2', specific_part:'2栋202'}]})
+    await flushPromises()
+    expect(wrapper.get('.units').text()).toBe('2栋202')
+    expect(wrapper.text()).toContain('共 1 个专有部分')
   })
 
   it('意见收集按楼栋筛选，不渲染个人资料或答卷', async () => {

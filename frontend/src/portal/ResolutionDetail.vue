@@ -43,8 +43,9 @@
       </section>
       <div class="mt-12">
         <details v-if="item.approval_mode==='HALF_MAJORITY'" open>
-          <summary>参与人员名单</summary>
-          <ParticipantList :items="participants" />
+          <summary class="roster-summary">参与人员名单<i class="roster-chevron" aria-hidden="true" /></summary>
+          <ParticipantList v-if="roster.count!==null" :items="roster.rows" :count="roster.count" />
+          <RosterMore :roster="roster" @more="loadParticipants" />
         </details>
         <p v-else class="muted">无表决参与人</p>
       </div>
@@ -112,6 +113,8 @@ import ApprovalTimeline from './ApprovalTimeline.vue'
 import VoteBreakdown from './parts/VoteBreakdown.vue'
 import ActivityContent from './parts/ActivityContent.vue'
 import ParticipantList from './parts/ParticipantList.vue'
+import RosterMore from './parts/RosterMore.vue'
+import { createRoster, newRoster } from '../../../shared/participant-roster.mjs'
 import { participationShare } from '@/shared/voteShare'
 import { useAuthStore } from '@/stores/auth'
 import { errorText, formatDateTime } from '@/shared/format'
@@ -136,7 +139,9 @@ function choose(value) {
 const router = useRouter()
 const auth = useAuthStore()
 const item = ref(null)
-const participants = ref([])
+const roster = reactive(newRoster())
+const { load: loadParticipants, reset: resetParticipants } = createRoster(roster, params =>
+  resolutionApi.participants(id.value, params))
 const flows = ref([])
 const showResubmit = ref(false)
 const showTimeline = ref(false)
@@ -165,20 +170,8 @@ async function load() {
   } finally {
     loading.value = false
   }
-  await loadParticipants()
-}
-
-// 参与人列表（MOD-149）：失败不影响详情显示，按"暂无人参与"降级
-async function loadParticipants() {
-  participants.value = []
-  if (item.value?.approval_mode !== 'HALF_MAJORITY') return
-  try {
-    const current = id.value
-    const data = await resolutionApi.participants(current)
-    if (id.value === current) participants.value = data?.results || []
-  } catch (e) {
-    participants.value = []
-  }
+  resetParticipants()
+  if (item.value.approval_mode === 'HALF_MAJORITY') await loadParticipants()
 }
 
 async function vote() {
@@ -237,6 +230,7 @@ async function resubmit() {
 }
 
 watch(id, () => {
+  resetParticipants()
   item.value = null
   loading.value = true
   confirming.value = showTimeline.value = showResubmit.value = false

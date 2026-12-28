@@ -91,3 +91,9 @@ html[data-theme] .shell .case-split .res-card.picked { border-color:var(--accent
   overflow-wrap:anywhere; margin-bottom:16px
 }
 .portal-shell .activity-banner .page-title {max-width:85%}
+
+.roster-summary { display:flex; align-items:center; gap:4px; list-style:none; cursor:pointer }
+.roster-summary::-webkit-details-marker { display:none }
+.roster-chevron { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; flex:none }
+.roster-chevron::before { content:""; width:7px; height:7px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:translateY(-2px) rotate(45deg) }
+[aria-expanded="true"] > span > .roster-chevron::before, details[open] > .roster-summary .roster-chevron::before { transform:translateY(2px) rotate(225deg) }

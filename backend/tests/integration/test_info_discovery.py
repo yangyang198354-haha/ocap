@@ -64,6 +64,27 @@ class DiscoveryTests(ContentTestBase):
         data["categories"][0]["name"] = "活动"
         self.assertEqual(self.api("put", path, data, token=self.admin_token).status_code, 400)
 
+    def test_category_rename_updates_live_draft_and_revision_without_publishing(self):
+        path = "/admin/content/categories"
+        pk = self.article("原文", category="通知公告")
+        self.assert_ok(self.api("patch", f"/admin/content/posts/{pk}", {
+            "title": "待发布", "publication": {"category": "财务公示"}}, token=self.admin_token))
+        draft = ContentPost.objects.create(created_by_admin_id=1, publication={"category": "通知公告"})
+        rows = [{"original_name": "财务公示", "name": "通知公告", "enabled": True},
+                {"original_name": "通知公告", "name": "财务公示", "enabled": True}]
+        self.assert_ok(self.api("put", path, {"categories": rows}, token=self.admin_token))
+        post = ContentPost.objects.get(pk=pk)
+        draft.refresh_from_db()
+        self.assertEqual(post.title, "原文")
+        self.assertEqual(post.publication["category"], "财务公示")
+        self.assertEqual(post.revision["publication"]["category"], "通知公告")
+        self.assertEqual(draft.publication["category"], "财务公示")
+        self.assertEqual(self.feed(category="财务公示")["count"], 1)
+        self.assertEqual(self.feed(category="通知公告")["count"], 0)
+        rows[0]["original_name"] = "不存在"
+        self.assertEqual(self.api("put", path, {"categories": rows}, token=self.admin_token).status_code, 409)
+        self.assertEqual(self.feed(category="财务公示")["count"], 1)
+
     def test_filter_count_validation_and_cursor_scope(self):
         self.article("一")
         self.article("二")

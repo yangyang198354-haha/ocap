@@ -34,6 +34,26 @@ async function openFeed() {
 }
 
 describe('居民端信息公开滚动加载', () => {
+  it('分类按配置顺序展示，切换清空旧游标，后续页保留分类', async () => {
+    const categories = ['社区活动', '财务公示']
+    infoApi.list.mockResolvedValueOnce({ categories, results:[first], next_cursor:'old' })
+      .mockResolvedValueOnce({ categories, results:[older], next_cursor:'filtered' })
+      .mockResolvedValueOnce({ categories, results:[], next_cursor:null })
+    await openFeed()
+    const tabs = wrapper.findAll('.category-tab')
+    expect(tabs.map(tab => tab.text())).toEqual(['全部', ...categories])
+    await wrapper.get('.category-expand').trigger('click')
+    expect(wrapper.get('.category-strip').classes()).toContain('expanded')
+    await tabs[2].trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.category-expand').attributes('aria-expanded')).toBe('false')
+    expect(infoApi.list).toHaveBeenLastCalledWith({ discovery:1, category:'财务公示', page_size:20, page:1, feed:1 })
+    expect(wrapper.text()).not.toContain(first.title)
+    await wrapper.get('.info-list-footer button').trigger('click')
+    await flushPromises()
+    expect(infoApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ category:'财务公示', cursor:'filtered' }))
+  })
+
   it('接近底部时只发出一次请求，追加并去重，详情返回后保留列表和位置', async () => {
     const observers = []
     vi.stubGlobal('IntersectionObserver', class {
@@ -52,7 +72,7 @@ describe('居民端信息公开滚动加载', () => {
     observers[0].callback([{ isIntersecting: true }])
     observers[0].callback([{ isIntersecting: true }])
     expect(infoApi.list).toHaveBeenCalledTimes(2)
-    expect(infoApi.list).toHaveBeenLastCalledWith({ feed: 1, page: 2, page_size: 20, cursor: 'older' })
+    expect(infoApi.list).toHaveBeenLastCalledWith({ discovery: 1, category: '', feed: 1, page: 2, page_size: 20, cursor: 'older' })
     finish({ results: [first, older], next_cursor: null })
     await flushPromises()
     expect(wrapper.findAll('.info-record-title').map(row => row.text())).toEqual(['最新公告', '较早公告'])

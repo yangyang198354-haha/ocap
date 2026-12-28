@@ -3,6 +3,8 @@ import { flushPromises } from '@vue/test-utils'
 import { byText, mountPage, requests, respondWith } from './helpers.js'
 import Claims from '../pages/claims/index.vue'
 import Finance from '../pages/finance/index.vue'
+import Reports from '../pages/reports/index.vue'
+import { useThemeStore } from '../store/theme'
 
 const routes = {
   'GET /ledger/categories': [{ direction:'EXPENSE', name:'公共设施维修' }, { direction:'INCOME', name:'公共收益' }],
@@ -29,6 +31,28 @@ async function claims() {
 }
 
 describe('业委会工作台', () => {
+  it.each([
+    ['wallet', Claims, {}],
+    ['upload', Finance, {kind:'history'}],
+    ['income', Finance, {}],
+    ['bank', Reports, {}]
+  ])('%s 卡片随主题切换，复用个人中心横幅', async (key, component, query) => {
+    respondWith({
+      ...routes,
+      'GET /admin/income/sheets': {results:[]},
+      'GET /admin/ledger/historical-expenses/batches': {results:[]},
+      'GET /ledger/reports': {results:[]}
+    })
+    const page = key === 'wallet' ? await claims() : (await mountPage(component, {query})).wrapper
+    const theme = useThemeStore()
+    for (const name of ['neon', 'bento', 'terminal']) {
+      theme.current = name
+      await flushPromises()
+      expect(page.get('.finance-scene').attributes('src')).toBe('/static/me/' + name + '.jpg')
+      expect(page.get('.finance-art').attributes('src')).toBe('/static/dashboard/' + name + '-' + key + '.svg')
+    }
+  })
+
   it('首次打开显示列表，空白核销可直接取消，放弃填写后再次进入不保留勾选', async () => {
     const page = await claims()
     const enter = () => page.get('.wb-hero .wb-link').trigger('click')

@@ -20,6 +20,17 @@ beforeEach(() => {
   uni.showToast.mockClear()
 })
 
+describe('登录页品牌区适配', () => {
+  it('小屏模式只压缩操作区，不重置品牌区位置或枫叶尺寸', () => {
+    const css = read('miniprogram/pages/login/login-aligned.css')
+    expect(css).toMatch(/\.login-leaf\s*\{[^}]*width:\s*clamp\([^;]+vh/)
+    expect(css).toMatch(/\.login-hero\s*\{[^}]*padding-top:\s*clamp\([^;]+vh/)
+    const compact = css.split(/@media\s*\(max-height:\s*740px\)/)[1].split('@media')[0]
+    expect(compact).toContain('.login-tabs')
+    expect(compact).not.toMatch(/\.login-(hero|leaf|wordmark|heading)\b/)
+  })
+})
+
 describe('pages.json 标题（US-208）', () => {
   it('TC-UNIT-881 首页标题与底部导航一致，全局默认标题保留品牌名', () => {
     expect(pagesJson.pages[0].path).toBe('pages/index/index')

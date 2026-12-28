@@ -6,7 +6,23 @@
 .theme-terminal .wb { background-image:linear-gradient(#baff6307 1px,transparent 1px),linear-gradient(90deg,#baff6307 1px,transparent 1px); background-size:24px 24px }
 .wb .wb-card,.wb .wb-hero { background:var(--wb-card); border:1px solid var(--line); border-radius:var(--wb-radius); padding:30rpx; margin-bottom:22rpx; box-sizing:border-box; box-shadow:var(--shadow) }
 .wb .wb-hero { position:relative; background:var(--wb-bg); overflow:hidden; padding-right:32% }
-.wb-art { width:33%; height:86%; position:absolute; top:7%; right:2% }
+/* 财务、问卷和表决共用右侧景观，左侧图标与中间文案各自留位。 */
+.theme-root .wb .wb-hero.finance-hero { padding:0 }
+.finance-banner {
+  position:relative; z-index:0; overflow:hidden; box-sizing:border-box;
+  padding:24rpx 27% 24rpx 26%; min-height:254rpx; background:var(--bg);
+  display:flex; flex-direction:column; justify-content:center;
+}
+.finance-scene,.finance-art,.finance-shade { position:absolute; pointer-events:none }
+.finance-scene {
+  z-index:-2; top:50%; left:0; width:100%; transform:translateY(-50%);
+  mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)
+}
+.finance-shade { inset:0; z-index:-1; background:linear-gradient(90deg,var(--bg) 46%,transparent 84%) }
+.finance-banner .wb-note text { display:inline-block }
+.finance-art { width:23%; left:1.5%; height:86%; top:7% }
+.finance-banner .wb-total { font-size:clamp(19px,5.6vw,28px); word-break:break-all }
+.finance-banner .wb-note { color:var(--text) }
 .wb-num,.wb-money,.wb-total { font-weight:700; font-size:36rpx; font-variant-numeric:tabular-nums }
 .wb-total { font-size:54rpx; line-height:1.4; margin:10rpx 0; color:var(--accent) }
 .theme-bento .wb-total { color:var(--text) }

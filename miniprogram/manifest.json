@@ -7,7 +7,12 @@
   "transformPx": false,
   "mp-weixin": {
     "appid": "wxe6bf89dd2951bcd1",
-    "setting": { "urlCheck": false },
+    "setting": {
+      "urlCheck": false,
+      "minified": true,
+      "minifyWXML": true,
+      "minifyWXSS": true
+    },
     "permission": {
       "scope.userFuzzyLocation": { "desc": "根据您主动选择的近似位置展示当地天气" }
     },

@@ -80,7 +80,9 @@ async function loadMyApplications() {
   myApplications.value = []
   try {
     myApplications.value = listOf(await api.myResidentApplications())
+    recordState.value = 'ready'
   } catch (e) {
+    recordState.value = 'error'
     toast(e.message)
   }
 }

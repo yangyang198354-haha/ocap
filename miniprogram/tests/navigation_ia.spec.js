@@ -83,6 +83,25 @@ describe('我的家独立入口', () => {
     await byText(wrapper,'.card','我的申请记录').trigger('click')
     expect(uni.navigateTo).toHaveBeenCalledWith({url:'/pages/units/index?view=mine'})
   })
+
+  it('我的申请记录在空列表返回后结束加载，显示空状态', async () => {
+    respondWith({'GET /resident-applications/mine': {results: []}})
+    const {wrapper} = await mountPage(Units, {query:{view:'mine'}})
+    expect(wrapper.text()).not.toContain('正在加载')
+    expect(wrapper.text()).toContain('暂无同住人申请')
+  })
+
+  it('我的申请记录加载失败后可以重试，成功后只展示记录', async () => {
+    respondWith({'GET /resident-applications/mine': [{id: 8, unit: OWNED, status: 'PENDING'}]})
+    uni.request.mockImplementationOnce(({success}) => success({statusCode: 500, data: {message: '加载失败'}}))
+    const {wrapper} = await mountPage(Units, {query:{view:'mine'}})
+    expect(wrapper.text()).toContain('加载失败，点击重试')
+    expect(wrapper.text()).not.toContain('正在加载')
+    await byText(wrapper,'.link','点击重试').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.list-item').text()).toContain('A房')
+    expect(wrapper.text()).not.toMatch(/正在加载|加载失败|暂无同住人申请/)
+  })
 })
 
 describe('小程序“我的”页入口与个人资料/主题外观页（US-305）', () => {

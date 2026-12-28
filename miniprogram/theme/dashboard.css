@@ -100,13 +100,18 @@
 .desk-item { display:flex; align-items:center; flex-direction:column; gap:6px; font-size:clamp(11px,3.4vw,14px); white-space:nowrap }
 .desk-tile { position:relative; display:flex; justify-content:center; align-items:center; width:44px; height:44px; border:1px solid; border-radius:var(--radius-sm); box-sizing:border-box }
 .desk-icon { width:24px; height:24px }
-.desk-approval { background:#8b75ff23; border-color:#997aff60 }
+.desk-icon-offset { transform:translateY(2px) }
+.desk-approval { background:#997aff22; border-color:#997aff60 }
 .desk-income { background:#23bb9622; border-color:#23bb9660 }
 .desk-claim { background:#f0904222; border-color:#f0904260 }
 .desk-upload { background:#459aff22; border-color:#459aff60 }
 .theme-bento .desk-tile { border-color:transparent; border-radius:13px }
 .theme-neon .desk-tile { box-shadow:0 0 14px #69bcff18 }
 .theme-terminal .desk-tile { border-radius:3px }
+.theme-terminal .desk-approval { background:#b8ed6322; border-color:#b8ed6360 }
+.theme-terminal .desk-income { background:#4cdc9f22; border-color:#4cdc9f60 }
+.theme-terminal .desk-claim { background:#eabd4822; border-color:#eabd4860 }
+.theme-terminal .desk-upload { background:#4cbfd122; border-color:#4cbfd160 }
 .desk-badge { display:inline-block; text-align:center; min-width:18px; padding:0 4px; box-sizing:border-box; border-radius:12px; background:#df432e; color:white; font:600 11px/18px Arial }
 .desk-tile .desk-badge { position:absolute; top:-6px; right:-6px }
 .theme-terminal .desk-badge { border-radius:3px; background:#ffb269; color:#141914 }

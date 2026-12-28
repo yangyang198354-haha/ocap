@@ -41,7 +41,9 @@
         <view class="desk-grid">
           <view v-for="tool in tools" :key="tool.key" class="desk-item" role="button" @click="go(tool.url)">
             <view class="desk-tile" :class="'desk-' + tool.key">
-              <image class="desk-icon" :src="'/static/dashboard/' + tool.key + '.svg'" mode="aspectFit" />
+              <image class="desk-icon" :class="{ 'desk-icon-offset': tool.key === 'approval' && tasksCount > 99 }"
+                     :src="'/static/dashboard/' + theme.current + '-desk-' + tool.key + '.svg'"
+                     mode="aspectFit" aria-hidden="true" />
               <text v-if="tool.key === 'approval' && tasksCount" class="desk-badge">{{ tasksCount > 99 ? '99+' : tasksCount }}</text>
             </view>
             {{ tool.label }}

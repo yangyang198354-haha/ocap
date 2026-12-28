@@ -1,0 +1,16 @@
+[Unit]
+Description=OCAP WeChat published article sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=yangyang
+WorkingDirectory=/home/yangyang/ocap/backend
+EnvironmentFile=/home/yangyang/ocap/backend/.env
+ExecStart=/home/yangyang/ocap/backend/venv/bin/python manage.py sync_wechat_articles
+TimeoutStartSec=110min
+NoNewPrivileges=true
+PrivateTmp=true
+Nice=10
+MemoryMax=400M

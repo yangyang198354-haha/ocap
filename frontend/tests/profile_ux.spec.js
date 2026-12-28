@@ -121,7 +121,7 @@ describe('US-270 / US-272：他人 profile 页', () => {
 })
 
 describe('US-270 / AC-270-01：展示昵称/头像的位置可进入 profile', () => {
-  it('TC-UNIT-1508：参与人昵称与头像可点击；缺 user_id 时退化为纯文本', async () => {
+  it('TC-UNIT-1508：参与人头像可点击，缺 user_id 时显示不可点击的头像', async () => {
     const { wrapper } = await mountPage(ParticipantList, {
       path: '/resolutions/1',
       props: { items: [
@@ -132,9 +132,9 @@ describe('US-270 / AC-270-01：展示昵称/头像的位置可进入 profile', (
     await flush()
     const rows = wrapper.findAll('.participant-item')
     expect(rows[0].find('a').attributes('href')).toBe('/users/12/profile')
-    expect(rows[0].find('a').text()).toContain('委员甲')
+    expect(rows[0].find('a').attributes('aria-label')).toContain('委员甲')
     expect(rows[1].find('a').exists()).toBe(false)
-    expect(rows[1].text()).toContain('委员乙')
+    expect(rows[1].get('.participant-person').attributes('aria-label')).toContain('委员乙')
   })
 })
 

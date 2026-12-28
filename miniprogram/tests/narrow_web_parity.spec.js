@@ -359,7 +359,7 @@ describe('列表、财务及决议流程', () => {
     const guest = await mountPage(Resolution, { query: { id: '9' } })
     expect(byText(guest.wrapper, 'button', '反对')).toBeUndefined()
     await click(guest.wrapper, '已参与')
-    expect(guest.wrapper.text()).toContain('参与人甲')
+    expect(guest.wrapper.get('.res-person').attributes('aria-label')).toContain('参与人甲')
     guest.wrapper.unmount()
     respondWith({ ...payload, 'GET /me': user('MEMBER') })
     const member = await mountPage(Resolution, { query: { id: '9' } })

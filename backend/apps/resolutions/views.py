@@ -16,7 +16,7 @@ from apps.core.audit import AuditActor, AuditService
 from apps.core.config import SystemConfig
 from apps.core.errors import ApiError
 from apps.core.permissions import IsChairOrVice, IsMember
-from apps.core.serializers import page_response
+from apps.core.serializers import page_response, participant_page
 from apps.residency.housing import public_participants
 
 from .discovery import detail_for_viewer, discovery, public_condition
@@ -193,8 +193,9 @@ class ResolutionParticipantsView(APIView):
         if row.approval_mode != "HALF_MAJORITY":
             return Response({"mode": row.approval_mode, "count": 0, "results": []})
         votes = (row.votes.filter(revision=row.revision).select_related("voter").order_by("voted_at", "id"))
+        votes, pagination = participant_page(votes, request.query_params)
         results = public_participants((v.voter, v.voted_at) for v in votes)
-        return Response({"mode": row.approval_mode, "count": len(results), "results": results},
+        return Response({"mode": row.approval_mode, "count": len(results), "results": results, **pagination},
                         headers={"Cache-Control": "private, no-store"})
 
 

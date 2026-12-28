@@ -194,7 +194,7 @@ describe('Resolutions 卡片：发起人、规则、截止、状态、进度条�
 describe('ParticipantList：参与人（US-251）', () => {
   const mountList = (props) => mount(ParticipantList, { props, global: { plugins: [createPinia(), ElementPlus] } })
 
-  it('TC-UNIT-1320 / AC-251-01/02：3 人参与 → "已参与 3 人"与 3 行（昵称+参与时间；无头像显示默认头像占位）；页面文本不含投票选项、手机号', () => {
+  it('TC-UNIT-1320 / AC-251-01/02：3 人参与 → "已参与 3 人"与 3 个头像（无头像显示默认头像占位）；页面文本不含投票选项、手机号', () => {
     const w = mountList({ mode: 'HALF_MAJORITY', items: [
       { display_name: '委员甲', avatar_url: '/api/v1/attachments/00000000-0000-0000-0000-000000000001/download', voted_at: '2026-11-18T09:00:00+08:00' },
       { display_name: '委员乙', avatar_url: null, voted_at: '2026-11-18T10:00:00+08:00' },
@@ -203,7 +203,8 @@ describe('ParticipantList：参与人（US-251）', () => {
     expect(w.find('.participant-count').text()).toBe('已参与 3 人')
     const rows = w.findAll('.participant-item')
     expect(rows).toHaveLength(3)
-    expect(rows.map((r) => r.find('.participant-name').text())).toEqual(['委员甲', '委员乙', '委员丙'])
+    expect(rows.map((r) => r.get('.participant-person').attributes('aria-label'))).toEqual(['委员甲', '委员乙', '委员丙'])
+    expect(w.text()).not.toMatch(/委员|11-18|09:00/)
     expect(rows[0].findComponent({ name: 'AuthImage' }).exists()).toBe(true)
     expect(rows[1].find('.participant-avatar-default').exists()).toBe(true)
     expect(rows[2].find('.participant-avatar-default').text()).toBe('委')
@@ -223,7 +224,7 @@ describe('ParticipantList：参与人（US-251）', () => {
 })
 
 describe('ResolutionDetail：参与人加载（US-251）', () => {
-  it('TC-UNIT-1322 / AC-251-01/03/04、AC-249-04：半数同意详情调用 participants 并显示列表；参与人接口失败降级为"暂无人参与"（详情仍显示）；指定负责人不请求参与人接口，显示"无表决参与人"', async () => {
+  it('TC-UNIT-1322 / AC-251-01/03/04、AC-249-04：半数同意详情调用 participants 并显示列表；参与人接口失败允许重试（详情仍显示）；指定负责人不请求参与人接口，显示"无表决参与人"', async () => {
     vi.resetModules()
     const { default: ResolutionDetail } = await import('@/portal/ResolutionDetail.vue')
     const detail = (over) => ({ id: 7, title: '合成决议', content: '正文', status: 'PENDING', approval_mode: 'HALF_MAJORITY', vote_deadline: '2026-12-01T18:00:00+08:00',
@@ -243,7 +244,7 @@ describe('ResolutionDetail：参与人加载（US-251）', () => {
     }))
     let w = await mountDetail()
     expect(w.text()).toContain('已参与 2 人')
-    expect(w.text()).toContain('委员甲')
+    expect(w.get('.participant-person').attributes('aria-label')).toBe('委员甲')
     expect(w.text()).toContain('已参与 2 / 5')
     expect(w.text()).not.toContain('决议不存在或无权查看')
     expect(http.get.mock.calls.some((c) => c[0] === '/resolutions/7/participants')).toBe(true)
@@ -254,7 +255,7 @@ describe('ResolutionDetail：参与人加载（US-251）', () => {
       throw { message: '服务异常' }
     })
     w = await mountDetail()
-    expect(w.text()).toContain('暂无人参与')
+    expect(w.text()).toContain('加载失败')
     expect(w.text()).toContain('合成决议')
     w.unmount()
     http.get.mockReset()

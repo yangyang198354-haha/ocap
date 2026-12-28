@@ -5,7 +5,7 @@ from datetime import timedelta
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
-from apps.polls.models import Poll
+from apps.polls.models import Poll, PollResponse
 from apps.resolutions.models import Resolution, Vote
 from tests.support import ApiTestBase
 
@@ -61,6 +61,30 @@ class ActivityDetailsTests(ApiTestBase):
                 self.assertEqual(row["display_name"], "听竹")
                 self.assertEqual(row.get("real_name"), "业主甲" if visible else None)
                 self.assertEqual(set(row)-{"real_name"}, {"user_id", "display_name", "avatar_url", "voted_at"})
+
+    def test_paged_rosters_keep_total_order_and_privacy(self):
+        rep_url = self.answer_and_close("REP_VOTE", self.rep_token)
+        PollResponse.objects.create(poll=Poll.objects.get(kind="REP_VOTE"), user=self.chair)
+        res = Resolution.objects.create(title="决议", initiator=self.chair, approval_mode="HALF_MAJORITY",
+                                        status="APPROVED")
+        for voter in (self.rep, self.chair):
+            Vote.objects.create(resolution=res, voter=voter, choice="AGREE")
+        survey_url = self.answer_and_close("SURVEY", self.token)
+        self.rep_unit.building = "10"
+        self.rep_unit.save()
+        PollResponse.objects.create(poll=Poll.objects.get(kind="SURVEY"), user=self.rep,
+                                    unit=self.rep_unit, account_slot=None)
+        for url in (rep_url, f"/resolutions/{res.pk}/participants", survey_url):
+            all_rows = self.api("get", url, token=self.guest).json()["results"]
+            for page in (1, 2, 3):
+                data = self.api("get", url, {"page": page, "page_size": 1}, token=self.guest).json()
+                self.assertEqual((data["count"], data["page"], data["page_size"]), (2, page, 1))
+                self.assertEqual(data["results"], all_rows[page-1:page])
+                if url == survey_url and page == 1:
+                    self.assertEqual(data["buildings"], [{"value": "1", "count": 1}, {"value": "10", "count": 1}])
+        filtered = self.api("get", survey_url, {"page_size": 1, "building": "10"}, token=self.guest).json()
+        self.assertEqual(filtered["count"], 1)
+        self.assertEqual(filtered["results"], [{"building": "10", "specific_part": self.rep_unit.specific_part}])
 
     def test_materials_and_ownership(self):
         with tempfile.TemporaryDirectory() as folder, self.settings(MEDIA_ROOT=folder):

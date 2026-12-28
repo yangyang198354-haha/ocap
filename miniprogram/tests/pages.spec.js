@@ -190,7 +190,43 @@ describe('投票提交（CR-014）', () => {
     ]
   }
 
-  it('代表表决截止后展开参与人，显示授权实名、昵称和名片入口', async () => {
+  it('代表头像滚动到末尾才加载下一批，重复回调不重复请求', async () => {
+    let enter
+    const previous = uni.createIntersectionObserver
+    uni.createIntersectionObserver = () => ({
+      relativeToViewport() { return this },
+      observe(selector, callback) { if (selector === '.roster-more') enter = callback },
+      disconnect() {}
+    })
+    try {
+      const people = Array.from({ length: 33 }, (_, i) => ({ user_id: i + 1, display_name: '代表' + i }))
+      respondWith({
+        'GET /polls/5': { ...POLL, kind:'REP_VOTE', status:'CLOSED', results:{responses:33,participants:40,questions:[]} },
+        'GET /polls/5/participants': ({page, page_size}) => ({
+          count: 33, page_size, results: people.slice((page-1)*page_size, page*page_size)
+        })
+      })
+      const { wrapper } = await mountPage(PollDetail, { query: {id:'5'} })
+      const toggle = wrapper.get('.res-toggle')
+      expect(toggle.get('.roster-chevron').classes()).not.toContain('up')
+      await toggle.trigger('click')
+      await flushPromises()
+      expect(toggle.get('.roster-chevron').classes()).toContain('up')
+      expect(wrapper.findAll('.res-person')).toHaveLength(32)
+      enter({ intersectionRatio: 1 })
+      enter({ intersectionRatio: 1 })
+      await flushPromises()
+      expect(wrapper.findAll('.res-person')).toHaveLength(33)
+      expect(wrapper.find('.roster-more').exists()).toBe(false)
+      expect(requests().filter(r=>r.path.endsWith('/participants')).map(r=>r.data)).toEqual([
+        {page:1, page_size:32}, {page:2, page_size:32}
+      ])
+    } finally {
+      uni.createIntersectionObserver = previous
+    }
+  })
+
+  it('代表表决截止后仅显示头像，打开名片后可见授权实名和昵称', async () => {
     respondWith({
       'GET /polls/5': { ...POLL, kind:'REP_VOTE', status:'CLOSED', creator_name:'王主任',
         attachments:[{id:'a',name:'预算.pdf'}], results:{responses:1,participants:3,questions:[]} },
@@ -203,8 +239,8 @@ describe('投票提交（CR-014）', () => {
     expect(requests().some(r=>r.path.endsWith('/participants'))).toBe(false)
     await wrapper.find('.res-toggle').trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('听竹')
-    expect(wrapper.text()).toContain('张林')
+    expect(wrapper.get('.res-people').text()).not.toMatch(/听竹|张林|10-10|01:00/)
+    expect(wrapper.get('.res-toggle .roster-chevron').exists()).toBe(true)
     await wrapper.find('.res-person').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('个人名片')

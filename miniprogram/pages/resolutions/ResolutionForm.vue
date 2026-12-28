@@ -1,6 +1,11 @@
 <template>
   <view class="wb-form">
     <view v-if="previous" class="wb-info res-hint">{{ withdrawn?'沿用原记录，重新发起审批':'重新发起自 '+origin.title+'，请重新添加附件' }} · {{ recordNo(previous.id) }}</view>
+    <view v-if="origin || withdrawn?.origin_id" class="wb-card">
+      <view class="res-subtitle">重新发起说明</view>
+      <view v-if="preview" class="res-prose">{{ reason || '原决议未通过，本次重新发起并独立表决。' }}</view>
+      <textarea v-else v-model="reason" class="wb-field" maxlength="2000" auto-height placeholder="选填，说明原决议未通过后做了哪些调整" />
+    </view>
     <template v-if="preview">
       <view class="wb-info">提交前预览 · 尚未发起</view>
       <view class="res-overview"><view class="res-heading">{{ title }}</view><view class="wb-note">{{ selected.name }} {{ needDeadline ? date+' '+time+' 截止':'' }}</view></view>
@@ -52,13 +57,14 @@ import { recordNo, ruleText } from './presentation'
 const props=defineProps({origin:Object,withdrawn:Object,rule:Object})
 const emit=defineEmits(['cancel','saved'])
 const previous=props.withdrawn || props.origin
+const reason=ref(props.withdrawn?.reissue_reason || '')
 const title=ref(previous?.title || ''), content=ref(previous?.content || '')
 const date=ref(''), time=ref(''), minutes=ref(0), flowIndex=ref(-1), flows=ref([])
 const attachments=ref([...(props.withdrawn?.attachments || [])]), fallbackRule=ref(null)
 const uploading=ref(false), saving=ref(false), loading=ref(false), preview=ref(false)
 const selected=computed(()=>flows.value[flowIndex.value])
 const needDeadline=computed(()=>selected.value?.mode==='HALF_MAJORITY')
-const dirty=computed(()=>title.value!==(previous?.title || '') || content.value!==(previous?.content || '') ||
+const dirty=computed(()=>reason.value!==(props.withdrawn?.reissue_reason || '') || title.value!==(previous?.title || '') || content.value!==(previous?.content || '') ||
   !!date.value || !!time.value || attachments.value.some(f=>f.tempPath) || flowIndex.value>=0 && flows.value.length>1)
 
 function cancel() {
@@ -91,7 +97,8 @@ function confirm() {
 async function submit() {
   if(saving.value || uploading.value || !validate())return
   saving.value=true
-  const body={title:title.value.trim(),content:content.value.trim(),approval_flow_id:selected.value.id,
+  const body={...((props.origin || props.withdrawn?.origin_id) ? {reissue_reason:reason.value.trim()} : {}),
+    title:title.value.trim(),content:content.value.trim(),approval_flow_id:selected.value.id,
     ...(needDeadline.value?{vote_deadline:new Date(date.value+'T'+time.value+':00').toISOString()}:{})}
   try {
     if(props.withdrawn)await api.resubmitResolution(previous.id,body)

@@ -10,13 +10,17 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.committee.services import CommitteeQuery
+from apps.core.attachments import AttachmentService, linked_attachment_list, parse_attachment_ids
 from apps.core.audit import AuditActor, AuditService
 from apps.core.config import SystemConfig
 from apps.core.errors import ApiError
 from apps.core.limits import POLL_OPTIONS_MAX, POLL_OPTIONS_MIN
 from apps.core.permissions import IsChairOrVice, IsMember
 from apps.core.serializers import page_response
-from apps.residency.services import MembershipService
+from apps.registry.models import RegistryUnit
+from apps.registry.ordering import unit_sort_key
+from apps.residency.housing import public_participants
+from apps.residency.models import Membership
 
 from .models import Participant, Poll, PollAnswer, PollResponse, Question
 from .services import PollService
@@ -66,6 +70,7 @@ class PollListCreateView(APIView):
             raise ApiError("VOTE_WINDOW_TOO_SHORT", f"投票窗口不得少于 {min_minutes} 分钟")
         questions = data.get("questions")
         normalized = _validate_questions(questions)
+        attachment_ids = parse_attachment_ids(data.get("attachment_ids", []), "POLL")
         kind = str(data.get("kind") or "").upper()
         if kind not in {"REP_VOTE", "SURVEY"}:
             raise ApiError("INVALID_VALUE", "kind 必填且须为 REP_VOTE 或 SURVEY")
@@ -85,6 +90,9 @@ class PollListCreateView(APIView):
                                        description=description, survey_scope=scope,
                                        deadline=deadline,
                                        participant_count=len(representative_ids) or None)
+            if attachment_ids:
+                AttachmentService.link(attachment_ids, linked_type="poll", linked_id=str(poll.pk),
+                                       purpose="POLL", owner=request.user)
             for order, raw in enumerate(normalized):
                 Question.objects.create(poll=poll, title=raw["title"], qtype=raw["qtype"],
                                         required=raw["required"], options=raw["options"], order=order)
@@ -98,27 +106,47 @@ class PollListCreateView(APIView):
         return Response(poll_detail_view(poll), status=status.HTTP_201_CREATED)
 
 
-def _home_polls(qs, user):
-    """首页跨分页按截止时间选取待办。只返回本人参与标记，不传答案或统计。"""
-    fields = ("id", "title", "status", "kind", "deadline")
-    active = qs.filter(status="OPEN").annotate(
-        responded=Exists(PollResponse.objects.filter(poll_id=OuterRef("pk"), user=user)),
+def _memberships(user, scope):
+    roles = ["HEAD", "OWNER"]
+    if scope == "OWNERS_AND_RESIDENTS":
+        roles.append("RESIDENT")
+    return Membership.objects.filter(user=user, ended_at__isnull=True, role__in=roles)
+
+
+def _participation(qs, user):
+    """按调查范围分别判断是否还有未提交的专有部分，先计算再分页。"""
+    units = _memberships(user, "OWNERS_AND_RESIDENTS")
+    owners = units.exclude(role="RESIDENT")
+    responses = PollResponse.objects.filter(poll_id=OuterRef("pk"))
+    # 内层从 Membership 跨两层引用当前 Poll，避免按每场调查查询。
+    taken = PollResponse.objects.filter(poll_id=OuterRef(OuterRef("pk")),
+                                        unit__isnull=False).values("unit_id")
+    return qs.annotate(
         invited=Exists(Participant.objects.filter(poll_id=OuterRef("pk"), user=user)),
-    ).order_by("deadline", "id").values(*fields, "survey_scope", "responded", "invited")
-    eligibility = {}
+        responded=Case(
+            When(kind="REP_VOTE", then=Exists(responses.filter(user=user))),
+            When(survey_scope="OWNERS_AND_RESIDENTS", then=Exists(
+                responses.filter(unit_id__in=units.values("unit_id")))),
+            default=Exists(responses.filter(unit_id__in=owners.values("unit_id")))),
+        available=Case(
+            When(kind="REP_VOTE", then="invited"),
+            When(survey_scope="OWNERS_AND_RESIDENTS", then=Exists(units.exclude(unit_id__in=taken))),
+            default=Exists(owners.exclude(unit_id__in=taken))),
+    )
+
+
+def _home_polls(qs, user):
+    """首页只传待办标记。多户未全部提交时仍可填写。"""
+    fields = ("id", "title", "status", "kind", "deadline")
+    active = _participation(qs.filter(status="OPEN"), user).order_by("deadline", "id")
     items = []
-    for row in active:
-        residents = row.pop("survey_scope") == "OWNERS_AND_RESIDENTS"
-        invited = row.pop("invited")
-        if row["kind"] == "REP_VOTE":
-            if not invited:
-                continue
-            row["can_respond"] = True
-        else:
-            if residents not in eligibility:
-                eligibility[residents] = MembershipService.is_owner_or_resident_of_any(
-                    user.id, include_residents=residents)
-            row["can_respond"] = eligibility[residents]
+    for row in active.values(*fields, "responded", "available"):
+        available = row.pop("available")
+        if row["kind"] == "REP_VOTE" and not available:
+            continue
+        if row["kind"] == "SURVEY" and available:
+            row["responded"] = False
+        row["can_respond"] = available or row["responded"]
         items.append(row)
     closed = qs.filter(status="CLOSED")
     items.extend(closed.filter(kind="REP_VOTE").order_by("-deadline", "-id").values(*fields)[:3])
@@ -127,23 +155,17 @@ def _home_polls(qs, user):
 
 def _mobile_polls(qs, request):
     user = request.user
-    allowed = Q(pk__in=[])
+    allowed = Q(kind="SURVEY")
     if CommitteeQuery.is_representative(user.id):
-        allowed |= Q(kind="REP_VOTE", invited=True)
-    if MembershipService.is_owner_or_resident_of_any(user.id, include_residents=False):
-        allowed |= Q(kind="SURVEY")
-    elif MembershipService.is_owner_or_resident_of_any(user.id, include_residents=True):
-        allowed |= Q(kind="SURVEY", survey_scope="OWNERS_AND_RESIDENTS")
-    qs = qs.annotate(
-        responded=Exists(PollResponse.objects.filter(poll_id=OuterRef("pk"), user=user)),
-        invited=Exists(Participant.objects.filter(poll_id=OuterRef("pk"), user=user)),
-        can_respond=Case(When(allowed & Q(status="OPEN", deadline__gt=timezone.now()), then=Value(True)),
-                         default=Value(False)),
+        allowed |= Q(kind="REP_VOTE", responded=False)
+    qs = _participation(qs, user).annotate(
+        can_respond=Case(When(allowed & Q(available=True, status="OPEN", deadline__gt=timezone.now()),
+                              then=Value(True)), default=Value(False)),
     )
     if request.query_params.get("responded") == "1":
         qs = qs.filter(responded=True)
-    pending = qs.filter(can_respond=True, responded=False).count()
-    qs = qs.annotate(priority=Case(When(can_respond=True, responded=False, then=Value(0)), default=Value(1)),
+    pending = qs.filter(can_respond=True).count()
+    qs = qs.annotate(priority=Case(When(can_respond=True, then=Value(0)), default=Value(1)),
                      question_total=Count("questions"))
     qs = qs.order_by("priority", "deadline", "id") if request.query_params.get("status") == "OPEN" else qs.order_by("-deadline", "-id")
     response = page_response(qs, request, MobilePollSerializer)
@@ -157,7 +179,7 @@ class MobilePollSerializer:
         self.data = [{"id": p.id, "title": p.title, "kind": p.kind, "status": p.status,
                       "deadline": p.deadline, "survey_scope": p.survey_scope,
                       "question_count": p.question_total, "responded": p.responded,
-                      "can_respond": p.can_respond and not p.responded} for p in rows]
+                      "can_respond": p.can_respond} for p in rows]
 
 
 class PollSerializer:
@@ -211,29 +233,69 @@ class PollDetailView(APIView):
             if request.query_params.get("known") == revision:
                 return Response({"unchanged": True, "revision": revision})
             data["revision"] = revision
-        return Response(data)
+        return Response(data, headers={"Cache-Control": "private, no-store"})
+
+
+def _answers(response):
+    return [{"question_id": a.question_id, "value": a.value} for a in response.answers.all()]
+
+
+def _survey_units(poll, viewer):
+    memberships = list(_memberships(viewer, poll.survey_scope).select_related("unit"))
+    responses = {r.unit_id: r for r in poll.responses.filter(
+        unit_id__in=[m.unit_id for m in memberships]).select_related("user").prefetch_related("answers")}
+    units = []
+    for m in memberships:
+        response = responses.get(m.unit_id)
+        item = {"unit_id": m.unit_id, "specific_part": m.unit.specific_part,
+                "responded": response is not None}
+        if response and (m.role in ("HEAD", "OWNER") or response.user_id == viewer.pk):
+            author = response.user
+            item["response"] = {
+                "mine": author.pk == viewer.pk,
+                "submitted_by": f"{author.nickname}（{author.maple_id}）" if author.nickname else author.maple_id,
+                "submitted_at": response.submitted_at, "answers": _answers(response),
+            }
+        units.append(item)
+    return units
 
 
 def poll_detail_view(poll: Poll, viewer=None) -> dict:
     data = {**poll_view(poll), "questions": [{
         "id": q.id, "title": q.title, "qtype": q.qtype, "required": q.required, "options": q.options,
     } for q in poll.questions.all()]}
+    data["creator_name"] = poll.creator.nickname or poll.creator.identity_label
+    data["attachments"] = linked_attachment_list("poll", poll.pk)
     if viewer is not None:
-        data["can_respond"] = _can_respond(poll, viewer)
-        response = poll.responses.filter(user=viewer).first()
-        if response is not None:
-            data["my_response"] = [{"question_id": a.question_id, "value": a.value}
-                                   for a in response.answers.all()]
+        if poll.kind == "SURVEY":
+            units = data["units"] = _survey_units(poll, viewer)
+            data["can_respond"] = poll.status == "OPEN" and any(not u["responded"] for u in units)
+            if len(units) == 1 and units[0].get("response", {}).get("mine"):
+                data["my_response"] = units[0]["response"]["answers"]
+        else:
+            data["can_respond"] = (CommitteeQuery.is_representative(viewer.id)
+                                   and poll.participants.filter(user=viewer).exists())
+            response = poll.responses.filter(user=viewer).first()
+            if response is not None:
+                data["my_response"] = _answers(response)
         if poll.status == "CLOSED":
             data["results"] = PollService.results(poll)
     return data
 
 
-def _can_respond(poll: Poll, user) -> bool:
-    if poll.kind == "REP_VOTE":
-        return CommitteeQuery.is_representative(user.id) and poll.participants.filter(user=user).exists()
-    return MembershipService.is_owner_or_resident_of_any(
-        user.id, include_residents=poll.survey_scope == "OWNERS_AND_RESIDENTS")
+def _survey_unit_id(poll, user, data):
+    allowed = _memberships(user, poll.survey_scope)
+    if "unit_id" in data:
+        unit_id = data["unit_id"]
+        if type(unit_id) is not int or not 0 < unit_id < 2**63:
+            raise ApiError("INVALID_VALUE", "专有部分编号无效")
+        allowed = allowed.filter(unit_id=unit_id)
+    ids = list(allowed.values_list("unit_id", flat=True)[:2])
+    if not ids:
+        raise ApiError("FORBIDDEN", "无权为该专有部分提交意见", 403)
+    if len(ids) != 1:
+        raise ApiError("INVALID_VALUE", "请选择要提交意见的专有部分")
+    return ids[0]
 
 
 class PollResponseView(APIView):
@@ -251,12 +313,15 @@ class PollResponseView(APIView):
                 raise ApiError("FORBIDDEN", "需要业主代表身份", 403)
             if not poll.participants.filter(user=request.user).exists():
                 raise ApiError("FORBIDDEN", "不在本次投票参与人名单内", 403)
-        elif not MembershipService.is_owner_or_resident_of_any(
-                request.user.id,
-                include_residents=poll.survey_scope == "OWNERS_AND_RESIDENTS"):
-            raise ApiError("FORBIDDEN", "无权参与本次调查", 403)
-        if poll.responses.filter(user=request.user).exists():
-            raise ApiError("ALREADY_VOTED", "已提交过投票", 409)
+            unit_id = None
+            key = {"user": request.user, "account_slot": 1}
+            duplicate = "已提交过投票"
+        else:
+            unit_id = _survey_unit_id(poll, request.user, request.data or {})
+            key = {"unit_id": unit_id}
+            duplicate = "本专有部分已提交意见，不能重复提交"
+        if poll.responses.filter(**key).exists():
+            raise ApiError("ALREADY_VOTED", duplicate, 409)
         answers = (request.data or {}).get("answers")
         if not isinstance(answers, list):
             raise ApiError("INVALID_VALUE", "answers 不合法")
@@ -298,7 +363,11 @@ class PollResponseView(APIView):
         if not required_ids.issubset(chosen.keys()):
             raise ApiError("INVALID_VALUE", "须回答所有必答题")
         with transaction.atomic():
-            response = PollResponse.objects.create(poll=poll, user=request.user)
+            # 同时提交时由数据库唯一约束兜底。
+            response, created = poll.responses.get_or_create(
+                **key, defaults={"user": request.user, "account_slot": 1 if unit_id is None else None})
+            if not created:
+                raise ApiError("ALREADY_VOTED", duplicate, 409)
             PollAnswer.objects.bulk_create([
                 PollAnswer(response=response, question=questions[qid], value=val)
                 for qid, val in chosen.items()
@@ -308,6 +377,29 @@ class PollResponseView(APIView):
                             action="POLL_VOTED", object_type="poll", object_id=str(poll.id),
                             result="SUCCESS")
         return Response({"submitted_at": response.submitted_at}, status=status.HTTP_201_CREATED)
+
+
+class PollParticipantsView(APIView):
+    """截止后按活动类型返回实际提交者或专有部分。专有部分不按提交先后排序。"""
+    permission_classes = [IsMember]
+
+    def get(self, request, poll_id):
+        PollService.close_due()
+        poll = Poll.objects.filter(pk=poll_id).first()
+        if poll is None:
+            raise ApiError("NOT_FOUND", "投票不存在", 404)
+        if poll.status != "CLOSED":
+            raise ApiError("NOT_CLOSED", "截止后才可查看参与名单", 409)
+        if poll.kind == "REP_VOTE":
+            rows = poll.responses.select_related("user").order_by("submitted_at", "pk")
+            results = public_participants((r.user, r.submitted_at) for r in rows)
+        else:
+            units = RegistryUnit.objects.filter(pk__in=poll.responses.values("unit_id"))
+            results = [{"building": u.building, "specific_part": u.specific_part}
+                       for u in sorted(units, key=lambda u: unit_sort_key(
+                           u.building, u.unit_no, u.floor, u.room, u.pk))]
+        return Response({"kind": poll.kind, "count": len(results), "results": results},
+                        headers={"Cache-Control": "private, no-store"})
 
 
 class PollResultView(APIView):

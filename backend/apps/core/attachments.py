@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from django.conf import settings
+from django.db import transaction
 from django.http import FileResponse
 from django.utils import timezone
 
@@ -25,6 +26,8 @@ SPECS = {
     # MOD-156 / REQ-FUNC-257：头像上限 5 MB（前端常量与文案须同步）
     "AVATAR": {"ext": {"jpg", "jpeg", "png"}, "single": 5 * 1024 * 1024, "count": 1, "total": 5 * 1024 * 1024},
 }
+
+SPECS["POLL"] = SPECS["RESOLUTION"]
 
 MAGIC = {
     "jpg": [b"\xff\xd8\xff"],
@@ -145,8 +148,11 @@ class AttachmentService:
         return ref
 
     @staticmethod
+    @transaction.atomic
     def link(attachment_ids, *, linked_type: str, linked_id: str, purpose: str, owner) -> None:
-        rows = list(Attachment.objects.filter(id__in=attachment_ids, owner_id=owner.id, purpose=purpose))
+        owner_type = "ADMIN" if getattr(owner, "is_admin_principal", False) else "MEMBER"
+        rows = list(Attachment.objects.select_for_update().filter(
+            id__in=attachment_ids, owner_type=owner_type, owner_id=owner.id, purpose=purpose).order_by("id"))
         if len(rows) != len(set(attachment_ids)):
             raise ApiError("ATTACHMENT_LIMIT", "附件不存在或不属于本人")
         spec = SPECS[purpose]
@@ -156,7 +162,7 @@ class AttachmentService:
             raise ApiError("ATTACHMENT_LIMIT", "附件合计大小超过上限")
         now = timezone.now()
         for row in rows:
-            if row.status == "LINKED" and row.linked_id != str(linked_id):
+            if row.status == "LINKED" and (row.linked_type != linked_type or row.linked_id != str(linked_id)):
                 raise ApiError("ATTACHMENT_LIMIT", "附件已被其他对象使用")
             row.status = "LINKED"
             row.linked_type = linked_type
@@ -192,11 +198,21 @@ class AttachmentService:
 def count_limit(purpose: str) -> int:
     key = {
         "RESOLUTION": "attachment.max_count.resolution",
+        "POLL": "attachment.max_count.resolution",
         "APPEAL_PROOF": "attachment.max_count.appeal",
         "INVOICE": "attachment.max_count.invoice",
         "INCOME_VOUCHER": "attachment.max_count.voucher",
     }.get(purpose)
     return int(ConfigService.get(key)) if key else SPECS[purpose]["count"]
+
+
+def parse_attachment_ids(values, purpose: str) -> list[uuid.UUID]:
+    if not isinstance(values, list) or len(values) > count_limit(purpose):
+        raise ApiError("ATTACHMENT_LIMIT", "附件列表不合法或数量超过上限")
+    try:
+        return [uuid.UUID(str(raw)) for raw in values]
+    except ValueError as exc:
+        raise ApiError("ATTACHMENT_LIMIT", "附件 id 不合法") from exc
 
 
 def linked_attachment_list(linked_type: str, linked_id: str) -> list[dict]:

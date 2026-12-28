@@ -22,7 +22,7 @@ def _invoice(user) -> Attachment:
 class AccountMergeJourneyTests(ApiTestBase):
     def test_wechat_user_binds_registered_phone_and_merges(self):
         """US-012/015/016/066/072：手机号注册户主 A；仅微信登录的 W 绑定 A 的手机号 → 合并，
-        A 的答卷保留，身份合并后以新令牌登录，旧令牌失效，管理员审计日志可查。"""
+        两户答卷均保留，身份合并后以新令牌登录，旧令牌失效，管理员审计日志可查。"""
         # A：手机号注册 + 清册认证为户主
         phone = next_phone()
         reg = self.api("post", "/auth/register", {"phone": phone, "code": self.request_code(phone, "REGISTER")})
@@ -36,7 +36,7 @@ class AccountMergeJourneyTests(ApiTestBase):
         unit_w = self.make_unit()
         Membership.objects.create(user=w, unit=unit_w, role="RESIDENT", source="APPLICATION", active_slot=1)
         w_token = self.token_of(w)
-        # 主任发起调查，A 与 W 都作答（冲突）
+        # 主任发起调查，A 与 W 分别作答
         chair, chair_token, _ = self.make_owner()
         self.make_seat(chair, "CHAIR")
         poll = self.api("post", "/polls", {
@@ -57,7 +57,7 @@ class AccountMergeJourneyTests(ApiTestBase):
         self.assert_ok(bind)
         self.assertTrue(bind.data["merged"])
         new_token = bind.data["token"]
-        # 合并后身份：户主 + 另一专有部分的同住人；一人一票；旧令牌失效
+        # 合并后身份：户主 + 另一专有部分的同住人；每户一份；旧令牌失效
         me = self.api("get", "/me", token=new_token)
         self.assert_ok(me)
         units = {u["unit_id"]: u["role"] for u in me.data["identities"]["units"]}
@@ -65,18 +65,19 @@ class AccountMergeJourneyTests(ApiTestBase):
         self.assertIn("产权业主", me.data["identities"]["labels"])
         self.assert_error(self.api("get", "/me", token=w_token), 401)
         detail = self.api("get", f"/polls/{poll.data['id']}", token=new_token)
-        self.assertEqual([x["value"] for x in detail.data["my_response"]], ["同意"])
+        self.assertEqual({u["unit_id"]: u["response"]["answers"][0]["value"] for u in detail.data["units"]},
+                         {unit_a.pk: "同意", unit_w.pk: "反对"})
         # 手机号 / 微信两种入口进入同一账号
         RateLimit.objects.all().delete()
         again = self.login_code(phone)
         self.assert_ok(again)
         self.assertEqual(again.data["user"]["id"], reg.data["user"]["id"])
-        # 管理员审计可查合并与答卷丢弃
+        # 管理员审计可查合并，不应出现丢弃答卷
         _, admin_token = self.make_admin()
-        for action in ("ACCOUNTS_MERGED", "MERGE_ANSWER_DISCARDED"):
+        for action, count in (("ACCOUNTS_MERGED", 1), ("MERGE_ANSWER_DISCARDED", 0)):
             logs = self.api("get", f"/admin/audit-logs?action={action}", token=admin_token)
             self.assert_ok(logs)
-            self.assertGreaterEqual(logs.data["count"], 1, action)
+            self.assertEqual(logs.data["count"], count, action)
 
 
 class AdvanceSettlementJourneyTests(ApiTestBase):

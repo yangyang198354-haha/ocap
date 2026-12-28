@@ -82,3 +82,12 @@ html[data-theme] .shell .case-split .res-card.picked { border-color:var(--accent
   .book-entry summary { gap:6px }
   .report-dialog .report-metric b { font-size:16px; overflow-wrap:anywhere }
 }
+
+/* 活动详情沿用个人中心的主题楼景 */
+.portal-shell .activity-banner {
+  padding:clamp(20px,4vw,36px) 20px; border-radius:var(--radius-md);
+  background:linear-gradient(100deg,var(--bg) 10%,color-mix(in srgb,var(--bg) 88%,transparent) 50%,transparent),
+    var(--property-art) right bottom / auto 100% no-repeat,var(--property-sky);
+  overflow-wrap:anywhere; margin-bottom:16px
+}
+.portal-shell .activity-banner .page-title {max-width:85%}

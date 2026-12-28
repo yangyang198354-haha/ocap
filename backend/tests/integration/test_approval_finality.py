@@ -70,7 +70,7 @@ class ResolutionFinalityTests(_TokenMixin, ApiTestBase):
 
         resp = self.api("post", "/resolutions",
                         {"title": "加装电梯（重新发起）", "content": "调整预算后重新表决",
-                         "approval_flow_id": self.flow.id, "origin_id": old_id},
+                         "approval_flow_id": self.flow.id, "origin_id": old_id, "reissue_reason": "分批施工"},
                         token=self.chair_token)
         self.assert_ok(resp, 201)
         new_id = resp.data["id"]
@@ -82,6 +82,14 @@ class ResolutionFinalityTests(_TokenMixin, ApiTestBase):
         self.assertEqual(old_detail.data["reopened_by_id"], new_id)
         new_detail = self.api("get", f"/resolutions/{new_id}", token=self.chair_token)
         self.assertEqual(new_detail.data["origin_id"], old_id)
+        self.assertEqual(new_detail.data["reissue_reason"], "分批施工")
+        self.assertEqual(old_detail.data["reissue_reason"], "")
+        _, guest = self.make_user()
+        path = f"/resolutions/{old_id}?discovery=1"
+        self.assertIsNone(self.api("get", path, token=guest).data["reopened_by_id"])
+        self.assertIsNone(self.api("get", f"/resolutions/{old_id}", token=guest).data["reopened_by_id"])
+        self.assert_ok(self._decide(new_id, "APPROVE"))
+        self.assertEqual(self.api("get", path, token=guest).data["reopened_by_status"], "APPROVED")
 
     def test_origin_must_be_own_rejected_resolution(self):
         other, _, _ = self.make_owner()

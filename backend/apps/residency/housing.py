@@ -39,21 +39,38 @@ def _owner_names(memberships, owners_by_unit: dict[int, list[RegistryOwner]],
 
 def verified_owner_names(user) -> list[str]:
     """MOD-153 / AC-271-03：与“我的身份与房屋”同一口径的有效产权业主清册姓名。"""
-    memberships = list(Membership.objects.filter(user=user, ended_at__isnull=True))
-    owner_memberships = [m for m in memberships if m.role in OWNER_ROLES]
-    if not owner_memberships:
-        return []
-    unit_ids = {m.unit_id for m in owner_memberships}
+    return _verified_names_by_user([user]).get(user.pk, [])
+
+
+def _verified_names_by_user(users):
+    by_user = {u.pk: u for u in users}
+    memberships = {}
+    unit_ids = set()
+    for m in Membership.objects.filter(user_id__in=by_user, ended_at__isnull=True, role__in=OWNER_ROLES):
+        memberships.setdefault(m.user_id, []).append(m)
+        unit_ids.add(m.unit_id)
     owners_by_unit: dict[int, list[RegistryOwner]] = {}
     for owner in (RegistryOwner.objects.filter(unit_id__in=unit_ids)
                   .prefetch_related("phones").order_by("id")):
         owners_by_unit.setdefault(owner.unit_id, []).append(owner)
-    linked_owner_ids: dict[int, set[int]] = {}
-    for m in owner_memberships:
-        if m.registry_owner_id is not None:
-            linked_owner_ids.setdefault(m.unit_id, set()).add(m.registry_owner_id)
-    return _owner_names(owner_memberships, owners_by_unit, linked_owner_ids,
-                        getattr(user, "phone", None))
+    result = {}
+    for uid, rows in memberships.items():
+        linked = {}
+        for m in rows:
+            if m.registry_owner_id:
+                linked.setdefault(m.unit_id, set()).add(m.registry_owner_id)
+        result[uid] = _owner_names(rows, owners_by_unit, linked, by_user[uid].phone)
+    return result
+
+
+def public_participants(pairs):
+    """集体表决和代表表决共用名片的实名口径。名单不接收个人选项。"""
+    pairs = list(pairs)
+    names = _verified_names_by_user(u for u, _ in pairs if u.real_name_visible and u.status == "ACTIVE")
+    return [{"user_id": u.pk, "display_name": u.nickname or u.identity_label,
+             "avatar_url": u.avatar_url, "voted_at": voted_at,
+             **({"real_name": names[u.pk][-1]} if names.get(u.pk) else {})}
+            for u, voted_at in pairs]
 
 
 class HousingResident(TypedDict):

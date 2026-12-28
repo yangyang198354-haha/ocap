@@ -125,7 +125,8 @@ class PollResultRuleTests(TestCase):
                                            options=["同意", "反对"])
         for choice in ("同意", "反对", "同意"):
             user = make_user()
-            response = PollResponse.objects.create(poll=poll, user=user)
+            unit = RegistryUnit.objects.create(building="1", room=str(user.pk))
+            response = PollResponse.objects.create(poll=poll, user=user, unit=unit, account_slot=None)
             PollAnswer.objects.create(response=response, question=question, value=choice)
         result = PollService.results(poll)
         self.assertEqual(result["responses"], 3)

@@ -186,6 +186,75 @@ describe('投票提交（CR-014）', () => {
     ]
   }
 
+  it('代表表决截止后展开参与人，显示授权实名、昵称和名片入口', async () => {
+    http.get.mockImplementation(routeTable({
+      '/polls/5': { ...POLL, kind:'REP_VOTE', status:'CLOSED', creator_name:'王主任',
+        attachments:[{id:'a',name:'预算.pdf'}], results:{responses:1,participants:3,questions:[]} },
+      '/polls/5/participants': {results:[{user_id:8, display_name:'听竹',real_name:'张林',voted_at:'2026-10-10T01:00:00Z'}]},
+      '/users/8/profile': {nickname:'听竹',real_name:'张林',signature:'邻里互助'}
+    }))
+    const { wrapper } = await mountPage(PollDetail, { path: '/polls/5' })
+    expect(wrapper.text()).toContain('预算.pdf')
+    expect(wrapper.text()).toContain('王主任')
+    expect(http.get.mock.calls.some(c=>c[0].endsWith('/participants'))).toBe(false)
+    await wrapper.find('button.toggle').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('听竹')
+    expect(wrapper.text()).toContain('张林')
+    expect(wrapper.find('.participant-person').attributes('href')).toBe('/users/8/profile')
+    await wrapper.find('.participant-person').trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('邻里互助')
+    expect(document.querySelector('.business').textContent).toContain('张林')
+    wrapper.unmount()
+  })
+
+  it('意见收集按楼栋筛选，不渲染个人资料或答卷', async () => {
+    http.get.mockImplementation(routeTable({
+      '/polls/5': { ...POLL, kind:'SURVEY', status:'CLOSED',results:{responses:2,questions:[]} },
+      '/polls/5/participants': {results:[
+        {building:'1',specific_part:'1栋101',display_name:'隐私姓名',answers:'秘密回答'},
+        {building:'2',specific_part:'2栋202'}]}
+    }))
+    const { wrapper } = await mountPage(PollDetail, { path: '/polls/5' })
+    await wrapper.find('button.toggle').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('1栋101')
+    expect(wrapper.text()).not.toMatch(/隐私姓名|秘密回答/)
+    await wrapper.findAll('button').find(b=>b.text()==='2栋').trigger('click')
+    expect(wrapper.text()).toContain('2栋202')
+    expect(wrapper.text()).not.toContain('1栋101')
+  })
+
+  it('切换专有部分隔离答案，提交冲突后显示本户实际提交人和答案', async () => {
+    const units = [11, 12].map(unit_id => ({ unit_id, specific_part: '房屋' + unit_id, responded: false }))
+    const response = { submitted_by: '住户甲', submitted_at: '2026-12-01T10:00:00Z',
+      answers: [{ question_id: 1, value: '乙' }, { question_id: 2, value: 'DISAGREE' }] }
+    http.get.mockResolvedValueOnce({ ...POLL, units }).mockResolvedValueOnce({
+      ...POLL, units: [units[0], { ...units[1], responded: true, response }]
+    })
+    http.post.mockRejectedValueOnce({ code: 'ALREADY_VOTED', message: '本户已提交' })
+    const { wrapper } = await mountPage(PollDetail, { path: '/polls/5' })
+    wrapper.vm.answers[1] = '乙'
+    wrapper.vm.unitId = 12
+    await flushPromises()
+    expect(wrapper.vm.answers[1]).toBe('')
+    wrapper.vm.answers[1] = '甲'
+    wrapper.vm.answers[2] = 'AGREE'
+    await button(wrapper, '一键提交').trigger('click')
+    expect(wrapper.text()).toContain('房屋12')
+    await button(wrapper, '确认提交').trigger('click')
+    await flushPromises()
+    expect(http.post).toHaveBeenCalledWith('/polls/5/responses', expect.objectContaining({ unit_id: 12 }))
+    expect(wrapper.text()).toContain('住户甲')
+    expect(wrapper.text()).toContain('反对')
+    expect(button(wrapper, '一键提交')).toBeUndefined()
+    wrapper.vm.unitId = 11
+    await flushPromises()
+    expect(wrapper.vm.answers[1]).toBe('乙')
+    expect(wrapper.text()).not.toContain('住户甲')
+  })
+
   it('TC-WEB-025 按题型渲染并“一键提交”：POST /polls/5/responses，体为 {answers:[{question_id,value}]}', async () => {
     http.get.mockImplementation(routeTable({ '/polls/5': POLL }))
     http.post.mockResolvedValue({})
@@ -224,7 +293,7 @@ describe('投票提交（CR-014）', () => {
     expect(wrapper.vm.answers[4]).toBe(4)
   })
 
-  it('TC-WEB-027 截止后“查看结果”：GET /polls/5/result，展示参与人数与选项占比', async () => {
+  it('TC-WEB-027 截止后“查看结果”：GET /polls/5/result，展示意见份数与选项占比', async () => {
     http.get.mockImplementation(routeTable({
       '/polls/5': { ...POLL, status: 'CLOSED', can_respond: false },
       '/polls/5/result': { results: { responses: 1, participants: 3, questions: [
@@ -233,7 +302,7 @@ describe('投票提交（CR-014）', () => {
     const { wrapper } = await mountPage(PollDetail, { path: '/polls/5' })
     await button(wrapper, '查看结果').trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('结果（参与 1 / 3）')
+    expect(wrapper.text()).toContain('汇总结果（1 份意见）')
     expect(wrapper.text()).toContain('甲：1（100%）')
   })
 })

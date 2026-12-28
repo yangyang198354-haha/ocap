@@ -19,6 +19,7 @@ class Resolution(models.Model):
     # 留痕：失败后重新发起时指向原决议；原决议本身不被改写（REQ-FUNC-271/273）
     origin = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT,
                                related_name="reissued")
+    reissue_reason = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -14,31 +14,33 @@
     <div v-else class="survey-grid">
       <article v-for="item in items" :key="item.id" class="card poll-item community-stack">
         <div class="community-line">
-          <span class="muted">{{ item.kind === 'REP_VOTE' ? '业主代表投票' : '调查' }} · <strong :class="{ 'is-open':item.status==='OPEN' }">{{ statusLabel('poll', item.status) }}</strong> · 截止 {{ formatDateTime(item.deadline) }}</span>
+          <span class="muted">{{ item.kind === 'REP_VOTE' ? '业主代表表决' : '意见收集' }} · <strong :class="{ 'is-open':item.status==='OPEN' }">{{ statusLabel('poll', item.status) }}</strong> · 截止 {{ formatDateTime(item.deadline) }}</span>
         </div>
         <router-link class="poll-link" :to="`/polls/${item.id}`">{{ item.title }}</router-link>
-        <span class="muted">{{ item.kind==='REP_VOTE'?'受邀业主代表':item.survey_scope==='OWNERS_ONLY'?'仅产权业主':'产权业主和同住人' }} · {{ item.responded?'已参与':item.can_respond?'待填写':'未参与' }}</span>
+        <span class="muted">{{ item.kind==='REP_VOTE'?'受邀业主代表':item.survey_scope==='OWNERS_ONLY'?'仅产权业主':'产权业主和同住人' }} · {{ item.can_respond?'待填写':item.responded?'已参与':'未参与' }}</span>
         <div class="community-line"><small>{{ item.question_count }} 道题</small>
-          <b>{{ item.status==='CLOSED'?'查看结果':item.responded?'查看我的回答':item.can_respond?'立即参与':'查看详情' }} ›</b>
+          <b>{{ item.status==='CLOSED'?'查看结果':item.can_respond?'立即参与':'查看详情' }} ›</b>
         </div>
       </article>
     </div>
     <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
-    <el-dialog v-model="showCreate" title="发起投票/调查" width="min(94vw,680px)">
+    <el-dialog v-model="showCreate" title="发起业主代表表决或意见收集" width="min(94vw,680px)">
       <p v-if="limits && limits.poll_max_questions" class="muted poll-limits">
         最多 {{ limits.poll_max_questions }} 道题；单选/多选题选项 {{ limits.poll_options_min }} ~ {{ limits.poll_options_max }} 个；表决窗口不少于 {{ limits.vote_min_window_minutes }} 分钟
       </p>
       <el-radio-group v-model="form.kind">
-        <el-radio-button value="SURVEY">调查</el-radio-button>
-        <el-radio-button value="REP_VOTE">业主代表投票</el-radio-button>
+        <el-radio-button value="SURVEY">意见收集</el-radio-button>
+        <el-radio-button value="REP_VOTE">业主代表表决</el-radio-button>
       </el-radio-group>
-      <el-select v-if="form.kind === 'SURVEY'" v-model="form.survey_scope" placeholder="调查对象" style="margin-top: 10px; width: 100%">
+      <el-select v-if="form.kind === 'SURVEY'" v-model="form.survey_scope" placeholder="征集对象" style="margin-top: 10px; width: 100%">
         <el-option label="仅产权业主" value="OWNERS_ONLY" />
         <el-option label="产权业主和同住人" value="OWNERS_AND_RESIDENTS" />
       </el-select>
+      <p v-if="form.kind === 'SURVEY'" class="muted">每个专有部分限交一份，提交人和答案对本专有部分的产权业主可见。</p>
       <el-input v-model="form.title" placeholder="标题" maxlength="200" style="margin-top: 10px" />
-      <el-input v-model="form.description" type="textarea" :rows="2" placeholder="说明（选填）" style="margin-top: 10px" />
+      <el-input v-model="form.description" type="textarea" :rows="2" :placeholder="form.kind==='REP_VOTE' ? '表决事项（选填）' : '征集说明（选填）'" style="margin-top: 10px" />
+      <ActivityUpload v-model="files" v-model:busy="uploading" purpose="POLL" />
       <el-date-picker v-model="form.deadline" type="datetime" placeholder="截止时间" style="margin-top: 10px; width: 100%" />
       <div v-for="(q, qi) in form.questions" :key="qi" class="list-item-top" style="margin-top: 12px">
         <el-input v-model="q.title" :placeholder="`题目 ${qi + 1}`" />
@@ -61,13 +63,14 @@
       <el-button style="margin-top: 10px" @click="addQuestion">加题目</el-button>
       <template #footer>
         <el-button @click="showCreate = false">取消</el-button>
-        <el-button type="primary" @click="create">提交</el-button>
+        <el-button type="primary" :disabled="uploading" @click="create">提交</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
+import ActivityUpload from './parts/ActivityUpload.vue'
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -91,6 +94,8 @@ function choose(i) {
 const limits = ref(null)
 const showCreate = ref(false)
 const newQuestion = () => ({ title: '', qtype: 'AGREE_OPPOSE_ABSTAIN', required: true, options: ['', ''] })
+const files = ref([])
+const uploading = ref(false)
 const form = reactive({
   kind: 'SURVEY', survey_scope: 'OWNERS_AND_RESIDENTS', title: '', description: '', deadline: null,
   questions: [newQuestion()]
@@ -129,10 +134,12 @@ async function loadLimits() {
 }
 
 async function create() {
+  if (uploading.value) return
   const body = {
     kind: form.kind,
     title: form.title,
     description: form.description,
+    ...(files.value.length ? { attachment_ids: files.value.map(f=>f.id) } : {}),
     deadline: form.deadline ? new Date(form.deadline).toISOString() : '',
     questions: form.questions.map((q) => ({
       title: q.title,
@@ -144,6 +151,7 @@ async function create() {
   if (form.kind === 'SURVEY') body.survey_scope = form.survey_scope
   try {
     await pollApi.create(body)
+    files.value = []
     showCreate.value = false
     ElMessage.success('已创建')
     load()

@@ -17,11 +17,13 @@
       <button v-else-if="error" class="wb-button small" @click="load">加载失败，点击重试</button>
       <view v-else-if="!people.length" class="wb-note">本轮暂无人参与</view>
       <template v-else>
-        <view class="wb-pair"><text>表决参与人</text><text class="wb-note">点头像查看名片</text></view>
+        <view class="wb-pair"><text>表决参与人</text><text class="wb-note">点击头像查看名片</text></view>
+        <view class="wb-note">仅显示本人允许公开的实名，不展示个人表决选项。</view>
         <view class="res-people">
           <button v-for="p in people" :key="p.user_id" class="res-person" :aria-label="'查看'+p.display_name+'的名片'" @click="open(p)">
             <view class="res-face"><Portrait :person="p" /></view>
-            <text class="res-name">{{ p.display_name }}</text>
+            <text class="res-name">{{ p.real_name || p.display_name }}</text>
+            <text v-if="p.real_name && p.real_name!==p.display_name" class="res-name wb-note">{{ p.display_name }}</text>
             <text class="res-time">{{ formatDateTime(p.voted_at).slice(5,10) }}</text>
             <text class="res-time">{{ formatDateTime(p.voted_at).slice(11) }}</text>
           </button>
@@ -37,9 +39,11 @@
           <image class="res-sky" :src="'/static/profile/'+theme.current+'.png'" mode="aspectFill" />
           <view class="res-business-inner">
             <view class="res-big"><Portrait :person="profile" /></view>
-            <view class="res-nick">{{ profile.nickname || selected.display_name }}</view>
+            <view class="res-nick">{{ publicName || profile.nickname || selected.display_name }}</view>
+            <view v-if="publicName && profile.nickname" class="wb-note">{{ profile.nickname }}</view>
             <text class="res-badge">{{ profile.identity?.label || '游客' }}</text>
             <view v-if="profile.signature" class="res-bio">{{ profile.signature }}</view>
+            <view class="wb-note">{{ formatDateTime(selected.voted_at) }} 参与</view>
           </view>
         </view>
       </view>
@@ -54,10 +58,11 @@ import { useThemeStore } from '@/store/theme'
 import { formatDateTime } from '@/utils/labels'
 import Portrait from './Portrait.vue'
 
-const props = defineProps({ row: { type: Object, required: true }, detail: Boolean })
+const props = defineProps({ row: { type: Object, required: true }, detail: Boolean, poll: Boolean })
 const theme = useThemeStore()
 const expanded = ref(false), people = ref([]), loading = ref(false), error = ref(false)
 const selected = ref(null), profile = ref(null), profileError = ref('')
+const publicName = computed(() => profile.value?.real_name === selected.value?.real_name ? profile.value?.real_name : null)
 const count = computed(() => props.row.participation?.voted || 0)
 const expected = computed(() => props.row.participation?.expected)
 const percent = computed(() => expected.value ? Math.round(100 * count.value / expected.value) : 0)
@@ -72,7 +77,7 @@ async function load() {
   loading.value = true
   error.value = false
   try {
-    const data = await api.resolutionParticipants(props.row.id)
+    const data = await (props.poll ? api.pollParticipants(props.row.id) : api.resolutionParticipants(props.row.id))
     if (current === version) people.value = data.results || data
   } catch {
     if (current === version) error.value = true
@@ -102,6 +107,6 @@ watch(() => [props.row.id, props.row.revision, count.value], ([id,rev], old) => 
   people.value = []
   error.value = loading.value = false
   if (old && (old[0] !== id || old[1] !== rev)) { close(); expanded.value = false }
-  if (count.value && (expanded.value || props.detail)) load()
+  if (count.value && (expanded.value || (props.detail && !props.poll))) load()
 }, { immediate: true })
 </script>

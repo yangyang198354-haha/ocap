@@ -50,12 +50,13 @@ describe('US-277/278 决议失败后原单终局', () => {
   it('AC-277-02：未通过决议不显示“修改后重新提交”，提示结束并给出“新建决议”与留痕', async () => {
     http.get.mockImplementation(routeTable({
       '/me': ME,
-      '/resolutions/7': detail('REJECTED', { origin_id: 3, reopened_by_id: 9 })
+      '/resolutions/7': detail('REJECTED', { origin_id: 3, reissue_reason: '按楼栋分期施工', reopened_by_id: 9 })
     }))
     const { wrapper, router } = await mountPage(ResolutionDetail)
     await flush()
     const text = wrapper.text()
     expect(text).toContain('该决议已结束（审批人拒绝）')
+    expect(text).toContain('按楼栋分期施工')
     expect(text).toContain('重新发起自 R-0003')
     expect(text).toContain('已由 R-0009 重新发起')
     expect(wrapper.findAll('button').some((b) => b.text().includes('修改后重新提交'))).toBe(false)
@@ -97,9 +98,13 @@ describe('US-277/278 决议失败后原单终局', () => {
     await mountPage(Resolutions, { props: { section: 'mine' } })
     await flush()
     expect(document.body.textContent).toContain('重新发起自 R-0005')
+    const reason = document.querySelector('textarea[placeholder^="重新发起说明"]')
+    reason.value = '调整预算'
+    reason.dispatchEvent(new Event('input', { bubbles:true }))
+    await flush()
     buttonOf(document.body, '提交').click()
     await flush()
-    expect(http.post).toHaveBeenCalledWith('/resolutions', expect.objectContaining({ origin_id: 5 }))
+    expect(http.post).toHaveBeenCalledWith('/resolutions', expect.objectContaining({ origin_id: 5, reissue_reason:'调整预算' }))
   })
 })
 

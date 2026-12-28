@@ -72,8 +72,9 @@ export const api = {
   polls: (params) => http.get('/polls', params),
   createPoll: (data) => http.post('/polls', data),
   poll: (id, params) => http.get(`/polls/${id}`, params),
+  pollParticipants: (id) => http.get(`/polls/${id}/participants`),
   // answers: [{ question_id, value }]；多选题 value 为选项数组
-  respond: (id, answers) => http.post(`/polls/${id}/responses`, { answers }),
+  respond: (id, answers, unitId) => http.post(`/polls/${id}/responses`, { answers, ...(unitId ? { unit_id: unitId } : {}) }),
   pollResult: (id) => http.get(`/polls/${id}/result`),
   // 报销 / 备用金 / 核销（与 Web 相同的后端接口）
   claims: (params) => http.get('/claims', params),

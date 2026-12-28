@@ -50,10 +50,16 @@ class Participant(models.Model):
 class PollResponse(models.Model):
     poll = models.ForeignKey(Poll, on_delete=models.CASCADE, related_name="responses")
     user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="poll_responses")
+    unit = models.ForeignKey("registry.RegistryUnit", null=True, blank=True, on_delete=models.PROTECT)
+    # 代表表决按账号唯一。调查留空，允许同一账号为不同专有部分分别作答。
+    account_slot = models.SmallIntegerField(null=True, blank=True, default=1)
     submitted_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["poll", "user"], name="uniq_poll_response")]
+        constraints = [
+            models.UniqueConstraint(fields=["poll", "unit"], name="uniq_poll_unit_response"),
+            models.UniqueConstraint(fields=["poll", "user", "account_slot"], name="uniq_poll_account_response"),
+        ]
 
 
 class PollAnswer(models.Model):

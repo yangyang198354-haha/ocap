@@ -43,7 +43,7 @@
 .res-progress { height:100%; background:var(--wb-fill) }
 .theme-terminal .res-track { border-radius:0; -webkit-mask-image:repeating-linear-gradient(90deg,#000 0 20rpx, transparent 20rpx 26rpx) }
 .res-roster { margin:24rpx 0 0; padding-top:20rpx; border-top:1px solid var(--line) }
-.res-people { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:20rpx 0; margin:18rpx -10rpx 0 }
+.res-people { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20rpx 0; margin:18rpx -10rpx 0 }
 .resolutions .res-person { flex-direction:column; gap:4rpx; color:var(--text); font-size:24rpx; min-width:0 }
 .res-person .res-name { width:100%; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; text-align:center }
 .res-time { color:var(--muted); line-height:1.2; font-weight:400; font-size:22rpx }
@@ -85,4 +85,4 @@
 .res-counter { font-size:24rpx; text-align:right; color:var(--muted) }
 .res-hint { margin-bottom:20rpx }
 .resolutions .row picker { flex:1 }
-@media(max-width:350px){.res-people{grid-template-columns:repeat(4,minmax(0,1fr))}.resolutions .res-toggle{font-size:24rpx}.res-mini{width:42rpx;height:42rpx}}
+@media(max-width:350px){.res-people{grid-template-columns:repeat(3,minmax(0,1fr))}.resolutions .res-toggle{font-size:24rpx}.res-mini{width:42rpx;height:42rpx}}

@@ -110,6 +110,29 @@ describe('窄屏首页', () => {
     expect(wrapper.get('.home-info').text()).toContain('公告')
   })
 
+  it('工作台四个图标随主题切换，99+ 角标只影响审批图标，入口地址保持不变', async () => {
+    await render({
+      'GET /me': { identities: { committee: { position: 'MEMBER' }, units: [] } },
+      'GET /approval/tasks': { count: 100, results: Array.from({ length: 100 }, (_, i) =>
+        ({ instance_id: i + 1, scope: 'EXPENSE' })) }
+    })
+    const theme = useThemeStore()
+    for (const key of ['neon', 'bento', 'terminal']) {
+      theme.current = key
+      await flushPromises()
+      expect(wrapper.findAll('.desk-icon').map(icon => icon.attributes('src'))).toEqual(
+        ['approval', 'income', 'claim', 'upload'].map(tool => '/static/dashboard/' + key + '-desk-' + tool + '.svg')
+      )
+    }
+    expect(wrapper.get('.desk-approval .desk-badge').text()).toBe('99+')
+    expect(wrapper.get('.desk-approval .desk-icon').classes()).toContain('desk-icon-offset')
+    expect(wrapper.findAll('.desk-icon-offset')).toHaveLength(1)
+    for (const item of wrapper.findAll('.desk-item')) await item.trigger('click')
+    expect(uni.navigateTo.mock.calls.slice(-4).map(([v]) => v.url)).toEqual([
+      '/pages/approvals/index', '/pages/finance/index', '/pages/claims/index', '/pages/finance/index?kind=history'
+    ])
+  })
+
   it('房屋预览一条、审批预览三条，合计和待办数量仍使用完整数据', async () => {
     const units = Array.from({ length: 5 }, (_, i) => ({ unit_id: i + 1, role: 'OWNER', specific_part: '房屋' + i }))
     const tasks = units.map(unit => ({ instance_id: unit.unit_id, scope: 'EXPENSE' }))
@@ -122,6 +145,8 @@ describe('窄屏首页', () => {
     expect(wrapper.get('.home-housing').text()).toContain('共 5 套')
     expect(wrapper.findAll('.home-housing .property-row')).toHaveLength(1)
     expect(wrapper.get('.home-actions').text()).toContain('待审批 15')
+    expect(wrapper.get('.desk-approval .desk-badge').text()).toBe('15')
+    expect(wrapper.find('.desk-icon-offset').exists()).toBe(false)
     expect(wrapper.findAll('.home-actions .inbox-row')).toHaveLength(3)
   })
 

@@ -26,14 +26,18 @@
           </view>
         </view>
         <template v-else>
-          <view v-if="accounts.length" class="wb-hero funds">
-            <image class="wb-art" mode="aspectFit" :src="'/static/dashboard/'+theme.current+'-bank.svg'" />
-            <view class="ui-row">
-              <text>{{ selected ? '账户余额' : '账户总余额' }}（元）</text>
-              <view class="ui-inline" @click="toggleMask">{{ masked ? '显示' : '隐藏' }}</view>
+          <view v-if="accounts.length" class="wb-hero finance-hero funds">
+            <view class="finance-banner">
+              <image class="finance-scene" :src="'/static/me/' + theme.current + '.jpg'" mode="widthFix" aria-hidden="true" />
+              <view class="finance-shade" aria-hidden="true" />
+              <image class="finance-art" aria-hidden="true" mode="aspectFit" :src="'/static/dashboard/'+theme.current+'-bank.svg'" />
+              <view class="ui-row">
+                <text>{{ selected ? '账户余额' : '账户总余额' }}（元）</text>
+                <view class="ui-inline" @click="toggleMask">{{ masked ? '显示' : '隐藏' }}</view>
+              </view>
+              <view class="ui-number balance">{{ money(selected ? selected.balance : summary.total_balance) }}</view>
+              <view class="wb-note">截至 {{ summary.as_of || today }}</view>
             </view>
-            <view class="ui-number balance">{{ money(selected ? selected.balance : summary.total_balance) }}</view>
-            <view class="wb-note">截至 {{ summary.as_of || today }}</view>
             <view class="ui-between current">
               <view>本月收入<view class="ui-number">{{ monthly('month_income') }}</view></view>
               <view>本月支出<view class="ui-number">{{ monthly('month_expense') }}</view></view>
@@ -204,9 +208,8 @@ onPullDownRefresh(async()=>{ try { await refresh() } finally { uni.stopPullDownR
 onReachBottom(()=>{ if (!busy.value && !sheet.value && !error.value) return next() })
 </script>
 <style scoped>
-.theme-root .wb .funds {padding-right:var(--ui-inset);padding-top:6px}
-.funds .wb-art {height:58%;top:3%;pointer-events:none}
-.balance {position:relative;font-size:clamp(21px,7vw,32px);line-height:1.45;white-space:normal;word-break:break-all}
-.current {padding-top:12px;border-top:1px solid var(--line);margin-top:14px;font-size:13px}
-.current .ui-number {font-size:16px;margin-top:4px}
+.funds .ui-row {gap:4px;font-size:var(--ui-note)}
+.balance {font-size:clamp(19px,5.6vw,28px);line-height:1.45;white-space:normal;word-break:break-all}
+.current {padding:12px var(--ui-inset);border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+.current .ui-number {font-size:16px;margin-top:4px;white-space:normal;word-break:break-all}
 </style>

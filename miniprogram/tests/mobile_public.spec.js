@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { byText, mountPage, requests, respondWith } from './helpers'
 import { triggerPageHook } from './stubs/uni-app'
 import { useMobileList } from '@/utils/mobileList'
+import { useThemeStore } from '@/store/theme'
 import Reports from '../pages/reports/index.vue'
 import Polls from '../pages/polls/index.vue'
 import Detail from '../pages/polls/detail.vue'
@@ -81,6 +82,23 @@ describe('财务公开与意见收集 · 移动端',()=>{
     expect(requests().some(r=>r.method==='POST')).toBe(false)
     await tap(wrapper,'button','确认生成')
     expect(requests().find(r=>r.method==='POST').data).toEqual({period_type:'YEAR',year:2020})
+  })
+  it.each(['SURVEY', 'REP_VOTE'])('从 %s 进入，横幅跟随主题与标签切换',async kind=>{
+    respondWith({'GET /me':me,'GET /polls':{count:0,results:[]}})
+    const {wrapper,pinia}=await mountPage(Polls,{query:{kind}})
+    const theme=useThemeStore(pinia)
+    const check=async key=>{
+      for (const name of ['neon','bento','terminal']) {
+        theme.current=name
+        await flushPromises()
+        expect(wrapper.get('.finance-scene').attributes('src')).toBe('/static/me/'+name+'.jpg')
+        expect(wrapper.get('.finance-art').attributes('src')).toBe('/static/dashboard/'+name+'-'+key+'.svg')
+      }
+    }
+    const rep=kind==='REP_VOTE'
+    await check(rep?'vote':'survey')
+    await tap(wrapper,'button',rep?'意见收集':'业主代表表决')
+    await check(rep?'survey':'vote')
   })
   it('本人待填、已提交和仅查看分别展示，不发起逐条查询',async()=>{
     const poll={kind:'SURVEY',status:'OPEN',deadline:'2099-12-12',question_count:3}

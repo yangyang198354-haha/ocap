@@ -7,11 +7,17 @@
           <button :class="{active:!rep}" @click="switchKind('SURVEY')">意见收集</button>
           <button :class="{active:rep}" @click="switchKind('REP_VOTE')">业主代表表决</button>
         </view>
-        <view class="wb-hero">
-          <image class="wb-art" mode="aspectFit" :src="'/static/dashboard/'+theme.current+'-survey.svg'" />
-          <view class="wb-note">{{ rep ? '代表议事' : '红枫岭 · 社区调查' }}</view>
-          <view class="ui-heading">{{ rep ? '参与小区事务表决' : '听听你的想法' }}</view>
-          <view class="wb-note">{{ rep ? '仅受邀业主代表可参与。' : '每个专有部分限交一份。' }}截止后统一公开汇总结果。</view>
+        <view class="wb-hero finance-hero">
+          <view class="finance-banner">
+            <image class="finance-scene" :src="'/static/me/' + theme.current + '.jpg'" mode="widthFix" aria-hidden="true" />
+            <view class="finance-shade" aria-hidden="true" />
+            <image class="finance-art" mode="aspectFit" aria-hidden="true"
+              :src="'/static/dashboard/' + theme.current + (rep ? '-vote.svg' : '-survey.svg')" />
+            <view class="wb-note">{{ rep ? '代表议事' : '红枫岭 · 社区调查' }}</view>
+            <view class="ui-heading">{{ rep ? '参与小区事务表决' : '听听你的想法' }}</view>
+            <view class="wb-note">{{ rep ? '仅受邀业主代表可参与。' : '每个专有部分限交一份。' }}</view>
+            <view class="wb-note">截止后统一公开汇总结果。</view>
+          </view>
         </view>
         <view class="ui-between ui-section">
         <view class="ui-segments poll-filters ui-grow">
@@ -116,6 +122,10 @@ onReachBottom(()=>{ if (!creating.value && !error.value) next() })
 onPullDownRefresh(async()=>{ try { if (!creating.value) await reset() } finally { uni.stopPullDownRefresh() } })
 </script>
 <style scoped>
+.finance-banner .ui-heading {font-size:clamp(16px,5vw,21px);margin:5px 0}
+@media(max-width:390px){
+  .finance-banner {--ui-note:12px;padding-right:24%}
+}
 .poll-filters {margin:0}
 .due-time {color:var(--accent)}
 .subject {margin:12px 0 5px}

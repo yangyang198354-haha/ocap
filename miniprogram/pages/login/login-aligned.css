@@ -3,9 +3,10 @@
   display:flex; flex-direction:column; background:var(--bg); color:var(--text);
 }
 .login-terminal { font-family:var(--mono); }
+/* 品牌区随可用窗口高度连续缩放，避免真机与模拟器跨过 740px 时跳位。 */
 .login-hero {
-  position:relative; flex:1; min-height:310px; display:flex; flex-direction:column;
-  align-items:center; padding-top:4vh; box-sizing:border-box;
+  position:relative; flex:1; min-height:clamp(268px,40vh,310px); display:flex; flex-direction:column;
+  align-items:center; padding-top:clamp(12px,calc(20vh - 118px),4vh); box-sizing:border-box;
 }
 .login-aligned .login-scene {
   position:absolute; top:0; left:0; width:100%; height:100vh; z-index:-2;
@@ -28,10 +29,10 @@
 .rain-head { display:block; text-shadow:0 0 8px var(--accent); color:white; }
 @keyframes login-binary-drift { from { transform:translateY(-105%); } to { transform:translateY(100vh); } }
 .login-brand-art { display:flex; flex-direction:column; align-items:center; width:100%; }
-.login-leaf { width:clamp(98px,15vh,137px); filter:drop-shadow(0 8px 16px var(--cyber-glow)); }
+.login-leaf { width:clamp(102px,calc(22vh - 40px),153px); filter:drop-shadow(0 8px 16px var(--cyber-glow)); }
 .login-wordmark { width:48%; height:13vw; max-width:230px; max-height:65px; margin-top:12px; }
 .login-aligned .auth-brand { position:absolute; width:1px; height:1px; overflow:hidden; }
-.login-heading { font-size:18px; font-weight:600; letter-spacing:4px; margin-top:17px; }
+.login-heading { font-size:18px; font-weight:600; letter-spacing:4px; margin-top:clamp(8px,calc(10vh - 59px),17px); }
 .login-terminal .login-heading { color:var(--accent); }
 .is-paused .login-binary-column { animation-play-state:paused; }
 .login-card {
@@ -85,9 +86,6 @@
 .login-footer .link { display: flex; align-items: center; min-height: var(--ui-target); font-size: var(--ui-note); color: var(--muted); }
 
 @media (max-height:740px) {
-  .login-hero { padding-top:8px; min-height:268px; }
-  .login-leaf { width:90px; }
-  .login-heading { margin-top:8px; }
   .login-hint { margin:6px 0; }
   .login-tabs { margin-top:6px; padding-top:2px; }
   .login-check, .login-privacy-row, .theme-root .login-card .login-privacy-link { min-height:34px; }

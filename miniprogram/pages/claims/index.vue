@@ -4,12 +4,16 @@
       <template v-if="mode === 'list'">
         <view v-if="!canCreate && auth.me" class="wb-card wb-note">需要业委会成员身份才能发起报销与备用金申请。</view>
         <template v-if="canCreate">
-          <view v-if="advances.length" class="wb-hero">
-            <image class="wb-art" :src="'/static/dashboard/'+theme.current+'-wallet.svg'" mode="aspectFit" />
-            <view>我的待核销备用金</view>
-            <view class="wb-total">{{ advanceTotal }}</view>
-            <view class="wb-note">{{ advances.length }} 笔待核销 · 最近到期 {{ advances[0].expected_settle_on || '未设置' }}</view>
-            <view class="wb-link" role="button" @click="startSettle(advances[0])">去核销 ›</view>
+          <view v-if="advances.length" class="wb-hero finance-hero">
+            <view class="finance-banner">
+              <image class="finance-scene" :src="'/static/me/' + theme.current + '.jpg'" mode="widthFix" aria-hidden="true" />
+              <view class="finance-shade" aria-hidden="true" />
+              <image class="finance-art" aria-hidden="true" :src="'/static/dashboard/'+theme.current+'-wallet.svg'" mode="aspectFit" />
+              <view>我的待核销备用金</view>
+              <view class="wb-total">{{ advanceTotal }}</view>
+              <view class="wb-note">{{ advances.length }} 笔待核销 · 最近到期 <text>{{ advances[0].expected_settle_on || '未设置' }}</text></view>
+              <view class="wb-link" role="button" @click="startSettle(advances[0])">去核销 ›</view>
+            </view>
           </view>
           <view v-if="advanceError" class="wb-alert" @click="loadOptions">待核销数据加载失败 · 重试</view>
           <view class="wb-grid">

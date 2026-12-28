@@ -4,22 +4,30 @@
       <view v-if="!auth.isCommittee" class="wb-card wb-note">需要业委会成员身份</view>
       <template v-else-if="screen === 'list'">
         <template v-if="historical">
-          <view class="wb-hero">
-            <image class="wb-art" :src="'/static/dashboard/'+theme.current+'-upload.svg'" mode="aspectFit" />
-            <view class="wb-title">补录历史支出</view>
-            <view class="wb-note">先核对数据，审批通过后入账</view>
-            <view class="wb-pair"><button class="wb-button small main" @click="beginImport">＋ 选择文件导入</button></view>
+          <view class="wb-hero finance-hero">
+            <view class="finance-banner">
+              <image class="finance-scene" :src="'/static/me/' + theme.current + '.jpg'" mode="widthFix" aria-hidden="true" />
+              <view class="finance-shade" aria-hidden="true" />
+              <image class="finance-art" aria-hidden="true" :src="'/static/dashboard/'+theme.current+'-upload.svg'" mode="aspectFit" />
+              <view class="wb-title">补录历史支出</view>
+              <view class="wb-note">先核对数据，<text>审批通过后入账</text></view>
+              <view class="wb-pair"><button class="wb-button small main" @click="beginImport">＋ 选择文件导入</button></view>
+            </view>
           </view>
           <view class="wb-pair"><text class="wb-note">下载导入模板</text>
             <view class="wb-row"><text class="wb-link" @click="template('xlsx')">↓ Excel</text><text class="wb-link" @click="template('csv')">↓ CSV</text></view>
           </view>
         </template>
         <template v-else>
-          <view class="wb-hero">
-            <image class="wb-art" :src="'/static/dashboard/'+theme.current+'-income.svg'" mode="aspectFit" />
-            <view>{{ month || '累计' }} 已入账收入</view>
-            <view class="wb-total">{{ cash(summary?.amount) }}</view>
-            <view class="wb-note">{{ summary?.pending ?? '—' }} 笔审批中　·　{{ summary?.drafts ?? '—' }} 份草稿</view>
+          <view class="wb-hero finance-hero">
+            <view class="finance-banner">
+              <image class="finance-scene" :src="'/static/me/' + theme.current + '.jpg'" mode="widthFix" aria-hidden="true" />
+              <view class="finance-shade" aria-hidden="true" />
+              <image class="finance-art" aria-hidden="true" :src="'/static/dashboard/'+theme.current+'-income.svg'" mode="aspectFit" />
+              <view>{{ month || '累计' }} 已入账收入</view>
+              <view class="wb-total">{{ cash(summary?.amount) }}</view>
+              <view class="wb-note">{{ summary?.pending ?? '—' }} 笔审批中 · <text>{{ summary?.drafts ?? '—' }} 份草稿</text></view>
+            </view>
           </view>
           <view class="wb-grid">
             <button class="wb-button main" @click="startDraft()">＋ 新增收入</button>

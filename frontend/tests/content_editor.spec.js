@@ -535,6 +535,7 @@ describe('页面入口与平台账户页（AC-124-07、AC-127-02/03/05、AC-128-
     wrapper.unmount()
   })
 
+  const SYNC_STATE = { enabled: false, minutes: 60, offline: false, linked: 0, logs: [], pending: [] }
   const PLATFORM_LIST = [
     { platform: 'wechat_mp', label: '微信公众号', capability: 'AUTO_DRAFT',
       credential_fields: [{ key: 'appid', label: 'AppID' }, { key: 'appsecret', label: 'AppSecret' }],
@@ -545,12 +546,37 @@ describe('页面入口与平台账户页（AC-124-07、AC-127-02/03/05、AC-128-
       credential_fields: [{ key: 'credential', label: '认证信息（预留）' }], account: null }
   ]
 
+  it('公众号同步可配置间隔和撤回策略，查看日志并确认重复项', async () => {
+    const state = { ...SYNC_STATE, enabled:true, pending_count:1,
+      logs:[{at:'2026-01-02T00:00:00Z',status:'完成',counts:{created:3},errors:[]}],
+      pending:[{id:12,title:'公开公告',candidates:[{id:7,title:'历史文章'}]}] }
+    adminHttp.get.mockImplementation(async url => url.endsWith('/wechat-sync') ? state : PLATFORM_LIST)
+    adminHttp.put.mockResolvedValue(state)
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm')
+    const wrapper = mount(AdminPlatforms, { global: { plugins: [ElementPlus], stubs:{ RouterLink:true } } })
+    await flushPromises()
+    expect(wrapper.findAll('.sync')).toHaveLength(1)
+    expect(wrapper.text()).toContain('新增 3')
+    expect(wrapper.text()).toContain('待确认 1')
+    wrapper.getComponent({name:'ElInputNumber'}).vm.$emit('update:modelValue', 90)
+    await wrapper.findAll('.sync .el-switch')[1].trigger('click')
+    await buttonByText(wrapper, '保存设置').trigger('click')
+    await flushPromises()
+    expect(adminHttp.put).toHaveBeenCalledWith('/admin/content/wechat-sync',
+      { action:'configure',account_id:1,enabled:true,offline:true,minutes:90 })
+    await buttonByText(wrapper, '关联这篇').trigger('click')
+    await flushPromises()
+    expect(adminHttp.put).toHaveBeenCalledWith('/admin/content/wechat-sync',
+      { action:'resolve',account_id:1,id:12,decision:7 })
+    wrapper.unmount()
+  })
+
   it('TC-UNIT-405：平台账户页仅三个平台、失效账户显示“失效”与重新认证提示、认证信息不回显、无“检测有效性”入口', async () => {
     adminHttp.get.mockReset()
-    adminHttp.get.mockResolvedValue(PLATFORM_LIST)
+    adminHttp.get.mockImplementation(async url => url.endsWith('/wechat-sync') ? SYNC_STATE : PLATFORM_LIST)
     const wrapper = mount(AdminPlatforms, { global: { plugins: [ElementPlus] }, attachTo: document.body })
     await flushPromises()
-    const titles = wrapper.findAll('strong').map((n) => n.text())
+    const titles = wrapper.findAll('.row > strong').map((n) => n.text())
     expect(titles).toEqual(['微信公众号', '小红书', '今日头条'])          // AC-126-04：不含微博、视频号
     const text = wrapper.text()
     expect(text).toContain('失效')                                         // AC-127-03：账户标记
@@ -564,7 +590,7 @@ describe('页面入口与平台账户页（AC-124-07、AC-127-02/03/05、AC-128-
 
   it('TC-UNIT-406：覆盖更新认证信息只提交填写的字段（未填不覆盖），提交后重新加载', async () => {
     adminHttp.get.mockReset(); adminHttp.patch.mockReset()
-    adminHttp.get.mockResolvedValue(PLATFORM_LIST)
+    adminHttp.get.mockImplementation(async url => url.endsWith('/wechat-sync') ? SYNC_STATE : PLATFORM_LIST)
     adminHttp.patch.mockResolvedValue({})
     vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     const wrapper = mount(AdminPlatforms, { global: { plugins: [ElementPlus] }, attachTo: document.body })
@@ -574,7 +600,7 @@ describe('页面入口与平台账户页（AC-124-07、AC-127-02/03/05、AC-128-
     await buttonByText(wrapper, '保存').trigger('click'); await flushPromises()
     expect(adminHttp.patch).toHaveBeenCalledWith('/admin/content/platform-accounts/1',
       { display_name: undefined, credentials: { appsecret: 'NEW-SECRET-VALUE' } })
-    expect(adminHttp.get).toHaveBeenCalledTimes(2)   // 初次加载 + 保存后刷新
+    expect(adminHttp.get.mock.calls.filter(([url]) => url.endsWith('/platform-accounts'))).toHaveLength(2)
     wrapper.unmount()
   })
 })

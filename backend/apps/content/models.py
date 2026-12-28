@@ -240,3 +240,23 @@ class DraftPush(models.Model):
     class Meta:
         indexes = [models.Index(fields=["post", "created_at"]), models.Index(fields=["batch_id"])]
         ordering = ["-created_at", "-id"]
+
+
+class WechatArticle(models.Model):
+    """以公众号和微信发布记录内的位置标识单篇文章。"""
+    source = models.CharField(max_length=64)
+    article_id = models.CharField(max_length=160)
+    position = models.PositiveIntegerField()
+    title = models.CharField(max_length=200)
+    published_at = models.DateTimeField()
+    post = models.OneToOneField(ContentPost, null=True, on_delete=models.SET_NULL)
+    version = models.CharField(max_length=64, blank=True)
+    local_version = models.CharField(max_length=64, blank=True)
+    candidates = models.JSONField(default=list)
+    decision = models.CharField(max_length=32, blank=True)
+    missed = models.PositiveIntegerField(default=0)
+    withdrawn = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["source", "article_id", "position"],
+                                               name="uniq_wechat_article")]

@@ -16,6 +16,16 @@ APPID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 APPSECRET_RE = re.compile(r"^[\x21-\x7e]{1,128}$")   # 可见 ASCII，无空白
 
 
+def _pause_sync(account_id):
+    from apps.core.models import SystemConfig
+    from .wx_sync import KEY
+
+    config = SystemConfig.objects.select_for_update().filter(pk=KEY).first()
+    if config and config.value.get("account") == account_id:
+        config.value.update(enabled=False, running="", queued=False, next=None)
+        config.save()
+
+
 def _actor(admin):
     return AuditActor("ADMIN", getattr(admin, "id", None),
                       getattr(admin, "username", "") or "")
@@ -144,6 +154,8 @@ class PlatformAccountService:
                 update_fields += ["secret_blob", "secret_keys", "auth_status"]
         with transaction.atomic():
             # 只写本次改动的列：令牌缓存列由 worker 并发更新，不能被整行 save 覆盖
+            if credentials_replaced and row.platform == "wechat_mp" and merged.get("appid") != current.get("appid"):
+                _pause_sync(row.id)
             row.save(update_fields=update_fields)
             if credentials_replaced:
                 # ADR-060：凭据有任何覆盖即清空令牌缓存（含单飞锁），与凭据写入同一事务
@@ -154,11 +166,14 @@ class PlatformAccountService:
         return _out(row)
 
     @staticmethod
+    @transaction.atomic
     def delete(account_id: int, admin) -> None:
         row = PlatformAccount.objects.filter(id=account_id).first()
         if row is None:
             raise NotFound("平台账户不存在")
         platform = row.platform
+        if platform == "wechat_mp":
+            _pause_sync(account_id)
         row.delete()
         AuditService.record(actor=_actor(admin), action="CONTENT_PLATFORM_ACCOUNT_CHANGED",
                             object_type="platform_account", object_id=str(account_id),

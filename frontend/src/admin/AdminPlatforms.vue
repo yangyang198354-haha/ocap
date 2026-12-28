@@ -32,11 +32,13 @@
                   :placeholder="field.label" style="width: 220px" show-password />
         <el-button size="small" type="primary" @click="create(item)">添加账户</el-button>
       </div>
+      <WechatSync v-if="item.platform === 'wechat_mp' && item.account" :key="item.account.id + ':' + item.account.updated_at" :account="item.account" />
     </el-card>
   </div>
 </template>
 
 <script setup>
+import WechatSync from './WechatSync.vue'
 import PageHead from '@/shared/PageHead.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

@@ -2,8 +2,10 @@ from django.urls import path
 
 from . import views_admin as admin
 from . import views_member as member
+from .wx_admin import WechatSyncView
 
 urlpatterns = [
+    path("admin/content/wechat-sync", WechatSyncView.as_view()),
     path("admin/content/categories", admin.CategoryView.as_view()),
     path("admin/content/posts", admin.PostListView.as_view()),
     path("admin/content/posts/<int:post_id>", admin.PostDetailView.as_view()),

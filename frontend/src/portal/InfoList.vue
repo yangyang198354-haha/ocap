@@ -9,8 +9,16 @@
       </template>
       <el-button :disabled="feed.loading" @click="reset">刷新</el-button>
     </PageHead>
+    <nav class="category-bar" aria-label="文章分类">
+      <div ref="categoryStrip" class="category-strip" :class="{ expanded }">
+        <button v-for="name in labels" :key="name" class="category-tab"
+                :aria-pressed="name === category" @click="selectCategory(name)">{{ name }}</button>
+      </div>
+      <button v-if="labels.length > 1" class="category-expand" :aria-expanded="expanded"
+              :aria-label="expanded ? '收起分类' : '展开分类'" @click="toggleCategories" />
+    </nav>
     <div class="reader-layout">
-      <div class="card reader-list">
+      <div ref="readerList" class="card reader-list">
         <p v-if="feed.items.length && !rows.length" class="muted">已加载的公告中没有匹配项</p>
         <el-empty v-if="!feed.items.length && !feed.loading && !feed.error" description="暂无公开信息" />
         <article v-for="item in rows" :key="item.id" class="list-item info-record"
@@ -68,10 +76,39 @@ import { createInfoFeed, newInfoFeedState } from '../../../shared/info-feed.mjs'
 defineOptions({ name: 'InfoList' })
 
 const feed = reactive(newInfoFeedState())
-const { loadMore, reset } = createInfoFeed(feed, infoApi.list)
+const labels = ref(['全部'])
+const category = ref('全部')
+const expanded = ref(false)
+const categoryStrip = ref(null)
+const readerList = ref(null)
+const { loadMore, reset } = createInfoFeed(feed, params => infoApi.list({
+  ...params, discovery: 1, category: category.value === '全部' ? '' : category.value
+}), data => {
+  labels.value = ['全部', ...(data.categories || [])]
+  // 管理员可能已停用或改名，刷新时回到有效的分类。
+  if (!labels.value.includes(category.value)) nextTick(() => selectCategory('全部'))
+})
+
+function revealCategory() {
+  nextTick(() => categoryStrip.value?.querySelector('[aria-pressed="true"]')
+    ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))
+}
+function toggleCategories() {
+  expanded.value = !expanded.value
+  if (!expanded.value) revealCategory()
+}
+function selectCategory(name) {
+  expanded.value = false
+  revealCategory()
+  if (name === category.value) return
+  category.value = name
+  selected.value = null
+  if (readerList.value) readerList.value.scrollTop = 0
+  reset()
+}
 const wide = useIsWide('(min-width: 1100px)')
 const user = inject('portalProfileId', ref(null))
-const modes = ['全部', '我的收藏', '仅未读']
+const modes = ['全部状态', '我的收藏', '仅未读']
 const mode = ref(modes[0])
 const search = ref('')
 const reverse = ref(false)
@@ -103,7 +140,7 @@ function choose(event,item) {
   if (!wide.value || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
   event.preventDefault()
   selected.value = item.id
-  if (mode.value === '仅未读') mode.value = '全部'
+  if (mode.value === '仅未读') mode.value = modes[0]
   if (!marks.read.includes(item.id)) toggle('read')
 }
 const endOfList = ref(null)
@@ -152,10 +189,20 @@ onBeforeUnmount(deactivate)
 </script>
 
 <style scoped>
+.category-bar { display:flex; align-items:flex-start; gap:8px; min-width:0; margin-bottom:14px; border-bottom:1px solid var(--line) }
+.category-strip { display:flex; flex:1; min-width:0; gap:0 20px; overflow-x:auto; scrollbar-width:thin }
+.category-strip.expanded { flex-wrap:wrap }
+.category-tab,.category-expand { flex:none; cursor:pointer; color:var(--muted); font:inherit; border:0; background:none; min-height:44px; padding:0 2px }
+.category-tab { white-space:nowrap; border-bottom:3px solid transparent }
+.category-tab:hover,.category-tab[aria-pressed=true] { color:var(--accent-text,var(--accent)) }
+.category-tab[aria-pressed=true] { border-color:var(--accent); font-weight:650 }
+.category-expand { width:44px; display:grid; place-items:center }
+.category-expand::before { content:""; width:8px; height:8px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg) }
+.category-expand[aria-expanded=true]::before { transform:translateY(2px) rotate(225deg) }
 .info-list-footer { text-align: center; }
 .info-list-footer p { margin: 0; padding: 12px; }
 .split :deep(.page-actions) { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
-.split .reader-layout { display:grid; grid-template-columns:minmax(290px,34%) minmax(0,1fr); height:calc(100dvh - 218px); min-height:490px; gap:14px }
+.split .reader-layout { display:grid; grid-template-columns:minmax(290px,34%) minmax(0,1fr); height:calc(100dvh - 274px); min-height:490px; gap:14px }
 .split .reader-list,.reader-pane { min-width:0; overflow:auto; scrollbar-width:thin; margin:0; padding:12px; background:var(--panel-bg); border:1px solid var(--panel-edge); border-radius:var(--panel-radius) }
 .split .info-record { position:relative; padding:16px; border-radius:var(--radius-md); cursor:pointer }
 .split .info-record:hover,.split .selected { background:var(--tint) }

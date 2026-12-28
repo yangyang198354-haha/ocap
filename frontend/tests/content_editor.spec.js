@@ -592,6 +592,24 @@ describe('删除确认与素材选择器（AC-106-03、AC-121-01/03、AC-111-01�
     wrapper.unmount()
   })
 
+  it('已有分类可以直接改名，保存时携带原名称', async () => {
+    adminHttp.get.mockImplementation(async url => url.endsWith('/categories')
+      ? { categories: [{ name: '旧分类', enabled: true }] } : { results: [], count: 0 })
+    adminHttp.put.mockResolvedValue({})
+    const wrapper = mount(AdminContentPosts, { global: { plugins: [ElementPlus] }, attachTo: document.body })
+    await wrapper.findAll('button').find(b => b.text() === '分类管理').trigger('click')
+    await flushPromises()
+    const input = wrapper.get('input[placeholder="分类名"]')
+    expect(input.element.disabled).toBe(false)
+    await input.setValue('新分类')
+    await wrapper.findAll('button').find(b => b.text() === '保存').trigger('click')
+    await flushPromises()
+    expect(adminHttp.put).toHaveBeenCalledWith('/admin/content/categories', {
+      categories: [{ original_name:'旧分类', name:'新分类', enabled:true }]
+    })
+    wrapper.unmount()
+  })
+
   it('TC-UNIT-407：删除二次确认取消时不发起删除（内容仍在）；确认后才删除', async () => {
     adminHttp.get.mockReset(); adminHttp.delete.mockReset()
     adminHttp.get.mockResolvedValue({ results: [{ id: 5, title: '待删公告', status: 'DRAFT' }], count: 1 })

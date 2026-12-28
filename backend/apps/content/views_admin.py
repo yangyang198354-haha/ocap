@@ -3,7 +3,7 @@ import os
 import uuid
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.http import FileResponse
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
@@ -53,6 +53,25 @@ class AdminOnly(APIView):
     permission_classes = [IsAdmin]
 
 
+def _rename_post_categories(renames, admin_id):
+    # 按原名一次映射，允许两个分类互换名称，避免连续替换导致误合并。
+    names = list(renames)
+    posts = ContentPost.objects.select_for_update().filter(
+        Q(publication__category__in=names) | Q(revision__publication__category__in=names)
+    ).only("publication", "revision").order_by("pk")
+    for post in posts:
+        changed = []
+        for field, publication in (("publication", post.publication),
+                                   ("revision", (post.revision or {}).get("publication"))):
+            old = (publication or {}).get("category")
+            if old in renames:
+                publication["category"] = renames[old]
+                changed.append(field)
+        if changed:
+            post.updated_by_admin_id = admin_id
+            post.save(update_fields=[*changed, "updated_at", "updated_by_admin_id"])
+
+
 class CategoryView(AdminOnly):
     def get(self, request):
         return Response({"categories": categories()})
@@ -62,19 +81,34 @@ class CategoryView(AdminOnly):
         rows = request.data.get("categories") if isinstance(request.data, dict) else None
         if not isinstance(rows, list) or not 1 <= len(rows) <= 20:
             raise ApiError("INVALID_VALUE", "请设置 1 至 20 个分类", 400)
+        config, _ = SystemConfig.objects.select_for_update().get_or_create(
+            key=CATEGORY_KEY, defaults={"value": categories()})
+        existing = {item["name"] for item in config.value}
+        renames = {}
         result, seen = [], {"全部"}
         for row in rows:
             name = row.get("name") if isinstance(row, dict) else None
             if (not isinstance(name, str) or not 1 <= len(name.strip()) <= 16 or name.strip() in seen
                     or not isinstance(row.get("enabled"), bool)):
                 raise ApiError("INVALID_VALUE", "分类名须为 1 至 16 字且不能重复或使用“全部”", 400)
-            seen.add(name.strip())
-            result.append({"name": name.strip(), "enabled": row["enabled"]})
-        SystemConfig.objects.update_or_create(key=CATEGORY_KEY, defaults={
-            "value": result, "updated_by_admin_id": request.user.id})
+            name = name.strip()
+            if "original_name" in row:
+                original = row["original_name"]
+                if not isinstance(original, str) or original not in existing:
+                    raise ApiError("CONFLICT", "分类已变化，请重新打开分类管理", 409)
+                existing.remove(original)
+                if original != name:
+                    renames[original] = name
+            seen.add(name)
+            result.append({"name": name, "enabled": row["enabled"]})
+        if renames:
+            _rename_post_categories(renames, request.user.id)
+        config.value = result
+        config.updated_by_admin_id = request.user.id
+        config.save()
         AuditService.record(actor=AuditActor("ADMIN", request.user.id, request.user.username),
                             action="CONTENT_CATEGORIES_UPDATED", object_type="system_config",
-                            object_id=CATEGORY_KEY, result="SUCCESS", detail={"categories": result})
+                            object_id=CATEGORY_KEY, result="SUCCESS", detail={"categories": result, "renames": renames})
         return Response({"categories": result})
 
 

@@ -118,6 +118,7 @@ describe('TC-INT-102 登录后对账（AC-075-01、AC-077-02、AC-086-01、AC-09
     const replace = vi.spyOn(r, 'replace')
     wrapper.vm.form.identifier = '13800000001'
     wrapper.vm.form.password = 'Ocap2026pass'
+    wrapper.vm.agreed = true
     await wrapper.vm.loginPassword()
     await flushPromises()
     return { replace, r }
@@ -136,6 +137,7 @@ describe('TC-INT-102 登录后对账（AC-075-01、AC-077-02、AC-086-01、AC-09
     vi.spyOn(r, 'replace').mockImplementation(async () => { order.push('replace') })
     wrapper.vm.form.identifier = '13800000001'
     wrapper.vm.form.password = 'Ocap2026pass'
+    wrapper.vm.agreed = true
     await wrapper.vm.loginPassword()
     await flushPromises()
     expect(order).toEqual(['GET theme', 'replace'])

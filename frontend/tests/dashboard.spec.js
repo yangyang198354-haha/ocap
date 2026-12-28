@@ -21,21 +21,19 @@ beforeEach(() => {
 })
 
 describe('新版主页', () => {
-  it.each([false, true])('欢迎卡按当前端切换登录页纯背景，不渲染枫叶或字标 admin=%s', async admin => {
+  it.each([false, true])('欢迎卡切换单张主题背景，仅用户端显示叶脉动效 admin=%s', async admin => {
     const { wrapper, pinia } = await mountPage(CityBanner, { props: { admin, name: '小枫' } })
     const theme = admin ? useAdminThemeStore(pinia) : useThemeStore(pinia)
-    for (const [key, dir, light] of [
-      ['terminal', 'terminal', 'circuits'], ['bento', 'aurora', 'glow'], ['neon', 'neon', 'glow']
-    ]) {
+    for (const key of ['terminal', 'bento', 'neon']) {
       theme.current = key
       await wrapper.vm.$nextTick()
       const art = wrapper.get('.city-scene')
       expect(art.attributes('aria-hidden')).toBe('true')
       expect(art.text()).toBe('')
-      expect(art.findAll('img').map(img => img.attributes('src'))).toEqual([
-        expect.stringContaining(dir + '-layers/landscape.png'),
-        expect.stringContaining(dir + '-layers/' + light + '.png')
-      ])
+      expect(art.findAll('img')).toHaveLength(1)
+      expect(art.get('img').attributes('src')).toContain(key + '-scene.jpg')
+      expect(wrapper.findAll('.maple-pulse')).toHaveLength(admin ? 0 : 8)
+      if (!admin) expect(wrapper.get('.maple-image').attributes('src')).toContain(key + '-maple.png')
       expect(wrapper.find('canvas,.brand-mark,.leaf').exists()).toBe(false)
       expect(wrapper.get('h2').text()).toContain('小枫')
       expect(wrapper.find('.home-weather-summary').exists()).toBe(!admin)

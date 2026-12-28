@@ -7,7 +7,7 @@
     <div v-if="overview" class="profile-overview">
       <aside>
         <section class="profile-panel profile-id">
-          <div class="profile-cover"></div>
+          <img class="profile-cover" :src="covers[profileTheme.current]" alt="" />
           <AuthImage :src="profile.avatar_url" alt="我的头像" :size="88" />
           <h1>{{ profile.nickname || '个人中心' }}</h1>
           <div v-if="profile.maple_id">红枫号 {{ profile.maple_id }}</div>
@@ -48,6 +48,10 @@
     </PageHead>
       <el-tabs v-model="activeTab" class="me-account-tabs" :class="{ 'profile-focused': wide && activeTab==='profile' }" @tab-change="onTabChange">
         <el-tab-pane label="个人资料" name="profile">
+          <div v-if="!wide" class="mobile-profile-banner">
+            <img :src="covers[profileTheme.current]" alt="" />
+            <strong>{{ profile.nickname || '个人中心' }}</strong>
+          </div>
           <div class="profile-edit-layout">
           <div class="personal-stack">
           <div class="card">
@@ -135,6 +139,10 @@
 </template>
 
 <script setup>
+import { useThemeStore } from '@/theme/store'
+import neonCover from '../../../../miniprogram/static/me/neon.jpg'
+import bentoCover from '../../../../miniprogram/static/me/bento.jpg'
+import terminalCover from '../../../../miniprogram/static/me/terminal.jpg'
 import PersonalNav from '../parts/PersonalNav.vue'
 import PropertyScene from '../parts/PropertyScene.vue'
 import AvatarCrop from './AvatarCrop.vue'
@@ -155,6 +163,8 @@ import MeEmail from './MeEmail.vue'
 import MeCancel from './MeCancel.vue'
 import SignatureManager from '../SignatureManager.vue'
 
+const covers = { neon: neonCover, bento: bentoCover, terminal: terminalCover }
+const profileTheme = useThemeStore()
 const props = defineProps({ initialTab: { type: String, default: 'profile' } })
 
 const auth = useAuthStore()
@@ -299,8 +309,11 @@ async function uploadAvatar({ file }) {
 .profile-panel a:hover,.field:hover,.bio:hover { color:var(--accent-text) }
 .field { display:grid; grid-template-columns:32% 1fr auto; text-align:left; gap:12px }
 .profile-id { text-align:center }
-.profile-cover { height:130px; margin:-22px -26px -46px; background:linear-gradient(100deg,var(--tint),transparent),url('@/brand/art/aurora-layers/landscape.png') center/cover }
-.profile-id :deep(img) { border-radius:50%; border:4px solid var(--surface); background:var(--surface) }
+.mobile-profile-banner { position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center; min-height:112px; margin-bottom:16px; padding:18px; border-radius:var(--panel-radius); background:var(--sky) }
+.mobile-profile-banner img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-1; mask-image:linear-gradient(90deg,transparent,black 70%) }
+.mobile-profile-banner strong { max-width:55%; font-size:20px; overflow-wrap:anywhere }
+.profile-cover { height:130px; margin:-22px -26px -46px; display:block; width:calc(100% + 52px); max-width:none; object-fit:cover }
+.profile-id :deep(img:not(.profile-cover)) { border-radius:50%; border:4px solid var(--surface); background:var(--surface) }
 .profile-id h1 { font-size:24px; margin:6px 0 }
 .profile-id a,.bio { justify-content:center; font-size:14px }
 .profile-id a { border:0; color:var(--accent-text) }

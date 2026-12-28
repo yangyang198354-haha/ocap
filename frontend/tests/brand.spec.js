@@ -132,6 +132,7 @@ describe('品牌字体（AC-209-03、ADR-123）', () => {
     expect(users).toEqual([
       path.join('frontend/src/admin/AdminLayout.vue'),
       path.join('frontend/src/brand/AuthShell.vue'),
+      path.join('frontend/src/brand/LoginShell.vue'),
       path.join('frontend/src/portal/PortalLayout.vue')
     ])
   })

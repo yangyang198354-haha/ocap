@@ -21,10 +21,12 @@ export function localDate(offset = 0) {
 }
 
 export function previewFile(file) {
-  const fail = () => toast('凭证暂时无法打开，请检查权限或稍后重试')
+  const fail = () => toast('附件暂时无法打开，请检查权限或稍后重试')
   const open = filePath => {
-    if (/pdf/i.test(file.content_type || file.name || '')) {
-      uni.openDocument({ filePath, fileType: 'pdf', showMenu: true, fail })
+    const fileType = /\.(pdf|docx|xlsx)$/i.exec(file.name || '')?.[1].toLowerCase() ||
+      (file.content_type === 'application/pdf' ? 'pdf' : '')
+    if (fileType) {
+      uni.openDocument({ filePath, fileType, showMenu: true, fail })
     } else uni.previewImage({ urls: [filePath], fail })
   }
   if (file.tempPath) return open(file.tempPath)

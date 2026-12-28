@@ -11,7 +11,7 @@
           <image class="wb-art" mode="aspectFit" :src="'/static/dashboard/'+theme.current+'-survey.svg'" />
           <view class="wb-note">{{ rep ? '代表议事' : '红枫岭 · 社区调查' }}</view>
           <view class="ui-heading">{{ rep ? '参与小区事务表决' : '听听你的想法' }}</view>
-          <view class="wb-note">{{ rep ? '仅受邀业主代表可参与。' : '每份问卷可提交一次。' }}截止后统一公开汇总结果。</view>
+          <view class="wb-note">{{ rep ? '仅受邀业主代表可参与。' : '每个专有部分限交一份。' }}截止后统一公开汇总结果。</view>
         </view>
         <view class="ui-between ui-section">
         <view class="ui-segments poll-filters ui-grow">
@@ -63,11 +63,12 @@ const rep=computed(()=>kind.value==='REP_VOTE')
 const {items,total,loading,error,more,meta,reset,next,retry}=useMobileList(params => api.polls({
   ...params, mobile:1, status:closed.value?'CLOSED':'OPEN', kind:kind.value
 }))
-const state=item=>closed.value?'已结束':item.responded?'已提交':!item.can_respond?'仅查看':rep.value?'待表决':'待填写'
+const state=item=>closed.value?'已结束':item.can_respond?(rep.value?'待表决':'待填写'):item.responded?'已提交':'仅查看'
 function switchKind(k) { if (kind.value!==k) { kind.value=k; closed.value=false; reset() } }
 function selectStatus(value) { if (closed.value!==value) { closed.value=value; reset() } }
 function open(item) {
-  uni.navigateTo({url:'/pages/polls/detail?id='+item.id,events:{ submitted:()=>{
+  uni.navigateTo({url:'/pages/polls/detail?id='+item.id,events:{ submitted:(pending)=>{
+    if (pending) { item.responded=true; return }
     if (item.can_respond && meta.value.pending>0) meta.value.pending--
     item.responded=true
     item.can_respond=false

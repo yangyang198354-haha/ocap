@@ -51,14 +51,14 @@ class MobilePublicTests(SeatHolderBase):
         self.assertEqual(self.api("get", "/ledger/entries", {"account_id": disabled.id}, token=token).json()["count"], 0)
 
     def test_mobile_poll_personal_state_precedes_pagination(self):
-        user, token, _ = self.make_owner()
+        user, token, unit = self.make_owner()
         _, guest = self.make_user()
         for i in range(2):
             p = Poll.objects.create(creator=user, kind="SURVEY", survey_scope="OWNERS_ONLY",
                                     title="调查", deadline=timezone.now()+timedelta(days=i+1))
             Question.objects.create(poll=p, title="是否同意", qtype="AGREE_OPPOSE_ABSTAIN")
             if i == 0:
-                PollResponse.objects.create(poll=p, user=user)
+                PollResponse.objects.create(poll=p, user=user, unit=unit, account_slot=None)
         params = {"mobile": 1, "status": "OPEN", "page_size": 1}
         page = self.assert_ok(self.api("get", "/polls", params, token=token)).json()
         self.assertEqual(page["pending_count"], 1)

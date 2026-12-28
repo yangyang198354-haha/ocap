@@ -2,7 +2,7 @@
 import json
 
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db.models import Count, Max, Min
+from django.db.models import Count, Max, Min, Q
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
@@ -30,6 +30,12 @@ def snapshot(user, me, known):
     # 到期边界也会改变列表，即使后台定时任务还没有写入状态。
     polls = Poll.objects.aggregate(last=Max("pk"), closed=Max("closed_at"), count=Count("pk"))
     due = Poll.objects.filter(status="OPEN", deadline__gt=now).aggregate(next=Min("deadline"))
+    owners = [row["unit_id"] for row in identity["units"] if row["role"] in ("OWNER", "HEAD")]
+    residents = [row["unit_id"] for row in identity["units"] if row["role"] == "RESIDENT"]
+    responses = PollResponse.objects.filter(
+        Q(user=user) | Q(unit_id__in=owners)
+        | Q(unit_id__in=residents, poll__survey_scope="OWNERS_AND_RESIDENTS")
+    ).aggregate(last=Max("pk"), n=Count("pk"))
     public = Resolution.objects.filter(public_condition())
     resolutions = public.aggregate(n=Count("pk"), last=Max("updated_at"), decision=Max("decided_at"))
     info = list(PostService.member_queryset().values_list("id", "updated_at", "published_at", "title", "publication")[:3])
@@ -39,13 +45,12 @@ def snapshot(user, me, known):
         "theme": user.theme_key,
         "info": version(info, COVER_CACHE_VERSION),
         "resolutions": version(resolutions, polls, due),
-        "polls": version(polls, due, PollResponse.objects.filter(user=user).aggregate(last=Max("pk")),
+        "polls": version(polls, due, scope, responses,
                          Participant.objects.filter(user=user).aggregate(last=Max("pk"), n=Count("pk"))),
         "finance": version(timezone.localdate(), LedgerAccount.objects.aggregate(last=Max("updated_at")),
                            LedgerEntry.objects.aggregate(last=Max("pk")),
                            LedgerEntry.objects.filter(status="VOIDED").aggregate(void=Max("voided_at"))),
     }
-    owners = [row["unit_id"] for row in identity["units"] if row["role"] in ("OWNER", "HEAD")]
     if owners:
         versions["housing"] = version(scope, ResidentApplication.objects.filter(unit_id__in=owners).aggregate(
             last=Max("pk"), decision=Max("decided_at"), withdrawal=Max("withdrawn_at")))

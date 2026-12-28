@@ -219,8 +219,9 @@ export const pollApi = {
   list: (params) => get('/polls', params),
   create: (data) => post('/polls', data),
   detail: (id, params) => get(`/polls/${id}`, params),
+  participants: (id) => get(`/polls/${id}/participants`),
   // answers: [{ question_id, value }]；多选题 value 为选项数组
-  respond: (id, answers) => post(`/polls/${id}/responses`, { answers }),
+  respond: (id, answers, unitId) => post(`/polls/${id}/responses`, { answers, ...(unitId ? { unit_id: unitId } : {}) }),
   result: (id) => get(`/polls/${id}/result`)
 }
 

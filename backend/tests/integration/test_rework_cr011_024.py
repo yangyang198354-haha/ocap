@@ -1,6 +1,6 @@
 """PHASE_08 集成测试：GROUP_C 返工（CR-011~024）后的新增覆盖。
 
-覆盖 code_review_report §9.3 建议：账号合并（绑定/换绑，答卷冲突保留主账号）、备用金核销三种差额、
+覆盖 code_review_report §9.3 建议：账号合并（绑定/换绑，保留不同专有部分的意见）、备用金核销三种差额、
 run_due_jobs 触发报表生成、收入逐条录入与重复行导入、管理员下载附件。
 """
 import shutil
@@ -61,8 +61,8 @@ class AccountMergeTests(ApiTestBase):
                                   source="APPLICATION", active_slot=1)
         return user, self.token_of(user)
 
-    def test_bind_phone_merges_and_keeps_primary_answer(self):
-        """AC-012-01 / AC-072-01：W 绑定属于 A 的手机号 → 合并，双方答卷冲突保留 A 的，W 的被丢弃并审计。"""
+    def test_bind_phone_merges_and_keeps_distinct_unit_answers(self):
+        """AC-012-01 / AC-072-01：W 绑定属于 A 的手机号 → 合并，不同专有部分的答卷均保留。"""
         a, a_token, a_unit = self.make_owner()
         w, w_token = self._wechat_user()
         poll, question = self._poll()
@@ -76,21 +76,20 @@ class AccountMergeTests(ApiTestBase):
         self.assertEqual(resp.data["user"]["id"], a.id)
         self.assertTrue(resp.data["token"])
 
-        # 答卷：仅保留 A 的“同意”
-        responses = PollResponse.objects.filter(poll=poll)
-        self.assertEqual(responses.count(), 1)
-        self.assertEqual(responses.get().user_id, a.id)
-        self.assertEqual(responses.get().answers.get().value, "同意")
-        self.assertTrue(AuditLog.objects.filter(action="MERGE_ANSWER_DISCARDED",
+        responses = PollResponse.objects.filter(poll=poll, user=a)
+        self.assertEqual(responses.count(), 2)
+        self.assertEqual(responses.get(unit=a_unit).answers.get().value, "同意")
+        self.assertEqual(responses.exclude(unit=a_unit).get().answers.get().value, "反对")
+        self.assertFalse(AuditLog.objects.filter(action="MERGE_ANSWER_DISCARDED",
                                                 object_id=str(poll.id)).exists())
         self.assertTrue(AuditLog.objects.filter(action="ACCOUNTS_MERGED",
                                                 object_id=str(a.id)).exists())
-        # 汇总：同意 1、反对 0（一人一票）
+        # 汇总：两个专有部分各计一份
         Poll.objects.filter(id=poll.id).update(deadline=timezone.now() - timedelta(minutes=1))
         result = self.api("get", f"/polls/{poll.id}/result", token=self.chair_token)
         self.assert_ok(result)
         counts = {o["value"]: o["count"] for o in result.data["results"]["questions"][0]["options"]}
-        self.assertEqual(counts, {"同意": 1, "反对": 0})
+        self.assertEqual(counts, {"同意": 1, "反对": 1})
 
         # W 的专有部分身份并入 A；旧令牌失效；新令牌进入 A 的账号
         self.assertEqual(Membership.objects.filter(user=a, ended_at__isnull=True).count(), 2)
@@ -138,7 +137,7 @@ class AccountMergeTests(ApiTestBase):
         self.assertEqual(w.status, "ACTIVE")
 
     def test_change_phone_merges_into_new_phone_account(self):
-        """AC-014-01 / AC-072-01：换绑到属于 B 的新号 → 以 B 为主账号合并，答卷冲突保留 B 的。"""
+        """AC-014-01 / AC-072-01：换绑到属于 B 的新号 → 以 B 为主账号合并，保留两户答卷。"""
         a, a_token, _ = self.make_owner()
         b, b_token, _ = self.make_owner()
         poll, question = self._poll()
@@ -152,8 +151,8 @@ class AccountMergeTests(ApiTestBase):
         self.assert_ok(resp)
         self.assertTrue(resp.data["merged"])
         self.assertEqual(resp.data["user"]["id"], b.id)
-        response = PollResponse.objects.get(poll=poll)
-        self.assertEqual((response.user_id, response.answers.get().value), (b.id, "同意"))
+        responses = PollResponse.objects.filter(poll=poll, user=b)
+        self.assertCountEqual(responses.values_list("answers__value", flat=True), ["同意", "反对"])
         self.assertEqual(Membership.objects.filter(user=b, ended_at__isnull=True).count(), 2)
 
 

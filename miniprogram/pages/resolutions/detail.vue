@@ -5,14 +5,24 @@
       <view v-else-if="error" class="wb-empty" @click="load">{{ error }} · 点击重试</view>
       <view v-else-if="!item" class="wb-empty">正在加载决议…</view>
       <template v-else>
-        <view class="res-overview">
-          <view class="wb-pair"><view class="res-source"><view class="res-bank-icon" />业委会决议</view><text class="wb-tag" :class="item.status">{{ state(item,now) }}</text></view>
-          <view class="res-heading">{{ item.title }}</view>
-          <view class="wb-meta">{{ item.initiator?.display_name }} · {{ formatDateTime(item.decided_at || item.submitted_at || item.created_at) }} {{ item.decided_at?'公布':'发起' }}</view>
-          <button v-if="isInitiator && pending(item) && !expired" class="res-toggle" :disabled="busy" @click="withdraw">撤回决议</button>
+        <ActivityHeader source="业委会决议" :status="item.status" :label="state(item,now)"
+          :number="recordNo(item.id)+(item.origin_id?' · 重新发起':'')" :title="item.title"
+          :creator="item.initiator?.display_name" :start="item.submitted_at || item.created_at" :deadline="item.vote_deadline" />
+        <button v-if="isInitiator && pending(item) && !expired" class="res-toggle" :disabled="busy" @click="withdraw">撤回决议</button>
+        <view v-if="item.origin_id || item.reopened_by_id" class="wb-card">
+          <template v-if="item.origin_id">
+            <view class="res-subtitle">重新发起说明</view>
+            <view class="res-prose">{{ item.reissue_reason || '原决议未通过，本次重新发起并独立表决。' }}</view>
+            <view class="wb-pair wb-link" @click="related(item.origin_id)">
+              <text>查看原决议 · {{ recordNo(item.origin_id) }}</text><text class="wb-tag REJECTED">未通过 ›</text>
+            </view>
+          </template>
+          <view v-if="item.reopened_by_id" class="wb-pair wb-link" @click="related(item.reopened_by_id)">
+            <text>查看重新发起的决议 · {{ recordNo(item.reopened_by_id) }}</text>
+            <text class="wb-tag" :class="item.reopened_by_status">{{ nextState }} ›</text>
+          </view>
         </view>
-        <view v-if="item.origin_id" class="wb-card wb-link" @click="related(item.origin_id)">查看原决议 · {{ recordNo(item.origin_id) }} ›</view>
-        <view v-if="item.reopened_by_id" class="wb-card wb-link" @click="related(item.reopened_by_id)">查看重新发起的决议 · {{ recordNo(item.reopened_by_id) }} ›</view>
+        <ActivityContent title="决议正文" :text="item.content" :files="item.attachments" />
         <view v-if="item.status==='WITHDRAWN'" class="wb-card wb-note">本轮决议已撤回，重新提交后将开启新一轮审批。</view>
         <view v-else-if="collective(item)" class="wb-card">
           <view class="wb-pair"><text class="wb-title">{{ pending(item)?'表决进度':'表决结果' }}</text><text class="wb-link" @click="rule=!rule">表决规则 {{ rule?'⌃':'﹀' }}</text></view>
@@ -31,11 +41,6 @@
           <view v-if="item.vote_deadline" class="wb-note">{{ expired?'已截止，结果统计中':'表决截止' }} · {{ formatDateTime(item.vote_deadline) }}</view>
         </view>
         <view v-else class="wb-card wb-pair"><text class="wb-title">指定负责人审批</text><text class="wb-note">{{ state(item,now) }}</text></view>
-        <view class="wb-card"><view class="res-subtitle">决议正文</view><view class="res-prose">{{ item.content }}</view></view>
-        <view v-if="item.attachments?.length" class="wb-card">
-          <view class="res-subtitle">相关附件 · {{ item.attachments.length }}</view>
-          <WorkFiles :files="item.attachments" readonly />
-        </view>
         <view class="wb-card">
           <view class="res-subtitle">决议过程</view>
           <view class="wb-step APPROVED">
@@ -81,7 +86,8 @@ import { onShareAppMessage, onShareTimeline, onLoad, onShow, onHide } from '@dcl
 import { usePageShare } from '@/utils/usePageShare'
 import { validShareId } from '@/utils/share'
 import ThemeRoot from '@/components/ThemeRoot.vue'
-import WorkFiles from '@/components/WorkFiles.vue'
+import ActivityHeader from '@/components/ActivityHeader.vue'
+import ActivityContent from '@/components/ActivityContent.vue'
 import ResolutionForm from './ResolutionForm.vue'
 import Participants from './Participants.vue'
 import { pending, collective, closed, state, ruleText, recordNo } from './presentation'
@@ -127,7 +133,16 @@ async function load() {
   } catch (e) { if(seq===version)error.value=e.message || '加载失败' }
   finally { if(seq===version)refreshing.value=false }
 }
-function related(target) { uni.navigateTo({url:'/pages/resolutions/detail?id='+target}) }
+const nextState=computed(()=>{
+  const status=item.value?.reopened_by_status
+  return status==='PENDING' ? '进行中' : state({status},now.value)
+})
+function related(target) {
+  const pages=typeof getCurrentPages==='function' ? getCurrentPages() : []
+  const prev=pages[pages.length-2]
+  if (prev?.route==='pages/resolutions/detail' && Number(prev.options?.id)===target) return uni.navigateBack()
+  uni.navigateTo({url:'/pages/resolutions/detail?id='+target})
+}
 function openApproval(readonly) {
   uni.navigateTo({url:'/pages/approvals/detail?id='+item.value.approval_instance_id+(readonly?'&readonly=1':'')})
 }

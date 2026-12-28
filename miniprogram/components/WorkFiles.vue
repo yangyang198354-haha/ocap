@@ -20,7 +20,8 @@ function photo() {
 }
 function choose() {
   if (!uni.chooseMessageFile) return photo()
-  uni.chooseMessageFile({ count: 1, type: 'file', extension: ['jpg','jpeg','png','pdf'],
+  uni.chooseMessageFile({ count: 1, type: 'file', extension: ['POLL','RESOLUTION'].includes(props.purpose)
+    ? ['jpg','jpeg','png','pdf','docx','xlsx'] : ['jpg','jpeg','png','pdf'],
     success: res => upload(res.tempFiles[0]?.path) })
 }
 async function upload(path) {

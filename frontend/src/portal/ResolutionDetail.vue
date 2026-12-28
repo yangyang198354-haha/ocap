@@ -1,41 +1,52 @@
 <template>
   <div :class="resolutionId ? 'case-reader' : 'page'">
-    <div v-if="resolutionId" class="community-line">
+    <div v-if="resolutionId" class="community-line activity-banner">
       <h2>{{ item?.title || '决议详情' }}</h2>
       <router-link :to="`/resolutions/${resolutionId}`">独立查看 ›</router-link>
     </div>
-    <PageHead v-else :title="item ? item.title : '决议详情'" />
+    <PageHead v-else class="activity-banner" :title="item ? item.title : '决议详情'" />
     <div v-if="loading" class="card" role="status">加载中…</div>
     <div class="card" v-else-if="item">
       <div class="community-line">
-        <span>{{ resNo(item.id) }} · <router-link v-if="item.initiator?.id" :to="`/users/${item.initiator.id}/profile`">{{ item.initiator.display_name }}</router-link></span>
+        <span>业委会决议 · {{ resNo(item.id) }} {{ item.origin_id ? "· 重新发起" : "" }} · 发起人：<router-link v-if="item.initiator?.id" :to="`/users/${item.initiator.id}/profile`">{{ item.initiator.display_name }}</router-link></span>
         <router-link :to="{path:'/cyber',state:{articleTitle:item.title}}">请赛博解读 ›</router-link>
       </div>
       <p class="muted">
         状态：<StatusTag :status="item.status" /> · 审批方式：{{ textOf(APPROVAL_MODE_TEXT, item.approval_mode) }}
+        <span v-if="item.created_at"> · 发起 {{ formatDateTime(item.submitted_at || item.created_at) }}</span>
         <span v-if="item.vote_deadline">· 表决截止：{{ formatDateTime(item.vote_deadline) }}</span>
       </p>
-      <p style="white-space: pre-wrap">{{ item.content }}</p>
-      <div class="row" v-if="item.attachments?.length">
-        <el-link v-for="a in item.attachments" :key="a.id" @click="preview(a)">
-          {{ a.name }}
-        </el-link>
-      </div>
-      <div v-if="item.vote_counts && !share.empty" class="community-stack">
-        <strong>已参与 {{ share.voted }} / {{ share.expected }} · {{ share.pct }}%</strong>
-        <div class="community-meter"><i :style="{width:share.agreePct+'%'}" /><i :style="{width:share.disagreePct+'%',background:'var(--danger)'}" /><i :style="{width:share.abstainPct+'%',background:'var(--muted)'}" /></div>
-      </div>
-      <p v-if="item.has_voted">你已参与表决</p>
-      <div v-if="item.vote_counts" class="row" style="margin-top: 12px">
-        <el-tag>同意 {{ item.vote_counts.agree }}</el-tag>
-        <el-tag type="danger">反对 {{ item.vote_counts.disagree }}</el-tag>
-        <el-tag type="info">弃权 {{ item.vote_counts.abstain }}</el-tag>
-      </div>
-      <div v-if="item.participation" class="participation-line mt-12">
-        发起人：<router-link v-if="item.initiator?.id" :to="`/users/${item.initiator.id}/profile`">{{ item.initiator?.display_name }}</router-link><template v-else>{{ item.initiator?.display_name }}</template> · 已参与 {{ item.participation.voted }} / {{ item.participation.expected }}
-      </div>
+      <section v-if="item.origin_id || item.reopened_by_id" class="related">
+        <template v-if="item.origin_id">
+          <strong>重新发起说明</strong>
+          <p>{{ item.reissue_reason || '原决议未通过，本次重新发起并独立表决。' }}</p>
+          <router-link :to="`/resolutions/${item.origin_id}`">重新发起自 {{ resNo(item.origin_id) }} · 未通过　查看原决议 ›</router-link>
+        </template>
+        <router-link v-if="item.reopened_by_id" :to="`/resolutions/${item.reopened_by_id}`">
+          已由 {{ resNo(item.reopened_by_id) }} 重新发起 <StatusTag v-if="item.reopened_by_status" :status="item.reopened_by_status" />　查看新决议 ›
+        </router-link>
+      </section>
+      <ActivityContent :key="item.id" title="决议正文" :text="item.content" :files="item.attachments" />
+      <section v-if="item.vote_counts" class="outcome">
+        <div class="community-line">
+          <strong>{{ item.status==='PENDING' ? '表决进度' : '表决结果' }}</strong>
+          <span v-if="!share.empty">已参与 {{ share.voted }} / {{ share.expected }} · {{ share.pct }}%</span>
+        </div>
+        <VoteBreakdown :counts="item.vote_counts" :base="item.rule?.base" :required="item.rule?.required" />
+        <details v-if="item.rule">
+          <summary>表决规则</summary>
+          <span v-if="item.rule.mode==='ACTIVE'">按有效委员席位计算。</span>
+          <span v-else-if="item.rule.mode==='CONFIGURED_CAP'">按核定委员席位计算。</span>
+          同意票须超过表决基数的一半。{{ item.status==='PENDING' ? '以截止时统计的基数为准。' : '' }}
+        </details>
+        <p v-if="item.has_voted">你已参与表决</p>
+      </section>
       <div class="mt-12">
-        <ParticipantList :items="participants" :mode="item.approval_mode" />
+        <details v-if="item.approval_mode==='HALF_MAJORITY'" open>
+          <summary>参与人员名单</summary>
+          <ParticipantList :items="participants" />
+        </details>
+        <p v-else class="muted">无表决参与人</p>
       </div>
       <div class="row" v-if="item.approval_mode === 'HALF_MAJORITY' && item.status === 'PENDING' && auth.isCommittee && item.can_vote !== false && !item.has_voted && !item.deadline_passed" style="margin-top: 12px">
         <el-button type="success" @click="choose('AGREE')">同意</el-button>
@@ -53,23 +64,11 @@
       <p v-if="item.status === 'REJECTED'" class="muted">
         该决议已结束（{{ failReason }}），如需再次表决请新建决议。
       </p>
-      <p v-if="item.origin_id" class="muted">
-        重新发起自 <router-link :to="`/resolutions/${item.origin_id}`">{{ resNo(item.origin_id) }}</router-link>
-      </p>
-      <p v-if="item.reopened_by_id" class="muted">
-        已由 <router-link :to="`/resolutions/${item.reopened_by_id}`">{{ resNo(item.reopened_by_id) }}</router-link> 重新发起
-      </p>
     </div>
     <div class="card" v-else>
       <el-empty description="决议不存在或无权查看" />
     </div>
 
-    <el-drawer v-model="showFile" :title="fileName" size="min(94vw,760px)" destroy-on-close @closed="release">
-      <a :href="fileUrl" :download="fileName">下载附件</a>
-      <img v-if="mime.startsWith('image/')" :src="fileUrl" :alt="fileName" style="width:100%" />
-      <iframe v-else-if="mime==='application/pdf'" :src="fileUrl" title="附件预览" style="width:100%;height:75vh;border:0" />
-      <p v-else>此文件请下载后查看。</p>
-    </el-drawer>
     <el-drawer v-model="confirming" title="确认表决" size="min(94vw,450px)">
       <h3>{{ item?.title }}</h3><p>你的选择为「{{ choices[choice] }}」，提交后不可修改。</p>
       <el-button @click="confirming=false" :disabled="sending">返回修改</el-button>
@@ -80,6 +79,7 @@
     </el-drawer>
 
     <el-dialog v-model="showResubmit" title="重新提交决议" width="min(94vw,560px)">
+      <el-input v-if="item?.origin_id" v-model="form.reissue_reason" type="textarea" maxlength="2000" placeholder="重新发起说明（选填）" />
       <el-input v-model="form.title" placeholder="标题" maxlength="200" />
       <el-input v-model="form.content" type="textarea" :rows="5" placeholder="内容" style="margin-top: 10px" />
       <el-select v-model="form.approval_flow_id" placeholder="审批流程" style="margin-top: 10px; width: 100%">
@@ -103,12 +103,14 @@
 <script setup>
 import { inject } from 'vue'
 import PageHead from '@/shared/PageHead.vue'
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { attachmentApi, approvalApi, resolutionApi } from '@/shared/api'
+import { approvalApi, resolutionApi } from '@/shared/api'
 import StatusTag from './StatusTag.vue'
 import ApprovalTimeline from './ApprovalTimeline.vue'
+import VoteBreakdown from './parts/VoteBreakdown.vue'
+import ActivityContent from './parts/ActivityContent.vue'
 import ParticipantList from './parts/ParticipantList.vue'
 import { participationShare } from '@/shared/voteShare'
 import { useAuthStore } from '@/stores/auth'
@@ -130,31 +132,6 @@ const choices = {AGREE:'同意', DISAGREE:'反对', ABSTAIN:'弃权'}
 function choose(value) {
   choice.value = value
   confirming.value = true
-}
-const showFile = ref(false)
-const fileUrl = ref('')
-const fileName = ref('')
-const mime = ref('')
-let fileRequest = 0
-function release() {
-  fileRequest++
-  if (fileUrl.value) URL.revokeObjectURL(fileUrl.value)
-  fileUrl.value = ''
-}
-onUnmounted(release)
-async function preview(a) {
-  release()
-  const request = fileRequest
-  try {
-    const blob = await attachmentApi.download(a.id)
-    if (request !== fileRequest) return
-    fileName.value = a.name
-    mime.value = ['image/jpeg','image/png','application/pdf'].includes(blob.type) ? blob.type : 'application/octet-stream'
-    fileUrl.value = URL.createObjectURL(new Blob([blob], {type:mime.value}))
-    showFile.value = true
-  } catch (e) {
-    ElMessage.error(errorText(e))
-  }
 }
 const router = useRouter()
 const auth = useAuthStore()
@@ -234,7 +211,7 @@ async function withdraw() {
 }
 
 async function openResubmit() {
-  Object.assign(form, { title: item.value.title, content: item.value.content, approval_flow_id: null, vote_deadline: null })
+  Object.assign(form, { title: item.value.title, content: item.value.content, reissue_reason:item.value.reissue_reason || "", approval_flow_id: null, vote_deadline: null })
   try {
     const data = await approvalApi.flows('RESOLUTION')
     flows.value = data.results || data || []
@@ -246,6 +223,7 @@ async function openResubmit() {
 
 async function resubmit() {
   const body = { title: form.title, content: form.content, approval_flow_id: form.approval_flow_id }
+  if (item.value.origin_id) body.reissue_reason = form.reissue_reason
   if (needDeadline.value) body.vote_deadline = form.vote_deadline ? new Date(form.vote_deadline).toISOString() : null
   try {
     await resolutionApi.resubmit(id.value, body)
@@ -261,7 +239,7 @@ async function resubmit() {
 watch(id, () => {
   item.value = null
   loading.value = true
-  confirming.value = showTimeline.value = showFile.value = showResubmit.value = false
+  confirming.value = showTimeline.value = showResubmit.value = false
   load()
 })
 onMounted(async () => {
@@ -269,3 +247,11 @@ onMounted(async () => {
   load()
 })
 </script>
+
+<style scoped>
+.related{display:grid;gap:8px;background:var(--tint);padding:16px;border-radius:var(--radius-md);margin:14px 0}
+.related p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}
+.related a{color:var(--accent-text,var(--accent));padding:6px 0}
+.outcome{border-block:1px solid var(--line);padding:16px 0}
+summary{cursor:pointer;font-weight:650;padding:12px 0}
+</style>

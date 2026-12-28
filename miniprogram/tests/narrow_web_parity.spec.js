@@ -330,6 +330,24 @@ describe('列表、财务及决议流程', () => {
     expect(requests().filter(row => row.path === '/resolutions').map(row => row.data.scope)).toEqual(['public', 'todo'])
   })
 
+  it('重新发起说明随新决议展示，新旧编号分别打开对应详情', async () => {
+    respondWith({
+      'GET /resolutions/9': {id:9, title:'施工调整',status:'APPROVED',origin_id:7,reissue_reason:'分批施工', attachments:[{id:1,name:'方案.pdf'}]},
+      'GET /resolutions/7': {id:7, title:'施工计划',status:'REJECTED',reopened_by_id:9,reopened_by_status:'APPROVED'}
+    })
+    const current=await mountPage(Resolution, { query:{id:'9'} })
+    expect(current.wrapper.text()).toContain('分批施工')
+    expect(current.wrapper.text()).toContain('方案.pdf')
+    await current.wrapper.get('.wb-link').trigger('click')
+    expect(uni.navigateTo).toHaveBeenCalledWith({url:'/pages/resolutions/detail?id=7'})
+    current.wrapper.unmount()
+    const old=await mountPage(Resolution, { query:{id:'7'} })
+    expect(old.wrapper.text()).toContain('已通过')
+    await old.wrapper.get('.wb-link').trigger('click')
+    expect(uni.navigateTo).toHaveBeenCalledWith({url:'/pages/resolutions/detail?id=9'})
+    old.wrapper.unmount()
+  })
+
   it('决议表决按钮与 Web 一样仅显示给业委会，参与人列表可查看', async () => {
     const payload = {
       'GET /resolutions/9': { id: 9, title: '议案', status: 'PENDING', approval_mode: 'HALF_MAJORITY',

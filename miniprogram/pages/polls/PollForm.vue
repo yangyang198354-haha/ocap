@@ -8,6 +8,7 @@
         <view>{{ scopeLabel(payload) }}</view>
         <view class="wb-note">{{ date }} {{ time }} 截止</view>
       </view>
+      <view v-if="files.length" class="wb-card"><view class="ui-label">相关附件</view><WorkFiles :files="files" readonly /></view>
       <Questions :questions="previewRows" readonly />
     </template>
     <template v-else>
@@ -15,13 +16,17 @@
       <view class="wb-card">
         <view class="ui-label">标题</view>
         <input v-model="title" maxlength="200" class="wb-field" placeholder="标题" />
-        <view class="ui-label">说明（选填）</view>
+        <view class="ui-label">{{ kind==='REP_VOTE'?'表决事项':'征集说明' }}（选填）</view>
         <textarea v-model="description" class="wb-field" maxlength="5000" auto-height placeholder="介绍背景与目的" />
+        <view class="ui-label">相关附件 · {{ files.length }} 份</view>
+        <WorkFiles :files="files" purpose="POLL" :disabled="saving || uploading"
+          @add="files.push($event)" @remove="files.splice($event,1)" @busy="uploading=$event" />
         <view class="ui-label">参与范围</view>
         <picker v-if="kind==='SURVEY'" :range="scopes" :value="scopeIndex" @change="scopeIndex=Number($event.detail.value)">
           <view class="wb-field">{{ scopes[scopeIndex] }} ⌄</view>
         </picker>
         <view v-else class="wb-note">仅受邀业主代表</view>
+        <view v-if="kind==='SURVEY'" class="ui-help">每个专有部分限交一份，提交人和答案对本专有部分的产权业主可见。</view>
         <view class="ui-label">截止时间</view>
         <view v-if="minutes" class="ui-help">距离截止至少 {{ minutes }} 分钟</view>
         <DeadlineFields v-model:date="date" v-model:time="time" />
@@ -55,8 +60,8 @@
     </template>
     <view class="wb-dock">
       <view v-if="issue && !sheet && !bad" class="ui-error">{{ issue }}</view>
-      <button class="wb-button" @click="back">{{ preview ? '返回修改' : '取消' }}</button>
-      <button class="wb-button main" @click="proceed">{{ preview ? '发布' : '预览' }}</button>
+      <button class="wb-button" :disabled="saving || uploading" @click="back">{{ preview ? '返回修改' : '取消' }}</button>
+      <button class="wb-button main" :disabled="saving || uploading" @click="proceed">{{ preview ? '发布' : '预览' }}</button>
     </view>
     <UiSheet v-if="sheet" :title="titles[sheet]" :busy="saving" @close="sheet=''">
       <template v-if="sheet==='publish'">
@@ -79,6 +84,7 @@ import { toast } from '@/utils/workbench'
 import DeadlineFields from '@/components/DeadlineFields.vue'
 import UiSheet from '@/components/UiSheet.vue'
 import { names,scopeLabel } from './pollPresentation'
+import WorkFiles from '@/components/WorkFiles.vue'
 import Questions from './Questions.vue'
 const props=defineProps({kind:{type:String,default:'SURVEY'}})
 const emit=defineEmits(['saved','cancel'])
@@ -86,6 +92,7 @@ const types=Object.keys(names).map(value=>({label:names[value],value}))
 const hints=['同意、反对、弃权','','','1 至 5 分','最多填写 200 个字符']
 const scopes=['仅产权业主','产权业主和同住人']
 const titles={publish:'确认发布',remove:'删除这道题？',exit:'放弃本次编辑？'}
+const files=ref([]),uploading=ref(false)
 const title=ref(''),description=ref(''),scopeIndex=ref(1),date=ref(''),time=ref('')
 const preview=ref(false),saving=ref(false),sheet=ref(''),drop=ref(0),issue=ref(''),bad=ref(0),limit=ref(50)
 const minutes=ref(0)
@@ -107,6 +114,7 @@ function discard() {
 }
 const payload=computed(()=>({
   kind:props.kind,
+  ...(files.value.length ? {attachment_ids:files.value.map(f=>f.id)} : {}),
   ...(props.kind==='SURVEY'?{survey_scope:scopeIndex.value?'OWNERS_AND_RESIDENTS':'OWNERS_ONLY'}:{}),
   title:title.value.trim(),description:description.value.trim(),
   questions:questions.value.map(q=>({title:q.title.trim(),qtype:types[q.type].value,required:q.required,

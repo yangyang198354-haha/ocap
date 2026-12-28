@@ -1,6 +1,5 @@
 """决议视图（IFC-090/091/093）。"""
 from datetime import timedelta
-import uuid
 
 from django.db import transaction
 from django.db.models import Case, IntegerField, Value, When
@@ -11,13 +10,14 @@ from rest_framework.views import APIView
 
 from apps.approval.models import ApprovalFlow
 from apps.approval.services import ApprovalEngine, subject_title
-from apps.core.attachments import AttachmentService, count_limit, linked_attachment_list
+from apps.core.attachments import AttachmentService, linked_attachment_list, parse_attachment_ids
 from apps.committee.services import CommitteeQuery
 from apps.core.audit import AuditActor, AuditService
 from apps.core.config import SystemConfig
 from apps.core.errors import ApiError
 from apps.core.permissions import IsChairOrVice, IsMember
 from apps.core.serializers import page_response
+from apps.residency.housing import public_participants
 
 from .discovery import detail_for_viewer, discovery, public_condition
 from .models import Resolution, Vote
@@ -37,8 +37,14 @@ class _Expected:
 
 
 def resolution_view(row: Resolution, *, with_content: bool = True, stats: VoteStats | None = None,
-                    expected: _Expected | None = None) -> dict:
+                    expected: _Expected | None = None, viewer=None) -> dict:
     initiator = row.initiator
+    # 原决议公开时，后续版本仍可能在指定审批中。所有详情及列表使用相同的可见性。
+    related = row.reissued.order_by("pk")
+    next_row = related.first()
+    if (next_row and viewer is not None and not is_publicly_visible(next_row)
+            and next_row.initiator_id != viewer.id and not CommitteeQuery.is_member(viewer.id)):
+        next_row = related.filter(public_condition()).first()
     data = {
         "id": row.id, "title": row.title, "status": row.status, "approval_mode": row.approval_mode,
         "vote_deadline": row.vote_deadline,
@@ -48,10 +54,13 @@ def resolution_view(row: Resolution, *, with_content: bool = True, stats: VoteSt
         "created_at": row.created_at, "attachments": linked_attachment_list("resolution", row.id),
         "participation": None,
         "origin_id": row.origin_id,
-        "reopened_by_id": row.reissued.order_by("id").values_list("id", flat=True).first(),
+        "reopened_by_id": next_row.pk if next_row else None,
     }
     if with_content:
         data["content"] = row.content
+        if next_row:
+            data["reopened_by_status"] = next_row.status
+        data["reissue_reason"] = row.reissue_reason
         # 列表不逐行查审批实例，避免查询数随行数增长
         data["approval_instance_id"] = ApprovalEngine.instance_id_of("resolution", row.id)
     if row.approval_mode == "HALF_MAJORITY":
@@ -96,19 +105,20 @@ class ResolutionListCreateView(APIView):
                   .annotate(_ended_order=Case(When(status="PENDING", then=Value(0)),
                                               default=Value(1), output_field=IntegerField()))
                   .order_by("_ended_order", "-created_at"))
-        return page_response(qs, request, ResolutionListSerializer)
+        return page_response(qs, request, ResolutionListSerializer, viewer=request.user)
 
     def post(self, request):
         data = request.data or {}
         flow, deadline = _validate_submission(data)
         origin = _origin_of(data, request.user)
-        attachment_ids = _parse_attachment_ids(data.get("attachment_ids") or [])
+        attachment_ids = parse_attachment_ids(data.get("attachment_ids") or [], "RESOLUTION")
         labels = CommitteeQuery.identity_labels(request.user.id)
         with transaction.atomic():
             row = Resolution.objects.create(
                 title=str(data["title"]).strip(), content=str(data["content"]).strip(),
                 initiator=request.user, initiator_labels=labels,
                 approval_mode=flow.mode, vote_deadline=deadline, origin=origin,
+                reissue_reason=_reason(data, origin),
             )
             AttachmentService.link(attachment_ids, linked_type="resolution", linked_id=str(row.id),
                                    purpose="RESOLUTION", owner=request.user)
@@ -127,7 +137,8 @@ class ResolutionListSerializer:
         rows = list(rows) if many else [rows]
         stats = ResolutionService.vote_stats(rows)  # 整页一次查询，分母整页最多算一次
         expected = _Expected()
-        self.data = [resolution_view(r, with_content=False, stats=stats[r.id], expected=expected)
+        self.data = [resolution_view(r, with_content=False, stats=stats[r.id], expected=expected,
+                                     viewer=(context or {}).get("viewer"))
                      for r in rows]
 
 
@@ -144,7 +155,7 @@ def _todo_list(qs, user) -> list[dict]:
                 rows.append(row)
         elif user.id in (instance.flow_snapshot.get("approver_ids") or []):
             rows.append(row)
-    return ResolutionListSerializer(rows, many=True).data
+    return ResolutionListSerializer(rows, many=True, context={"viewer": user}).data
 
 
 class ResolutionDetailView(APIView):
@@ -155,7 +166,7 @@ class ResolutionDetailView(APIView):
         if row is None:
             raise ApiError("NOT_FOUND", "决议不存在", 404)
         _ensure_can_view(row, request.user)
-        data = resolution_view(row)
+        data = resolution_view(row, viewer=request.user)
         if request.query_params.get("discovery") == "1":
             data = detail_for_viewer(row, data, request.user)
         return Response(data, headers={"Cache-Control": "no-store"})
@@ -171,7 +182,7 @@ def _ensure_can_view(row: Resolution, user) -> None:
 
 class ResolutionParticipantsView(APIView):
     """GET /resolutions/{id}/participants（IFC-359）：返回昵称、头像、参与时间与 user_id（用于跳转 profile）；
-    无选项、手机号、真实姓名。"""
+    仅展示本人授权公开的已认证姓名。"""
     permission_classes = [IsMember]
 
     def get(self, request, resolution_id: int):
@@ -182,10 +193,9 @@ class ResolutionParticipantsView(APIView):
         if row.approval_mode != "HALF_MAJORITY":
             return Response({"mode": row.approval_mode, "count": 0, "results": []})
         votes = (row.votes.filter(revision=row.revision).select_related("voter").order_by("voted_at", "id"))
-        results = [{"user_id": v.voter_id,
-                    "display_name": v.voter.nickname or v.voter.identity_label,
-                    "avatar_url": v.voter.avatar_url, "voted_at": v.voted_at} for v in votes]
-        return Response({"mode": row.approval_mode, "count": len(results), "results": results})
+        results = public_participants((v.voter, v.voted_at) for v in votes)
+        return Response({"mode": row.approval_mode, "count": len(results), "results": results},
+                        headers={"Cache-Control": "private, no-store"})
 
 
 class ResolutionWithdrawView(APIView):
@@ -216,10 +226,12 @@ class ResolutionResubmitView(APIView):
             raise ApiError("NOT_RESUBMITTABLE", "该决议已结束，如需再次表决请新建决议", 409)
         data = request.data or {}
         flow, deadline = _validate_submission(data)
-        attachment_ids = _parse_attachment_ids(data.get("attachment_ids") or [])
+        attachment_ids = parse_attachment_ids(data.get("attachment_ids") or [], "RESOLUTION")
         with transaction.atomic():
             row.title = str(data["title"]).strip()
             row.content = str(data["content"]).strip()
+            if "reissue_reason" in data:
+                row.reissue_reason = _reason(data, row.origin_id)
             row.status = "PENDING"
             row.approval_mode = flow.mode
             row.vote_deadline = deadline
@@ -310,16 +322,13 @@ def _validate_submission(data: dict):
     return flow, deadline
 
 
-def _parse_attachment_ids(values) -> list:
-    if len(values) > int(count_limit("RESOLUTION")):
-        raise ApiError("ATTACHMENT_LIMIT", "附件数量超过上限")
-    parsed = []
-    for raw in values:
-        try:
-            parsed.append(uuid.UUID(str(raw)))
-        except ValueError as exc:
-            raise ApiError("ATTACHMENT_LIMIT", "附件 id 不合法") from exc
-    return parsed
+def _reason(data, origin):
+    reason = data.get("reissue_reason", "")
+    if not isinstance(reason, str) or len(reason.strip()) > 2000:
+        raise ApiError("INVALID_VALUE", "重新发起说明不得超过 2000 字")
+    if reason.strip() and not origin:
+        raise ApiError("INVALID_VALUE", "重新发起说明须关联原决议")
+    return reason.strip()
 
 
 _ = (ResolutionService, subject_title)

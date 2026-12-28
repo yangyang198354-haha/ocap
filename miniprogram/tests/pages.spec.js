@@ -190,6 +190,73 @@ describe('投票提交（CR-014）', () => {
     ]
   }
 
+  it('代表表决截止后展开参与人，显示授权实名、昵称和名片入口', async () => {
+    respondWith({
+      'GET /polls/5': { ...POLL, kind:'REP_VOTE', status:'CLOSED', creator_name:'王主任',
+        attachments:[{id:'a',name:'预算.pdf'}], results:{responses:1,participants:3,questions:[]} },
+      'GET /polls/5/participants': {results:[{user_id:8, display_name:'听竹',real_name:'张林',voted_at:'2026-10-10T01:00:00Z'}]},
+      'GET /users/8/profile': {nickname:'听竹',real_name:'张林',signature:'邻里互助'}
+    })
+    const { wrapper } = await mountPage(PollDetail, { query: {id:'5'} })
+    expect(wrapper.text()).toContain('预算.pdf')
+    expect(wrapper.text()).toContain('王主任')
+    expect(requests().some(r=>r.path.endsWith('/participants'))).toBe(false)
+    await wrapper.find('.res-toggle').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('听竹')
+    expect(wrapper.text()).toContain('张林')
+    await wrapper.find('.res-person').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('个人名片')
+    expect(wrapper.text()).toContain('邻里互助')
+    expect(wrapper.get('.res-business').text()).toContain('张林')
+  })
+
+  it('意见收集按楼栋筛选，不渲染个人资料或答卷', async () => {
+    respondWith({
+      'GET /polls/5': { ...POLL, kind:'SURVEY', status:'CLOSED',results:{responses:2,questions:[]} },
+      'GET /polls/5/participants': {results:[
+        {building:'1',specific_part:'1栋101',display_name:'隐私姓名',answers:'秘密回答'},
+        {building:'2',specific_part:'2栋202'}]}
+    })
+    const { wrapper } = await mountPage(PollDetail, { query: {id:'5'} })
+    await wrapper.find('[role="button"][aria-expanded]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('1栋101')
+    expect(wrapper.text()).not.toMatch(/隐私姓名|秘密回答/)
+    await wrapper.findAll('button').find(b=>b.text()==='2栋').trigger('click')
+    expect(wrapper.text()).toContain('2栋202')
+    expect(wrapper.text()).not.toContain('1栋101')
+  })
+
+  it('多户可查看本户答案，另一户独立提交并携带专有部分编号', async () => {
+    const units = [
+      { unit_id: 11, specific_part: '一栋101', responded: true, response: {
+        submitted_by: '住户甲', submitted_at: '2026-12-01T10:00:00Z',
+        answers: [{ question_id: 2, value: 'DISAGREE' }] } },
+      { unit_id: 12, specific_part: '一栋102', responded: false }
+    ]
+    respondWith({ 'GET /polls/5': { ...POLL, kind: 'SURVEY', units }, 'POST /polls/5/responses': {} })
+    const { wrapper } = await mountPage(PollDetail, { query: { id: '5' } })
+    expect(wrapper.text()).toContain('一栋102')
+    await byText(wrapper, '.answer', '甲').trigger('click')
+    await byText(wrapper, '.answer', '同意').trigger('click')
+    wrapper.vm.switchUnit({ detail: { value: 0 } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('住户甲')
+    expect(wrapper.text()).toContain('反对')
+    expect(wrapper.find('.wb-dock').exists()).toBe(false)
+    wrapper.vm.switchUnit({ detail: { value: 1 } })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('住户甲')
+    await byText(wrapper, 'button', '提交答卷').trigger('click')
+    await byText(wrapper, 'button', '确认提交').trigger('click')
+    await flushPromises()
+    expect(requests().find(r => r.method === 'POST').data).toEqual({ unit_id: 12, answers: [
+      { question_id: 1, value: '甲' }, { question_id: 2, value: 'AGREE' }
+    ] })
+  })
+
   it('TC-MP-022 onLoad 取 id 拉详情；作答后 POST /polls/5/responses，体为 {answers:[{question_id,value}]}', async () => {
     respondWith({ 'GET /polls/5': POLL, 'POST /polls/5/responses': {} })
     const { wrapper } = await mountPage(PollDetail, { query: { id: '5' } })

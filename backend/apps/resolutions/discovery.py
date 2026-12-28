@@ -52,10 +52,6 @@ def detail_for_viewer(row, data, user):
             data["approval_instance_id"] = None
         elif row.approval_mode == "DESIGNATED":
             data["can_decide"] = ApprovalEngine.timeline(instance.id, user)["can_decide"]
-    # 公开历史的后续版本可能仍在指定审批中。
-    if data["reopened_by_id"] and row.initiator_id != user.id and not CommitteeQuery.is_member(user.id):
-        if not Resolution.objects.filter(public_condition(), pk=data["reopened_by_id"]).exists():
-            data["reopened_by_id"] = None
     return data
 
 

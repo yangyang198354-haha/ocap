@@ -183,8 +183,6 @@ html[data-theme] .portal-shell.is-cyber .portal-main { padding:10px var(--panel-
 .singularity{--ac:#5864ff;--alt:#b18aff;--spark:#b9edff;--abyss:#4020a0;}
 html[data-theme="neon"] .singularity{--ac:#54edff;--alt:#c577ff;--spark:#baffff;--abyss:#372083}
 html[data-theme="terminal"] .singularity{--ac:#ceff42;--alt:#83be32;--spark:#efffa1;--abyss:#364910}
-html[data-theme=neon] .profile-cover { background-image:url('@/brand/art/neon-layers/landscape.png') }
-html[data-theme=terminal] .profile-cover { background-image:url('@/brand/art/terminal-layers/landscape.png') }
 
 html[data-theme=bento] .portal-shell { --portal-action:linear-gradient(110deg,#5145e7,#795af5); --portal-action-text:white }
 html[data-theme=neon] .portal-shell { --portal-action:linear-gradient(110deg,#50e9ff,#ba9fff); --portal-action-text:#101629 }

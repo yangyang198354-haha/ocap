@@ -80,6 +80,7 @@ async function loginAs(wrapper, identifier) {
   const login = wrapper.findComponent(Login)
   login.vm.form.identifier = identifier
   login.vm.form.password = 'Ocap2026pass'
+  login.vm.agreed = true
   await login.vm.loginPassword()
   // 登录成功后的 router.replace 不被页面等待，且目标页组件为懒加载
   await vi.waitFor(() => expect(router.currentRoute.value.path).not.toBe('/login'), { timeout: 8000 })

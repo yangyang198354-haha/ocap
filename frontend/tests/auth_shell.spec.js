@@ -31,8 +31,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 const flush = async () => { await flushPromises(); await new Promise((r) => setTimeout(r, 0)); await flushPromises() }
 const artClass = (wrapper) => {
-  const svg = wrapper.find('.auth-art svg')
-  return svg.exists() ? (svg.classes()[0] || 'bento-art') : null
+  const art = wrapper.get('.auth-art svg, .login-art')
+  return art.classes().find(c => c.startsWith('login-art--')) || art.classes()[0] || 'bento-art'
 }
 
 beforeEach(() => {
@@ -75,25 +75,25 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
         await flush()
         const w = mounted.wrapper
         expect(w.find('h1.auth-brand').text(), `${key}/${name}`).toBe('赛博红枫')
-        expect(w.findAll('.auth-art svg'), `${key}/${name}`).toHaveLength(1)
-        expect(w.find('.auth-art').attributes('aria-hidden')).toBe('true')
+        expect(w.findAll('.auth-art svg, .login-art picture'), `${key}/${name}`).toHaveLength(1)
+        expect(w.find('.auth-art, .login-art').attributes('aria-hidden')).toBe('true')
         expect(w.find('.auth-brand').classes()).toContain('brand-wordmark')
         expect(w.get('h1 svg').attributes('aria-label')).toBe('赛博红枫')
         if (name === 'login') expect(w.find('.auth-sub').exists()).toBe(false)
         else {
           expect(w.find('.auth-sub').text()).toBe('手机号注册')
-          expect(w.find('.terminal-login-art').exists()).toBe(false)
+          expect(w.find('.login-art--terminal').exists()).toBe(false)
         }
         ;(seen[key] ||= new Set()).add(artClass(w))
-        seen[key].html = w.find('.auth-art').html()
+        seen[key].html = w.find('.auth-art, .login-art').html()
         w.unmount()
       }
     }
     expect(artClass).toBeTruthy()
     const htmls = ['neon', 'bento', 'terminal'].map((k) => seen[k].html)
     expect(new Set(htmls).size).toBe(3)
-    expect([...seen.neon]).toEqual(['neon-wordmark', 'neon-art']) // 登录页使用分层字标，注册页保留原配图。
-    expect([...seen.terminal]).toEqual(['terminal-wordmark', 'terminal-art'])
+    expect([...seen.neon]).toEqual(['login-art--neon', 'neon-art']) // 登录页使用分层字标，注册页保留原配图。
+    expect([...seen.terminal]).toEqual(['login-art--terminal', 'terminal-art'])
   })
 
   it('TC-INT-864 / AC-209-02：无风格记忆或记忆值不在注册表中——/login 显示 bento 版；页面没有 [role=radio] 与"界面风格"入口', async () => {
@@ -105,8 +105,8 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
       useThemeStore(mounted.pinia).initFromDevice()
       await flush()
       expect(useThemeStore(mounted.pinia).current).toBe('bento')
-      expect(mounted.wrapper.find('.auth-art svg').classes()).not.toContain('neon-art')
-      expect(mounted.wrapper.find('.auth-art svg').classes()).not.toContain('terminal-art')
+      expect(mounted.wrapper.get('.login-art source').attributes('srcset')).toContain('bento.jpg')
+      expect(mounted.wrapper.get('.landscape').attributes('src')).toContain('bento-portrait.jpg')
       expect(mounted.wrapper.find('[role=radio]').exists()).toBe(false)
       expect(mounted.wrapper.text()).not.toContain('界面风格')
       expect(mounted.wrapper.find('.theme-picker, [data-theme-key]').exists()).toBe(false)
@@ -122,8 +122,8 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
     useAdminThemeStore(m.pinia).initFromDevice()
     await flush()
     expect(m.wrapper.find('.admin-login-shell').attributes('data-theme')).toBe('neon')
-    expect(m.wrapper.get('.wordmark text').text()).toBe('CYBER MAPLE')
-    expect(m.wrapper.get('.wordmark text').element.parentElement.getAttribute('fill')).toBe('#bfc9e3')
+    expect(m.wrapper.get('.wordmark').attributes('alt')).toBe('赛博红枫 CYBER MAPLE')
+    expect(m.wrapper.get('.wordmark').attributes('src')).toContain('neon-wordmark.png')
     expect(m.wrapper.find('#admin-login-heading').text()).toBe('管理后台登录')
     expect(m.wrapper.find('[role=radio]').exists()).toBe(false)
     m.wrapper.unmount()
@@ -134,8 +134,8 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
     useAdminThemeStore(m.pinia).initFromDevice()
     await flush()
     expect(m.wrapper.find('.admin-login-shell').attributes('data-theme')).toBe('bento') // 用户端记忆 terminal 不外溢
-    expect(m.wrapper.get('.wordmark text').text()).toBe('CYBER MAPLE')
-    expect(m.wrapper.get('.wordmark text').element.parentElement.getAttribute('fill')).toBe('#45588d')
+    expect(m.wrapper.get('.wordmark').attributes('alt')).toBe('赛博红枫 CYBER MAPLE')
+    expect(m.wrapper.get('.wordmark').attributes('src')).toContain('bento-wordmark.png')
     expect(localStorage.getItem('ocap_theme')).toBe('terminal')
     m.wrapper.unmount()
   })
@@ -172,27 +172,28 @@ describe('三套风格各一版（AC-209-01、AC-209-02、AC-227-01）', () => {
       const m = await mountPage(Login)
       useThemeStore(m.pinia).initFromDevice()
       await flush()
-      const shell = m.wrapper.find('.auth-shell')
+      const shell = m.wrapper.find('.maple-login')
       orders.push([...shell.element.children].map((c) => c.className.split(' ')[0]))
-      expect(shell.findAll('img.brand-mark'), key).toHaveLength(1)
-      const brandArea = '.auth-art'
-      expect(shell.find(`${brandArea} img.brand-mark`).exists(), key).toBe(true)
-      expect(shell.find(`${brandArea} .${key === 'bento' ? 'aurora' : key}-wordmark text`).text()).toBe('CYBER MAPLE')
-      expect(m.wrapper.find('.auth-panel h1').text(), key).toBe('赛博红枫')
+      expect(shell.findAll('img.maple-image'), key).toHaveLength(1)
+      const brandArea = '.login-art'
+      expect(shell.find(`${brandArea} img.maple-image`).exists(), key).toBe(true)
+      expect(shell.get('.wordmark').attributes('src')).toContain(key + '-wordmark.png')
+      expect(shell.findAll('.maple-pulse')).toHaveLength(8)
+      expect(m.wrapper.find('.login-panel h1').text(), key).toBe('赛博红枫')
       m.wrapper.unmount()
     }
-    expect(orders).toEqual([['auth-art', 'auth-panel'], ['auth-art', 'auth-panel'], ['auth-art', 'auth-panel']])
+    expect(orders).toEqual([['login-art', 'login-panel'], ['login-art', 'login-panel'], ['login-art', 'login-panel']])
   })
 })
 
 describe('表单字段与流程不变（AC-207-01、AC-207-02、AC-209-06、AC-227-03）', () => {
-  it.each([['bento', 'aurora-layers'], ['neon', 'neon-layers'], ['terminal', 'terminal-layers']])('后台 %s 使用对应品牌素材，密码显隐不提交登录', async (key, directory) => {
+  it.each(['bento', 'neon', 'terminal'])('后台 %s 使用对应品牌素材，密码显隐不提交登录', async (key) => {
     const { wrapper, pinia } = await mountPage(AdminLogin)
     useAdminThemeStore(pinia)._apply(key)
     await flush()
-    expect(wrapper.get('.landscape').attributes('src')).toContain(`${directory}/landscape.png`)
-    expect(wrapper.get('.wordmark').attributes('aria-label')).toBe('赛博红枫 CYBER MAPLE')
-    expect(wrapper.get('.leaf img').attributes('src')).toContain('neon-maple.png')
+    expect(wrapper.get('.landscape').attributes('src')).toContain(key + '-portrait.jpg')
+    expect(wrapper.get('.wordmark').attributes('alt')).toBe('赛博红枫 CYBER MAPLE')
+    expect(wrapper.get('.leaf img').attributes('src')).toContain(key + '-maple.png')
     expect(wrapper.find('.switcher').exists()).toBe(false)
     expect(wrapper.get('.portal-link').attributes('href')).toBe('/')
     const password = wrapper.get('#admin-login-password')
@@ -248,6 +249,7 @@ describe('表单字段与流程不变（AC-207-01、AC-207-02、AC-209-06、AC-2
     const { wrapper } = await mountPage(Login)
     wrapper.vm.form.identifier = 'alice'
     wrapper.vm.form.password = 'Ocap2026pass'
+    wrapper.vm.agreed = true
     await wrapper.vm.loginPassword()
     await flush()
     expect(http.post).toHaveBeenCalledWith('/auth/login/password', { identifier: 'alice', password: 'Ocap2026pass', remember_me: false })

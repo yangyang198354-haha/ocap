@@ -114,6 +114,7 @@ async function loginAs(wrapper, identifier) {
   const login = wrapper.findComponent(Login)
   login.vm.form.identifier = identifier
   login.vm.form.password = 'Ocap2026pass'
+  login.vm.agreed = true
   await login.vm.loginPassword()
   await vi.waitFor(() => expect(router.currentRoute.value.path).not.toBe('/login'), { timeout: 8000 })
   await settle()
@@ -147,7 +148,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     await go('/login')
     expect(html().getAttribute('data-theme')).toBe('neon')
     expect(wrapper.find('h1.auth-brand').text()).toBe('赛博红枫')
-    expect(wrapper.find('.auth-art .neon-login-art').exists()).toBe(true)
+    expect(wrapper.find('.login-art.login-art--neon').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('业主委员会 · 登录')
     expect(wrapper.find('[role=radio]').exists()).toBe(false)
     expect(wrapper.findAll('.el-tabs__item').map((t) => t.text())).toEqual(['验证码', '密码'])
@@ -251,7 +252,7 @@ describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
     await settle()
     expect(localStorage.getItem('ocap_token')).toBeNull()
     expect(localStorage.getItem('ocap_theme')).toBe('terminal')
-    expect(wrapper.find('.auth-art .terminal-login-art').exists()).toBe(true)
+    expect(wrapper.find('.login-art.login-art--terminal').exists()).toBe(true)
     await go('/units')
     expect(router.currentRoute.value.path).toBe('/login')
     expect(router.currentRoute.value.query.redirect).toBe('/units')
@@ -339,10 +340,10 @@ describe('TC-E2E-803 管理端旅程', () => {
     expect(router.currentRoute.value.path).toBe('/admin/login')
     expect(html().getAttribute('data-theme')).toBe('terminal')
     expect(html().getAttribute('data-surface')).toBe('admin')
-    expect(wrapper.find('.site-name').text()).toBe('赛博红枫')
+    expect(wrapper.get('.login-panel').attributes('aria-label')).toBe('赛博红枫')
     expect(wrapper.find('#admin-login-heading').text()).toBe('管理后台登录')
     await vi.waitFor(() => expect(wrapper.find('.admin-login-shell').attributes('data-theme')).toBe('terminal'))
-    expect(wrapper.get('.wordmark text').text()).toBe('CYBER MAPLE')
+    expect(wrapper.get('.wordmark').attributes('alt')).toBe('赛博红枫 CYBER MAPLE')
     expect(wrapper.find('[role=radio]').exists()).toBe(false)
 
     // 2 错误密码：服务端文案、不保存令牌（AC-227-03）

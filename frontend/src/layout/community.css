@@ -10,15 +10,13 @@
 .community-meter { height:8px; display:flex; overflow:hidden; border-radius:var(--radius-btn); background:var(--line); margin-block:6px 12px }
 .community-meter i { background:var(--success) }
 .fund-numbers, .fund-charts, .survey-grid, .survey-layout, .case-split { display:grid; gap:18px; grid-template-columns:repeat(2,minmax(0,1fr)); min-width:0 }
-.fund-numbers { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.fund-numbers .business-banner { grid-column:1/-1 }
 .fund-charts { grid-template-columns:minmax(0,1.55fr) minmax(295px,1fr) }
 .shell :is(.fund-numbers,.fund-charts,.survey-grid,.survey-layout,.case-split) .card {
   padding:22px; margin:0; min-width:0; border:1px solid var(--panel-edge); border-radius:var(--panel-radius);
   box-shadow:var(--panel-shadow); background:var(--panel-bg); overflow-wrap:anywhere;
 }
 .fund-numbers .card { display:grid; gap:10px; position:relative; overflow:hidden }
-html[data-theme] .portal-shell .layout-main.business-page .fund-numbers .card:first-child { background:var(--portal-action,var(--accent)); color:var(--portal-action-text) }
-.fund-numbers .card:first-child::after { content:""; position:absolute; bottom:-6%; right:-4%; background:currentColor; width:55%; height:70%; opacity:.15; clip-path:polygon(0 90%,17% 65%,32% 69%,47% 34%,66% 45%,85% 6%,100% 20%,100% 100%,0 100%) }
 .fund-numbers .mono { font-size:clamp(21px,2.15vw,36px); font-weight:750; letter-spacing:-.04em; line-height:1.25 }
 .community-line h2 { font-size:18px; margin:0 }
 .fund-plot { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); height:170px; background:repeating-linear-gradient(to top,transparent 0 24%,var(--line) 24% 24.5%); margin:16px 0 }
@@ -75,7 +73,6 @@ html[data-theme] .shell .case-split .res-card.picked { border-color:var(--accent
 }
 @media(max-width:700px) {
   .fund-numbers { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
-  .fund-numbers .card:first-child { grid-column:1/-1 }
   .shell :is(.fund-numbers,.fund-charts,.survey-grid,.survey-layout) .card,.report-dialog-modal .el-dialog.report-dialog { padding:14px }
   .community-tabs button { padding:6px 8px; font-size:13px }
   .fund-plot button { font-size:10px }
@@ -97,3 +94,7 @@ html[data-theme] .shell .case-split .res-card.picked { border-color:var(--accent
 .roster-chevron { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; flex:none }
 .roster-chevron::before { content:""; width:7px; height:7px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:translateY(-2px) rotate(45deg) }
 [aria-expanded="true"] > span > .roster-chevron::before, details[open] > .roster-summary .roster-chevron::before { transform:translateY(2px) rotate(225deg) }
+
+@media(min-width:761px) {
+  [data-theme="terminal"] .business-banner:not(.activity) .scene { width:38%; object-position:right 45% }
+}

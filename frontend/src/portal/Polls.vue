@@ -13,11 +13,14 @@
     <el-empty v-else-if="!items.length" description="暂无投票或调查" />
     <div v-else class="survey-grid">
       <article v-for="item in items" :key="item.id" class="card poll-item community-stack">
-        <div class="community-line">
-          <span class="muted">{{ item.kind === 'REP_VOTE' ? '业主代表表决' : '意见收集' }} · <strong :class="{ 'is-open':item.status==='OPEN' }">{{ statusLabel('poll', item.status) }}</strong> · 截止 {{ formatDateTime(item.deadline) }}</span>
+        <BusinessArt :name="item.kind === 'REP_VOTE' ? 'vote' : 'survey'" />
+        <div class="poll-copy">
+          <div class="community-line">
+            <span class="muted">{{ item.kind === 'REP_VOTE' ? '业主代表表决' : '意见收集' }} · <strong :class="{ 'is-open':item.status==='OPEN' }">{{ statusLabel('poll', item.status) }}</strong> · 截止 {{ formatDateTime(item.deadline) }}</span>
+          </div>
+          <router-link class="poll-link" :to="`/polls/${item.id}`">{{ item.title }}</router-link>
+          <span class="muted">{{ item.kind==='REP_VOTE'?'受邀业主代表':item.survey_scope==='OWNERS_ONLY'?'仅产权业主':'产权业主和同住人' }} · {{ item.can_respond?'待填写':item.responded?'已参与':'未参与' }}</span>
         </div>
-        <router-link class="poll-link" :to="`/polls/${item.id}`">{{ item.title }}</router-link>
-        <span class="muted">{{ item.kind==='REP_VOTE'?'受邀业主代表':item.survey_scope==='OWNERS_ONLY'?'仅产权业主':'产权业主和同住人' }} · {{ item.can_respond?'待填写':item.responded?'已参与':'未参与' }}</span>
         <div class="community-line"><small>{{ item.question_count }} 道题</small>
           <b>{{ item.status==='CLOSED'?'查看结果':item.can_respond?'立即参与':'查看详情' }} ›</b>
         </div>
@@ -70,6 +73,7 @@
 </template>
 
 <script setup>
+import BusinessArt from './parts/BusinessArt.vue'
 import ActivityUpload from './parts/ActivityUpload.vue'
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
@@ -166,3 +170,14 @@ onMounted(async () => {
   loadLimits()
 })
 </script>
+
+<style scoped>
+.survey-grid .poll-item { grid-template-columns:auto minmax(0,1fr); grid-template-rows:1fr auto; align-items:center }
+.poll-item .business-art { width:60px; height:54px }
+.poll-copy { overflow-wrap:anywhere }
+.poll-copy .poll-link { display:block; margin:6px 0 }
+.poll-item > .community-line { grid-column:1/-1; border-top:1px solid var(--line); padding-top:14px }
+@media(max-width:600px) {
+  .poll-item .business-art { width:51px; height:46px }
+}
+</style>

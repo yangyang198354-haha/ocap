@@ -51,7 +51,7 @@
       <div class="row row-between">
         <h2 class="title title-flat">财务报表</h2>
         <details v-if="auth.isCommittee"><summary>报表管理</summary><div class="row">
-          <router-link to="/historical-expenses"><el-button>历史支出导入</el-button></router-link>
+          <router-link to="/historical-expenses"><el-button><BusinessArt name="desk-upload" width="22" height="22" />历史支出导入</el-button></router-link>
           <el-select v-model="gen.period_type" style="width: 110px">
             <el-option label="季度" value="QUARTER" /><el-option label="年度" value="YEAR" />
           </el-select>
@@ -108,6 +108,7 @@
 </template>
 
 <script setup>
+import BusinessArt from './parts/BusinessArt.vue'
 import PageHead from '@/shared/PageHead.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

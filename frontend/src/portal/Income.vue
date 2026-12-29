@@ -3,8 +3,10 @@
     <WorkNav />
     <ImportReview ref="review" @confirm="importReviewed" />
     <PageHead :title="PORTAL_TITLES.income" />
+    <BusinessBanner v-if="!showCreate && !noAccounts && !skipped.length && !importing" name="income"
+                    label="收入管理" description="支持逐条录入与批量导入">录入收入</BusinessBanner>
     <div v-show="!showCreate" class="card business-panel income-entry">
-      <h2 class="title title-flat">录入收入</h2>
+      <h2 v-if="noAccounts || skipped.length || importing" class="title title-flat">录入收入</h2>
       <div class="row income-toolbar">
         <AccountSelect v-model="importAccountId" placeholder="入账账户（批量导入）" style="width: 220px" />
         <el-button type="primary" @click="openCreate">逐条录入</el-button>
@@ -25,6 +27,8 @@
         <div v-for="(s, i) in skipped" :key="i" class="muted">第 {{ s.row }} 行：{{ s.reason === 'DUPLICATE' ? '重复' : '错误' }}（{{ s.detail }}）</div>
       </div>
     </div>
+    <BusinessBanner v-if="!showCreate && !noAccounts && !skipped.length && !importing" name="income"
+                    label="收入管理" description="支持逐条录入与批量导入">录入收入</BusinessBanner>
     <div v-show="!showCreate" class="card business-panel">
       <h2 class="title title-flat">收入记录</h2>
       <el-empty v-if="!items.length" description="暂无收入表" />
@@ -129,6 +133,7 @@
 </template>
 
 <script setup>
+import BusinessBanner from './parts/BusinessBanner.vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorkNav from './parts/WorkNav.vue'
 import ImportReview from './parts/ImportReview.vue'
@@ -319,7 +324,9 @@ async function importFile({ file }) {
   if (!importAccountId.value) return ElMessage.warning('请先选择入账账户')
   return review.value.open(file, importAccountId.value)
 }
+const importing = ref(false)
 async function importReviewed(file, options) {
+  importing.value = true
   try {
     const data = await incomeApi.importFile(file, options.accountId, options)
     const summary = data.import_summary || {}
@@ -329,6 +336,8 @@ async function importReviewed(file, options) {
     load()
   } catch (e) {
     ElMessage.error(errorText(e))
+  } finally {
+    importing.value = false
   }
 }
 

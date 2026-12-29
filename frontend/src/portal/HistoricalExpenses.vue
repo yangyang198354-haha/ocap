@@ -5,6 +5,8 @@
       <el-button @click="downloadTemplate('xlsx')">下载 xlsx 模板</el-button>
       <el-button @click="downloadTemplate('csv')">下载 csv 模板</el-button>
     </PageHead>
+    <BusinessBanner v-if="!result && !importing" name="upload"
+                    label="历史账目" description="支持 XLSX 和 CSV 模板">批量导入支出</BusinessBanner>
     <div class="card">
       <div class="row" style="margin-top: 10px">
         <AccountSelect v-model="accountId" placeholder="入账账户" style="width: 220px" />
@@ -123,6 +125,7 @@
 </template>
 
 <script setup>
+import BusinessBanner from './parts/BusinessBanner.vue'
 import ImportReview from './parts/ImportReview.vue'
 
 import ApprovalTimeline from './ApprovalTimeline.vue'
@@ -176,7 +179,9 @@ async function uploadFile({ file }) {
   if (!flowId.value) return ElMessage.warning('请选择审批流程')
   return review.value.open(file, accountId.value, flowId.value)
 }
+const importing = ref(false)
 async function importReviewed(file, options) {
+  importing.value = true
   try {
     result.value = await historicalExpenseApi.importFile(file, options)
     if (result.value.batch) ElMessage.success('已导入并提交审批')
@@ -184,6 +189,8 @@ async function importReviewed(file, options) {
     reload()
   } catch (e) {
     ElMessage.error(errorText(e))
+  } finally {
+    importing.value = false
   }
 }
 

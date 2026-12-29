@@ -51,6 +51,13 @@ async function visit(wrapper, p) {
   expect(router.currentRoute.value.path, `未能进入 ${p}`).toBe(p)
   // 风格选择器与登录页左侧品牌文案随风格变化；只比较表单等业务文本
   const clone = wrapper.element.cloneNode(true)
+  clone.querySelector('.phone-me .current-theme')?.remove()
+  if (p === '/me') {
+    const bio = clone.querySelector('.phone-me .bio')
+    bio.querySelectorAll('[aria-hidden]').forEach(icon => icon.remove())
+    expect(bio.textContent.trim()).toBe(accountTheme === 'terminal' ? '添加个性签名' : '写一句个性签名吧')
+    bio.textContent = '个性签名'
+  }
   clone.querySelectorAll('.theme-picker, .auth-art, .login-art, .login-content > header, .neon-login-intro, .aurora-login-intro, .terminal-login-intro').forEach((n) => n.remove())
   return clone.textContent.replace(/\s+/g, ' ').trim()
 }
@@ -128,7 +135,7 @@ describe('TC-E2E-106 底部标签栏点击进入各页（AC-084-01）', () => {
   it('点击 首页、信息公开、赛博宇宙、我的依次进入 /、/info、/cyber、/me，且当前项高亮唯一', async () => {
     localStorage.setItem('ocap_token', 'tok')
     const wrapper = mountApp()
-    await visit(wrapper, '/units')
+    await visit(wrapper, '/info')
     const tabs = () => wrapper.findAll('.tabbar a')
     expect(tabs().map((a) => a.text())).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
     const expected = ['/', '/info', '/cyber', '/me']

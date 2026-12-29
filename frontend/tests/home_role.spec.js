@@ -113,6 +113,10 @@ describe('角色化首页（Web）', () => {
     const { wrapper } = await mountPage(Home)
     const text = wrapper.text()
     const panel = wrapper.get('.inbox-panel')
+    expect(wrapper.findAll('.desk-links a').map(a => a.attributes('href'))).toEqual([
+      '/tasks', '/income', '/claims', '/historical-expenses'
+    ])
+    expect(wrapper.get('.desk-links b').text()).toBe('4')
     expect(panel.text()).toContain('待审批 4')
     expect(panel.text()).toContain('待确认 2')
     expect(panel.get('.inbox-count').text()).toBe('6')
@@ -168,6 +172,28 @@ describe('角色化首页（Web）', () => {
     expect(text).toContain('暂无公开决议')
     expect(text).toContain('暂无公告')
     expect(text).not.toContain('待我确认的同住人申请')
+  })
+
+  it('手机端与待办共用问卷，优先可填调查，已参与不提示重复提交', async () => {
+    const survey = { kind:'SURVEY', status:'OPEN', deadline:'2099-12-01T00:00:00Z' }
+    for (const available of [true,false]) {
+      http.get.mockClear()
+      http.get.mockImplementation(routeTable({
+        '/me': ME({ units:[RESIDENT_UNIT] }), '/info/posts':empty, '/resolutions':empty,
+        '/ledger/accounts/summary': { accounts:[], total_balance:'0.00' },
+        '/polls': { results:[
+          { ...survey, id:1, title:'已参与调查', responded:true, can_respond:true },
+          { ...survey, id:2, title:'另一份调查', can_respond:available },
+          { ...survey, id:3, kind:'REP_VOTE', title:'代表表决', can_respond:true }
+        ] }
+      }))
+      const { wrapper } = await mountPage(Home)
+      expect(wrapper.find('.phone-desk').exists()).toBe(false)
+      expect(wrapper.get('.home-poll-title').text()).toBe(available ? '另一份调查' : '已参与调查')
+      expect(wrapper.get('.home-poll-btn').text()).toContain(available ? '参与填写' : '已参与')
+      expect(http.get.mock.calls.filter(([url]) => url === '/polls')).toHaveLength(1)
+      wrapper.unmount()
+    }
   })
 
   it('TC-WEB-606 业主代表兼户主：我的待办→公告决议→财务→意见收集→房屋，无待办审批与管理快捷', async () => {

@@ -194,6 +194,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     wrapper.unmount()
   })
   it('TC-INT-885：待审批角标与顶部提醒保留，头像菜单不重复显示', async () => {
+    window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     const { wrapper, pinia } = await mountLayout('/units', { me: ME('MEMBER', [HEAD_UNIT]) })
     await flush()
     expect(useHousingStore(pinia).pendingReviewCount).toBe(2)
@@ -257,21 +258,31 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     wrapper.unmount()
   })
 
-  it('TC-INT-888 / REQ-FUNC-413：窄屏结构——布局始终渲染底栏 4 项、品牌文字 .brand、二级切换条（决议公开 3 项、财务公开 3 项、其他无子项一级无切换条）；显隐由 CSS 控制', async () => {
+  it('TC-INT-888：窄屏一级页显示品牌和底栏，二级页显示返回和标题，保留业务分区', async () => {
     const barItems = async (p) => {
       const { wrapper, router } = await mountLayout(p)
       await flush()
       const items = wrapper.findAll('nav.sub-nav-bar a').map((a) => a.find('span').text())
-      const out = { items, tabs: wrapper.findAll('nav.tabbar a').map((a) => a.text()), brand: wrapper.find('header.topbar a.brand').text() }
+      if (p === '/') {
+        expect(wrapper.find('.portal-nav-toggle, .portal-menu-btn').exists()).toBe(false)
+        expect(wrapper.find('header .brand').findComponent({ name:'BrandMark' }).exists()).toBe(false)
+      }
+      const out = { items, tabs: wrapper.findAll('nav.tabbar a').map((a) => a.text()),
+        title: wrapper.find('header.topbar').exists() ? wrapper.get('header.topbar').text() : '', back: wrapper.find('button[aria-label="返回"]').exists() }
       wrapper.unmount()
       document.body.innerHTML = ''
       void router
       return out
     }
+    expect((await barItems('/info')).title).toBe('')
+    expect((await barItems('/me')).title).toBe('')
     const claims = await barItems('/claims')
     expect(claims.items).toEqual(['财务报表', '报销与备用金', '收入表维护'])
-    expect(claims.tabs).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
-    expect(claims.brand).toBe('赛博红枫')
+    expect(claims).toMatchObject({ tabs:[], title:'报销与备用金', back:true })
+    const home = await barItems('/')
+    expect(home.tabs).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
+    expect(home.title).toContain('赛博红枫')
+    expect(home.back).toBe(false)
     expect((await barItems('/resolutions/todo')).items).toEqual(['公开决议', '我发起的', '待我表决'])
     expect((await barItems('/units/appeal')).items).toEqual([])
     for (const p of ['/', '/polls', '/info', '/tasks']) expect((await barItems(p)).items, p).toEqual([])
@@ -282,7 +293,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     expect(home).toContain('信息公开')
     expect(home).toContain("showResolutions ? '/resolutions' : '/info'")
     expect(home).not.toContain('residentApplicationsToReview')
-    expect(home).toContain('to="/units/pick"')
+    expect(home).toContain('/units/pick?guide=1')
     expect(home).not.toContain('home-q')
   })
 })
@@ -550,15 +561,16 @@ describe('个人中心各页（US-212/213/220）', () => {
     expect(buttonOf(wrapper, '保存')).toBeUndefined()
   })
 
-  it('TC-INT-904 / AC-302-01、AC-302-02、AC-303-01：窄屏"我的"总览页——仅“个人资料/系统设置”2 项 + 退出登录；地址指向 /me/*；退出登录清除登录态并回 /login', async () => {
+  it('TC-INT-904：窄屏我的按家庭与偏好分组，退出登录清除登录态并回 /login', async () => {
     http.get.mockImplementation(base())
     http.post.mockResolvedValue({})
     const { wrapper, router } = await mountPage(Me)
     await flush()
     const links = wrapper.findAll('nav.me-overview a')
-    // 改写（MOD-178）：5 项个人设置 + 界面风格下沉为页内 Tab，总览页只留 2 个入口
-    expect(links.map((a) => a.find('span').text())).toEqual(['个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护'])
-    expect(links.map((a) => a.attributes('href'))).toEqual(['/me/profile', '/units', '/units/appeal', '/units/applications', '/me/settings', '/me/privacy'])
+    expect(wrapper.findAll('nav.me-overview h2').map(node => node.text())).toEqual(['我的家','账号与偏好'])
+    expect(links.map(a => a.get('span').text())).toEqual(['我的房屋','身份认证','同住管理','个人资料','账号安全','主题外观','隐私保护'])
+    expect(links.map(a => a.attributes('href'))).toEqual(['/units','/units/pick?guide=1',expect.stringMatching(/^\/units\/applications/),'/me/profile','/me/settings?tab=security','/me/settings','/me/privacy'])
+    expect(wrapper.get('button.me-row').text()).toContain('手写签名')
     expect(wrapper.findAll('.section-title')).toHaveLength(0)
     expect(wrapper.find('button.me-logout').text()).toBe('退出登录')
     await wrapper.find('button.me-logout').trigger('click')

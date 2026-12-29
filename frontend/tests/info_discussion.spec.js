@@ -1,4 +1,4 @@
-import { beforeEach, afterEach, expect, it, vi } from 'vitest'
+import { onTestFinished, beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import InfoDiscussion from '@/portal/parts/InfoDiscussion.vue'
@@ -98,4 +98,29 @@ it('加载失败可重试，不显示虚假的零数量；空白输入不能发�
   expect(infoApi.comment).not.toHaveBeenCalled()
   await button(wrapper, '重试').trigger('click'); await flushPromises()
   expect(wrapper.text()).toContain('阅读 8')
+})
+
+it('手机端按需打开编辑器，收起保留回复，失败可重试，成功关闭', async () => {
+  const proto = HTMLDialogElement.prototype
+  const { showModal, close } = proto
+  onTestFinished(() => { Object.assign(proto, { showModal, close }) })
+  proto.showModal = vi.fn()
+  proto.close = vi.fn()
+  await open()
+  await wrapper.setProps({ mobile:true })
+  expect(wrapper.find('textarea').exists()).toBe(false)
+  await wrapper.get('.info-comment-actions button').trigger('click')
+  await wrapper.get('textarea').setValue('谢谢分享')
+  await wrapper.get('dialog header button').trigger('click')
+  await wrapper.get('.compose').trigger('click')
+  expect(wrapper.get('textarea').element.value).toBe('谢谢分享')
+  infoApi.comment.mockRejectedValueOnce(new Error('网络异常')).mockResolvedValueOnce({ engagement:stats })
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.get('dialog').text()).toContain('网络异常')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(infoApi.comment).toHaveBeenLastCalledWith('5','谢谢分享',11)
+  expect(wrapper.find('dialog').exists()).toBe(false)
+  expect(wrapper.text()).toContain('回复已发表')
 })

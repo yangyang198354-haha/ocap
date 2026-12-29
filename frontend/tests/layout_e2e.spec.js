@@ -283,16 +283,19 @@ describe('TC-E2E-802 用户端旅程：非业委会成员与窄屏', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/resolutions/mine'))
     await settle()
     expect(wrapper.find('nav.sub-nav-bar .sub-nav-item.is-active').text()).toBe('我发起的')
-    // 4 底部"我的" → /me 总览（窄屏不重定向）：5 项入口 + 退出登录（US-220、AC-302-01、REQ-FUNC-411）
+    // 二级页回到一级页后再切换底栏
+    expect(wrapper.find('nav.tabbar').exists()).toBe(false)
+    await go('/')
     await wrapper.findAll('nav.tabbar a').find((a) => a.text() === '我的').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/me'))
     await settle()
-    expect(wrapper.findAll('nav.me-overview a')).toHaveLength(6)
+    expect(wrapper.findAll('nav.me-overview a')).toHaveLength(7)
     expect(wrapper.findAll('.section-title')).toHaveLength(0)
-    // 5 进入个人资料独立页，再点底部"我的"回到总览（AC-220-03）
+    // 5 进入资料后用顶部返回回到总览
     await wrapper.findAll('nav.me-overview a').find((a) => a.text().includes('个人资料')).trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/me/profile'))
-    await wrapper.findAll('nav.tabbar a').find((a) => a.text() === '我的').trigger('click')
+    await settle()
+    await wrapper.get('.phone-header button[aria-label="返回"]').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/me'))
     await settle()
     // 6 退出登录（总览页按钮）

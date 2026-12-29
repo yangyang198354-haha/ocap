@@ -59,6 +59,8 @@ export const meApi = {
   // 当前生效的规则限制（IFC-272）
   limits: () => get('/system/limits'),
   profile: () => get('/me/profile'),
+  checkMapleId: maple_id => get('/me/maple-id', { maple_id }),
+  updateMapleId: (maple_id, code) => http.put('/me/maple-id', { maple_id, code }),
   // 他人 profile 白名单（IFC-370 / ADR-147）：昵称、头像、身份、签名、可选实名
   userProfile: (userId) => get(`/users/${userId}/profile`),
   updateProfile: (data) => http.patch('/me/profile', data),
@@ -201,6 +203,7 @@ export const historicalExpenseApi = {
 }
 
 export const ledgerApi = {
+  entries: (params) => get('/ledger/entries', params),
   dashboard: (params) => get('/ledger/entries', { ...params, dashboard: 1 }),
   reports: (params) => get('/ledger/reports', params),
   // params 可含 account_id：报表详情的账户视角（IFC-413 / ADR-179）

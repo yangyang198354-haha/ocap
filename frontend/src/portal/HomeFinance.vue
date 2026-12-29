@@ -1,5 +1,5 @@
 <template>
-  <div class="finance" @click.stop>
+  <div class="finance" :class="{ compact: !expanded }" @click.stop>
     <p v-if="failed" role="status">账户加载失败，<button class="retry" @click="loadSummary">重试</button></p>
     <p v-else-if="!summary" class="muted" role="status">正在加载账户…</p>
     <template v-else>
@@ -7,13 +7,17 @@
         <span>账户总余额（元）</span>
         <span v-if="summary.as_of">截至 {{ summary.as_of }}</span>
       </div>
-      <div class="total">¥{{ money(summary.total_balance) }}</div>
-      <p v-if="!details" class="muted">明细请查看财务报表</p>
+      <router-link v-if="mobile" class="total" to="/reports?account_id=all">¥{{ money(summary.total_balance) }}</router-link>
+      <div v-else class="total">¥{{ money(summary.total_balance) }}</div>
+      <p v-if="!details" class="muted">{{ mobile ? '点击查看全部收支' : '明细请查看财务报表' }}</p>
       <p v-else-if="!accounts.length" class="muted">暂无账户</p>
       <template v-else>
-        <div class="line">
+        <div class="line composition">
           <strong>账户构成</strong>
-          <button v-if="hasNumbers" class="caption" :aria-expanded="showNumbers" @click="showNumbers = !showNumbers">
+          <button v-if="mobile" class="more" :aria-expanded="expanded" @click="toggleAccounts">
+            {{ expanded ? '收起 ⌃' : accounts.length + ' 个账户 ⌄' }}
+          </button>
+          <button v-else-if="hasNumbers" class="caption" :aria-expanded="showNumbers" @click="showNumbers = !showNumbers">
             {{ showNumbers ? '收起账号' : accounts.length + ' 个账户 ⌄' }}
           </button>
           <small v-else>{{ accounts.length }} 个账户</small>
@@ -25,12 +29,17 @@
             :class="{ dim: highlight != null && highlight !== account.id }"
             @mouseenter="highlight = account.id" />
         </div>
+        <div v-if="mobile && canShowShares" class="legend">
+          <router-link v-for="a in segments" :key="a.id" :to="report(a.id)">
+            <i :style="{ background:a.color }" />{{ a.name }} {{ percent(a.share) }}
+          </router-link>
+        </div>
         <div class="accounts" @mouseleave="highlight = null">
           <router-link v-for="account in accounts" :key="account.id" class="home-account-row"
             :to="report(account.id)" :title="account.hint" :class="{ lit: highlight === account.id }"
             @mouseenter="highlight = account.id" @focus="highlight = account.id" @blur="highlight = null">
             <i :style="{ background: account.color }" />
-            <span>{{ account.name }}<small v-if="account.account_no" v-show="showNumbers" class="home-account-number">{{ account.account_no }}</small></span>
+            <span>{{ account.name }}<small v-if="account.account_no" v-show="mobile ? expanded : showNumbers" class="home-account-number">{{ account.account_no }}</small></span>
             <small>{{ canShowShares ? percent(account.share) : '' }}</small>
             <b class="home-account-balance">¥{{ money(account.balance) }}</b><em aria-hidden="true">›</em>
           </router-link>
@@ -43,9 +52,12 @@
             <button :aria-pressed="yearly" @click="yearly = true; loadAnnual()">本年</button>
           </div>
         </div>
-        <div v-if="totals" class="cash" aria-live="polite">
-          <div><small>收入</small><b class="gain">{{ signed(totals.income) }}</b></div>
-          <div><small>支出</small><b class="loss">{{ signed(-totals.expense) }}</b></div>
+        <p v-if="mobile && !yearly && totals && !totals.income && !totals.expense" class="inactive">
+          本月暂无收支{{ recent.length ? '，最近一笔交易发生于 ' + recent[0].occurred_on : '' }}。
+        </p>
+        <div v-else-if="totals" class="cash" aria-live="polite">
+          <div><small>{{ mobile && !yearly ? '本月收入' : '收入' }}</small><b class="gain">{{ signed(totals.income) }}</b></div>
+          <div><small>{{ mobile && !yearly ? '本月支出' : '支出' }}</small><b class="loss">{{ signed(-totals.expense) }}</b></div>
           <div><small>结余</small><b>{{ signed(totals.income - totals.expense) }}</b></div>
         </div>
         <div v-else class="cash-status" role="status">
@@ -59,7 +71,7 @@
             <button :aria-pressed="breakdown" @click="breakdown = true; loadAnnual()">年度支出去向</button>
           </div>
           <small v-if="breakdown">{{ year }} 年</small>
-          <router-link v-else to="/reports">查看全部 ›</router-link>
+          <router-link v-else :to="mobile ? '/reports?account_id=all&view=ledger' : '/reports'">查看全部 ›</router-link>
         </div>
         <div :key="breakdown" class="activity">
           <template v-if="!breakdown">
@@ -82,6 +94,7 @@
             </div>
           </template>
         </div>
+
       </template>
     </template>
   </div>
@@ -92,7 +105,7 @@ import { computed, onMounted, ref } from 'vue'
 import { accountColor } from './accountColor'
 import { accountApi, ledgerApi } from '@/shared/api'
 
-const props = defineProps({ details: Boolean })
+const props = defineProps({ details: Boolean, mobile: Boolean })
 const summary = ref(null)
 const failed = ref(false)
 const annual = ref(null)
@@ -101,6 +114,11 @@ const yearly = ref(false)
 const breakdown = ref(false)
 const highlight = ref(null)
 const showNumbers = ref(false)
+const expanded = ref(false)
+function toggleAccounts() {
+  expanded.value = !expanded.value
+  if (!expanded.value) yearly.value = false
+}
 const report = account_id => ({ path: '/reports', query: { account_id } })
 const year = computed(() => summary.value?.as_of ? Number(summary.value.as_of.slice(0, 4)) : undefined)
 const labels = { REIMBURSEMENT: '报销', SETTLEMENT: '核销', ADVANCE: '备用金' }
@@ -178,7 +196,7 @@ onMounted(loadSummary)
 .finance { cursor: default; font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; container-type: inline-size; }
 .finance .line { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .finance .caption, .finance small, .finance em { color: var(--muted); font-size: 12px; font-style: normal; }
-.finance .total { font-weight: 750; color: var(--accent-text); font-size: clamp(28px,8.6cqi,36px); letter-spacing: -.03em; line-height: 1.22; margin: 3px 0 15px; }
+.finance .total { display:block; font-weight: 750; color: var(--accent-text); font-size: clamp(28px,8.6cqi,36px); letter-spacing: -.03em; line-height: 1.22; margin: 3px 0 15px; }
 .finance .track { display: flex; height: 12px; gap: 3px; overflow: hidden; border-radius: var(--radius-sm); margin: 9px 0 7px; }
 .finance a { color: inherit; text-decoration: none; transition: opacity .15s,background .15s; }
 .finance .accounts a.home-account-row, .finance .entry, .finance .category { display: grid; align-items: center; gap: 8px; grid-template-columns: 9px minmax(0,1fr) 34px minmax(86px,auto) 6px; min-height: 29px; font-size: 13px; border-radius: 6px; }
@@ -220,6 +238,26 @@ onMounted(loadSummary)
 .finance .retry, .finance button.caption:hover { color: var(--accent-text); }
 .finance .cash>div { min-width: 0; }
 .finance .cash b { overflow-wrap: anywhere; }
+.finance .more { display:none }
+@media(max-width:767.98px) {
+  .finance { display:flex; flex-direction:column }
+  .finance .total { margin-bottom:8px }
+  .finance .more { display:block; color:var(--accent-text); min-height:44px }
+  .finance .composition,.finance .track,.finance .legend,.finance .accounts { order:1 }
+  .finance .tabs,.finance .activity { order:2 }
+  .finance .legend { display:flex; gap:4px 12px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-bottom:10px }
+  .finance .legend a { overflow-wrap:anywhere; padding-block:4px }
+  .finance .legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px }
+  .finance .track { height:8px; margin:0 0 5px }
+  .finance.compact .accounts,.finance.compact .rule { display:none }
+  .finance.compact .cash { grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:0 }
+  .finance.compact .cash > div:nth-child(2) { text-align:right; border:0 }
+  .finance.compact .cash > div:last-child { display:none }
+  .finance .activity { height:auto }
+  .finance .inactive { font-size:13px; color:var(--muted) }
+  .finance .activity:has(.entry) { border-top:1px solid var(--line) }
+  .finance .entry,.finance .accounts a.home-account-row,.finance .period button { min-height:40px }
+}
 @container (max-width: 310px) {
   .finance .cash b { font-size: 11px; }
   .finance .accounts a.home-account-row, .finance .entry { font-size: 12px; gap: 4px; }

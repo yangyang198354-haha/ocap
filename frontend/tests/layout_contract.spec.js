@@ -100,7 +100,7 @@ describe('新增页面只经 api.js 既有函数发请求', () => {
   it('TC-INT-923 / REQ-NFUNC-044（旧 REQ-NFUNC-040）：api.js 导出的函数集合与契约基线一致（含房屋邀请）', () => {
     const names = Object.fromEntries(CLIENTS.map((c) => [c, Object.keys(EXPORTS[c] || {}).sort()]))
     // 改写：meApi 基线加入 confirmRegistryMatches / dismissRegistryMatches / registryMatches（IFC-343）
-    expect(names.meApi).toEqual(['bindPhone', 'bindPhoneGuided', 'cancelAccount', 'changePhone', 'confirmRegistryMatches', 'dismissRegistryMatches', 'housing', 'limits', 'me', 'profile', 'registryMatches', 'sendCode', 'setPassword', 'setTheme', 'theme', 'updateProfile', 'userProfile', 'verifyEmail'])
+    expect(names.meApi).toEqual(['bindPhone', 'bindPhoneGuided', 'cancelAccount', 'changePhone', 'checkMapleId', 'confirmRegistryMatches', 'dismissRegistryMatches', 'housing', 'limits', 'me', 'profile', 'registryMatches', 'sendCode', 'setPassword', 'setTheme', 'theme', 'updateMapleId', 'updateProfile', 'userProfile', 'verifyEmail'])
     // F2（ocap_batch_1118，IFC-363）：基线集合加 unitApi.submitAppeal、resolutionApi.participants、admin.unitOptions、admin.ownerCandidates
     expect(names.unitApi).toEqual(['approvedResidentApplications', 'certify', 'createAppeal', 'createResidentApplication', 'decideResidentApplication', 'invite', 'leaveUnit', 'myAppeals', 'myResidentApplications', 'options', 'removeResident', 'residentApplicationsToReview', 'resolveInvite', 'revokeInvite', 'submitAppeal', 'withdrawAppeal', 'withdrawResidentApplication'])
     expect(names.resolutionApi).toEqual(['create', 'detail', 'list', 'participants', 'resubmit', 'vote', 'withdraw'])
@@ -113,6 +113,8 @@ describe('新增页面只经 api.js 既有函数发请求', () => {
 describe('请求 方法+路径 与后端路由对应', () => {
   // [客户端, 调用, 期望方法, 期望路径]
   const CASES = [
+    ['member', () => api.meApi.checkMapleId('maple_a'), 'GET', '/me/maple-id'],
+    ['member', () => api.meApi.updateMapleId('maple_a','123456'), 'PUT', '/me/maple-id'],
     ['member', () => api.meApi.me(), 'GET', '/me'],
     ['member', () => api.meApi.housing(), 'GET', '/me/housing'],
     ['member', () => api.meApi.profile(), 'GET', '/me/profile'],

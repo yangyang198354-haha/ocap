@@ -67,7 +67,7 @@ const routes = [
       { path: 'historical-expenses', component: () => import('@/portal/HistoricalExpenses.vue') },
       { path: 'polls', component: () => import('@/portal/Polls.vue') },
       { path: 'polls/:id', component: () => import('@/portal/PollDetail.vue') },
-      { path: 'reports', component: () => import('@/portal/Reports.vue') },
+      { path: 'reports', component: () => import('@/portal/ReportsPage.vue') },
       { path: 'info', component: () => import('@/portal/InfoList.vue') },
       { path: 'info/:id', component: () => import('@/portal/InfoDetail.vue') }
     ]

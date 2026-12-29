@@ -40,6 +40,7 @@
 </template>
 <script setup>
 import { ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import PageHead from '@/shared/PageHead.vue'
 import ThemePicker from '@/theme/ThemePicker.vue'
@@ -47,7 +48,7 @@ import UiIcon from '../UiIcon.vue'
 import PersonalNav from '../parts/PersonalNav.vue'
 defineProps({ initialTab: { type:String, default:'style' } })
 const auth = useAuthStore()
-const section = ref(1)
+const section = ref(useRoute()?.query?.tab === 'security' ? 0 : 1)
 const items = [
   {label:'账号与安全',icon:'key'}, {label:'界面风格',icon:'settings'},
   {label:'隐私保护',icon:'user'}, {label:'账号注销',icon:'close'}

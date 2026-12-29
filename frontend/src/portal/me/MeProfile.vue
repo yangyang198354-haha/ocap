@@ -155,7 +155,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useIsWide } from '@/layout/useBreakpoint'
 import { PORTAL_USER_MENU } from '@/layout/menus'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { attachmentApi, meApi } from '@/shared/api'
+import { useAvatarEditor } from './useAvatarEditor'
+import { meApi } from '@/shared/api'
 import { useAuthStore } from '@/stores/auth'
 import { errorText } from '@/shared/format'
 import AuthImage from '../parts/AuthImage.vue'
@@ -195,16 +196,7 @@ const fields = computed(() => [
   ['昵称',profile.nickname], ['性别',['未填写','男','女'][profile.gender]],
   ['生日',profile.birthday], ['个性签名',profile.signature]
 ])
-const cropFile = ref(null)
-function startCrop({file}) {
-  cropFile.value = file
-  return Promise.resolve()
-}
-function useCrop(file) {
-  cropFile.value = null
-  uploadAvatar({ file })
-}
-const avatarUploading = ref(false)
+const { cropFile, avatarUploading, startCrop, useCrop, checkAvatar } = useAvatarEditor(url => { profile.avatar_url = url })
 
 watch(() => props.initialTab, (name) => {
   if (TAB_PATHS[name]) activeTab.value = name
@@ -258,16 +250,6 @@ function openMyProfile() {
   if (profile.id) router.push(`/users/${profile.id}/profile`)
 }
 
-// 先校验类型；尺寸与体积在上传前优化，再检查处理后的文件大小。
-function checkAvatar(file) {
-  const okType = ['image/jpeg', 'image/png'].includes(file.type) || /\.(jpe?g|png)$/i.test(file.name || '')
-  if (!okType) {
-    ElMessage.error('头像仅支持 jpg/png 格式')
-    return false
-  }
-  return true
-}
-
 async function resetAvatar() {
   try {
     await ElMessageBox.confirm('确认移除当前头像并恢复默认头像？','恢复默认头像')
@@ -281,21 +263,6 @@ async function resetAvatar() {
   finally { avatarUploading.value = false }
 }
 
-async function uploadAvatar({ file }) {
-  if (avatarUploading.value) return
-  avatarUploading.value = true
-  try {
-    const uploaded = await attachmentApi.upload(file, 'AVATAR')
-    const updated = await meApi.updateProfile({ avatar_attachment_id: uploaded.id })
-    profile.avatar_url = updated?.avatar_url || (await meApi.profile()).avatar_url
-    await auth.fetchMe().catch(() => null)
-    ElMessage.success('头像已更新')
-  } catch (e) {
-    ElMessage.error(errorText(e))
-  } finally {
-    avatarUploading.value = false
-  }
-}
 </script>
 
 <style scoped>

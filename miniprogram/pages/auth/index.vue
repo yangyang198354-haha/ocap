@@ -1,8 +1,8 @@
 ﻿<template>
   <ThemeRoot auth>
     <view class="wb">
-    <view class="wb-hero">
-      <image class="wb-art" mode="aspectFit" :src="'/static/me/'+theme.current+'.svg'" />
+    <view class="wb-hero reset-hero">
+      <image class="reset-sky" mode="scaleToFill" aria-hidden="true" :src="'/static/me/'+theme.current+'.jpg'" />
       <view class="wb-note">赛博红枫</view>
       <view class="ui-heading">找回密码</view>
       <view class="wb-note">验证邮箱后设置新密码</view>
@@ -100,5 +100,7 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <style scoped>
+.reset-hero { isolation:isolate; }
+.reset-sky { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
 .verification-code { flex: 1; min-width: 90px; }
 </style>

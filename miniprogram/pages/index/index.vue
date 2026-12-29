@@ -1,7 +1,8 @@
 <template>
   <ThemeRoot :motion="motion">
     <view v-if="!ready" class="home-placeholder" aria-label="正在加载首页">
-      <image class="placeholder-hero" :src="'/static/login/' + theme.current + '-scene.jpg'" mode="aspectFill" />
+      <image class="placeholder-hero" :src="'/static/login/' + theme.current + '-scene.jpg'"
+             :mode="theme.current === 'terminal' ? 'scaleToFill' : 'aspectFill'" aria-hidden="true" />
       <view class="placeholder-row" /><view class="placeholder-row" />
     </view>
     <view v-else class="home-grid">

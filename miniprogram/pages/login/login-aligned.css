@@ -68,15 +68,14 @@
 .theme-root .login-card .login-tab { flex:1; font-size:var(--ui-body); }
 .theme-root .login-card .login-register { margin:auto; color:var(--muted); }
 .login-field {
-  display: flex; align-items: center; box-sizing: border-box; min-height: 48px; margin-top: 12px; padding: 0 12px;
+  display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 48px; margin-top: 12px; padding: 0 14px;
   border: 1px solid var(--line); background: var(--bg); border-radius: var(--ui-control);
 }
 .login-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--cyber-glow); }
-.login-field input { flex: 1; width: 0; min-width: 0; height: 44px; font-size: 16px; color: var(--text); }
+.login-field input { flex: 1; width: 0; min-width: 0; height: 44px; font-size: 18px; color: var(--text); text-align: left; }
+.theme-root .login-field .login-action { flex: none; font-size: 14px; white-space: nowrap; }
 .theme-root .login-card .login-action { min-width: 44px; }
-.login-eye { position: relative; width: 18px; height: 12px; border: 2px solid currentColor; border-radius: 50%; }
-.login-eye::before { content: ""; position: absolute; inset: 3px 6px; border-radius: 50%; background: currentColor; }
-.login-eye.masked::after { content: ""; position: absolute; width: 26px; height: 2px; left: -4px; top: 5px; background: currentColor; transform: rotate(42deg); }
+.login-eye { width: 22px; height: 22px; flex: none; background-size: contain; background-position: center; background-repeat: no-repeat; }
 .login-options { text-align:left; margin-top: 5px; color: var(--muted); font-size: var(--ui-note); }
 .login-check, .login-privacy-row { display: flex; align-items: center; min-height: var(--ui-target); }
 .login-check checkbox { transform: scale(.8); }

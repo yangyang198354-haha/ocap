@@ -75,7 +75,7 @@
       <view class="progress" :aria-label="'第' + step + '步，共三步'">
         <view v-for="n in [1, 2, 3]" :key="n" class="dot" :class="{ current: step === n }" />
       </view>
-      <image class="skyline" :src="'/static/profile/' + theme.current + '.png'" mode="widthFix" aria-hidden="true" />
+      <image class="skyline" :src="'/static/profile/' + theme.current + '.jpg'" mode="widthFix" aria-hidden="true" />
     </view>
   </ThemeRoot>
 </template>

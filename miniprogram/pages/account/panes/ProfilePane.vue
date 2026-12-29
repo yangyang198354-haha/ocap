@@ -2,7 +2,7 @@
   <view class="profile-page" :class="theme.current">
     <view class="nameplate">
       <view class="profile-header">
-        <image class="sky" :src="'/static/me/' + theme.current + '.svg'" mode="scaleToFill" />
+        <image class="sky" :src="'/static/me/' + theme.current + '.jpg'" mode="scaleToFill" />
         <view class="avatar-anchor">
           <AvatarChooser portrait :disabled="avatarBusy" @select="uploadAvatar">
             <view class="portrait">
@@ -22,7 +22,7 @@
             <text v-if="auth.me" class="badge tag">{{ auth.identitySummary.label }}</text>
           </view>
         </view>
-        <view v-if="profile.id" class="public-profile" role="button" hover-class="pressed" @click="openProfile">预览主页</view>
+        <view v-if="profile.id" class="public-profile" role="button" hover-class="pressed" @click="openProfile"><text class="preview-label">预览主页</text></view>
       </view>
       <MapleId :profile="profile" @saved="Object.assign(profile, $event)" />
       <view class="bio-row" :class="{ 'bio-empty': !bio }" role="button" hover-class="pressed"
@@ -312,6 +312,7 @@ watch(() => props.revision, () => {
   align-self:flex-start; flex:none; margin-top:-8px; min-height:var(--ui-target);
   display:flex; align-items:center; font-size:12px; color:var(--accent-text);
 }
+.preview-label { padding:4px 7px; border-radius:var(--ui-control); background:var(--surface); }
 .bio-row {
   display:flex; align-items:center; min-height:var(--ui-target); box-sizing:border-box;
   margin:0 var(--ui-inset); padding:10px 0; border-top:1px solid var(--line);

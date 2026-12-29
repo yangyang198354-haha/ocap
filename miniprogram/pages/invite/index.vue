@@ -158,11 +158,11 @@ async function apply(){
 }
 </script>
 <style scoped>
-.invitation{padding:20rpx 34rpx 70rpx;text-align:center;min-height:100vh;background:linear-gradient(150deg,#b7d1ff44,#d6c3ff33 55%,transparent)}
+.invitation{padding:20rpx 34rpx 70rpx;text-align:center;min-height:100vh;background:linear-gradient(150deg,var(--surface-tint),var(--glass) 55%,transparent)}
 .stack{display:flex;flex-direction:column;gap:26rpx}
 .invitation .card{margin:18rpx 0;padding:36rpx}
-.invitation .ticket{padding:0 0 24rpx;overflow:hidden;background:white;color:#1b2040}
-.ticket image{display:block;width:100%}.ticket .muted{color:#696e87;border-top:1px dashed #dedfee;margin-top:22rpx;padding-top:20rpx}
+.invitation .ticket{padding:0 0 24rpx;overflow:hidden;background:var(--surface);color:var(--text)}
+.ticket image{display:block;width:100%}.ticket .muted{color:var(--muted);border-top:1px dashed var(--line);margin-top:22rpx;padding-top:20rpx}
 .address,.actions{display:flex;gap:20rpx;align-items:center;justify-content:space-between;text-align:left}
 .actions button{flex:1}.invitation .btn{width:100%;margin:0;border-radius:28rpx}
 .invitation .link{margin:18rpx 0}.letter{width:100%;height:330rpx;margin-top:45rpx}

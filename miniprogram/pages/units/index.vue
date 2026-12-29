@@ -17,7 +17,7 @@
         <view v-if="housing.real_names?.length" class="intro">真实姓名：{{ housing.real_names.join('、') }}</view>
         <view v-for="unit in units" :key="unit.unit_id" class="card house" @click="goHousing('detail', unit.unit_id)">
           <view class="sky">
-            <image :src="'/static/me/' + theme.current + '.svg'" mode="scaleToFill" />
+            <image :src="'/static/me/' + theme.current + '.jpg'" mode="scaleToFill" />
             <view class="card-head">我的房屋 <text class="tag">{{ unit.role_label }}</text></view>
             <view class="address">{{ unit.specific_part }}</view>
           </view>

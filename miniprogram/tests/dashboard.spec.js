@@ -70,6 +70,7 @@ describe('窄屏首页', () => {
       expect(maple.get('.maple-image').attributes('src')).toBe('/static/login/' + item.key + '-maple.png')
       expect(maple.findAll('.maple-pulse')).toHaveLength(8)
       expect(banner.findAll('.welcome-scene').map(i => i.attributes('src'))).toEqual(['/static/login/' + item.key + '-scene.jpg'])
+      expect(banner.get('.welcome-scene').attributes('mode')).toBe(item.key === 'terminal' ? 'scaleToFill' : 'aspectFill')
       expect(banner.get('.home-greeting').text()).toMatch(/(早上|中午|下午|晚上)好，林小枫/)
       const html = banner.html()
       expect(html.indexOf('home-calendar')).toBeLessThan(html.indexOf('home-greeting'))

@@ -89,6 +89,9 @@ describe('TC-INT-203 系统设置页风格选择（AC-074-01、AC-077-01/04、AC
     const { wrapper } = await mountPage(Settings, { query: { tab: 'style' } })
     expect(wrapper.findAll('.theme-option').map((o) => o.find('.theme-name').text())).toEqual(['霓虹玻璃', '极光 Bento', '赛博终端'])
     expect(wrapper.find('[data-theme-key=bento]').classes()).toContain('is-selected')
+    for (const key of ['bento', 'neon', 'terminal']) {
+      expect(wrapper.get(`[data-theme-key=${key}] .sky`).attributes('src')).toBe(`/static/me/${key}.jpg`)
+    }
     for (const key of ['neon', 'terminal', 'neon']) {
       await wrapper.find(`[data-theme-key=${key}]`).trigger('click')
       await flushPromises()

@@ -70,8 +70,8 @@
         </view>
         <view class="login-field">
           <input v-model="password" :password="!reveal" placeholder="密码" :cursor-spacing="64" @confirm="loginPassword" />
-          <button class="login-action" :aria-label="reveal ? '隐藏密码' : '显示密码'" @click="reveal = !reveal">
-            <view class="login-eye" :class="{ masked: !reveal }" />
+          <button class="login-action" :aria-label="reveal ? '隐藏密码' : '显示密码'" :aria-pressed="reveal" @click="reveal = !reveal">
+            <view class="login-eye" :style="reveal ? icons.eye : icons.eyeOff" aria-hidden="true" />
           </button>
         </view>
       </template>
@@ -132,6 +132,7 @@ import { api } from '@/utils/api'
 import { numericInput, showSmsCodeSent } from '@/utils/sms'
 import { useAuthStore } from '@/store/auth'
 import { useThemeStore } from '@/store/theme'
+import { useAccountTheme } from '@/utils/accountTheme'
 
 const auth = useAuthStore()
 const mode = ref('')
@@ -163,6 +164,7 @@ const rememberMe = ref(false)
 const privacyAgreed = ref(false)
 const sending = ref(false)
 const themeStore = useThemeStore()
+const { icons } = useAccountTheme()
 const terminal = computed(() => themeStore.current === 'terminal')
 const scene = computed(() => '/static/login/' + themeStore.current + '-portrait.jpg')
 const bit = () => Math.random() < .5 ? '0' : '1'

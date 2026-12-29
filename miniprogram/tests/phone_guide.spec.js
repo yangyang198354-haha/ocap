@@ -46,6 +46,7 @@ describe('首次微信登录绑定引导', () => {
     const pinia = await login({ theme })
     expect(uni.reLaunch).toHaveBeenLastCalledWith({ url: '/pages/profile-setup/index' })
     const setup = await enter(Setup, pinia)
+    expect(setup.get('.skyline').attributes('src')).toBe(`/static/profile/${theme}.jpg`)
     if (theme === 'neon') {
       await setup.get('form').trigger('submit', { detail: { value: { nickname: '新昵称' } } })
       await flushPromises()

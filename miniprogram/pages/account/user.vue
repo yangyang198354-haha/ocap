@@ -1,7 +1,7 @@
 <template>
   <ThemeRoot hide-tabs>
     <view class="public-page">
-      <image class="city" :src="'/static/profile/' + theme.current + '.png'" mode="scaleToFill" aria-hidden="true" />
+      <image class="city" :src="'/static/profile/' + theme.current + '.jpg'" mode="widthFix" aria-hidden="true" />
       <view v-if="loading" class="profile-state">加载中…</view>
       <view v-else-if="failure" class="profile-state">
         <view>{{ failure }}</view>
@@ -94,7 +94,7 @@ async function load() {
 
 <style scoped>
 .public-page { position: relative; box-sizing: border-box; min-height: calc(100vh - 1rpx); padding: 372rpx 42rpx calc(72rpx + env(safe-area-inset-bottom)); background: var(--bg); }
-.city { position: absolute; inset: 0 0 auto; width: 100%; height: 708rpx; pointer-events: none; }
+.city { position: absolute; inset: 0 0 auto; width: 100%; pointer-events: none; mask-image:linear-gradient(black 48%,transparent); }
 .name-card, .profile-state { position: relative; border-radius: var(--public-radius,var(--radius-lg)); background: var(--public-card,var(--surface)); border: 1px solid var(--public-border,var(--line)); box-shadow: var(--public-shadow,none); text-align: center; }
 .profile-state { padding: 60rpx 24rpx; color: var(--muted); }
 .name-card { padding: 0 46rpx 66rpx; overflow-wrap: anywhere; }

@@ -4,7 +4,10 @@
     <div v-if="failed" class="card">年度趋势暂不可用 <el-button link @click="load">重试</el-button></div>
     <div v-else-if="account && !data" role="status" class="card">加载年度收支…</div>
     <div v-else-if="data" class="fund-numbers">
-      <section v-for="(tile,i) in tiles" :key="tile[0]" class="card">
+      <BusinessBanner name="bank" :label="tiles[0][0]" :description="tiles[0][2]">
+        <AnimatedNumber class="mono" :value="Number(tiles[0][1])" :decimals="2" prefix="¥" />
+      </BusinessBanner>
+      <section v-for="tile in tiles.slice(1)" :key="tile[0]" class="card">
         {{ tile[0] }}
         <AnimatedNumber class="mono" :value="Number(tile[1])" :decimals="2" prefix="¥" />
         <small>{{ tile[2] }}</small>
@@ -51,6 +54,7 @@
   </div>
 </template>
 <script setup>
+import BusinessBanner from './parts/BusinessBanner.vue'
 import { computed, ref, toRef, watch } from 'vue'
 import { ledgerApi } from '@/shared/api'
 import { moneyText } from '@/shared/format'

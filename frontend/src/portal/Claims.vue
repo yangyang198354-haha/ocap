@@ -6,6 +6,10 @@
       <el-button v-if="auth.isCommittee" type="primary" @click="openCreate()">新建申请</el-button>
       <el-button v-if="auth.isCommittee" @click="openSettle()">备用金核销</el-button>
     </PageHead>
+    <BusinessBanner v-if="auth.isCommittee && scope==='mine' && dueAdvances.length" name="wallet"
+                    label="待核销备用金" :description="`本页共 ${dueAdvances.length} 笔待核销`">
+      ¥{{ moneyText(dueCents / 100) }}
+    </BusinessBanner>
     <div class="card">
       <p class="muted">报销凭发票；备用金为预借现金，办完后核销，实际支出再凭票报销；核销按差额调整支出，多退少补。</p>
       <el-tabs v-model="activeTab" class="claims-tabs">
@@ -241,6 +245,7 @@
 </template>
 
 <script setup>
+import BusinessBanner from './parts/BusinessBanner.vue'
 import { inject } from 'vue'
 import ApprovalDocument from './parts/ApprovalDocument.vue'
 import WorkNav from './parts/WorkNav.vue'
@@ -312,6 +317,10 @@ const TYPE_CARDS = [
   { value: 'REIMBURSEMENT', label: '报销', hint: '已垫付费用，凭票报销', icon: 'receipt' },
   { value: 'ADVANCE', label: '备用金预借', hint: '先借后用，事后核销', icon: 'coin' }
 ]
+const dueAdvances = computed(() => items.value.filter(item =>
+  item.type === 'ADVANCE' && item.status === 'APPROVED' && !item.settlement_id
+))
+const dueCents = computed(() => dueAdvances.value.reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0))
 const advances = ref([])
 const reimbursements = ref([])
 const showCreate = ref(false)

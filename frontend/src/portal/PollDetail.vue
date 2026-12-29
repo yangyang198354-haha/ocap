@@ -1,13 +1,15 @@
 <template>
   <div class="page">
-    <PageHead class="activity-banner" :title="poll?.title || PORTAL_TITLES.polls + '详情'" />
+    <BusinessBanner v-if="poll" :name="poll.kind === 'REP_VOTE' ? 'vote' : 'survey'"
+                    :label="poll.kind === 'REP_VOTE' ? '业主代表表决' : '意见收集'"
+                    :description="`状态：${statusLabel('poll', poll.status)} · 截止：${formatDateTime(poll.deadline)}`">
+      {{ poll.title }}
+    </BusinessBanner>
+    <PageHead v-else :title="PORTAL_TITLES.polls + '详情'" />
     <div v-if="poll" :class="poll.status==='CLOSED' ? 'community-stack' : 'survey-layout'">
       <div class="community-stack">
       <div class="card">
       <p class="muted" v-if="poll.creator_name">发起人 {{ poll.creator_name }} · {{ formatDateTime(poll.created_at) }} 发起</p>
-      <p class="muted">
-        {{ poll.kind === 'REP_VOTE' ? '业主代表表决' : '意见收集' }} · 状态：{{ statusLabel('poll', poll.status) }} · 截止：{{ formatDateTime(poll.deadline) }}
-      </p>
       <ActivityContent :title="poll.kind==='REP_VOTE' ? '表决事项' : '征集说明'"
         :text="poll.description || poll.questions?.map(q=>q.title).join('\n')" :files="poll.attachments" />
       </div>
@@ -95,6 +97,7 @@
 </template>
 
 <script setup>
+import BusinessBanner from './parts/BusinessBanner.vue'
 import { inject } from 'vue'
 import VoteBreakdown from './parts/VoteBreakdown.vue'
 import ActivityContent from './parts/ActivityContent.vue'

@@ -4,8 +4,8 @@
     <PageHead title="我的工作台"><el-button :loading="loading" @click="refresh">刷新</el-button></PageHead>
     <div class="metrics">
       <router-link v-for="(card,i) in cards" :key="card[0]" :to="card[1]" class="card metric">
-        <span>{{ card[0] }}</span><strong>{{ data[i]?.count ?? '—' }}</strong>
-        <UiIcon :name="card[2]" />
+        <BusinessArt :name="card[2]" />
+        <div>{{ card[0] }}<strong>{{ data[i]?.count ?? '—' }}</strong></div>
       </router-link>
     </div>
     <div class="work-columns">
@@ -25,7 +25,7 @@
         <section class="card">
           <h2>快捷办理</h2>
           <div class="quick">
-            <router-link v-for="entry in shortcuts" :key="entry[0]" :to="entry[1]"><UiIcon :name="entry[2]" />{{ entry[0] }}</router-link>
+            <router-link v-for="entry in shortcuts" :key="entry[0]" :to="entry[1]"><BusinessArt :name="entry[2]" />{{ entry[0] }}</router-link>
           </div>
         </section>
         <section class="card">
@@ -43,6 +43,7 @@
   <el-empty v-else description="仅业委会成员可使用工作台" />
 </template>
 <script setup>
+import BusinessArt from './parts/BusinessArt.vue'
 import { ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { approvalApi, claimApi, incomeApi } from '@/shared/api'
@@ -51,9 +52,9 @@ import PageHead from '@/shared/PageHead.vue'
 import WorkNav from './parts/WorkNav.vue'
 import UiIcon from './UiIcon.vue'
 const auth = useAuthStore()
-const cards = [['待我审批','/tasks','task'],['我的申请','/claims','receipt'],['待核销','/claims?action=settle','wallet'],['收入表','/income','income']]
-const shortcuts = [['发起报销','/claims?action=create','receipt'],['申请备用金','/claims?action=create&type=ADVANCE','coin'],
-  ['备用金核销','/claims?action=settle','wallet'],['录入收入','/income?action=create','income']]
+const cards = [['待我审批','/tasks','desk-approval'],['我的申请','/claims','desk-claim'],['待核销','/claims?action=settle','settle'],['收入表','/income','desk-income']]
+const shortcuts = [['发起报销','/claims?action=create','desk-claim'],['申请备用金','/claims?action=create&type=ADVANCE','desk-claim'],
+  ['备用金核销','/claims?action=settle','settle'],['录入收入','/income?action=create','desk-income']]
 const data = ref([]), loading = ref(false)
 async function refresh() {
   if (loading.value || !auth.isCommittee) return
@@ -73,18 +74,20 @@ watch(()=>auth.isCommittee,refresh,{immediate:true})
 .metrics,.work-columns,.quick{display:grid;gap:16px;grid-template-columns:repeat(4,minmax(0,1fr))}
 .work-columns{grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);align-items:start}
 .metric,.work-row,.quick a{text-decoration:none;color:var(--text)}
-.metric{position:relative;overflow:hidden;min-width:0;padding:22px;background:linear-gradient(115deg,var(--surface),color-mix(in srgb,var(--tone) 12%,var(--surface)));--tone:var(--accent);transition:transform .2s}
+.metric{display:flex;align-items:center;gap:12px;overflow:hidden;min-width:0;padding:clamp(12px,1.5vw,22px);background:linear-gradient(115deg,var(--surface),color-mix(in srgb,var(--tone) 12%,var(--surface)));--tone:var(--accent);transition:transform .2s}
 .metric:nth-child(2){--tone:var(--accent-2)}.metric:nth-child(3){--tone:var(--warning)}.metric:nth-child(4){--tone:var(--success)}
 .metric strong{display:block;font-size:34px;font-variant-numeric:tabular-nums}
-.metric .ui-icon{position:absolute;width:54px;height:54px;right:10%;bottom:22%;color:var(--tone);transform:rotate(-10deg)}
+.metric .business-art{width:clamp(37px,4vw,54px);height:52px}
+.quick .business-art{width:30px;height:30px}
+.metric div{overflow-wrap:anywhere}
 .metric:hover{transform:translateY(-3px)}
 .quick{grid-template-columns:1fr 1fr;margin-top:12px}
-.quick a{display:grid;place-items:center;gap:10px;background:var(--glass);border-radius:var(--radius-sm);padding:16px 4px}
+.quick a{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--glass);border-radius:var(--radius-sm);padding:16px 4px}
 .work-row{display:flex;align-items:center;gap:12px;padding:20px 0;border-bottom:1px solid var(--line)}
 .work-row span:first-of-type{flex:1;min-width:0;overflow-wrap:anywhere}
 .work-row small{display:block;margin-top:6px;color:var(--muted)}
-.work-row:hover,.quick a:hover,.quick .ui-icon,.work-row .ui-icon{color:var(--accent-text)}
+.work-row:hover,.quick a:hover,.work-row .ui-icon{color:var(--accent-text)}
 h2{font-size:18px;margin:0}
 @media(max-width:1080px){.work-columns{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}}
-@media(max-width:600px){.metric .ui-icon{width:28px;height:28px}.work-row{flex-wrap:wrap}}
+@media(max-width:600px){.metrics,.quick{gap:8px}.metric,.quick a{gap:6px;font-size:13px}.metric strong{font-size:24px}.quick .business-art{width:24px}.work-row{flex-wrap:wrap}}
 </style>

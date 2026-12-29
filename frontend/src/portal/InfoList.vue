@@ -9,10 +9,10 @@
       </template>
       <el-button :disabled="feed.loading" @click="reset">刷新</el-button>
     </PageHead>
-    <nav class="category-bar" aria-label="文章分类">
+    <nav class="category-bar" aria-label="文章标签">
       <div ref="categoryStrip" class="category-strip" :class="{ expanded }">
         <button v-for="name in labels" :key="name" class="category-tab"
-                :aria-pressed="name === category" @click="selectCategory(name)">{{ name }}</button>
+                :aria-pressed="name === tag" @click="selectCategory(name)">{{ name }}</button>
       </div>
       <button v-if="labels.length > 1" class="category-expand" :aria-expanded="expanded"
               :aria-label="expanded ? '收起分类' : '展开分类'" @click="toggleCategories" />
@@ -34,6 +34,9 @@
               <span>作者：{{ item.publication?.author || '未署名' }}</span>
               <span>发布地点：{{ item.publication?.location || '未填写' }}</span>
               <time :datetime="item.published_at">发布时间：{{ formatDateTime(item.published_at) }}</time>
+            </div>
+            <div v-if="item.publication?.tags?.length" class="info-tags">
+              <span v-for="tag in item.publication.tags" :key="tag" class="info-tag">{{ tag }}</span>
             </div>
             <p v-if="item.summary" class="info-summary">{{ item.summary }}</p>
           </div>
@@ -77,16 +80,16 @@ defineOptions({ name: 'InfoList' })
 
 const feed = reactive(newInfoFeedState())
 const labels = ref(['全部'])
-const category = ref('全部')
+const tag = ref('全部')
 const expanded = ref(false)
 const categoryStrip = ref(null)
 const readerList = ref(null)
 const { loadMore, reset } = createInfoFeed(feed, params => infoApi.list({
-  ...params, discovery: 1, category: category.value === '全部' ? '' : category.value
+  ...params, discovery: 1, tag: tag.value === '全部' ? '' : tag.value
 }), data => {
-  labels.value = ['全部', ...(data.categories || [])]
-  // 管理员可能已停用或改名，刷新时回到有效的分类。
-  if (!labels.value.includes(category.value)) nextTick(() => selectCategory('全部'))
+  labels.value = ['全部', ...(data.tags || [])]
+  // 公众号标签可能被调整，刷新时回到有效的标签。
+  if (!labels.value.includes(tag.value)) nextTick(() => selectCategory('全部'))
 })
 
 function revealCategory() {
@@ -100,8 +103,8 @@ function toggleCategories() {
 function selectCategory(name) {
   expanded.value = false
   revealCategory()
-  if (name === category.value) return
-  category.value = name
+  if (name === tag.value) return
+  tag.value = name
   selected.value = null
   if (readerList.value) readerList.value.scrollTop = 0
   reset()
@@ -126,7 +129,7 @@ const rows = computed(() => {
   const items = feed.items.filter(item => {
     if (mode.value === '我的收藏' && !marks.saved.includes(item.id)) return false
     if (mode.value === '仅未读' && marks.read.includes(item.id)) return false
-    return [item.title,item.summary,item.publication?.author].join(' ').toLowerCase().includes(keyword)
+    return [item.title,item.summary,item.publication?.author,(item.publication?.tags || []).join(' ')].join(' ').toLowerCase().includes(keyword)
   })
   return reverse.value ? items.reverse() : items
 })

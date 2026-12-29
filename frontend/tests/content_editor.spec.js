@@ -379,7 +379,7 @@ it('文章设置保存作者与封面；发布城市自动识别且不可手填'
   await buttonByText(wrapper, '保存草稿').trigger('click')
   await flushPromises()
   const payload = adminHttp.patch.mock.calls.at(-1)[1]
-  expect(payload.publication).toEqual({ author: '业委会', location: '', cover_media_id: 'cover-id', cover_crop: crop })
+  expect(payload.publication).toEqual({ author: '业委会', location: '', cover_media_id: 'cover-id', cover_crop: crop, tags: [] })
   expect(JSON.stringify(payload.doc)).not.toContain('cover-id')
   await buttonByText(wrapper, '移除封面').trigger('click')
   expect(wrapper.find('.post-cover-preview').exists()).toBe(false)

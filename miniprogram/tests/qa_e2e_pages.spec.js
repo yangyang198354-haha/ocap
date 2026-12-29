@@ -67,7 +67,8 @@ beforeEach(() => {
       { ...sample, instance_id: 2, subject_title: '绿化养护备用金申请', subject_type: 'claim', claim_type: 'ADVANCE', step_name: '初审', step_order: 1, step_count: 2, submitter_label: '陈委员', submitted_at: sample.created_at, amount: '2000.00' }
     ] } })
     if (p === '/info/posts' && data?.discovery) return success({ statusCode: 200, data: {
-      categories: ['通知公告', '小区事务', '业委会动态', '财务公示', '政策法规', '社区生活'], count: 4, next_cursor: null,
+      categories: ['通知公告', '小区事务', '业委会动态', '财务公示', '政策法规', '社区生活'],
+      tags: ['财务公开', '业主大会', '来往函件'], count: 4, next_cursor: null,
       results: [
         { id: 8, title: '关于物业服务合同草案的公示', placement: 'pin', publication: { pin_until: '2026-12-25' } },
         { id: 7, title: '小区年度工作报告', placement: 'feature', publication: { cover_url: '/static/login/bento-scene.jpg', author: '业委会' } },

@@ -10,6 +10,9 @@ html .portal-shell .info-record { display: flex; align-items: flex-start; gap: 2
 .info-record-body { flex: 1; min-width: 0; }
 .info-record-title { margin: 0 0 10px; font-size: var(--text-card-title); line-height: 1.5; overflow-wrap: anywhere; }
 .info-publication { display: flex; flex-wrap: wrap; gap: 6px 20px; color: var(--muted); font-size: var(--text-meta); line-height: 1.7; overflow-wrap: anywhere; }
+.info-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.info-detail-tags { margin: -6px 0 18px; }
+.info-tag { display: inline-block; font-size: var(--text-meta); line-height: 1.6; color: var(--accent-text, var(--accent)); background: var(--tint); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 999px; padding: 1px 10px; white-space: nowrap; }
 .info-summary { margin: 12px 0 0; color: var(--muted); line-height: 1.8; overflow-wrap: anywhere; }
 .info-cover-link { flex: 0 0 clamp(140px, 15vw, 240px); }
 .info-cover { display: block; width: 100%; aspect-ratio: 2.35 / 1; object-fit: cover; border-radius: var(--radius-md); }

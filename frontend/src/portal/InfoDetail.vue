@@ -18,6 +18,9 @@
           <span>发布地点：{{ publication.location || '未填写' }}</span>
           <time :datetime="publishedAt">发布时间：{{ formatDateTime(publishedAt) }}</time>
         </div>
+        <div v-if="publication.tags?.length" class="info-tags info-detail-tags">
+          <span v-for="tag in publication.tags" :key="tag" class="info-tag">{{ tag }}</span>
+        </div>
         <div class="info-reading-body" v-html="pageHtml" />
       </template>
     </article>

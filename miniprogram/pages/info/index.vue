@@ -40,6 +40,9 @@
               <text v-if="interactionEnabled && item.like_count != null">赞 {{ item.like_count }}</text>
               <text v-if="interactionEnabled && item.comment_count != null">留言 {{ item.comment_count }}</text>
             </view>
+            <view v-if="item.publication?.tags?.length" class="tag-row">
+              <text v-for="tag in item.publication.tags" :key="tag" class="tag-chip">{{ tag }}</text>
+            </view>
           </view>
         </view>
       </view>
@@ -66,6 +69,9 @@
               <text v-if="interactionEnabled && item.read_count != null">阅读 {{ item.read_count }}</text>
               <text v-if="interactionEnabled && item.like_count != null">赞 {{ item.like_count }}</text>
               <text v-if="interactionEnabled && item.comment_count != null">留言 {{ item.comment_count }}</text>
+            </view>
+            <view v-if="item.publication?.tags?.length" class="tag-row">
+              <text v-for="tag in item.publication.tags" :key="tag" class="tag-chip">{{ tag }}</text>
             </view>
           </view>
           <view v-if="item.cover && item.publication.image_version" class="thumb">
@@ -195,7 +201,7 @@ function highlight(value, keyword) {
   return parts
 }
 function criteria(f) {
-  return { discovery: 1, q: query.value, category: category.value, sort: f.sort, read: f.read, ...dates(f) }
+  return { discovery: 1, q: query.value, tag: category.value, sort: f.sort, read: f.read, ...dates(f) }
 }
 const previewCount = ref(null)
 watch([panel, draft], (_, previous, cancel) => {
@@ -244,7 +250,7 @@ async function fetchPage(params) {
 const { loadMore, reset, refreshHead } = createInfoFeed(feed, fetchPage, (data, page) => {
   setInteraction(data.interaction_enabled)
   if (page === 1) {
-    labels.value = ['全部', ...(data.categories || [])]
+    labels.value = ['全部', ...(data.tags || [])]
     total.value = data.count ?? data.results.length
   }
 })
@@ -355,6 +361,8 @@ const motion = usePortalMotion('/pages/info/index')
 .disclosure .card.spotlight { padding:0; position:relative; overflow:hidden }
 .pin-row { padding:12px }
 .pin-label,.feature-label,.facet,.hit { color:var(--accent-text); background:var(--welcome-tint); border-radius:var(--radius-sm); font-size:12px; padding:4px 7px; flex:none }
+.tag-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px }
+.tag-chip { font-size:12px; line-height:1.6; color:var(--accent-text); background:var(--welcome-tint); border:1px solid var(--line); border-radius:999px; padding:1px 10px; white-space:nowrap }
 .pin-label { color:var(--expense-color) }
 .feature-image { width:100%; height:44vw; max-height:240px; display:block; object-fit:cover }
 .feature-copy { padding:12px 14px }

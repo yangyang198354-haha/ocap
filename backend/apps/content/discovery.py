@@ -1,4 +1,5 @@
 """小程序信息公开列表。仅从已发布版本取正文、展示位和分类。"""
+from collections import Counter
 from datetime import date
 from hashlib import sha256
 
@@ -18,6 +19,8 @@ from .richtext import render_text
 
 CATEGORY_KEY = "content.info_categories"
 DEFAULT_CATEGORIES = ["通知公告", "小区事务", "业委会动态", "财务公示", "政策法规", "社区生活"]
+# 前台标签栏最多展示的公众号标签数量（按文章篇数降序）。
+MAX_DISCOVERY_TAGS = 50
 
 
 def categories():
@@ -27,6 +30,34 @@ def categories():
 
 def active_categories():
     return [item["name"] for item in categories() if item["enabled"]]
+
+
+def tag_index():
+    """扫描成员可见已发布文章，返回（标签按篇数降序, 标签→文章ID列表）。
+
+    不依赖数据库 JSON contains 查询（SQLite 不支持），社区内容量级下直接
+    读取 publication 字段；ID 列表在筛选时按批 IN，避开 SQLite 变量上限。
+    """
+    counter: Counter[str] = Counter()
+    ids_by_tag: dict[str, list[int]] = {}
+    rows = PostService.member_queryset().values_list("id", "publication")
+    for post_id, publication in rows:
+        for raw_tag in (publication or {}).get("tags") or []:
+            tag = str(raw_tag).strip()
+            if not tag:
+                continue
+            counter[tag] += 1
+            ids_by_tag.setdefault(tag, []).append(post_id)
+    ordered = [name for name, _ in counter.most_common(MAX_DISCOVERY_TAGS)]
+    return ordered, ids_by_tag
+
+
+def tag_filter(tag_ids: list[int]) -> Q:
+    """把标签命中的文章 ID 构造成分批 OR 条件，兼容 SQLite 999 变量上限。"""
+    condition = Q(pk__in=tag_ids[:900])
+    for start in range(900, len(tag_ids), 900):
+        condition |= Q(pk__in=tag_ids[start:start + 900])
+    return condition
 
 
 def _count(model):
@@ -61,10 +92,12 @@ def _entry(post, keyword, enabled, placement=""):
 
 def discover(request, size):
     params = request.query_params
-    keyword, category, read, sort, start, end = (
-        params.get(key, "").strip() for key in ("q", "category", "read", "sort", "start", "end"))
-    if len(keyword) > 80 or len(category) > 16 or read not in ("", "read", "unread") or sort not in (
-            "", "read_count", "comment_count"):
+    keyword, category, tag, read, sort, start, end = (
+        params.get(key, "").strip() for key in
+        ("q", "category", "tag", "read", "sort", "start", "end"))
+    if (len(keyword) > 80 or len(category) > 16 or len(tag) > 20
+            or read not in ("", "read", "unread")
+            or sort not in ("", "read_count", "comment_count")):
         raise ApiError("INVALID_QUERY", "筛选参数不合法", 400)
     enabled = interaction_enabled()
     if not enabled and sort:
@@ -85,8 +118,12 @@ def discover(request, size):
     except ValueError:
         raise ApiError("INVALID_QUERY", "请检查起止日期", 400) from None
     labels = active_categories()
+    tags, tag_ids = tag_index()
     if category:
         qs = qs.filter(publication__category=category) if category in labels else qs.none()
+    if tag:
+        matched = tag_ids.get(tag)
+        qs = qs.filter(tag_filter(matched)) if matched else qs.none()
     if read:
         qs = qs.filter(is_read=(read == "read"))
     if keyword:
@@ -94,7 +131,7 @@ def discover(request, size):
     total = qs.count()
     if params.get("count_only") == "1":
         return {"count": total, "interaction_enabled": enabled}
-    context = [request.user.pk, keyword, category, read, sort, start, end]
+    context = [request.user.pk, keyword, category, tag, read, sort, start, end]
     salt = "content.discovery." + sha256(str(context).encode()).hexdigest()
     cursor = params.get("cursor")
     special, excluded = [], []
@@ -128,4 +165,4 @@ def discover(request, size):
         stamp = last.published_at.isoformat() if last.published_at else None
         following = signing.dumps([stamp, last.pk, getattr(last, sort, None), excluded], salt=salt)
     return {"results": special + [_entry(row, keyword, enabled) for row in rows[:size]], "next_cursor": following,
-            "count": total, "categories": labels, "interaction_enabled": enabled}
+            "count": total, "categories": labels, "tags": tags, "interaction_enabled": enabled}

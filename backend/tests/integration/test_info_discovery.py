@@ -55,6 +55,21 @@ class DiscoveryTests(ContentTestBase):
             self.assertEqual(data["results"][0]["id"], first)
             self.assertNotEqual(self.feed(sort=sort, cursor=data["next_cursor"])["results"][0]["id"], first)
 
+    def test_publication_tags_aggregated_and_filtered(self):
+        first = self.article("甲", tags=["业主大会", "来往函件"])
+        second = self.article("乙", tags=["业主大会"])
+        self.article("丙")
+        data = self.feed()
+        self.assertEqual(data["tags"], ["业主大会", "来往函件"])
+        filtered = self.feed(tag="业主大会")
+        self.assertEqual(filtered["count"], 2)
+        self.assertEqual({row["id"] for row in filtered["results"]}, {first, second})
+        self.assertEqual(self.feed(tag="来往函件")["count"], 1)
+        self.assertEqual(self.feed(tag="不存在的标签")["count"], 0)
+        response = self.api("get", "/info/posts?" + urlencode({"discovery": 1, "tag": "x" * 21}),
+                            token=self.member_token)
+        self.assert_error(response, 400, "INVALID_QUERY")
+
     def test_category_configuration(self):
         path = "/admin/content/categories"
         data = {"categories": [{"name": "公示", "enabled": True}, {"name": "活动", "enabled": False}]}

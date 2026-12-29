@@ -53,6 +53,9 @@
             <el-select v-model="publication.category" clearable placeholder="未分类" :disabled="!ready || saving || publishing">
               <el-option v-for="name in categories" :key="name" :label="name" :value="name" />
             </el-select>
+            <label class="control-label">标签</label>
+            <el-input v-model="tagsText" maxlength="200" placeholder="多个标签用逗号分隔，最多 10 个"
+                      :disabled="!ready || saving || publishing" />
             <label class="control-label">置顶至（含当日）</label>
             <el-date-picker v-model="publication.pin_until" type="date" value-format="YYYY-MM-DD"
               placeholder="不置顶" :disabled="!ready || saving || publishing" />
@@ -290,9 +293,19 @@ const syncJob = ref(false)
 const syncVersion = ref('')
 const saveFailed = ref(false)
 const savedSignature = ref('')
-const publication = ref({ author: '', location: '', cover_media_id: '' })
+const publication = ref({ author: '', location: '', cover_media_id: '', tags: [] })
 const categories = ref([])
 const coverUrl = computed(() => mediaUrls.value[publication.value.cover_media_id] || '')
+const tagsText = computed({
+  get: () => (publication.value.tags || []).join('，'),
+  set: (value) => {
+    const tags = String(value || '')
+      .split(/[,，、\n]/)
+      .map(tag => tag.trim().slice(0, 20))
+      .filter(Boolean)
+    publication.value.tags = [...new Set(tags)].slice(0, 10)
+  },
+})
 const pickerTarget = ref('body')
 const cropper = ref(null)
 const signature = computed(() => JSON.stringify([title.value, doc.value, styleKey.value, publication.value]))
@@ -346,7 +359,7 @@ async function load() {
     doc.value = post.doc || { type: 'doc', content: [] }
     styleKey.value = post.style_key
     categories.value = post.categories || []
-    publication.value = { author: '', location: '', cover_media_id: '', ...post.publication }
+    publication.value = { author: '', location: '', cover_media_id: '', tags: [], ...post.publication }
     mediaUrls.value = post.media_urls || {}
     applyPost(post)
     savedSignature.value = signature.value

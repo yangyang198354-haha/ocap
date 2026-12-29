@@ -5,7 +5,10 @@
       <view v-else-if="!loaded" class="card muted">加载中…</view>
       <template v-else>
         <view class="card reading-card">
-          <text v-if="publication.category" class="article-tag">{{ publication.category }}</text>
+          <view v-if="publication.category || publication.tags?.length" class="article-tags">
+            <text v-if="publication.category" class="article-tag">{{ publication.category }}</text>
+            <text v-for="tag in publication.tags" :key="tag" class="article-tag">{{ tag }}</text>
+          </view>
           <view class="article-heading">{{ title }}</view>
           <view class="article-meta">
             <text v-if="publication.author">{{ publication.author }}</text>
@@ -76,7 +79,8 @@ onLoad(async (options) => {
 .article-reader { padding-bottom:env(safe-area-inset-bottom); overflow-wrap:anywhere }
 .article-reader.with-interaction { padding-bottom:calc(78px + env(safe-area-inset-bottom)) }
 .reading-card { padding:18px 16px }
-.article-tag { display:inline-block; background:var(--welcome-tint); padding:4px 9px; color:var(--accent-text); font-size:12px; border-radius:var(--radius-sm); margin-bottom:8px }
+.article-tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px }
+.article-tag { display:inline-block; background:var(--welcome-tint); padding:4px 9px; color:var(--accent-text); font-size:12px; border-radius:var(--radius-sm) }
 .article-heading { font-size:21px; font-weight:700; line-height:1.5 }
 .article-meta { color:var(--muted); font-size:12px; display:flex; flex-wrap:wrap; gap:6px 12px; margin:10px 0 16px; border-bottom:1px solid var(--line); padding-bottom:14px }
 </style>

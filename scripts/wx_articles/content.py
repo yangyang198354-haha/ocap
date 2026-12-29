@@ -93,6 +93,21 @@ def _clean_value(value: str, collapse: bool = True) -> str:
     return value.strip()
 
 
+def _looks_like_code(value: str) -> bool:
+    """过滤页面 JS 模板串误匹配成作者/昵称的情况。"""
+    if not value:
+        return False
+    if len(value) > 40 or "\n" in value:
+        return True
+    return bool(
+        re.search(
+            r"getAttr|data-miniprogram|window\.|\|\||&&|\+ \(|str\[|"
+            r"function\s*\(|\.html\(|=>",
+            value,
+        )
+    )
+
+
 def _meta_content(page_html: str, name: str) -> str:
     target = name.lower()
     for tag_match in re.finditer(r"<meta\b[^>]*>", page_html, re.I):
@@ -669,28 +684,32 @@ def parse_article(
         or _js_assignment(page_html, "msg_title")
         or str(fallback.get("title") or "")
     )
-    account = ""
+    account_candidates: list[str] = []
     nick_match = re.search(
         r'var\s+nickname\s*=\s*htmlDecode\(\s*(["\'])(.*?)\1\s*\)',
         page_html,
         re.S,
     )
     if nick_match:
-        account = _clean_value(nick_match.group(2))
-    if not account:
-        account = _js_assignment(page_html, "nickname")
-    if not account:
-        nick_name_match = re.search(
-            r"nick_name\s*:\s*['\"]([^'\"]+)['\"]", page_html
-        )
-        if nick_name_match:
-            account = _clean_value(nick_name_match.group(1))
+        account_candidates.append(_clean_value(nick_match.group(2)))
+    account_candidates.append(_js_assignment(page_html, "nickname"))
+    nick_name_match = re.search(r"nick_name\s*:\s*['\"]([^'\"]+)['\"]", page_html)
+    if nick_name_match:
+        account_candidates.append(_clean_value(nick_name_match.group(1)))
+    account = next(
+        (value for value in account_candidates if value and not _looks_like_code(value)),
+        "",
+    )
 
-    author = (
-        _js_assignment(page_html, "author")
-        or _meta_content(page_html, "author")
-        or _meta_content(page_html, "og:article:author")
-        or str(fallback.get("author") or "")
+    author_candidates = [
+        _js_assignment(page_html, "author"),
+        _meta_content(page_html, "author"),
+        _meta_content(page_html, "og:article:author"),
+        str(fallback.get("author") or ""),
+    ]
+    author = next(
+        (value for value in author_candidates if value and not _looks_like_code(value)),
+        "",
     )
     if not author:
         author = account

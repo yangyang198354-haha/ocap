@@ -60,7 +60,7 @@ async function confirm() {
       toast(`成功 ${data.succeeded} 套，未成功 ${data.failed} 套`)
     }
     matches.value = []
-    emit('resolved')
+    emit('resolved', data)
   } catch (e) {
     toast(e.message)
   } finally {

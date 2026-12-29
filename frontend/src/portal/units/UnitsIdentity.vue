@@ -49,6 +49,7 @@
                 <div class="housing-property-details">
                   <p class="muted co-owners">共有产权人：{{ (unit.co_owners || []).length ? unit.co_owners.join('、') : '无' }}</p>
                   <div v-if="isOwner(unit)">
+                    <InviteButton :unit-id="unit.unit_id" label="＋ 邀请同住人" />
                     <p class="muted">同住人：{{ unit.residents.length ? '' : '暂无' }}</p>
                     <div v-for="r in unit.residents" :key="r.user_id" class="housing-resident row">
                       <span class="muted">实名：{{ r.real_name || '—' }}</span>
@@ -86,6 +87,7 @@
 </template>
 
 <script setup>
+import InviteButton from '@/portal/InviteButton.vue'
 import HousingBoard from './HousingBoard.vue'
 import { useIsWide } from '@/layout/useBreakpoint'
 import PageHead from '@/shared/PageHead.vue'

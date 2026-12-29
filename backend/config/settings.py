@@ -139,6 +139,8 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-reply@ocap.local")
 CONTENT_CRED_ENC_KEY = os.environ.get("CONTENT_CRED_ENC_KEY", "")
 CONTENT_CRED_ENC_KEY_PREV = os.environ.get("CONTENT_CRED_ENC_KEY_PREV", "")
 CONTENT_MEDIA_PATH_PREFIX = os.environ.get("CONTENT_MEDIA_PATH_PREFIX", "/api/v1")
+INVITE_MINIAPP_CODE = os.environ.get("INVITE_MINIAPP_CODE", "0") == "1"
+INVITE_WEB_BASE_URL = os.environ.get("INVITE_WEB_BASE_URL", "")
 CONTENT_PUBLIC_BASE_URL = os.environ.get("CONTENT_PUBLIC_BASE_URL", "")
 if not CONTENT_CRED_ENC_KEY and (DEBUG or os.environ.get("DJANGO_ALLOW_EPHEMERAL_SECRET") == "1"):
     import base64 as _b64

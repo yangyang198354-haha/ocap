@@ -152,7 +152,7 @@ function switchMode(next) {
 }
 
 function finishRegistration() {
-  uni.reLaunch({ url: pendingUnits ? '/pages/units/index' : shareDestination() })
+  uni.reLaunch({ url: pendingUnits && shareDestination()==='/pages/index/index' ? '/pages/units/index' : shareDestination() })
 }
 const phone = ref('')
 const code = ref('')

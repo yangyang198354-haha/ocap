@@ -37,6 +37,9 @@
     </view>
     <view class="heading">我的家</view>
     <view class="profile-group">
+      <view v-if="auth.ownerUnits?.length" class="profile-row">
+        <image class="tile" :src="'/static/me/' + theme.current + '-people.svg'" /><InviteEntry /><view class="chevron" />
+      </view>
       <view v-for="item in housingRows" :key="item.key" class="profile-row shortcut" role="button" hover-class="pressed" @click="navigatePortal(item.url)">
         <image class="tile" :class="item.key" :src="item.src" />
         <text>{{ item.label }}</text>
@@ -99,6 +102,7 @@
 </template>
 
 <script setup>
+import InviteEntry from '@/components/InviteEntry.vue'
 import MapleId from '@/components/MapleId.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { api } from '@/utils/api'

@@ -33,7 +33,9 @@ onMounted(async () => {
     auth.setAuth(result.token, result.user)
     await auth.ensureMe().catch(() => null)
     await useThemeStore().reconcileAfterLogin()
-    router.replace('/')
+    const destination=sessionStorage.getItem('inviteReturn')
+    sessionStorage.removeItem('inviteReturn')
+    router.replace(/^\/join#[a-f0-9]{32}$/.test(destination) ? destination : '/')
   } catch (e) {
     error.value = e.message || '微信登录失败'
   }

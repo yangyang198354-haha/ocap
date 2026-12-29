@@ -27,6 +27,7 @@
     <view v-if="stage === 'done'" class="card">
       <view class="title">{{ result }}</view>
       <view class="muted">{{ pickedUnitLabel }}</view>
+      <InviteEntry v-if="certified" label="邀请邻居或家人加入 ›"/>
     </view>
     <view v-if="stage !== 'proof'" class="dock">
       <button v-if="stage === 'done'" class="btn" @click="finish">{{ certified ? '查看我的房屋' : '查看认证记录' }}</button>
@@ -53,6 +54,7 @@
   </view>
 </template>
 <script setup>
+import InviteEntry from '@/components/InviteEntry.vue'
 import { computed, onMounted, ref } from 'vue'
 import PortalDialog from '@/components/PortalDialog.vue'
 import UnitPicker from '@/components/UnitPicker.vue'

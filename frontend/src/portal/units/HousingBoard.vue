@@ -49,6 +49,7 @@
           <div class="community-line"><h2>同住人 · {{ selected.residents?.length || 0 }}</h2>
             <router-link to="/units/applications?tab=linked">同住管理 ›</router-link>
           </div>
+          <InviteButton :unit-id="selected.unit_id" label="＋ 邀请同住人" />
           <p v-if="!selected.residents?.length" class="muted">暂无已关联同住人</p>
           <div v-for="r in selected.residents" :key="r.user_id" class="community-line property-member">
             <span class="personal-initial">{{ (r.real_name || r.nickname || '住').slice(0,1) }}</span>
@@ -77,6 +78,7 @@
   </section>
 </template>
 <script setup>
+import InviteButton from '@/portal/InviteButton.vue'
 import { useRoute } from 'vue-router'
 import { computed, ref, onMounted } from 'vue'
 import { useHousingStore } from '@/stores/housing'

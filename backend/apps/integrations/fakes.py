@@ -56,6 +56,10 @@ class FakeWeChatClient:
             return self.sessions[js_code]
         return MiniappSession(openid=f"openid_{js_code}", unionid=None, session_key="session")
 
+    def invitation_code(self, scene: str) -> bytes:
+        from .wechat import WeChatError
+        raise WeChatError("NOT_CONFIGURED")
+
     def stable_access_token(self) -> str:
         return "fake-token"
 

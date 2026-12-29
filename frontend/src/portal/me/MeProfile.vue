@@ -18,6 +18,7 @@
         </section>
         <section class="profile-panel">
           <h2>我的家</h2>
+          <InviteButton />
           <router-link v-for="item in homeLinks" :key="item.key" :to="item.to">{{ item.label }}<span>›</span></router-link>
         </section>
       </aside>
@@ -139,6 +140,7 @@
 </template>
 
 <script setup>
+import InviteButton from '@/portal/InviteButton.vue'
 import { useThemeStore } from '@/theme/store'
 import neonCover from '../../../../miniprogram/static/me/neon.jpg'
 import bentoCover from '../../../../miniprogram/static/me/bento.jpg'

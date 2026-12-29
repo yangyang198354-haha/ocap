@@ -53,6 +53,9 @@ export const api = {
   myAppeals: () => http.get('/appeals/mine'),
   withdrawAppeal: (id) => http.post(`/appeals/${id}/withdraw`, {}),
   // 同住人链路（REQ-FUNC-142~145）
+  invite: (kind, unit_id) => http.post('/invitations', { kind, unit_id }),
+  resolveInvite: (token) => http.post('/invitations/resolve', { token }),
+  revokeInvite: (token) => http.post('/invitations/revoke', { token }),
   createResidentApplication: (data) => http.post('/resident-applications', data),
   myResidentApplications: () => http.get('/resident-applications/mine'),
   residentApplicationsToReview: () => http.get('/resident-applications/to-review'),

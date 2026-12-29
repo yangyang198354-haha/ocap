@@ -10,7 +10,7 @@
             </view>
             <text class="action">{{ avatarUrl ? '更换头像' : '选择头像' }}</text>
           </AvatarChooser>
-          <view class="heading">欢迎加入社区</view>
+          <view class="heading">欢迎加入赛博红枫</view>
           <view class="summary">设置一张社区名片，让邻居认识你。</view>
           <form @submit="save">
             <view class="caption">
@@ -56,6 +56,7 @@
           <view class="portrait success">{{ units.length ? '⌂' : '✓' }}</view>
           <view class="heading">{{ heading }}</view>
           <view class="summary">{{ summary }}</view>
+          <InviteEntry v-if="auth.ownerUnits?.length" label="邀请邻居或家人加入 ›"/>
           <view v-if="units.length">
             <button v-for="unit in units" :key="unit.unit_id" class="unit" :disabled="saving"
                     :class="{ chosen: selected.includes(unit.unit_id) }" @click="toggle(unit.unit_id)">
@@ -80,6 +81,7 @@
 </template>
 
 <script setup>
+import InviteEntry from '@/components/InviteEntry.vue'
 import { computed, ref } from 'vue'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import AvatarChooser from '@/components/AvatarChooser.vue'
@@ -157,7 +159,7 @@ function complete(title, text) {
   summary.value = text
   move(3)
 }
-function later() { complete('欢迎加入社区', '以后可以在「我的」中绑定手机号。') }
+function later() { complete('欢迎加入赛博红枫', '以后可以在「我的」中绑定手机号。') }
 
 async function bind(confirmMerge) {
   if (saving.value || !canBind.value) return

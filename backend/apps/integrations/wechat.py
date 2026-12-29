@@ -43,6 +43,7 @@ class WebUserInfo:
 class WeChatClient(Protocol):
     def miniapp_code2session(self, js_code: str) -> MiniappSession: ...
     def stable_access_token(self) -> str: ...
+    def invitation_code(self, scene: str) -> bytes: ...
     def miniapp_phone_by_code(self, code: str, openid: str | None = None) -> str: ...
     def web_exchange_code(self, code: str) -> WebAuthToken: ...
     def web_userinfo(self, access_token: str, openid: str) -> WebUserInfo: ...
@@ -88,6 +89,21 @@ class HttpWeChatClient:
         if not data.get("openid"):
             raise WeChatError("UPSTREAM_DOWN")
         return MiniappSession(data["openid"], data.get("unionid"), data.get("session_key", ""))
+
+    def invitation_code(self, scene: str) -> bytes:
+        token = self.stable_access_token()
+        payload = {"scene": scene, "page": "pages/invite/index", "width": 430}
+        request = urllib.request.Request(
+            "https://api.weixin.qq.com/wxa/getwxacodeunlimit?access_token=" + urllib.parse.quote(token),
+            data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=settings.WECHAT_API_TIMEOUT) as response:
+                if not response.headers.get_content_type().startswith("image/"):
+                    raise WeChatError("UPSTREAM_DOWN")
+                return response.read()
+        except OSError as exc:
+            raise WeChatError("UPSTREAM_DOWN") from exc
 
     def stable_access_token(self) -> str:
         now = time.time()

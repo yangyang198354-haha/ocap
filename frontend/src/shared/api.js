@@ -87,6 +87,9 @@ export const unitApi = {
   myAppeals: () => get('/appeals/mine'),
   // IFC-381：撤回待审申诉（仅本人、仅 PENDING）
   withdrawAppeal: (id) => post(`/appeals/${id}/withdraw`, {}),
+  invite: (kind, unit_id) => post('/invitations', { kind, unit_id }),
+  resolveInvite: (token) => post('/invitations/resolve', { token }),
+  revokeInvite: (token) => post('/invitations/revoke', { token }),
   createResidentApplication: (data) => post('/resident-applications', data),
   myResidentApplications: () => get('/resident-applications/mine'),
   residentApplicationsToReview: () => get('/resident-applications/to-review'),

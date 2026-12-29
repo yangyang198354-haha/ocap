@@ -10,6 +10,10 @@ export function shareDestination(nextPage) {
   const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
   const page = pages[pages.length - 1]
   const options = page?.options || page?.$page?.options || {}
+  const invite = options.invite || (page?.route === 'pages/invite/index' && options.scene)
+  if (/^[a-f0-9]{32}$/.test(invite)) {
+    return (nextPage || '/pages/invite/index') + '?invite=' + invite
+  }
   const section = nextPage === '/pages/login/index'
     ? sections.find(key => page?.route === `pages/${key}/detail`)
     : options.shareSection

@@ -30,6 +30,7 @@
           </template>
           <view class="home-identity">
             当前身份：{{ identityText }}
+            <InviteEntry v-if="auth.ownerUnits?.length" label="邀请邻居" />
             <text v-if="meError" class="link" @click="load">重试</text>
             <text v-else-if="auth.isGuest" class="link" @click="go('/pages/units/index')">去认证</text>
           </view>
@@ -192,6 +193,7 @@
 </template>
 
 <script setup>
+import InviteEntry from '@/components/InviteEntry.vue'
 import InboxList from '@/components/InboxList.vue'
 import { buildInbox, committeeInbox } from '../../../shared/inbox.mjs'
 import CyberMaple from '@/components/CyberMaple.vue'

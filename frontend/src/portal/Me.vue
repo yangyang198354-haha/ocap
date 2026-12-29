@@ -4,6 +4,7 @@
     <PageHead title="我的" description="个人资料、房屋信息与系统设置" />
     <div class="card">
       <nav class="me-overview" aria-label="个人中心">
+        <InviteButton />
         <router-link v-for="item in PORTAL_USER_MENU" :key="item.key" :to="item.to" class="me-overview-item">
           <span>{{ item.label }}</span>
           <span class="muted" aria-hidden="true">›</span>
@@ -15,6 +16,7 @@
 </template>
 
 <script setup>
+import InviteButton from '@/portal/InviteButton.vue'
 import PageHead from '@/shared/PageHead.vue'
 import { watch } from 'vue'
 import { useRouter } from 'vue-router'

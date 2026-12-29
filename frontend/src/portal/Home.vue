@@ -5,6 +5,7 @@
       <CityBanner :name="auth.me?.profile?.nickname || (layoutReady ? '业主' : '')">
         <template v-if="layoutReady || meError">
           当前身份：{{ identityText }}
+          <InviteButton label="邀请邻居" />
           <el-button v-if="meError" link size="small" @click="retryMe">重试</el-button>
           <router-link v-else-if="auth.isGuest" to="/units/pick" class="link home-action">去认证</router-link>
         </template>
@@ -124,6 +125,7 @@
 </template>
 
 <script setup>
+import InviteButton from '@/portal/InviteButton.vue'
 import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, onUnmounted, ref } from 'vue'

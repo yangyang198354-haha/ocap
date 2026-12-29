@@ -6,6 +6,7 @@
     <section v-if="complete" class="personal-panel personal-empty personal-enter" role="status">
       <UiIcon name="check" class="personal-success" />
       <h2>{{ complete }}</h2>
+      <InviteButton v-if="!resident && !manual" label="邀请邻居或家人加入" />
       <p>{{ selected?.specific_part }}</p>
       <div class="row"><router-link to="/units">回到我的家</router-link>
         <router-link v-if="resident || manual" :to="records">查看我的申请 ›</router-link>
@@ -69,6 +70,7 @@
   </div>
 </template>
 <script setup>
+import InviteButton from '@/portal/InviteButton.vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'

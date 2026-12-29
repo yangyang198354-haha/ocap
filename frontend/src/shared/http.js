@@ -40,7 +40,10 @@ function makeClient(admin) {
       if (status === 401) {
         setToken('', admin)
         const loginPath = admin ? `${BASE}admin/login` : `${BASE}login`
-        if (!location.pathname.startsWith(loginPath)) location.href = loginPath
+        if (!location.pathname.startsWith(loginPath)) {
+          const join = !admin && location.pathname === BASE + 'join' && /^#[a-f0-9]{32}$/.test(location.hash)
+          location.href = join ? loginPath + '?redirect=' + encodeURIComponent('/join' + location.hash) : loginPath
+        }
       }
       const err = new Error(body.message || error.message || '请求失败')
       err.code = body.code || 'NETWORK_ERROR'

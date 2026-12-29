@@ -6,7 +6,7 @@
       <LoginOptions v-model:agreed="agreed" v-model:remember="form.remember" @privacy="openPrivacy" />
       <div class="login-alternatives">
         <button type="button" @click="openSheet('password')">密码登录</button>
-        <router-link to="/register">新用户注册</router-link>
+        <router-link :to="{path:'/register', query:route.query.redirect ? {redirect:route.query.redirect} : {}}">新用户注册</router-link>
       </div>
     </div>
     <component :is="wide ? 'div' : 'dialog'" ref="sheet" class="login-fields"
@@ -48,7 +48,7 @@
         </el-tab-pane>
       </el-tabs>
       <div class="login-links">
-        <router-link to="/register">用户注册</router-link>
+        <router-link :to="{path:'/register', query:route.query.redirect ? {redirect:route.query.redirect} : {}}">用户注册</router-link>
         <router-link to="/forgot-password">忘记密码</router-link>
         <a v-if="wide && wechatUrl" :href="wechatUrl">微信扫码登录</a>
       </div>
@@ -186,6 +186,8 @@ onMounted(tick)
 watch(wide, async desktop => {
   if (!desktop || wechatUrl.value) return
   try {
+    if (/^\/join#[a-f0-9]{32}$/.test(route.query.redirect)) sessionStorage.setItem('inviteReturn',route.query.redirect)
+    else sessionStorage.removeItem('inviteReturn')
     const params = await authApi.wechatWebParams()
     const appid = params.appid || params.app_id
     if (!appid) return

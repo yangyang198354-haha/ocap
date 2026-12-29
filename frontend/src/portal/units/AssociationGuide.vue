@@ -28,7 +28,7 @@
           <h2>{{ ['请选择你与房屋的关系','选择需要关联的房屋',resident?'填写同住申请':'核验产权资料','核对申请信息'][step] }}</h2>
           <div class="personal-options personal-enter" v-if="step===0">
             <button v-for="(label,i) in roles" :key="label" :aria-pressed="resident===!!i" @click="choose(!!i)">
-              <UiIcon :name="i?'user':'home'" />
+              <PersonalIcon :name="i?'people':'verify'" />
               <strong>我是{{ label }}</strong>
               <small>{{ i?'提交同住申请，等待产权业主确认。':'核验产权信息，关联自己的房屋。' }}</small>
             </button>
@@ -70,6 +70,7 @@
   </div>
 </template>
 <script setup>
+import PersonalIcon from '@/portal/parts/PersonalIcon.vue'
 import InviteButton from '@/portal/InviteButton.vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

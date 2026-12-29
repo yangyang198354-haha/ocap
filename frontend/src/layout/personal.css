@@ -15,7 +15,7 @@ html[data-theme=terminal] .portal-shell {
 .personal-nav a { display:flex; align-items:center; gap:7px; padding:11px 0; color:var(--muted); border-bottom:3px solid transparent; white-space:nowrap; font-size:15px; text-decoration:none }
 .personal-nav a:hover,.personal-nav a.chosen { color:var(--accent-text) }
 .personal-nav a.chosen { font-weight:700; border-color:var(--accent) }
-.personal-nav .ui-icon,.settings-index .ui-icon { width:18px; height:18px }
+.personal-nav .personal-icon,.personal-nav .ui-icon,.settings-index .ui-icon { width:18px; height:18px }
 .personal-dot { display:inline-block; border-radius:50%; background:var(--expense-color); width:8px; height:8px }
 .personal-split,.profile-edit-layout { display:grid; grid-template-columns:minmax(270px,32%) minmax(0,1fr); gap:22px; align-items:start; min-width:0 }
 .personal-stack { display:grid; gap:16px; min-width:0; grid-template-columns:minmax(0,1fr); align-content:start }
@@ -37,14 +37,29 @@ html[data-theme=terminal] .portal-shell {
 .property-choice>.community-line { padding:13px 18px; font-size:13px }
 .property-choice[aria-pressed=true],.personal-options button[aria-pressed=true] { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) }
 .property-choice[aria-pressed=true]::after { position:absolute; content:"✓"; display:grid; place-items:center; top:13px; right:14px; height:23px; width:23px; border-radius:50%; color:var(--surface); background:var(--accent); font-weight:bold }
-.property-scene { display:grid; isolation:isolate; overflow:hidden; position:relative; justify-items:start; align-content:space-between; gap:18px; padding:18px; background:var(--property-sky); min-height:125px; box-sizing:border-box }
-.property-scene:not(.parking)::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--property-art) right bottom / auto 100% no-repeat }
-.property-scene>svg { position:absolute; right:0; bottom:0; height:100%; width:auto; z-index:-1 }
-.property-scene>span { font-size:13px; background:var(--surface); color:var(--accent-text); border-radius:var(--radius-sm); padding:4px 9px; font-weight:600 }
-.property-scene>strong { font-size:18px; max-width:72%; text-shadow:0 1px 5px var(--surface) }
-.property-overview .property-scene { min-height:155px; padding:22px 26px; gap:8px; align-content:center }
-.property-overview .property-scene h2 { font-size:clamp(22px,2vw,30px); text-shadow:0 1px 6px var(--surface) }
-.property-overview .property-scene span { color:var(--success) }
+.property-choice-title { display:flex; align-items:center; gap:12px; padding:16px 46px 0 18px; overflow-wrap:anywhere }
+.property-scene {
+  display:flex; align-items:center; position:relative; isolation:isolate; overflow:hidden;
+  gap:16px; min-height:150px; padding:24px; background:var(--sky); box-sizing:border-box; container-type:inline-size
+}
+.property-background {
+  position:absolute; z-index:-1; inset:0 0 0 auto; width:61%; height:100%; object-fit:cover;
+  object-position:right center; mask-image:linear-gradient(90deg,transparent,black 67%)
+}
+html[data-theme=terminal] .property-scene:not(.cover-only) .property-background { width:48% }
+.property-scene.cover-only .property-background { width:100%; mask-image:none }
+.property-scene .personal-icon { width:54px; height:54px }
+.property-copy { display:grid; justify-items:start; gap:7px; min-width:0; max-width:51%; overflow-wrap:anywhere }
+.property-copy :is(h2,h3,strong) { margin:0; color:var(--text); font-size:clamp(18px,4cqw,28px); line-height:1.35 }
+.property-copy small { color:var(--muted) }
+.property-overview .property-copy span { color:var(--accent-text); font-weight:600 }
+@container (max-width:480px) {
+  .property-scene .personal-icon { width:32px; height:32px }
+  .property-scene .property-background { width:52% }
+  .property-copy { max-width:60% }
+  .property-copy h3 { font-size:16px; word-break:keep-all; text-wrap:balance }
+}
+.housing-property .property-scene { padding:14px; gap:9px; min-height:132px }
 .property-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:17px; padding:19px 24px; font-size:13px; color:var(--muted) }
 .property-facts div+div { border-left:1px solid var(--line); padding-left:18px }
 .property-facts b { display:block; margin-top:6px; font-size:17px; color:var(--text) }
@@ -64,8 +79,9 @@ html[data-theme=terminal] .portal-shell {
 .personal-steps [aria-current],.settings-index [aria-pressed=true] { color:var(--accent-text); background:var(--tint); font-weight:700 }
 .personal-steps :is(.done,[aria-current]) b { color:var(--surface); background:var(--accent) }
 .personal-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
-.personal-options button { display:grid; text-align:left; gap:14px; padding:24px; border-radius:var(--radius-md); background:var(--glass); border:1px solid var(--line); color:var(--text); font:inherit; cursor:pointer }
-.personal-options .ui-icon,.personal-success { color:var(--accent-text); width:36px; height:36px }
+.personal-options button { display:grid; grid-template-columns:auto minmax(0,1fr); text-align:left; gap:6px 14px; padding:24px; border-radius:var(--radius-md); background:var(--glass); border:1px solid var(--line); color:var(--text); font:inherit; cursor:pointer }
+.personal-options .personal-icon { grid-row:1/3; align-self:center }
+.personal-options .personal-icon,.personal-success { color:var(--accent-text); width:36px; height:36px }
 .personal-options small { color:var(--muted) }
 .personal-success { width:68px; height:68px; color:var(--success) }
 .property-choice:hover,.personal-options button:hover { border-color:var(--accent) }
@@ -98,6 +114,8 @@ html[data-theme=terminal] .portal-shell {
 @media(max-width:980px) {
   .personal-split,.profile-edit-layout { grid-template-columns:minmax(0,1fr); gap:14px }
   .personal-nav { gap:16px }
+  .personal-nav:has(.personal-icon) { flex-wrap:wrap; gap:2px 16px }
+  .personal-nav:has(.personal-icon) a { padding:7px 0; gap:5px }
   .personal-nav a { font-size:14px }
   .personal-steps,.settings-index { grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px }
   .personal-steps li,.settings-index button { flex-direction:column; padding:6px 0; font-size:12px; gap:6px }

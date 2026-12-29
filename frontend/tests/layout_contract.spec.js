@@ -97,12 +97,12 @@ describe('新增页面只经 api.js 既有函数发请求', () => {
     expect(offenders).toEqual([])
   })
 
-  it('TC-INT-923 / REQ-NFUNC-044（旧 REQ-NFUNC-040）：api.js 导出的函数集合与契约基线一致（本批仅新增 meApi 的 3 个 registry-matches 函数）', () => {
+  it('TC-INT-923 / REQ-NFUNC-044（旧 REQ-NFUNC-040）：api.js 导出的函数集合与契约基线一致（含房屋邀请）', () => {
     const names = Object.fromEntries(CLIENTS.map((c) => [c, Object.keys(EXPORTS[c] || {}).sort()]))
     // 改写：meApi 基线加入 confirmRegistryMatches / dismissRegistryMatches / registryMatches（IFC-343）
     expect(names.meApi).toEqual(['bindPhone', 'bindPhoneGuided', 'cancelAccount', 'changePhone', 'confirmRegistryMatches', 'dismissRegistryMatches', 'housing', 'limits', 'me', 'profile', 'registryMatches', 'sendCode', 'setPassword', 'setTheme', 'theme', 'updateProfile', 'userProfile', 'verifyEmail'])
     // F2（ocap_batch_1118，IFC-363）：基线集合加 unitApi.submitAppeal、resolutionApi.participants、admin.unitOptions、admin.ownerCandidates
-    expect(names.unitApi).toEqual(['approvedResidentApplications', 'certify', 'createAppeal', 'createResidentApplication', 'decideResidentApplication', 'leaveUnit', 'myAppeals', 'myResidentApplications', 'options', 'removeResident', 'residentApplicationsToReview', 'submitAppeal', 'withdrawAppeal', 'withdrawResidentApplication'])
+    expect(names.unitApi).toEqual(['approvedResidentApplications', 'certify', 'createAppeal', 'createResidentApplication', 'decideResidentApplication', 'invite', 'leaveUnit', 'myAppeals', 'myResidentApplications', 'options', 'removeResident', 'residentApplicationsToReview', 'resolveInvite', 'revokeInvite', 'submitAppeal', 'withdrawAppeal', 'withdrawResidentApplication'])
     expect(names.resolutionApi).toEqual(['create', 'detail', 'list', 'participants', 'resubmit', 'vote', 'withdraw'])
     expect(names.admin).toContain('unitOptions')
     expect(names.admin).toContain('ownerCandidates')
@@ -140,6 +140,9 @@ describe('请求 方法+路径 与后端路由对应', () => {
     ['member', () => api.unitApi.approvedResidentApplications(), 'GET', '/resident-applications/approved'],
     ['member', () => api.unitApi.decideResidentApplication(8, 'APPROVE'), 'POST', '/resident-applications/8/decision'],
     ['member', () => api.unitApi.removeResident(1, 9), 'DELETE', '/units/1/residents/9'],
+    ['member', () => api.unitApi.invite('resident', 1), 'POST', '/invitations'],
+    ['member', () => api.unitApi.resolveInvite('sample'), 'POST', '/invitations/resolve'],
+    ['member', () => api.unitApi.revokeInvite('sample'), 'POST', '/invitations/revoke'],
     ['member', () => api.unitApi.leaveUnit(1), 'POST', '/units/1/leave'],
     ['member', () => api.resolutionApi.list('mine', {}), 'GET', '/resolutions'],
     ['member', () => api.claimApi.list({ scope: 'todo' }), 'GET', '/claims'],

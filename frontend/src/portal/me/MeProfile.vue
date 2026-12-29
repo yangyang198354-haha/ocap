@@ -19,12 +19,12 @@
         <section class="profile-panel">
           <h2>我的家</h2>
           <InviteButton />
-          <router-link v-for="item in homeLinks" :key="item.key" :to="item.to">{{ item.label }}<span>›</span></router-link>
+          <router-link v-for="item in homeLinks" :key="item.key" :to="item.to" class="profile-entry"><PersonalIcon :name="item.key" />{{ item.label }}<span>›</span></router-link>
         </section>
       </aside>
       <div>
         <section class="profile-panel">
-          <h2>个人资料 <el-button link type="primary" @click="router.push('/me/profile?edit=1')">编辑资料 ›</el-button></h2>
+          <h2 class="profile-entry"><PersonalIcon name="user" />个人资料 <el-button link type="primary" @click="router.push('/me/profile?edit=1')">编辑资料 ›</el-button></h2>
           <button v-for="[label,value] in fields" :key="label" class="field" @click="router.push('/me/profile?edit=1')">
             {{ label }}<span>{{ value || '未填写' }}</span><span>›</span>
           </button>
@@ -34,12 +34,12 @@
           <router-link to="/me/phone">绑定手机<span>{{ profile.phone || '未绑定' }} ›</span></router-link>
           <router-link to="/me/email">邮箱验证<span>{{ profile.email || '未填写' }} ›</span></router-link>
           <router-link to="/me/password">设置密码<span>›</span></router-link>
-          <router-link to="/me/privacy">隐私保护<span>›</span></router-link>
+          <router-link class="profile-entry" to="/me/privacy"><PersonalIcon name="lock" />隐私保护<span>›</span></router-link>
           <router-link to="/me/cancel">账号注销<span>›</span></router-link>
         </section>
         <section class="profile-panel">
           <h2>偏好设置</h2>
-          <router-link to="/me/settings">主题外观<span>›</span></router-link>
+          <router-link class="profile-entry" to="/me/settings"><PersonalIcon name="paint" />主题外观<span>›</span></router-link>
         </section>
       </div>
     </div>
@@ -140,6 +140,7 @@
 </template>
 
 <script setup>
+import PersonalIcon from '@/portal/parts/PersonalIcon.vue'
 import InviteButton from '@/portal/InviteButton.vue'
 import { useThemeStore } from '@/theme/store'
 import neonCover from '../../../../miniprogram/static/me/neon.jpg'
@@ -307,6 +308,8 @@ async function uploadAvatar({ file }) {
 .profile-panel { padding:22px 26px; background:var(--panel-bg); border:1px solid var(--panel-edge); border-radius:var(--panel-radius); box-shadow:var(--panel-shadow); margin-bottom:18px; overflow:hidden; overflow-wrap:anywhere }
 .profile-panel h2 { display:flex; justify-content:space-between; align-items:center; font-size:18px; margin:0 0 10px }
 .profile-panel a,.field,.bio { box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; background:none; border:0; border-top:1px solid var(--line); padding:14px 0; width:100%; font:inherit; cursor:pointer; color:var(--text); text-decoration:none }
+.profile-panel .profile-entry { justify-content:flex-start; gap:12px }
+.profile-entry > :last-child { margin-left:auto }
 .profile-panel a span,.field span { color:var(--muted) }
 .profile-panel a:hover,.field:hover,.bio:hover { color:var(--accent-text) }
 .field { display:grid; grid-template-columns:32% 1fr auto; text-align:left; gap:12px }

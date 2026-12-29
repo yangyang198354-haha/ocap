@@ -66,11 +66,11 @@ async function apply(){
 }
 </script>
 <style scoped>
-.join{min-height:100dvh;background:radial-gradient(ellipse at 75% 15%,#ffe4f2aa,transparent 45%),linear-gradient(160deg,#dce8ff,#efedff 55%,#f8f9ff);color:#202442;display:grid;place-items:center;padding:24px 18px;box-sizing:border-box}
+.join{min-height:100dvh;background:radial-gradient(ellipse at 75% 15%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 45%),var(--bg);color:var(--text);display:grid;place-items:center;padding:24px 18px;box-sizing:border-box}
 section{text-align:center;width:min(100%,420px);min-width:0}
 img{width:78%;max-width:315px}h1{font-size:24px;margin:12px 0 23px}h2{font-size:19px}
-.join-panel,form{display:flex;flex-direction:column;gap:20px}.join-panel{background:white;border-radius:24px;padding:26px;box-shadow:0 8px 26px #3534870a}
+.join-panel,form{display:flex;flex-direction:column;gap:20px}.join-panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:26px;box-shadow:var(--shadow)}
 label,strong{text-align:left;font-size:16px}.el-input{margin-top:9px}.el-button,.el-input{height:46px;border-radius:14px}
-p,small{color:#616887;line-height:1.7;margin:0}button:not(.el-button),a{display:block;color:#5548ed;cursor:pointer;background:none;border:0;margin:20px auto;font-size:14px}
+p,small{color:var(--muted);line-height:1.7;margin:0}button:not(.el-button),a{display:block;color:var(--accent-text);cursor:pointer;background:none;border:0;margin:20px auto;font-size:14px}
 @media(max-width:600px){.join{align-items:start;padding-top:8vh}.join-panel{padding:20px}}
 </style>

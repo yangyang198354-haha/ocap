@@ -4,7 +4,7 @@
     :title="!kind?'邀请加入':resident?'邀请同住人':'邀请其他业主'" align-center @close="reset">
     <div v-if="!kind" class="invite-options">
       <button v-for="item in options" :key="item.kind" @click="generate(item.kind)">
-        <UiIcon :name="item.icon"/><span><b>{{ item.label }}</b>{{ item.note }}</span>›
+        <PersonalIcon :name="item.icon"/><span><b>{{ item.label }}</b>{{ item.note }}</span>›
       </button>
     </div>
     <div v-else class="invite-grid">
@@ -33,11 +33,11 @@
   </el-dialog>
 </template>
 <script setup>
+import PersonalIcon from '@/portal/parts/PersonalIcon.vue'
 import { computed,ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { unitApi } from '@/shared/api'
-import UiIcon from './UiIcon.vue'
 import residentCover from '@/assets/invite-resident.png'
 import ownerCover from '@/assets/invite-owner.png'
 
@@ -46,7 +46,7 @@ const auth=useAuthStore()
 const owners=computed(()=>auth.ownerUnits || [])
 const options=[
   {kind:'owner',icon:'home',label:'邀请其他业主',note:'分享给邻居，由对方自行认证房屋'},
-  {kind:'resident',icon:'user',label:'邀请同住人',note:'邀请家人或同住人员，申请后由您确认'}
+  {kind:'resident',icon:'people',label:'邀请同住人',note:'邀请家人或同住人员，申请后由您确认'}
 ]
 const visible=ref(false), kind=ref(''), selected=ref(), card=ref(), busy=ref(false)
 const resident=computed(()=>kind.value==='resident')
@@ -91,16 +91,16 @@ async function revoke(){
 }
 </script>
 <style scoped>
-.invite-trigger,.back,.revoke{font:inherit;color:var(--accent,#5548ed);cursor:pointer;border:none;background:none;padding:5px 8px;font-weight:600}
+.invite-trigger,.back,.revoke{font:inherit;color:var(--accent-text);cursor:pointer;border:none;background:none;padding:5px 8px;font-weight:600}
 :global(.el-dialog.invite-dialog){max-width:94vw;border-radius:24px;padding:26px;max-height:92dvh;overflow:auto}
 .invite-options,.invite-options span{display:flex;flex-direction:column;gap:14px;min-width:0;justify-content:center}
 .invite-options span{flex:1;gap:6px}.invite-options b,.invite-options strong{font-size:17px;color:var(--el-text-color-primary)}
 .invite-options>button:not(.el-button,.back,.revoke){display:flex;align-items:center;text-align:left;gap:16px;background:var(--el-fill-color-light);border:1px solid var(--el-border-color);border-radius:16px;padding:18px 14px;cursor:pointer;color:inherit}
 .invite-options>button:hover{border-color:var(--el-color-primary)!important}
-.invite-options svg{color:var(--el-color-primary);width:32px;height:32px}
+.invite-options .personal-icon{color:var(--el-color-primary);width:32px;height:32px}
 .invite-grid{display:grid;grid-template-columns:46% 1fr;gap:24px}
-.ticket{overflow:hidden;text-align:center;align-self:center;background:white;color:#232741;border-radius:20px;box-shadow:0 6px 26px #34348116;padding-bottom:14px;line-height:1.9}
-.ticket img{width:100%;display:block}.ticket small{color:#676988}
+.ticket{overflow:hidden;text-align:center;align-self:center;background:var(--surface);color:var(--text);border-radius:20px;box-shadow:var(--shadow);padding-bottom:14px;line-height:1.9}
+.ticket img{width:100%;display:block}.ticket small{color:var(--muted)}
 .invite-options p{margin:0;line-height:1.7}.invite-options a{text-align:center;color:var(--el-color-primary);padding:10px;border:1px solid;border-radius:12px}
 .invite-options .el-select{margin-top:7px}.invite-options .revoke{color:var(--el-color-danger)}
 @media(max-width:760px){

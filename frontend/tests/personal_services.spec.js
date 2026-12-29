@@ -4,6 +4,7 @@ import { mountPage, routeTable } from './helpers'
 import Units from '@/portal/Units.vue'
 import UnitCascader from '@/portal/parts/UnitCascader.vue'
 import UnitsAppeal from '@/portal/units/UnitsAppeal.vue'
+import { useThemeStore } from '@/theme/store'
 import MeProfile from '@/portal/me/MeProfile.vue'
 import MeStyle from '@/portal/me/MeStyle.vue'
 
@@ -115,4 +116,24 @@ it('设置分类保留真实验证与注销入口',async () => {
   await click('账号注销')
   expect(wrapper.find('a[href="/me/cancel"]').exists()).toBe(true)
   expect(http.post).not.toHaveBeenCalled()
+})
+
+it.each([true, false])('我的家按当前主题显示住宅和车位背景，宽屏 %s', async wide => {
+  vi.stubGlobal('matchMedia', () => ({ matches:wide, addEventListener(){}, removeEventListener(){} }))
+  const page = await mountPage(Units, { path:'/units' })
+  wrapper = page.wrapper
+  await flushPromises()
+  const theme = useThemeStore(page.pinia)
+  for (const key of ['neon','bento','terminal']) {
+    theme._apply(key)
+    await flushPromises()
+    for (const index of [0,1]) {
+      if (wide) await wrapper.findAll('.property-choice')[index].trigger('click')
+      const card = wide ? wrapper.get('.property-overview') : wrapper.findAll('.housing-property')[index]
+      expect(card.get('.property-background').attributes('src')).toContain('/me/' + key + '.jpg')
+      expect(card.find('svg.personal-icon').exists()).toBe(index === 1)
+      if (!index) expect(card.get('.personal-icon').attributes('src')).toContain(key + '-home.svg')
+      expect(card.text()).toContain([unit, parking][index].specific_part)
+    }
+  }
 })

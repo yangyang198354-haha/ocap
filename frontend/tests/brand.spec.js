@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 const walk = (dir, exts) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
   e.isDirectory() ? walk(path.join(dir, e.name), exts) : (exts.some((x) => e.name.endsWith(x)) ? [path.join(dir, e.name)] : []))
-const OLD_NAMES = /赛博[@＠]?红枫岭|[Cc][Yy][Bb][Ee][Rr]@(?:HFL|hongfengling)|业主委员会\s*[·•]\s*(登录|管理后台)|<title>\s*业主委员会\s*<\/title>|navigationBarTitleText"\s*:\s*"业主委员会"/
+const OLD_NAMES = /红枫岭|[Cc][Yy][Bb][Ee][Rr]@(?:HFL|hongfengling)|业主委员会\s*[·•]\s*(登录|管理后台)|<title>\s*业主委员会\s*<\/title>|navigationBarTitleText"\s*:\s*"业主委员会"/
 
 describe('产品名常量与网页标题', () => {
   it('TC-UNIT-841 / C-67、AC-207-01：BRAND_NAME 字面为 赛博红枫（无地名、无空格）；管理端标题为"赛博红枫 · 管理后台"', () => {

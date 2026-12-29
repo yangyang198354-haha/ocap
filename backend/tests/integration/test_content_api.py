@@ -133,7 +133,7 @@ class PostApiTests(ContentTestBase):
 
         cover = self.upload_media(PNG).data["id"]
         post_id = self.create_post().data["id"]
-        publication = {"author": "业委会", "location": "成都 · 红枫岭", "cover_media_id": cover,
+        publication = {"author": "业委会", "location": "成都 · 示例小区", "cover_media_id": cover,
                        "cover_crop": {"x": .1, "y": .2, "width": .8, "height": .5}}
         saved = self.api("patch", f"/admin/content/posts/{post_id}",
                          {"publication": publication}, token=self.admin_token)

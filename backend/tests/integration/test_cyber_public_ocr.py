@@ -23,7 +23,7 @@ class PublicOCRTests(helpers.CyberJourneyTests):
     def order(self, **kwargs):
         image = MediaItem.objects.create(media_type='IMAGE', source='UPLOAD', state='SAVED', sha256='a'*64,
             storage_path='private/test-order.png', created_by_admin_id=self.admin.pk)
-        text = '成华区住房建设和交通运输局\n责令限期退出物业服务区域决定书\n中房集团成都物业有限公司：限期退出红枫岭三期。落款2026年1月30日。'
+        text = '成华区住房建设和交通运输局\n责令限期退出物业服务区域决定书\n中房集团成都物业有限公司：限期退出示例小区三期。落款2026年1月30日。'
         cache = MediaText.objects.create(media=image, sha256=image.sha256, text=text, state='READY')
         doc = {'type':'doc','content':[{'type':'image','attrs':{'mediaId':str(image.pk)}}]}
         post = ContentPost.objects.create(title='关于《责令限期退出物业服务区域决定书》的情况更新', doc=doc,

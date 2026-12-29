@@ -38,10 +38,10 @@ def self_introduction(profile=None, *, question='', **unused):
             return '我是赛博。当前运行版本的参数规模尚未完成匹配核验，我不会用未经证实的数字描述自己。'
         cfg=get_provider_config(); model=provider_config('LLM').get('model','')
         provider='DeepSeek' if cfg.get('chat_provider')=='deepseek' else '豆包' if cfg.get('chat_provider')=='doubao' else '平台配置的模型服务'
-        return f'我是赛博，红枫岭的数字智能体。当前配置的模型服务为{provider}，模型标识为{model or "尚未配置"}。'
+        return f'我是赛博，赛博红枫的数字智能体。当前配置的模型服务为{provider}，模型标识为{model or "尚未配置"}。'
     return p['introduction'] + '\n我可以帮助查询已发布的公开信息、决议、财务汇总和本人报销借款记录，也能依据小区、案件与法律资料回答问题；证据不足或适用条件不明确时，我会如实说明。'
 
 def identity_terms(profile, *, action, candidate, question=''):
     if action=='selfintro' and profile==load_profile() and profile['name']=='赛博' and candidate==self_introduction(profile,question=question):
-        return frozenset({'赛博','红枫岭'})
+        return frozenset({'赛博','赛博红枫'})
     return frozenset()

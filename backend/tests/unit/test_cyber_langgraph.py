@@ -18,7 +18,7 @@ class LangGraphDefinitionTests(SimpleTestCase):
     def test_tc_unit_470_profile_and_capabilities(self):
         """US-432 AC-457-01/02."""
         text=self_introduction(question='你能做什么')
-        for word in ('赛博','红枫岭','愿景','隐私','法律','财务'): self.assertIn(word,text)
+        for word in ('赛博','赛博红枫','愿景','隐私','法律','财务'): self.assertIn(word,text)
         self.assertNotIn('DeepSeek',text)
         self.assertNotIn('已成为中国第一个',text)
 

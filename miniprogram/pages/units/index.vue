@@ -18,7 +18,7 @@
         <view v-for="unit in units" :key="unit.unit_id" class="card house" @click="goHousing('detail', unit.unit_id)">
           <view class="sky">
             <image :src="'/static/me/' + theme.current + '.svg'" mode="scaleToFill" />
-            <view class="card-head">红枫岭 <text class="tag">{{ unit.role_label }}</text></view>
+            <view class="card-head">我的房屋 <text class="tag">{{ unit.role_label }}</text></view>
             <view class="address">{{ unit.specific_part }}</view>
           </view>
           <view class="card-head facts">
@@ -45,7 +45,6 @@
       </view>
       <view v-else-if="view === 'detail' && selected">
         <view class="card">
-          <view class="muted">红枫岭</view>
           <view class="address">{{ selected.specific_part }}</view>
           <view class="card-head facts">房屋类型 <text>{{ selected.unit_type_label }}</text></view>
           <view class="card-head facts">建筑面积 <text>{{ selected.area_display }}</text></view>

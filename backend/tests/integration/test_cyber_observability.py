@@ -44,7 +44,7 @@ class ObservabilityIntegrationTests(helpers.CyberJourneyTests):
         original=providers.chat
         def privacy(messages):
             if '识别全部个人' in messages[0]['content']:
-                text=messages[1]['content'];return json.dumps({'complete':True,'entities':[x for x in ('赛博','红枫岭') if x in text]})
+                text=messages[1]['content'];return json.dumps({'complete':True,'entities':[x for x in ('赛博','赛博红枫') if x in text]})
             return original(messages)
         with patch('apps.cyber.privacy.chat',side_effect=privacy):
             q=self.ask('你是谁');events=self.process_and_stream(q)

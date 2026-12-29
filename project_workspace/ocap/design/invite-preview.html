@@ -191,18 +191,18 @@ function home(guest=false){
  const name=guest?esc(s.name||'新邻居'):'张明'
  const kind=guest&&!s.owner?'同住人':'产权业主'
  const quick=[['file','信息公开','blue'],['wallet','财务公开','mint'],['survey','意见收集','pink'],['add','邀请邻居','']].map(([n,t,c],i)=>i===3?(kind==='同住人'?btn('guestRoom',box('home')+'我的房屋',''):btn('invite',box(n)+t,'')):`<div>${box(n,c)}${t}</div>`).join('')
- return `<div class="col"><div class="hero">${logo}<div class="row">${icon('pin')} 红枫岭</div><h2>早上好，<span class="purple">${name}</span></h2><p class="row">${icon('sun')} 22°C　晴　·　${kind}</p></div>
+ return `<div class="col"><div class="hero">${logo}<div class="row">${icon('pin')} 我的社区</div><h2>早上好，<span class="purple">${name}</span></h2><p class="row">${icon('sun')} 22°C　晴　·　${kind}</p></div>
  <div class="panel quick">${quick}</div>${!guest&&s.review==='pending'?`<section class="panel">${entry('review','people','有 1 条同住申请待确认',units[s.unit])}</section>`:''}
  <div class="${web?'webgrid':'col'}">${news}<div class="panel"><h3>我的房屋</h3>${entry(guest?'guestRoom':'house','home',units[s.unit],kind,'blue')}</div></div></div>`
 }
 function address(edit=false,hide=false){
- const t=`${box('home')}<div class="grow"><small>${edit?'邀请关联房屋 · 红枫岭':'红枫岭'}</small><strong>${hide?'登录后查看房屋信息':units[s.unit]}</strong></div>`
+ const t=`${box('home')}<div class="grow"><small>${edit?'邀请关联房屋':'关联房屋'}</small><strong>${hide?'登录后查看房屋信息':units[s.unit]}</strong></div>`
  return edit?btn('units',t+icon('down'),'address row'):`<div class="address row">${t}</div>`
 }
 function base(){
  if(s.base==='home')return home()
  if(s.base==='me')return `<div class="col"><section class="hero"><h2>张明</h2><span class="chip">已认证 · 产权业主</span>${logo}</section><section class="panel">${entry('house','home','我的房屋','已关联 2 套房屋','blue')}${entry('invite','add','邀请加入','邀请其他业主或同住人')}${entry('review','people','同住管理',s.review==='pending'?'1 条待确认':'查看同住关系','mint')}</section></div>`
- return `<div class="col"><section class="hero">红枫岭<h2>${units[s.unit]}</h2><span class="chip">${icon('shield')} 已认证 · 产权业主</span></section>
+ return `<div class="col"><section class="hero">我的房屋<h2>${units[s.unit]}</h2><span class="chip">${icon('shield')} 已认证 · 产权业主</span></section>
  ${btn('unitsBase','切换房屋 '+icon('down'),'link')}
  <section class="panel col"><div class="between"><h3>同住人 · ${s.review==='approved'?1:0}</h3>${btn('review','同住管理 ›','link')}</div>
  ${s.review==='approved'?entry('review','person',esc(s.name),'已关联','mint'):s.review==='pending'?entry('review','people',esc(s.name),'待确认'):'<p>暂无已关联同住人</p>'}
@@ -220,7 +220,7 @@ function share(){
  if(s.invalid||s.review)return result(s.invalid?'close':'check',s.invalid?'这份邀请已'+s.invalid:'这份邀请已使用',s.invalid?'原邀请无法继续使用，请重新生成。':'申请已提交，可在同住管理中查看进度。',s.invalid?btn('renew','重新生成邀请'):btn('review','查看同住申请'))
  return `<div class="col sharegrid">${s.owner?(web?'<div></div>':''):address(true)}
  <div class="ticket">${scene()}${btn('scan',code(),'code','模拟扫码')}<b>${web?'微信扫码打开邀请':'微信扫一扫，接受邀请'}</b><div class="tear">${icon('clock')}${valid()}</div></div>
- ${web?`<div class="note"><b>${s.owner?'邀请邻居加入红枫岭':'把邀请发给同住人'}</b>${s.owner?'可将邀请链接发到小区业主群。每位业主登录后，需单独认证本人名下的房屋。':'请单独发送给家人或同住人员。分享卡片隐藏房号，对方登录后即可查看并提交申请。'}</div>`:''}
+ ${web?`<div class="note"><b>${s.owner?'邀请邻居加入赛博红枫':'把邀请发给同住人'}</b>${s.owner?'可将邀请链接发到小区业主群。每位业主登录后，需单独认证本人名下的房屋。':'请单独发送给家人或同住人员。分享卡片隐藏房号，对方登录后即可查看并提交申请。'}</div>`:''}
  ${btn(web?'copy':'send',icon(web?'copy':'share')+(web?'复制邀请链接':'分享给微信好友'))}
  <div class="actions">${btn('poster',icon('image')+(web?'下载邀请海报':'保存邀请海报'),'btn alt')}${btn(web?'scan':'copy',icon(web?'phone':'link')+(web?'模拟扫码':'复制链接'),'btn alt')}</div>
  <div class="micro">${icon('shield')}${s.owner?'每位业主均需独立完成产权认证':'申请后仍需您确认　'+btn('revoke','撤销邀请','')}</div></div>`
@@ -254,7 +254,7 @@ function guest(){
 function overlay(){
  const close='closeSheet'
  const who=esc(s.name)
- if(s.sheet==='units'||s.sheet==='unitsBase')return sheet('选择房屋',units.map((u,i)=>entry('unit'+i,'home',u,i===s.unit?'当前房屋':'红枫岭 · 产权业主')).join(''),close)
+ if(s.sheet==='units'||s.sheet==='unitsBase')return sheet('选择房屋',units.map((u,i)=>entry('unit'+i,'home',u,i===s.unit?'当前房屋':'产权业主')).join(''),close)
  if(s.sheet==='send')return sheet('分享给微信好友',`<div class="col"><div class="ticket">${scene()}<div class="tear">赛博红枫 · 小程序</div></div><p class="note">分享卡片已隐藏姓名和房号。选择模拟接收人</p>${entry('sent','person',s.owner?'邻居小陈':'家人小林','微信好友','mint')}${s.owner?entry('sent','people','小区业主群','微信群','blue'):''}</div>`,close)
  if(s.sheet==='revoke')return sheet('撤销这份邀请？',`<div class="col"><p>已分享的链接和海报将立即失效。</p>${btn('revoked','确认撤销','btn danger')}${btn(close,'保留邀请','cancel')}</div>`,close)
  if(s.sheet==='review'){

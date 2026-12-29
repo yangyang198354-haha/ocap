@@ -19,6 +19,7 @@ const daily = Array.from({ length: 30 }, (_, i) => ({
 afterEach(() => vi.unstubAllGlobals())
 
 beforeEach(() => {
+  uni.hideShareMenu = vi.fn()
   const deadline = new Date(Date.now() + 36000000).toISOString()
   uni.request.mockImplementation(({ url, data, success }) => {
     const p = url.replace(/^\/api\/v1/, '')
@@ -69,13 +70,13 @@ beforeEach(() => {
       categories: ['通知公告', '小区事务', '业委会动态', '财务公示', '政策法规', '社区生活'], count: 4, next_cursor: null,
       results: [
         { id: 8, title: '关于物业服务合同草案的公示', placement: 'pin', publication: { pin_until: '2026-12-25' } },
-        { id: 7, title: '红枫岭年度工作报告', placement: 'feature', publication: { cover_url: '/static/login/bento-scene.jpg', author: '红枫岭业委会' } },
+        { id: 7, title: '小区年度工作报告', placement: 'feature', publication: { cover_url: '/static/login/bento-scene.jpg', author: '业委会' } },
         { id: 6, title: '地下车库照明改造施工通知', summary: '分区施工期间请留意车库入口的临时导行标识。', publication: { cover_thumbnail_url: '/static/login/neon-scene.jpg' } },
         { id: 5, title: '公共收益收支情况公示', summary: '收入与支出明细已完成核对。', is_read: true }
       ].map(item => ({ published_at: '2026-12-18T10:00:00+08:00', read_count: 326, like_count: 28, comment_count: 5, ...item }))
     } })
     if (p === '/info/posts/1') return success({ statusCode: 200, data: {
-      title: '关于物业服务合同草案的公示', publication: { author: '红枫岭业委会', category: '通知公告', location: '成都' },
+      title: '关于物业服务合同草案的公示', publication: { author: '业委会', category: '通知公告', location: '成都' },
       published_at: '2026-12-18T10:00:00+08:00', pages: [{ blocks: [
         { type: 'paragraph', inlines: [{ text: '各位业主，物业服务合同草案现向全体业主公示，欢迎提出意见。' }] },
         { type: 'paragraph', inlines: [{ text: '本次草案列明了公共区域保洁频次、设备巡查周期及费用公开安排。' }] }
@@ -83,9 +84,9 @@ beforeEach(() => {
     } })
     if (p === '/info/posts/1/read') return success({ statusCode: 200, data: { read_count: 326, like_count: 28, comment_count: 0 } })
     if (p === '/info/posts') return success({ statusCode: 200, data: { count: 3, results:
-      ['【重要】地下车库照明改造施工通知', '红枫岭冬季绿化养护工作安排', '2026 年 11 月公共收益收支情况公示'].map((title, i) => ({
+      ['【重要】地下车库照明改造施工通知', '小区冬季绿化养护工作安排', '2026 年 11 月公共收益收支情况公示'].map((title, i) => ({
         title, id: i + 1, published_at: '2026-12-11T12:04:00',
-        publication: { author: '红枫岭业委会', cover_thumbnail_url: '/static/login/' + ['bento', 'neon', 'terminal'][i] + '-scene.jpg' }
+        publication: { author: '业委会', cover_thumbnail_url: '/static/login/' + ['bento', 'neon', 'terminal'][i] + '-scene.jpg' }
       })) } })
     if (p === '/me') return success({ statusCode: 200, data: {
       ...ME, identities: { ...ME.identities, summary: { code: 'CHAIR', label: '业委会主任' } }
@@ -120,8 +121,9 @@ describe('TC-E2E-202 小程序注册页面 × 三套风格逐页走查（AC-083-
   })
 
   const pages = pagesJson.pages.map(p => p.path)
-  it('pages.json 注册了 26 个页面', () => {
-    expect(pages).toHaveLength(26)
+  it('pages.json 注册了含邀请页在内的 27 个页面', () => {
+    expect(pages).toHaveLength(27)
+    expect(pages).toContain('pages/invite/index')
   })
 
   it.each(pages)('%s 三主题的类名、CSS 变量、文本和内联颜色', async page => {

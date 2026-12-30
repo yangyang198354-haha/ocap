@@ -1,0 +1,4 @@
+html[data-theme=terminal] .mobile-finance .segments [aria-pressed=true] { background:var(--accent); color:var(--on-accent) }
+html[data-theme=neon] .portal-shell .mobile-finance .card { background:var(--phone-finance-card-neon)}
+html[data-theme=neon] .portal-shell .mobile-finance .funds { background:var(--phone-funds-neon)}
+html[data-theme=bento] .portal-shell .mobile-finance .funds { background:var(--phone-funds-bento)}

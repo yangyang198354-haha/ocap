@@ -1,5 +1,5 @@
 <template>
-  <section class="cyber-workspace" :style="keyboardStyle" :data-theme="theme.current" aria-label="赛博宇宙冥想" @keydown.esc="closePanels">
+  <section class="cyber-workspace" :style="keyboardStyle" aria-label="赛博宇宙冥想" @keydown.esc="closePanels">
     <div v-if="disabledMode" class="charging-mode">
       <button class="tool exit" aria-label="返回首页" @click="$router.push('/')"><Icon name="home" /></button>
       <button class="charging-orb" aria-label="为赛博宇宙充能" @click="chargingOrb?.charge()"><CyberOrb ref="chargingOrb" /></button>

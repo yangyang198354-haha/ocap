@@ -39,11 +39,12 @@
 <script setup>
 import { reactive } from 'vue'
 import CoverImage from '@/shared/CoverImage.vue'
+import { formatDateTime } from '@/shared/format'
 const props = defineProps({ items:Array, query:String, interactive:Boolean })
 const broken = reactive(new Set())
-const year = String(new Date().getFullYear())
+// REQ-FUNC-158：列表发布时间统一“年-月-日 时:分”，与桌面端一致
 function displayDate(value) {
-  return value.startsWith(year) ? value.slice(5,10).replace('-', ' 月 ') + ' 日' : value.slice(0,10)
+  return formatDateTime(value)
 }
 function cover({ publication:p, placement }) {
   return placement === 'feature' ? p?.cover_url || p?.cover_thumbnail_url : p?.cover_thumbnail_url || p?.cover_url

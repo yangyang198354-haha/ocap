@@ -271,6 +271,7 @@ watch(isWide, () => stopResize())
 watch([() => route.fullPath, () => themeStore.current, isWide], () => { drawerOpen.value = false })
 </script>
 
+<style scoped src="./PortalLayout.theme.css"></style>
 <style scoped>
 .phone-header { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; padding:4px 10px; text-align:center; font-size:17px }
 .phone-header button { display:grid; place-items:center; height:44px; border:0; background:none; color:var(--text); font-size:20px; cursor:pointer }
@@ -280,10 +281,6 @@ watch([() => route.fullPath, () => themeStore.current, isWide], () => { drawerOp
   position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; margin:0; padding:0;
 }
 @media(max-width:767.98px) {
-  html[data-theme] .portal-shell .topbar-inner .topbar-user { display:none }
-  html[data-theme] .portal-shell .topbar-inner { min-height:52px; padding:4px 12px }
-  html[data-theme] .portal-shell .home-toolbar { position:static; background:transparent; backdrop-filter:none; border:0; box-shadow:none }
-  html[data-theme] .portal-shell .home-toolbar .topbar-inner { min-height:44px; padding:0 12px; justify-content:space-between }
   .home-toolbar .brand :deep(.maple-name) { width:109px; height:25px }
 }
 .portal-shell > .shell-main { grid-column: 2; }
@@ -291,7 +288,6 @@ watch([() => route.fullPath, () => themeStore.current, isWide], () => { drawerOp
 .portal-shell.is-cyber { display:block; height: 100dvh; min-height: 0; overflow: hidden; }
 .is-cyber > .shell-main { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .portal-shell.is-cyber .topbar, .portal-shell.is-cyber .portal-sidebar-frame { display:none; }
-html[data-theme] .portal-shell.is-cyber .portal-main { padding:0; width:100%; max-width:none; margin:0; container: cyber-panel / inline-size; display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
 @media (max-width: 767.98px) {
   .portal-shell.is-cyber { box-sizing: border-box; padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
   .is-cyber .portal-main { padding-bottom: 0; }

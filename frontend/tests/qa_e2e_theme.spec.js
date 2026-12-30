@@ -98,6 +98,10 @@ beforeEach(async () => {
   localStorage.clear()
   sessionStorage.clear()
   document.body.innerHTML = ''
+  // 主题旅程用例断言宽屏 ThemePicker（role=radio）；jsdom 无 matchMedia 时默认窄屏卡片（aria-pressed）
+  window.matchMedia = vi.fn((q) => ({
+    matches: q === '(min-width: 768px)', media: q, addEventListener: vi.fn(), removeEventListener: vi.fn()
+  }))
   html().removeAttribute('data-theme')
   html().classList.remove('dark')
   accounts = {

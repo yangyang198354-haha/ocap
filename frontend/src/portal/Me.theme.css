@@ -1,0 +1,9 @@
+/* 个性签名按钮的语义装饰（风格差异由 html[data-theme] 驱动，业务模板不感知具体风格） */
+.bio-mark::before { content: '✎'; }
+.has-signature .bio-mark::before { content: '❝'; }
+.bio-text { color: var(--text); }
+.bio-caret { display: none; }
+html[data-theme=terminal] .bio-mark::before { content: '>'; }
+html[data-theme=terminal] .bio-caret { display: inline; }
+html[data-theme=terminal] .phone-me .bio { border-top-style: dashed; }
+html[data-theme=terminal] .me-overview h2::before { content: '// '; color: var(--accent); }

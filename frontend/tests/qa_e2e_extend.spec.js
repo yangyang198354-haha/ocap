@@ -46,6 +46,10 @@ beforeEach(async () => {
   localStorage.clear()
   localStorage.setItem('ocap_token', 'tok')
   document.body.innerHTML = ''
+  // 宽屏渲染 ThemePicker（role=radio）；jsdom 缺省按窄屏会走 MobileThemes 卡片
+  window.matchMedia = vi.fn((q) => ({
+    matches: q === '(min-width: 768px)', media: q, addEventListener: vi.fn(), removeEventListener: vi.fn()
+  }))
   html().removeAttribute('data-theme')
   let saved = null
   http.get.mockImplementation(async (url) => {

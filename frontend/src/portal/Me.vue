@@ -26,10 +26,10 @@
         <router-link v-if="profile.id" class="preview" :to="'/users/' + profile.id + '/profile'">预览主页</router-link>
       </div>
       <MapleId v-if="profile.maple_id" :profile="profile" @saved="Object.assign(details,$event)" />
-      <button class="bio" @click="bio = profile.signature || ''; editingBio = true">
-        <span aria-hidden="true">{{ theme.current === 'terminal' ? '>' : profile.signature ? '❝' : '✎' }}</span>
-        {{ profile.signature || (theme.current === 'terminal' ? '添加个性签名' : '写一句个性签名吧') }}
-        <span v-if="theme.current === 'terminal'" aria-hidden="true">_</span>
+      <button class="bio" :class="{ 'has-signature': !!profile.signature }" @click="bio = profile.signature || ''; editingBio = true">
+        <span class="bio-mark" aria-hidden="true"></span>
+        <span class="bio-text">{{ profile.signature || bioPlaceholder }}</span>
+        <span class="bio-caret" aria-hidden="true"></span>
       </button>
     </section>
     <AvatarCrop v-if="cropFile" :file="cropFile" @cancel="cropFile=null" @accept="useCrop" />
@@ -77,17 +77,19 @@ import AvatarCrop from './me/AvatarCrop.vue'
 import defaultAvatar from '../../../miniprogram/static/me/avatar.svg'
 import InfoSheet from './parts/InfoSheet.vue'
 import MapleId from './me/MapleId.vue'
+import { bioPlaceholderFor } from './me/bioPlaceholder'
 import UiIcon from './UiIcon.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
-const housing = useHousingStore()
+const housingStore = useHousingStore()
 const theme = useThemeStore()
 const isWide = useIsWide()
 const images = import.meta.glob('../../../miniprogram/static/me/*.jpg', { eager:true, query:'?no-inline', import:'default' })
 const art = file => images['../../../miniprogram/static/me/' + file]
 const details = ref({})
 const profile = computed(() => ({ ...auth.me?.profile, ...details.value }))
+const bioPlaceholder = computed(() => bioPlaceholderFor(theme.current))
 const { cropFile, avatarUploading, startCrop, useCrop, checkAvatar } = useAvatarEditor(url => { details.value.avatar_url = url })
 const bio = ref('')
 const editingBio = ref(false)
@@ -107,7 +109,7 @@ const failed = ref(false)
 const signatureStatus = ref('')
 const groups = computed(() => {
   const count = auth.me?.identities?.units?.length || 0
-  const pending = auth.hasOwnerUnit && housing.pendingReviewCount
+  const pending = auth.hasOwnerUnit && housingStore.pendingReviewCount
   return [
     { title:'我的家', house:true, rows:[
       { label:'我的房屋', icon:'home', to:'/units', note:count ? count + ' 套' : '' },
@@ -139,11 +141,12 @@ onMounted(() => { load(); loadSignature() })
 watch(isWide, wide => { if (wide) router.replace('/me/profile') })
 async function logoutNow() {
   await auth.logout()
-  housing.$reset()
+  housingStore.$reset()
   router.replace('/login')
 }
 </script>
 
+<style scoped src="./Me.theme.css"></style>
 <style scoped>
 .phone-me { display:grid; gap:18px; grid-template-columns:minmax(0,1fr) }
 .phone-me a { color:inherit; text-decoration:none }
@@ -165,8 +168,6 @@ async function logoutNow() {
 .phone-me .bio { display:flex; align-items:center; gap:8px; width:calc(100% - 32px); margin:0 16px; padding:10px 0; min-height:44px; border-top:1px solid var(--line); font-size:14px; overflow-wrap:anywhere; text-align:left }
 .phone-me .bio span,.phone-me .bind,.phone-me .retry,.phone-me .save-bio { color:var(--accent-text) }
 .phone-me .bind,.phone-me .save-bio { display:flex; align-items:center; min-height:44px }
-html[data-theme=terminal] .phone-me .bio { border-top-style:dashed }
-html[data-theme=terminal] .me-overview h2::before { content:'// '; color:var(--accent) }
 .me-overview { display:grid; gap:18px; min-width:0 }
 .me-overview h2 { font-size:16px; margin:0 0 9px 4px }
 .me-list { padding:0 15px }

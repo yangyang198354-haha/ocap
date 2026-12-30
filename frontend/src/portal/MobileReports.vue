@@ -214,12 +214,9 @@ html .portal-shell .mobile-finance .funds { padding:0; overflow:hidden; backgrou
 .mobile-finance .month-pick input { position:absolute; inset:0; width:100%; max-width:none; opacity:0 }
 .mobile-finance .month-pick input::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100% }
 .mobile-finance .end { text-align:center; color:var(--muted); padding:12px 0 22px; font-size:13px }
-html[data-theme=terminal] .mobile-finance .segments [aria-pressed=true] { background:var(--accent); color:var(--on-accent) }
-html[data-theme=neon] .portal-shell .mobile-finance .card { background:var(--phone-finance-card-neon)}
-html[data-theme=neon] .portal-shell .mobile-finance .funds { background:var(--phone-funds-neon)}
-html[data-theme=bento] .portal-shell .mobile-finance .funds { background:var(--phone-funds-bento)}
 .mobile-finance .finance-banner { background:var(--bg) }
 @media (max-width:355px) {
   .mobile-finance .finance-banner { padding-right:13% }
 }
 </style>
+<style src="./MobileReports.theme.css"></style>

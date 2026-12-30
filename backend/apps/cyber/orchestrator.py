@@ -771,7 +771,15 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                 evidence_law = (expert.id == 'legal' and bool(spec.depends_on)
                                 and any(d.get('materials') for d in dependencies)
                                 and all(t.expert in ('case','public') for t in task_specs if t.id in spec.depends_on))
-                if evidence_law:
+                conditional = evidence_law and {'public', 'case'} <= {
+                    t.expert for t in task_specs if t.id in spec.depends_on}
+                if conditional:
+                    from .evidence import legal_materials
+                    from .prompts import conditional_opinion
+                    system_prompt = conditional_opinion(dates=bool(item['date_evidence']))
+                    ordered = legal_materials(item['materials'], dependencies)
+                    payload['evidence_packet'] = packet(ordered)
+                elif evidence_law:
                     system_prompt += ('依据本轮资料作简短条件分析，分开写文书记载、适用条款、尚待核实三部分，'
                                       '保留前提、例外与缺口，限350字。answer首字段只写"$claims"，'
                                       '程序按顺序拼接claims[].text。只有无法进行任何条件分析才请求补查。'
@@ -822,7 +830,8 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                 maximum=12000
                 while len(json.dumps(messages,ensure_ascii=False))>16000 and maximum>2500:
                     maximum-=500
-                    payload['evidence_packet']=packet(item['materials'],dependencies,maximum=maximum)
+                    payload['evidence_packet'] = (packet(ordered, maximum=maximum) if conditional else
+                                                  packet(item['materials'], dependencies, maximum=maximum))
                     messages[1]['content']=alias(json.dumps(payload,ensure_ascii=False),entity_map)
                 if len(json.dumps(messages,ensure_ascii=False))>16000:
                     raise providers.ProviderError('EVIDENCE_MESSAGE_BUDGET')
@@ -856,7 +865,8 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                             audit.decision('expert', 'verbatim_lookup', task_id=spec.id)
                     result = cached or extracted or generate(messages, item['evidence_packet'], budget=budget,
                         dates=item['date_evidence'], task_id=spec.id, document_lookup=lookup,
-                        rule_lookup=rule_lookup, question=question.question, assemble=concise or evidence_law)
+                        rule_lookup=rule_lookup, question=question.question, assemble=concise or evidence_law,
+                        conditional=conditional)
                 finally:
                     providers.fast_response.reset(fast_token)
                     providers.current_reserve.reset(reserve_token)

@@ -52,6 +52,16 @@ def prepare(material, *, query=''):
     return {**material,'evidence_quotes':quotes(material,query=query)}
 
 
+def legal_materials(materials, dependencies):
+    """Round-robin domains before packet's size bound, preserving rank within each."""
+    from itertools import zip_longest
+    groups = {'LAW': list(materials)}
+    for task in dependencies:
+        for material in task.get('materials', ()):
+            groups.setdefault(material.get('kind'), []).append(material)
+    return [m for row in zip_longest(*groups.values()) for m in row if m is not None]
+
+
 def packet(materials, dependencies=(), *, maximum=12000):
     rows={}
     for material in [m for item in dependencies for m in item.get('materials',[])]+list(materials):

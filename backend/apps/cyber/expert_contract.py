@@ -24,11 +24,26 @@ def _text(value, maximum, *, empty=False):
         and not any(0xD800<=ord(c)<=0xDFFF or (ord(c)<32 and c not in '\n\r\t') for c in value))
 
 
-def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False, assemble=False):
+def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False, assemble=False, conditional=False):
     """Check shape, exact quote membership, and complete presentation coverage, not model confidence."""
     from .providers import ProviderError
     try:
         raw=json.loads(text)
+        if (conditional and isinstance(raw, dict) and raw.get('answer') == '$conditional'
+                and set(raw) == {'answer', 'claims', 'unverified', 'checks'}):
+            # Explicit conditional analysis only. An unresolved current status is
+            # not a claim about any one document. Keep it visible in the answer.
+            needed = raw.pop('unverified')
+            if (not _text(needed, 300) or not re.search('核实|尚|无法|待|需|不足|未|不明|不能', needed)
+                    or not isinstance(raw['claims'], list) or not 1 <= len(raw['claims']) <= 4
+                    or any(not isinstance(c, dict) or c.get('kind') not in
+                           ('document_record', 'rule', 'conditional_analysis') for c in raw['claims'])):
+                raise ValueError('conditional_shape')
+            raw['claims'].append(dict(id='c99', kind='uncertainty', text=needed, quote_refs=[]))
+            raw.update(answer='$claims', status='partial', fact_requests=[], gaps=[
+                dict(id='g1', kind='current_status', state='not_found', needed=needed,
+                     blocking=False, source_ids=[])])
+            assemble = True
         compact_rule = False
         if ((document_lookup or rule_lookup) and isinstance(raw,dict) and set(raw)=={'answer','status','quote_refs','checks'}
                 and raw['status']=='complete' and not packet['omitted']):
@@ -281,7 +296,7 @@ def verbatim_lookup(question, packet, *, regulation=False):
 
 
 def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, task_id=None,
-             document_lookup=False, rule_lookup=False, question='', assemble=False):
+             document_lookup=False, rule_lookup=False, question='', assemble=False, conditional=False):
     from . import providers
     from .evidence_dates import conflicts
     for attempt in range(2):
@@ -299,7 +314,7 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
         text=''.join(chunks)
         try:
             result=parse(text,packet,document_lookup=document_lookup and not attempt,
-                         rule_lookup=rule_lookup and not attempt, retry=bool(attempt), assemble=assemble)
+                         rule_lookup=rule_lookup and not attempt, retry=bool(attempt), assemble=assemble, conditional=conditional)
             if dates and conflicts(result['answer'],dates):raise providers.ProviderError('DATE_EVIDENCE_CONFLICT')
             if rule_lookup and added_restriction(result, packet):
                 error = providers.ProviderError('EXPERT_CONTRACT_INVALID')
@@ -337,6 +352,9 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
             hint=getattr(error,'contract_hint','')
             if getattr(error,'contract_rule',None) in ('answer_claims_mismatch', 'envelope_fields'):
                 hint=assembly
+            if conditional:
+                hint = ('严格使用系统指定的四字段条件分析格式，answer填"$conditional"，'
+                        '未核实的现状只写在unverified字符串内。每项claims必须逐字复制已有的q编号。')
             messages=[*messages,{'role':'user','content':
                 '上一轮'+('日期与evidence_dates冲突' if code=='DATE_EVIDENCE_CONFLICT' else '结构或引用校验失败')+
                 ('；'+hint if hint else '')+

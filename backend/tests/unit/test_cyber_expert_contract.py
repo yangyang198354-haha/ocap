@@ -39,6 +39,32 @@ class ExpertContractTests(SimpleTestCase):
         self.assertIn('not_found', caught.exception.contract_hint)
         self.assertEqual(caught.exception.contract_rule, 'gap_kind_state')
 
+    def test_conditional_requires_explicit_mode_bindings_checks_and_visible_gap(self):
+        packet = evidence.packet([dict(source_id='a', locator='1', text='交接公告。')])
+        raw = dict(answer='$conditional', claims=[dict(id='c1',kind='document_record',
+                   text='交接公告。', quote_refs=[packet['sources'][0]['quotes'][0]['id']])],
+                   unverified='目前履行情况尚待核实。',checks=dict.fromkeys(expert_contract.CHECKS, True))
+        with self.assertRaises(providers.ProviderError):
+            expert_contract.parse(json.dumps(raw),packet,assemble=True)
+        result = expert_contract.parse(json.dumps(raw),packet,conditional=True)
+        self.assertEqual(result['answer'], '交接公告。\n\n目前履行情况尚待核实。')
+        self.assertEqual(result['status'], 'partial')
+        self.assertEqual(result['gaps'][0]['source_ids'], [])
+        self.assertEqual(result['fact_requests'], [])
+        for bad in (dict(raw,unverified='确定违法。'), dict(raw,checks={}),
+                    dict(raw,claims=[dict(raw['claims'][0], quote_refs=['qinvalid'])]),
+                    dict(raw,claims=[dict(raw['claims'][0],kind='current_fact')])):
+            with self.assertRaises(providers.ProviderError):
+                expert_contract.parse(json.dumps(bad),packet,conditional=True)
+
+    def test_bounded_legal_packet_keeps_first_evidence_from_each_domain(self):
+        def docs(kind):
+            return [dict(source_id=kind+str(i),kind=kind,locator='1',text='公告内容'*75) for i in range(6)]
+        ordered = evidence.legal_materials(docs('LAW'),[dict(materials=docs('public_info')),dict(materials=docs('CASE'))])
+        packet = evidence.packet(ordered,maximum=3500)
+        self.assertTrue(packet['omitted'])
+        self.assertEqual([x['source_id'] for x in packet['sources'][:3]], ['LAW0','public_info0','CASE0'])
+
     def test_short_lookup_requires_one_complete_matching_unqualified_sentence(self):
         def lookup(body):
             packet = evidence.packet([dict(source_id='a', locator='1', text=body)])

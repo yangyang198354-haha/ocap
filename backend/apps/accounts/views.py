@@ -265,7 +265,9 @@ class WebWechatCallbackView(APIView):
                     user.save(update_fields=["nickname"])
             except WeChatError:
                 pass  # 取昵称失败不影响登录
-        return HttpResponseRedirect(f"{frontend}?ticket={create_login_ticket(user)}")
+        # 仅提示前端展示可跳过的首次资料页，登录仍须交换一次性票据。
+        guide = "onboarding=1&" if is_new else ""
+        return HttpResponseRedirect(f"{frontend}?{guide}ticket={create_login_ticket(user)}")
 
 
 class WebWechatExchangeView(APIView):

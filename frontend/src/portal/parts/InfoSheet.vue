@@ -35,7 +35,7 @@ onBeforeUnmount(() => {
 :global(html:has(.info-sheet[open])) { overflow:hidden }
 .info-sheet { position:fixed; inset:auto 0 0; width:100%; max-width:540px; max-height:90dvh; margin:0 auto; padding:0; border:none;
   background:var(--surface); color:var(--text); border-radius:var(--panel-radius) var(--panel-radius) 0 0; overscroll-behavior:contain }
-.info-sheet::backdrop { background:rgb(5 10 25 / .48) }
+.info-sheet::backdrop { background:var(--phone-sheet-backdrop)}
 .sheet-inner { padding:8px 16px calc(16px + env(safe-area-inset-bottom)) }
 header { display:flex; align-items:center; justify-content:space-between; font-size:17px }
 button { border:0; background:none; color:var(--accent-text); min-height:44px; font-size:14px }

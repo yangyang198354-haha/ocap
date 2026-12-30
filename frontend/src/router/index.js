@@ -18,7 +18,9 @@ const routes = [
   { path: '/join', component: () => import('@/portal/Join.vue'), meta: { public: true } },
   { path: '/forgot-password', component: () => import('@/portal/ForgotPassword.vue'), meta: { public: true } },
   { path: '/login', component: () => import('@/portal/Login.vue'), meta: { public: true } },
-  { path: '/register', component: () => import('@/portal/Register.vue'), meta: { public: true } },
+  { path: '/register', component: () => import('@/portal/Register.vue'), meta: { public: true },
+    beforeEnter: to => isWideNow() ? true : {path:'/login', query:{...to.query, mode:'register'}, replace:true} },
+  { path: '/profile-setup', component: () => import('@/portal/FirstLogin.vue') },
   { path: '/login/wechat', component: () => import('@/portal/WechatCallback.vue'), meta: { public: true } },
   {
     path: '/',

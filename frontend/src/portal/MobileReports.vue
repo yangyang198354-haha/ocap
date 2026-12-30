@@ -215,9 +215,9 @@ html .portal-shell .mobile-finance .funds { padding:0; overflow:hidden; backgrou
 .mobile-finance .month-pick input::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100% }
 .mobile-finance .end { text-align:center; color:var(--muted); padding:12px 0 22px; font-size:13px }
 html[data-theme=terminal] .mobile-finance .segments [aria-pressed=true] { background:var(--accent); color:var(--on-accent) }
-html[data-theme=neon] .portal-shell .mobile-finance .card { background:linear-gradient(116deg,#192a41f5,#161f36f5) }
-html[data-theme=neon] .portal-shell .mobile-finance .funds { background:linear-gradient(115deg,#133754,#1c2c50 55%,#3b2458) }
-html[data-theme=bento] .portal-shell .mobile-finance .funds { background:linear-gradient(118deg,#eeedff,#e4ecff 65%,#f4e4ff) }
+html[data-theme=neon] .portal-shell .mobile-finance .card { background:var(--phone-finance-card-neon)}
+html[data-theme=neon] .portal-shell .mobile-finance .funds { background:var(--phone-funds-neon)}
+html[data-theme=bento] .portal-shell .mobile-finance .funds { background:var(--phone-funds-bento)}
 .mobile-finance .finance-banner { background:var(--bg) }
 @media (max-width:355px) {
   .mobile-finance .finance-banner { padding-right:13% }

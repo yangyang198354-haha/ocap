@@ -46,7 +46,7 @@
             <PersonalIcon name="people" /><InviteButton />
           </div>
           <component v-for="row in group.rows" :key="row.label" class="me-row"
-                     :is="row.to ? RouterLink : 'button'" :to="row.to" @click="row.to || (signatureOpen = true)">
+                     :is="row.to ? RouterLink : 'button'" :to="row.to">
             <PersonalIcon v-if="row.icon" :name="row.icon" />
             <UiIcon v-else name="clipboard" />
             <span>{{ row.label }}</span>
@@ -56,9 +56,6 @@
       </section>
     </nav>
     <button type="button" class="me-logout" @click="logoutNow">退出登录</button>
-    <el-dialog v-model="signatureOpen" title="手写签名" append-to-body destroy-on-close width="min(94vw,540px)" @closed="loadSignature">
-      <SignatureManager />
-    </el-dialog>
   </div>
 </template>
 
@@ -72,7 +69,6 @@ import { useIsWide } from '@/layout/useBreakpoint'
 import { approvalApi, meApi } from '@/shared/api'
 import AuthImage from './parts/AuthImage.vue'
 import InviteButton from './InviteButton.vue'
-import SignatureManager from './SignatureManager.vue'
 import PersonalIcon from './parts/PersonalIcon.vue'
 import { ElMessage } from 'element-plus'
 import { errorText } from '@/shared/format'
@@ -108,7 +104,6 @@ async function saveBio() {
   finally { saving.value = false }
 }
 const failed = ref(false)
-const signatureOpen = ref(false)
 const signatureStatus = ref('')
 const groups = computed(() => {
   const count = auth.me?.identities?.units?.length || 0
@@ -123,7 +118,7 @@ const groups = computed(() => {
     { title:'账号与偏好', rows:[
       { label:'个人资料', icon:'user', to:'/me/profile' },
       { label:'账号安全', icon:'lock', to:'/me/settings?tab=security' },
-      { label:'手写签名', note:signatureStatus.value },
+      { label:'手写签名', to:'/me/settings?tab=signature', note:signatureStatus.value },
       { label:'主题外观', icon:'paint', to:'/me/settings', note:theme.list.find(t => t.key === theme.current)?.name },
       { label:'隐私保护', icon:'lock', to:'/me/privacy' }
     ] }

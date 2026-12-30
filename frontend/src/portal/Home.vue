@@ -321,7 +321,7 @@ onMounted(async () => {
 .desk-links a { display:flex; flex-direction:column; align-items:center; text-align:center; gap:7px; font-size:clamp(11px,3.2vw,14px) }
 .desk-links span { position:relative; display:grid; place-items:center; height:46px; width:46px; color:var(--accent-text); background:var(--tint); border-radius:var(--radius-md) }
 .desk-links .business-art { width:32px; height:32px }
-.desk-links b { position:absolute; right:-6px; top:-5px; background:#cc3548; color:white; min-width:18px; padding:0 3px; border-radius:14px; font-size:11px; line-height:18px }
+.desk-links b { position:absolute; right:-6px; top:-5px; background:var(--phone-pending-badge); color:white; min-width:18px; padding:0 3px; border-radius:14px; font-size:11px; line-height:18px }
 @media(max-width:767.98px) {
   .home .dashboard { gap:14px }
   .home .dashboard .panel { padding:16px }

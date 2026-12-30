@@ -38,7 +38,7 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 4l-8 8 8 8"/></svg>
           </button>
           <strong>{{ mobileFinance && route.query.report_id ? '报表详情' : phoneTitle }}</strong>
-          <button v-if="!mobileWork && !mobileParticipation && !mobileUnits && !mobileFinance && !route.path.startsWith('/info/')" type="button" aria-label="打开主导航" @click="drawerOpen = true"><UiIcon name="menu" /></button>
+          <button v-if="!mobileAccount && !mobileWork && !mobileParticipation && !mobileUnits && !mobileFinance && !route.path.startsWith('/info/')" type="button" aria-label="打开主导航" @click="drawerOpen = true"><UiIcon name="menu" /></button>
         </div>
         <div v-else class="topbar-inner row">
           <button v-if="!phoneHome" type="button" class="portal-nav-toggle" :aria-label="collapsed ? '展开导航' : '收起导航'"
@@ -62,7 +62,7 @@
         </div>
       </header>
       <main ref="main" class="portal-main layout-main" :class="{ 'business-page': route.path !== '/', 'phone-secondary': secondary }">
-        <SubNavBar v-if="!mobileWork && !mobileParticipation && !mobileUnits && !mobileFinance && active.node && active.node.children" :items="active.node.children" :badges="{ pendingReview: housing.pendingReviewCount }" />
+        <SubNavBar v-if="!mobileAccount && !mobileWork && !mobileParticipation && !mobileUnits && !mobileFinance && active.node && active.node.children" :items="active.node.children" :badges="{ pendingReview: housing.pendingReviewCount }" />
         <router-view v-slot="{ Component }">
           <KeepAlive include="InfoList">
             <component :is="Component" :key="route.path.startsWith('/polls/') || route.path.startsWith('/info/') ? route.path : undefined" />
@@ -103,6 +103,14 @@ provide('refreshInbox', () => inbox.refresh(true))
 const route = useRoute()
 const router = useRouter()
 const desktop = useIsWide()
+const mobileAccount = computed(() => !desktop.value && (
+  (route.path.startsWith('/me/') && route.path !== '/me/identity') || route.path.startsWith('/users/')
+))
+provide('mobileAccount', mobileAccount)
+const accountTitle = computed(() => {
+  if (!mobileAccount.value || !['/me/settings','/me/style'].includes(route.path)) return ''
+  return route.query.tab === 'security' ? '账号安全' : route.query.tab === 'signature' ? '手写签名' : '主题外观'
+})
 const mobileWork = computed(() => !desktop.value && ['/workbench','/tasks','/claims','/income','/historical-expenses'].includes(route.path))
 provide('mobileWork', computed(() => !desktop.value))
 const mobileParticipation = computed(() => !desktop.value && /^\/(resolutions|polls)(\/|$)/.test(route.path))
@@ -131,7 +139,7 @@ const phoneTitles = {
   '/polls':'意见收集', '/resolutions':'公开决议', '/resolutions/todo':'待我处理', '/resolutions/mine':'我发起的'
 }
 const detailParents = { info:'/info', polls:'/polls', resolutions:'/resolutions', users:'/me', units:'/me', me:'/me' }
-const phoneTitle = computed(() => (mobileParticipation.value && route.path.startsWith('/polls') && (pollKind.value || route.query.kind)==='REP_VOTE' ? '业主代表表决' : '') || unitTitle.value || workTitle.value || phoneTitles[route.path] ||
+const phoneTitle = computed(() => (mobileParticipation.value && route.path.startsWith('/polls') && (pollKind.value || route.query.kind)==='REP_VOTE' ? '业主代表表决' : '') || accountTitle.value || unitTitle.value || workTitle.value || phoneTitles[route.path] ||
   ({ info:'信息公开详情', polls:'意见收集详情', resolutions:'决议详情', users:'个人主页' })[route.path.split('/')[1]] || '社区服务')
 function back() {
   const previous = window.history.state?.back
@@ -142,6 +150,9 @@ function back() {
   if (mobileUnits.value && (route.path !== '/units' || route.query.unit || route.query.tab || route.hash)) return router.replace('/units')
   if (route.path.startsWith('/polls/') && (pollKind.value || route.query.kind)==='REP_VOTE') return router.replace('/polls?kind=REP_VOTE')
   if (mobileWork.value && (route.query.id || route.query.action)) return router.replace({path:route.path,query:{view:route.query.view,kind:route.query.kind}})
+  if (mobileAccount.value) {
+    return router.replace(['/me/phone','/me/password','/me/email','/me/cancel'].includes(route.path) ? '/me/settings?tab=security' : '/me')
+  }
   const parent = detailParents[route.path.split('/')[1]]
   router.replace(parent && parent !== route.path ? parent : '/')
 }

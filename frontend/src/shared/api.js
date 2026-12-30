@@ -37,7 +37,7 @@ export const cyberApi = {
 export const authApi = {
   sendCode: (target, purpose, targetType = 'PHONE') =>
     post('/auth/codes', { target, purpose, target_type: targetType }),
-  register: (phone, code, email) => post('/auth/register', { phone, code, email }),
+  register: (phone, code, email, remember) => post('/auth/register', { phone, code, email, ...(remember == null ? {} : {remember_me:remember}) }),
   loginByCode: (phone, code, rememberMe) => post('/auth/login/code', { phone, code, remember_me: rememberMe }),
   loginByPassword: (identifier, password, rememberMe) =>
     post('/auth/login/password', { identifier, password, remember_me: rememberMe }),

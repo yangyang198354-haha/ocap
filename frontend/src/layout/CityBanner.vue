@@ -113,7 +113,7 @@ h2 span { color:var(--accent); overflow:hidden; text-overflow:ellipsis }
 .phone-welcome :deep(.home-weather-panel) { position:relative; margin-top:4px; font-size:11px }
 .phone-welcome .city-scene img { width:100%; object-position:center; mask-image:none }
 .phone-welcome .city-scene.terminal img { object-fit:fill }
-.phone-welcome .neon::after { background:linear-gradient(90deg,#100f2c,#100f2ce6 41%,transparent 77%),radial-gradient(ellipse at 93% 20%,#c865f830,transparent 48%) }
-.phone-welcome .bento::after { background:linear-gradient(90deg,#f4f6ff,#f4f6ffe6 41%,transparent 77%),radial-gradient(ellipse at 87% 14%,#fff8,transparent 50%) }
-.phone-welcome .terminal::after { background:repeating-linear-gradient(#cdff9c0a 0 1px,transparent 1px 4px),linear-gradient(90deg,#090f0c,#090f0ce6 41%,transparent 77%),radial-gradient(circle at 75% 50%,#95b85952,transparent 36%) }
+.phone-welcome .neon::after { background:var(--phone-welcome-neon)}
+.phone-welcome .bento::after { background:var(--phone-welcome-bento)}
+.phone-welcome .terminal::after { background:var(--phone-welcome-terminal)}
 </style>

@@ -3,8 +3,34 @@
      MOD-178：绑定手机/设置密码/邮箱验证/账号注销收敛为本页 Tab，不再直接出现在右上角下拉菜单 -->
 <template>
   <div class="page">
-    <PersonalNav v-if="!overview" />
-    <div v-if="overview" class="profile-overview">
+    <PersonalNav v-if="!mobile && !overview" />
+    <div v-if="mobile" class="account-phone">
+      <component v-if="activeTab!=='profile'" :is="panes[activeTab]" />
+      <p v-else-if="loading" role="status">资料加载中…</p>
+      <p v-else-if="failure" class="card" role="alert">{{ failure }} <el-button @click="loadProfile">重试</el-button></p>
+      <form v-else class="card editor" @submit.prevent="saveProfile">
+        <div class="portrait">
+          <img :src="covers[profileTheme.current]" alt="">
+          <el-upload :show-file-list="false" :http-request="startCrop" :before-upload="checkAvatar" :disabled="avatarUploading" accept=".jpg,.jpeg,.png">
+            <AuthImage :src="profile.avatar_url" alt="更换头像" :size="64" />
+            <strong>{{ avatarUploading?'上传中…':'更换头像' }}</strong>
+          </el-upload>
+        </div>
+        <el-button v-if="profile.avatar_url" link :disabled="avatarUploading" @click="resetAvatar">恢复默认头像</el-button>
+        <label>昵称<el-input v-model="profile.nickname" maxlength="30" placeholder="昵称" /></label>
+        <label>性别
+          <el-select v-model="profile.gender" aria-label="性别">
+            <el-option v-for="(label,i) in ['未填写','男','女']" :key="i" :label="label" :value="i" />
+          </el-select>
+        </label>
+        <label>生日（选填）<input type="date" v-model="profile.birthday"></label>
+        <label>个性签名<el-input v-model="profile.signature" type="textarea" :rows="3" maxlength="100" show-word-limit placeholder="写一句个性签名吧" /></label>
+        <div class="community-line">实名展示<el-switch v-model="profile.real_name_visible" aria-label="实名展示" :disabled="!canShowRealName" /></div>
+        <small>{{ !canShowRealName?'仅已验证产权业主可设置':profile.real_name_visible?'主页将展示实名 '+(profile.real_name || ''):'主页仅展示昵称' }}。手机号、邮箱和生日不会公开。</small>
+        <el-button type="primary" native-type="submit" :disabled="avatarUploading" :loading="saving">保存修改</el-button>
+      </form>
+    </div>
+    <div v-else-if="overview" class="profile-overview">
       <aside>
         <section class="profile-panel profile-id">
           <img class="profile-cover" :src="covers[profileTheme.current]" alt="" />
@@ -150,7 +176,7 @@ import PersonalNav from '../parts/PersonalNav.vue'
 import PropertyScene from '../parts/PropertyScene.vue'
 import AvatarCrop from './AvatarCrop.vue'
 import PageHead from '@/shared/PageHead.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { inject, computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIsWide } from '@/layout/useBreakpoint'
 import { PORTAL_USER_MENU } from '@/layout/menus'
@@ -174,7 +200,10 @@ const props = defineProps({ initialTab: { type: String, default: 'profile' } })
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
-const { profile, loadProfile } = useProfile()
+const mobile = inject('mobileAccount', ref(false))
+const panes = {phone:MePhone,password:MePassword,email:MeEmail,cancel:MeCancel}
+const saving = ref(false)
+const { profile, loadProfile, loading, failure } = useProfile()
 
 // Tab 与地址一一对应，便于深链与浏览器前进后退（旧地址 /me/phone 等继续可用）
 const TAB_PATHS = {
@@ -212,19 +241,25 @@ function onTabChange(name) {
 // AC-271-03：由后端按有效产权认证判定，避免业委会成员因最高身份为职务而被误禁用
 const canShowRealName = computed(() => Boolean(profile.can_show_real_name))
 
-onMounted(loadProfile)
+onMounted(() => { if (!mobile.value || activeTab.value==='profile') loadProfile() })
+watch([mobile,activeTab], ([phone,tab],[wasPhone,oldTab]) => {
+  if (wasPhone && oldTab!=='profile' && (!phone || tab==='profile')) loadProfile()
+})
 
 async function saveProfile() {
+  if (saving.value || (mobile.value && avatarUploading.value)) return
+  saving.value = true
   try {
     const changes = { nickname: profile.nickname, gender: profile.gender, birthday: profile.birthday || null }
-    if (wide.value) changes.signature = profile.signature || ''
+    if (mobile.value && canShowRealName.value) changes.real_name_visible = !!profile.real_name_visible
+    if (wide.value || mobile.value) changes.signature = profile.signature || ''
     const updated = await meApi.updateProfile(changes)
     for (const key of Object.keys(changes)) profile[key] = updated?.[key] ?? changes[key]
     ElMessage.success('已保存')
     await auth.fetchMe().catch(() => null)
   } catch (e) {
     ElMessage.error(errorText(e))
-  }
+  } finally { saving.value=false }
 }
 
 async function saveSignature() {
@@ -291,4 +326,19 @@ async function resetAvatar() {
 .profile-id a { border:0; color:var(--accent-text) }
 .identity { display:inline-block; padding:4px 10px; font-size:13px; background:var(--tint); color:var(--accent-text); border-radius:var(--radius-sm) }
 .bio { margin:14px auto 4px; white-space:pre-wrap }
+</style>
+
+<style scoped>
+.editor,.editor label { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
+.editor label { gap:7px }
+.editor small { color:var(--muted); line-height:1.6 }
+.editor input[type=date] { min-width:0; width:100%; box-sizing:border-box; background:var(--surface); color:var(--text); font:inherit; border:1px solid var(--line); padding:10px; border-radius:var(--radius-sm) }
+.portrait { position:relative; isolation:isolate; padding:16px; border-radius:var(--radius-md); overflow:hidden }
+.portrait > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-1 }
+.portrait strong { background:var(--surface); border-radius:var(--radius-btn); padding:8px 12px; margin-left:12px }
+.account-phone :deep(.page) { padding:0 }
+.account-phone :deep(.row) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
+.account-phone :deep(.el-input) { max-width:none !important }
+.account-phone :deep(.el-button),.account-phone :deep(.el-input__wrapper),.account-phone :deep(.el-select__wrapper) { min-height:44px; margin-left:0 }
+.account-phone :deep(.card) { overflow-wrap:anywhere }
 </style>

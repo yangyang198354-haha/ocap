@@ -898,9 +898,13 @@ class WebWechatScanTests(ApiTestBase):
 
     def test_second_scan_enters_existing_account(self):
         """AC-002-02：同一微信再次扫码 → 进入已有账号，不新建账号。"""
-        first = self._token_from(self._scan("scan-same"))
+        first_scan = self._scan("scan-same")
+        self.assertIn("onboarding=1&ticket=", first_scan["Location"])
+        first = self._token_from(first_scan)
         count = User.objects.count()
-        second = self._token_from(self._scan("scan-same"))
+        second_scan = self._scan("scan-same")
+        self.assertNotIn("onboarding=", second_scan["Location"])
+        second = self._token_from(second_scan)
         self.assertEqual(first.data["user"]["id"], second.data["user"]["id"])
         self.assertEqual(User.objects.count(), count)
         self.assertFalse(second.data["is_new"])

@@ -12,6 +12,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { isWideNow } from '@/layout/useBreakpoint'
 import { authApi } from '@/shared/api'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/theme/store'
@@ -35,7 +36,11 @@ onMounted(async () => {
     await useThemeStore().reconcileAfterLogin()
     const destination=sessionStorage.getItem('inviteReturn')
     sessionStorage.removeItem('inviteReturn')
-    router.replace(/^\/join#[a-f0-9]{32}$/.test(destination) ? destination : '/')
+    const next = /^\/join#[a-f0-9]{32}$/.test(destination) ? destination : '/'
+    if (!isWideNow() && (result.is_new === true || route.query.onboarding === '1')) {
+      return router.replace({path:'/profile-setup', state:{source:'wechat',next}})
+    }
+    router.replace(next)
   } catch (e) {
     error.value = e.message || '微信登录失败'
   }

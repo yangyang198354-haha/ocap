@@ -1,5 +1,7 @@
 <template>
   <div class="page">
+    <MobileResolutions v-if="mobile" ref="phoneList" :scope="scope" @create="startNew" />
+    <template v-else>
     <PageHead :title="PORTAL_TITLES.resolutions" description="公开决议与表决结果">
       <el-button v-if="auth.isChairOrVice" type="primary" @click="startNew">发起决议</el-button>
     </PageHead>
@@ -71,7 +73,10 @@
     <PagerBar panel :total="total" :page="page" :page-size="pageSize"
               @change="gotoPage" @update:page-size="changePageSize" />
 
-    <el-dialog v-model="showCreate" title="发起决议" width="min(94vw,560px)">
+    </template>
+    <el-dialog class="activity-editor" :fullscreen="mobile" @closed="preview=false" :close-on-click-modal="!mobile" :show-close="!creating" :close-on-press-escape="!creating" v-model="showCreate" title="发起决议" width="min(94vw,560px)">
+      <ActivityPreview v-if="mobile && preview" :form="form" :files="files" :audience="audience" :deadline="deadline" :reason="reason" />
+      <template v-else>
       <p v-if="limits && limits.vote_min_window_minutes" class="muted">半数以上参与者同意决议：表决窗口不少于 {{ limits.vote_min_window_minutes }} 分钟</p>
       <p v-if="originId" class="muted">重新发起自 {{ resNo(originId) }}（原决议已结束，本决议独立审批）</p>
       <el-input v-if="originId" v-model="reason" type="textarea" :rows="3" maxlength="2000" show-word-limit
@@ -81,18 +86,20 @@
       <el-select v-model="form.approval_flow_id" placeholder="审批流程" style="margin-top: 10px; width: 100%">
         <el-option v-for="f in flows" :key="f.id" :label="`${f.name}（${f.mode === 'HALF_MAJORITY' ? '半数以上参与者同意' : '指定负责人'}）`" :value="f.id" />
       </el-select>
+      <label v-if="mobile && needDeadline">表决截止时间<input type="datetime-local" v-model="form.vote_deadline" /></label>
       <el-date-picker
-        v-if="needDeadline"
+        v-else-if="needDeadline"
         v-model="form.vote_deadline"
         type="datetime"
         placeholder="表决截止时间（半数以上参与者同意必填）"
         style="margin-top: 10px; width: 100%"
       />
       <ActivityUpload v-model="files" v-model:busy="uploading" purpose="RESOLUTION" />
+      </template>
       <template #footer>
         <div class="form-actions-sticky">
-          <el-button @click="showCreate = false">取消</el-button>
-          <el-button type="primary" :disabled="uploading" @click="create">提交</el-button>
+          <el-button :disabled="creating || uploading" @click="mobile && preview ? preview=false : showCreate=false">{{ mobile && preview ? '返回修改':'取消' }}</el-button>
+        <el-button type="primary" :disabled="uploading" :loading="creating" @click="mobile ? proceed() : create()">{{ mobile ? (preview?'提交决议':'预览'):'提交' }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -100,6 +107,10 @@
 </template>
 
 <script setup>
+import ActivityPreview from './parts/ActivityPreview.vue'
+import { ElMessageBox } from 'element-plus'
+import MobileResolutions from './parts/MobileResolutions.vue'
+import { inject } from 'vue'
 import ActivityUpload from './parts/ActivityUpload.vue'
 import ResolutionDetail from './ResolutionDetail.vue'
 import { useIsWide } from '@/layout/useBreakpoint'
@@ -121,6 +132,10 @@ const props = defineProps({ section: { type: String, default: 'public' } })
 const SECTION_TITLES = { public: '公开决议', mine: '我发起的', todo: '待我表决' }
 const route = useRoute()
 const auth = useAuthStore()
+const mobile = inject('mobileParticipation', ref(false))
+const phoneList = ref(null)
+const creating = ref(false)
+watch(mobile, active => { if (!active) load() })
 const scope = computed(() => (SECTION_TITLES[props.section] ? props.section : 'public'))
 const sectionTitle = computed(() => SECTION_TITLES[scope.value])
 const wide = useIsWide('(min-width: 1100px)')
@@ -197,8 +212,28 @@ function startNew() {
   showCreate.value = true
 }
 
+const audience = computed(() => flows.value.find(f=>f.id===form.approval_flow_id)?.name)
+const deadline = computed(() => needDeadline.value ? form.vote_deadline : null)
+const preview = ref(false)
+async function proceed() {
+  if (creating.value || uploading.value || !auth.isChairOrVice) return
+  if (!form.title.trim()) return ElMessage.warning('请填写标题')
+  if (!form.content.trim()) return ElMessage.warning('请填写决议内容')
+  if (!audience.value) return ElMessage.warning('请选择审批流程')
+  if (needDeadline.value && !(Date.parse(deadline.value)>Date.now()+(limits.value?.vote_min_window_minutes || 0)*60000)) {
+    return ElMessage.warning('请选择符合时间要求的截止时间')
+  }
+  if (!preview.value) {
+    preview.value = true
+    document.querySelector('.activity-editor')?.scrollTo?.(0,0)
+    return
+  }
+  if (await ElMessageBox.confirm(form.title+' · '+audience.value,'确认提交决议',{confirmButtonText:'确认提交决议',cancelButtonText:'返回'}).catch(()=>false)) await create()
+}
+
 async function create() {
-  if (uploading.value) return
+  if (uploading.value || creating.value) return
+  creating.value = true
   try {
     const body = { title: form.title, content: form.content, approval_flow_id: form.approval_flow_id,
       attachment_ids: files.value.map(f=>f.id),
@@ -211,19 +246,21 @@ async function create() {
     originId.value = null
     showCreate.value = false
     ElMessage.success('已提交审批')
-    load()
+    if (mobile.value) phoneList.value?.refresh()
+    else load()
   } catch (e) {
     ElMessage.error(errorText(e))
-  }
+  } finally { creating.value = false }
 }
 
 // 从失败决议详情跳转而来：带 origin 参数预填并直接打开发起框（REQ-FUNC-271/273）
 async function prefillFromOrigin() {
   const id = Number(route.query.origin)
-  if (!id) return
+  if (!id || (mobile.value && !auth.isChairOrVice)) return
   try {
     const origin = await resolutionApi.detail(id)
     if (Number(route.query.origin) !== id) return
+    if (mobile.value && (origin.status!=='REJECTED' || origin.reopened_by_id || origin.initiator?.id!==auth.me?.profile?.id)) return
     reason.value = ''
     files.value = []
     form.approval_flow_id = form.vote_deadline = null
@@ -239,6 +276,7 @@ async function prefillFromOrigin() {
 // 兄弟路由复用同一实例，分区变化时重新加载
 watch(() => route.query.origin, prefillFromOrigin)
 watch(scope, () => {
+  if (mobile.value) return
   query.value = keyword.value = ''
   picked.value = null
   clear()
@@ -247,7 +285,7 @@ watch(scope, () => {
 
 onMounted(async () => {
   await auth.fetchMe().catch(() => null)
-  load()
+  if (!mobile.value) load()
   prefillFromOrigin()
   try {
     limits.value = await meApi.limits()

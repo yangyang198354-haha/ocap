@@ -1,7 +1,38 @@
 <template>
-  <div class="page">
-    <WorkNav />
+  <div v-if="mobile && !auth.isCommittee" class="page"><p class="card">{{ auth.me?'需要业委会成员身份':'正在加载…' }}</p></div>
+  <div v-else class="page" :class="{'phone-work':mobile}">
     <ImportReview ref="review" @confirm="importReviewed" />
+    <MobileFinanceRecords v-if="mobile" v-show="!showCreate" ref="mobileList" v-model:account="importAccountId"
+      :upload="importFile" :importing="importing" @create="router.push('/income?action=create')" @template="downloadTemplate" @detail="showDetail($event.id)">
+      <template #result>
+        <section v-if="importSummary" class="card stack" role="status">
+          <div class="pair"><b>3 {{ importSummary.imported?'已生成草稿':'未生成草稿' }}</b><el-button link @click="importSummary=null">关闭</el-button></div>
+          <span>有效 {{ importSummary.imported }} 笔 · 跳过 {{ importSummary.failed || 0 }} 行</span>
+          <small v-if="importSummary.imported">请在草稿中选择流程并提交审批，通过后入账。</small>
+          <small v-for="e in skipped" :key="e.row">第 {{ e.row }} 行 · {{ e.detail }}</small>
+        </section>
+      </template>
+      <template #actions="{item}">
+        <details v-if="['DRAFT','WITHDRAWN'].includes(item.status)">
+          <summary>{{ item.status==='DRAFT'?'处理草稿':'重新提交' }}</summary>
+          <div class="stack">
+            <el-select v-model="draftFlows[item.id]" placeholder="选择审批流程">
+              <el-option v-for="f in flows" :key="f.id" :label="f.name" :value="f.id" />
+            </el-select>
+            <div class="pair">
+              <el-button link @click="openReissue(item,true)">编辑</el-button>
+              <el-button link type="danger" @click="deleteSheet(item.id)">删除</el-button>
+              <el-button type="primary" :disabled="!draftFlows[item.id] || submitting" @click="submit(item,draftFlows[item.id])">提交审批</el-button>
+            </div>
+          </div>
+        </details>
+        <el-button v-if="item.status==='REJECTED' && !item.reopened_by_id" @click="openReissue(item)">重新发起</el-button>
+        <el-button v-if="item.status==='PENDING'" type="danger" plain @click="withdraw(item.id)">撤回</el-button>
+        <el-button v-if="item.status==='EFFECTIVE' && item.can_void" type="danger" plain @click="voidSheet(item.id)">作废</el-button>
+      </template>
+    </MobileFinanceRecords>
+    <template v-else>
+    <WorkNav />
     <PageHead :title="PORTAL_TITLES.income" />
     <BusinessBanner v-if="!showCreate && !noAccounts && !skipped.length && !importing" name="income"
                     label="收入管理" description="支持逐条录入与批量导入">录入收入</BusinessBanner>
@@ -27,8 +58,6 @@
         <div v-for="(s, i) in skipped" :key="i" class="muted">第 {{ s.row }} 行：{{ s.reason === 'DUPLICATE' ? '重复' : '错误' }}（{{ s.detail }}）</div>
       </div>
     </div>
-    <BusinessBanner v-if="!showCreate && !noAccounts && !skipped.length && !importing" name="income"
-                    label="收入管理" description="支持逐条录入与批量导入">录入收入</BusinessBanner>
     <div v-show="!showCreate" class="card business-panel">
       <h2 class="title title-flat">收入记录</h2>
       <el-empty v-if="!items.length" description="暂无收入表" />
@@ -64,6 +93,7 @@
     </div>
     <PagerBar v-show="!showCreate" panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
+    </template>
     <section v-if="showCreate" class="card personal-stack personal-enter">
       <h2>{{ editing ? '编辑收入表' : '逐条录入收入' }}</h2>
       <p v-if="originId" class="muted">重新发起自 #{{ originId }}（原收入表已结束，本表独立审批）</p>
@@ -73,6 +103,22 @@
         <p v-if="noAccounts" class="muted">暂无可用账户</p>
       </div>
       <p v-if="categoryError">分类加载失败 <el-button @click="refreshCategories">重试</el-button></p>
+      <template v-if="mobile">
+        <article class="card stack income-line" v-for="(r,i) in form.records" :key="i">
+          <div class="pair"><b>第 {{ i+1 }} 笔</b>
+            <el-button v-if="form.records.length>1" type="danger" link @click="form.records.splice(i,1)">删除此笔</el-button>
+          </div>
+          <label>金额（元）<input class="work-field" inputmode="decimal" placeholder="0.00" v-model="r.amount"></label>
+          <label>收入日期<input type="date" v-model="r.occurred_on"></label>
+          <label>收入类型<el-select v-model="r.category" filterable placeholder="请选择收入类型">
+            <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
+          </el-select></label>
+          <label>来源说明<el-input v-model="r.source_note" maxlength="200" placeholder="勿含个人信息" /></label>
+          <label>备注（选填）<el-input v-model="r.remark" maxlength="200" /></label>
+          <span v-if="stats.errors[i] && (attempted || r.amount || r.category)" class="invalid" role="alert">{{ stats.errors[i] }}</span>
+        </article>
+      </template>
+      <template v-else>
       <p class="muted">从 Excel 粘贴四列（日期、收入类型、来源说明、金额），可附第 5 列备注。Enter 向下录入。</p>
       <div class="entry-box" @paste="paste">
         <table class="entry-grid">
@@ -93,9 +139,10 @@
           </tbody>
         </table>
       </div>
+      </template>
       <div class="community-line">
         <el-button :disabled="form.records.length>=limit" @click="form.records.push(newRecord())">再加一条</el-button>
-        <b>有效 {{ stats.count }} 笔 · 合计 ¥{{ (stats.total/100).toFixed(2) }}</b>
+        <b v-if="!mobile">有效 {{ stats.count }} 笔 · 合计 ¥{{ (stats.total/100).toFixed(2) }}</b>
       </div>
       <div class="row" style="margin-top: 10px">
         <el-upload :show-file-list="false" :http-request="uploadVoucher" accept="image/*,application/pdf">
@@ -103,22 +150,26 @@
         </el-upload>
         <span class="muted">{{ voucherIds.length }} 个附件</span>
       </div>
-      <div class="row">
+      <div :class="mobile?'work-dock stack':'row'">
+        <b v-if="mobile">有效 {{ stats.count }} 笔 · 合计 ¥{{ (stats.total/100).toFixed(2) }}</b>
         <el-select v-model="flowId" placeholder="选择审批流程" style="max-width:260px">
           <el-option v-for="flow in flows" :key="flow.id" :label="flow.name" :value="flow.id" />
         </el-select>
+        <div :class="mobile?'pair':'desktop-buttons'">
         <el-button @click="closeForm">取消</el-button>
         <el-button type="primary" :loading="saving" :disabled="!createAccountId" @click="create()">保存为草稿</el-button>
-        <el-button :loading="saving" :disabled="!flowId || !createAccountId" @click="create(true)">保存并提交审批</el-button>
+        <el-button :loading="saving" :disabled="!flowId || !createAccountId" @click="create(true)">{{ mobile?'提交审批':'保存并提交审批' }}</el-button>
+        </div>
       </div>
     </section>
 
-    <el-dialog v-model="showDetailDialog" title="收入表明细" width="min(850px,94vw)">
+    <el-dialog :fullscreen="mobile" class="work-dialog" v-model="showDetailDialog" title="收入表明细" width="min(850px,94vw)">
       <ApprovalTimeline v-if="detail?.approval_instance_id" :key="detail.approval_instance_id" :instance-id="detail.approval_instance_id" />
       <p v-if="detail?.status === 'REJECTED'" class="muted">该收入表已结束（审批未通过），如需再次提交请新建。</p>
       <p v-if="detail?.origin_id" class="muted">重新发起自 #{{ detail.origin_id }}</p>
       <p v-if="detail?.reopened_by_id" class="muted">已由 #{{ detail.reopened_by_id }} 重新发起</p>
-      <el-table :data="detail?.records || []" size="small">
+      <WorkLines v-if="mobile" :key="detail?.id" :rows="detail?.records || []" />
+      <el-table v-else :data="detail?.records || []" size="small">
         <el-table-column class-name="data-number" prop="line_no" label="#" width="50" />
         <el-table-column class-name="data-number" prop="occurred_on" label="日期" width="110" />
         <el-table-column prop="amount" label="金额" min-width="115" align="right" class-name="business-money" />
@@ -133,6 +184,10 @@
 </template>
 
 <script setup>
+import MobileFinanceRecords from './parts/MobileFinanceRecords.vue'
+import WorkLines from './parts/WorkLines.vue'
+import { useAuthStore } from '@/stores/auth'
+import { inject } from 'vue'
 import BusinessBanner from './parts/BusinessBanner.vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorkNav from './parts/WorkNav.vue'
@@ -153,6 +208,10 @@ import { confirmDanger } from '@/shared/confirm'
 import { usePaging } from '@/shared/usePaging'
 
 const { items, total, page, pageSize, reload, goto, setPageSize } = usePaging({ fetch: (params) => incomeApi.adminList(params) })
+const mobile=inject('mobileWork',ref(false))
+const auth=useAuthStore()
+const mobileList=ref(null), importSummary=ref(null), attempted=ref(false), submitting=ref(false)
+watch(mobile, active=>{ if (!active) load() })
 const route=useRoute(), router=useRouter()
 const review=ref(null), editing=ref(null), saving=ref(false)
 const { categories,categoryError,refreshCategories }=useCategories('INCOME')
@@ -160,6 +219,7 @@ const limits = ref({})
 const amountMax = ref('')
 const flows = ref([])
 const flowId = ref(null)
+const draftFlows = reactive({})
 const importAccountId = ref(null)
 const createAccountId = ref(null)
 const noAccounts = ref(false)
@@ -177,6 +237,7 @@ const newRecord = () => ({ occurred_on: '', amount: '', category: '', source_not
 const form = reactive({ records: [newRecord()] })
 
 async function load() {
+  if (mobile.value) return mobileList.value?.refresh()
   try {
     await reload()
   } catch (e) {
@@ -208,6 +269,7 @@ function closeForm() {
   if(route?.query?.action) router.replace('/income')
 }
 function openCreate() {
+  attempted.value=false
   editing.value=null
   form.records = [newRecord()]
   voucherIds.value = []
@@ -219,6 +281,7 @@ function openCreate() {
 async function openReissue(item,edit=false) {
   try {
     const origin = await incomeApi.adminDetail(item.id)
+    attempted.value=false
     form.records = (origin.records || []).map((r) => ({
       occurred_on: r.occurred_on, amount: r.amount, category: r.category,
       source_note: r.source_note, remark: r.remark
@@ -273,6 +336,7 @@ const stats=computed(()=>{
     if(!categories.value.includes(r.category)) return '类型未匹配'
     const amount=Math.round(Number(r.amount)*100)
     if(!/^\d+(\.\d{1,2})?$/.test(r.amount) || amount<=0 || !Number.isSafeInteger(amount)) return '金额错误'
+    if (mobile.value && amountMax.value && amount>Math.round(Number(amountMax.value)*100)) return '金额超过单笔上限'
     const key=JSON.stringify([date,r.category,r.source_note?.trim(),amount])
     if(seen.has(key)) return '重复'
     seen.add(key)
@@ -301,11 +365,14 @@ async function down(i,column) {
 async function create(send=false) {
   if(saving.value) return
   if (!createAccountId.value) return ElMessage.warning('请选择入账账户')
+  attempted.value=true
   const invalid=stats.value.errors.findIndex(Boolean)
+  if (mobile.value && invalid>=0) document.querySelectorAll('.income-line')[invalid]?.scrollIntoView?.({block:'center'})
   if(invalid>=0) return ElMessage.warning(`第 ${invalid+1} 行：${stats.value.errors[invalid]}`)
   saving.value=true
   try {
     const body={ records:form.records, voucher_ids:voucherIds.value }
+    if(mobile.value && !editing.value) body.title=form.records[0].category+(form.records.length>1?'等 '+form.records.length+' 笔':'')
     const saved=editing.value
       ? await incomeApi.update(editing.value.id, body)
       : await incomeApi.create({...body,account_id:createAccountId.value,origin_id:originId.value || undefined})
@@ -330,6 +397,7 @@ async function importReviewed(file, options) {
   try {
     const data = await incomeApi.importFile(file, options.accountId, options)
     const summary = data.import_summary || {}
+    importSummary.value=summary
     skipped.value = summary.errors || []
     if (!summary.imported) ElMessage.warning('全部行均被跳过，未创建收入表')
     else ElMessage.success(`导入 ${summary.imported} 行，跳过 ${summary.failed} 行`)
@@ -350,16 +418,18 @@ async function showDetail(id) {
   }
 }
 
-async function submit(item) {
-  if (!flowId.value) return ElMessage.warning('请选择审批流程')
+async function submit(item, selectedFlow = flowId.value) {
+  if (submitting.value) return
+  if (!selectedFlow) return ElMessage.warning('请选择审批流程')
+  submitting.value=true
   try {
-    if (item.status === 'WITHDRAWN') await incomeApi.resubmit(item.id, flowId.value)
-    else await incomeApi.submit(item.id, flowId.value)
+    if (item.status === 'WITHDRAWN') await incomeApi.resubmit(item.id, selectedFlow)
+    else await incomeApi.submit(item.id, selectedFlow)
     ElMessage.success('已提交审批')
     load()
   } catch (e) {
     ElMessage.error(errorText(e))
-  }
+  } finally { submitting.value=false }
 }
 
 async function withdraw(id) {
@@ -397,7 +467,7 @@ async function deleteSheet(id) {
 
 onMounted(async () => {
   if(route?.query?.action==='create') openCreate()
-  load()
+  if (!mobile.value) load()
   loadLimits()
   try {
     const data = await approvalApi.flows('INCOME')
@@ -409,6 +479,12 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.desktop-buttons { display:contents }
+.phone-work .income-line { background:var(--glass); padding:12px }
+.phone-work .income-line label { display:grid; gap:5px; min-width:0 }
+.phone-work .work-dock .el-button { margin:0; padding-inline:9px }
+.phone-work .personal-stack { padding:12px }
+
 .entry-box { overflow:auto; max-height:50vh }
 .entry-grid { min-width:870px; width:100%; border-collapse:collapse; table-layout:fixed }
 .entry-grid th,.entry-grid td { padding:7px; border:1px solid var(--line); text-align:left }

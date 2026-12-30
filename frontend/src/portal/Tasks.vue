@@ -1,5 +1,6 @@
 <template>
-  <div class="page business-page">
+  <MobileTasks v-if="mobile" />
+  <div v-else class="page business-page">
     <WorkNav />
     <div class="task-heading">
       <BusinessArt name="desk-approval" />
@@ -85,6 +86,8 @@
 </template>
 
 <script setup>
+import MobileTasks from './parts/MobileTasks.vue'
+import './parts/mobileWork.css'
 import BusinessArt from './parts/BusinessArt.vue'
 import { inject } from 'vue'
 import { useRoute } from 'vue-router'
@@ -105,6 +108,7 @@ import { APPROVAL_ACTION_LABELS, APPROVAL_STATUS_LABELS, FLOW_SCOPE_TEXT, STEP_S
 import { useInboxStore } from '@/stores/inbox'
 import { usePaging } from '@/shared/usePaging'
 
+const mobile = inject('mobileWork',ref(false))
 const refreshInbox = inject('refreshInbox', () => {})
 const inbox = useInboxStore()
 const scope = ref('')
@@ -178,6 +182,7 @@ const narrowTasks = computed(() => {
   return match ? [match, ...tasks.value.filter(t => t !== match)] : tasks.value
 })
 async function enter() {
+  if (mobile.value) return
   selectedId.value = Number(route?.query?.id)
   view.value = route?.query?.view === 'handled' ? 'handled' : 'todo'
   scope.value = ''
@@ -189,6 +194,7 @@ async function enter() {
   await load()
 }
 watch(() => route?.query?.id, enter)
+watch(mobile, enter)
 onMounted(enter)
 </script>
 

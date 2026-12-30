@@ -3,8 +3,10 @@
   <div>
     <div id="review" class="card">
       <h2 class="title">{{ RESIDENT_REVIEW_TITLE }} <el-badge v-if="toReview.length" :value="toReview.length" /></h2>
-      <p v-if="!toReview.length" class="muted">暂无待确认的同住人申请</p>
-      <div v-for="item in toReview" :key="item.id" class="row list-item-top">
+      <p v-if="pendingError" role="alert">待处理申请加载失败 <el-button @click="loadPending">重试</el-button></p>
+      <p v-else-if="loading" role="status">正在加载…</p>
+      <p v-else-if="!toReview.length" class="muted">暂无待确认的同住人申请</p>
+      <div v-for="item in loading || pendingError ? [] : toReview" :key="item.id" class="row list-item-top">
         <span>
           <router-link v-if="item.applicant?.id" :to="`/users/${item.applicant.id}/profile`">{{ item.applicant?.nickname || item.applicant?.account_no }}</router-link>
           <template v-else>{{ item.applicant?.nickname || item.applicant?.account_no }}</template>
@@ -21,7 +23,9 @@
 
     <div class="card">
       <h2 class="title">已通过记录</h2>
-      <p v-if="!approved.length" class="muted">暂无已通过的同住人申请</p>
+      <p v-if="historyError" role="alert">已通过记录加载失败 <el-button @click="loadApproved">重试</el-button></p>
+      <p v-else-if="!approved" role="status">正在加载…</p>
+      <p v-else-if="!approved.length" class="muted">暂无已通过的同住人申请</p>
       <div v-for="item in approved" :key="item.id" class="list-item-top">
         <div class="row">
           <span>
@@ -49,13 +53,39 @@ import { errorText, formatDateTime } from '@/shared/format'
 import { useHousingStore } from '@/stores/housing'
 
 import ReviewActions from './ReviewActions.vue'
-defineProps({ managed:Boolean })
+const props = defineProps({ managed:Boolean, mobile:Boolean })
 const store = useHousingStore()
 const { toReview } = storeToRefs(store)
-const approved = ref([])
+const approved = ref(null)
+const historyError = ref(false)
+const pendingError = ref(false)
+const loading = ref(false)
 
 async function loadApproved() {
-  approved.value = await unitApi.approvedResidentApplications().catch(e => { ElMessage.error(errorText(e)); return [] })
+  historyError.value = false
+  approved.value = null
+  try {
+    const data = await unitApi.approvedResidentApplications()
+    approved.value = data?.results || data || []
+  } catch (e) {
+    if (props.mobile) historyError.value = true
+    else {
+      ElMessage.error(errorText(e))
+      approved.value = []
+    }
+  }
+}
+
+async function loadPending() {
+  loading.value = true
+  pendingError.value = false
+  try {
+    if (!props.mobile) return await store.loadLists()
+    const data = await unitApi.residentApplicationsToReview()
+    store.toReview = data?.results || data || []
+    store.reviewLoaded = true
+  } catch { pendingError.value = true }
+  finally { loading.value = false }
 }
 
 async function decideResident(id, action) {
@@ -69,11 +99,8 @@ async function decideResident(id, action) {
   }
 }
 
-onMounted(async () => {
-  try {
-    await Promise.all([store.loadLists(), loadApproved()])
-  } catch (e) {
-    ElMessage.error(errorText(e))
-  }
+onMounted(() => {
+  loadPending()
+  loadApproved()
 })
 </script>

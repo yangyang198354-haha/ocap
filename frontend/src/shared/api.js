@@ -126,7 +126,7 @@ export const resolutionApi = {
   withdraw: (id) => post(`/resolutions/${id}/withdraw`, {}),
   // 重新提交需带标题、正文、流程（半数以上参与者同意另需 vote_deadline），后端 _validate_submission
   resubmit: (id, data) => post(`/resolutions/${id}/resubmit`, data),
-  vote: (id, choice) => post(`/resolutions/${id}/votes`, { choice })
+  vote: (id, choice, revision) => post(`/resolutions/${id}/votes`, { choice, ...(revision ? { revision } : {}) })
 }
 
 export const claimApi = {

@@ -6,7 +6,7 @@ import { LEGACY_UNITS_HASH } from '@/layout/menus'
 import { isWideNow } from '@/layout/useBreakpoint'
 
 // 同一组件按 section 对应多条路由：各只 import 一次（兄弟路由复用同一组件实例，ADR-119）
-const UnitsPage = () => import('@/portal/Units.vue')
+const UnitsPage = () => import('@/portal/UnitsPage.vue')
 const ResolutionsPage = () => import('@/portal/Resolutions.vue')
 const ClaimsPage = () => import('@/portal/Claims.vue')
 const AdminFinancePage = () => import('@/admin/AdminFinance.vue')

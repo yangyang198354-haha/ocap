@@ -126,7 +126,7 @@
             <UiIcon name="clipboard" class="home-empty-icon is-neon" />
             <UiIcon name="ballot" class="home-empty-icon is-terminal" />
             <p class="empty-note">暂无进行中的投票</p>
-            <router-link to="/polls" class="link card-link">查看历史<span class="card-link-arrow">→</span></router-link>
+            <router-link :to="desktop ? '/polls' : '/polls?status=CLOSED'" class="link card-link">查看历史<span class="card-link-arrow">→</span></router-link>
           </div>
         </section>
 

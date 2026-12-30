@@ -385,7 +385,7 @@ describe('e2e', () => {
     await group.trigger('click')
     await vi.waitFor(() => expect(document.querySelector('.inbox-dialog a[href="/units?tab=review"]')).toBeTruthy())
     document.querySelector('.inbox-dialog a[href="/units?tab=review"]').click()
-    await vi.waitFor(() => expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toContain('待我确认的同住人申请'))
+    await vi.waitFor(() => expect(wrapper.get('.mobile-units #review h2').text()).toContain('待我确认的同住人申请'))
     expect(router.currentRoute.value.fullPath).toBe('/units?tab=review')
     expect(calls('/resident-applications/to-review').length).toBeGreaterThan(0)
     expect(wrapper.text()).toContain('申请人4')
@@ -407,6 +407,8 @@ describe('e2e', () => {
     ['TC-E2E-4203', 'mine', '/resolutions/mine'],
     ['TC-E2E-4204', 'todo', '/resolutions/todo']
   ])('%s / AC-380-01、AC-381-01 %s 支持上一页、下一页、页码、50 和 100 条/页', async (_id, scope, path) => {
+    // 桌面分页，手机端采用加载更多。
+    vi.stubGlobal('matchMedia', query => ({ matches:query.includes('768px'), addEventListener() {}, removeEventListener() {} }))
     installRoutes({ '/resolutions': (arg) => resolutionPage(arg) })
     await router.push(path)
     const pinia = createPinia()

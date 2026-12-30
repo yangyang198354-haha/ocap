@@ -53,7 +53,7 @@ async function resolve(){
     if(route.hash===hash)info.value=data
   }catch(e){if(route.hash===hash)error.value=e.message}
 }
-watch(()=>route.hash,resolve,{immediate:true})
+watch(()=>route.hash,()=>{name.value='';resolve()},{immediate:true})
 async function apply(){
   if(busy.value)return
   if(!name.value.trim())return ElMessage.warning('请填写真实姓名')
@@ -67,7 +67,7 @@ async function apply(){
 </script>
 <style scoped>
 .join{min-height:100dvh;background:radial-gradient(ellipse at 75% 15%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 45%),var(--bg);color:var(--text);display:grid;place-items:center;padding:24px 18px;box-sizing:border-box}
-section{text-align:center;width:min(100%,420px);min-width:0}
+section{overflow-wrap:anywhere;text-align:center;width:min(100%,420px);min-width:0}
 img{width:78%;max-width:315px}h1{font-size:24px;margin:12px 0 23px}h2{font-size:19px}
 .join-panel,form{display:flex;flex-direction:column;gap:20px}.join-panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:26px;box-shadow:var(--shadow)}
 label,strong{text-align:left;font-size:16px}.el-input{margin-top:9px}.el-button,.el-input{height:46px;border-radius:14px}

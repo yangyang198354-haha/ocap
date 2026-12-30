@@ -38,7 +38,7 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 4l-8 8 8 8"/></svg>
           </button>
           <strong>{{ mobileFinance && route.query.report_id ? '报表详情' : phoneTitle }}</strong>
-          <button v-if="!mobileFinance && !route.path.startsWith('/info/')" type="button" aria-label="打开主导航" @click="drawerOpen = true"><UiIcon name="menu" /></button>
+          <button v-if="!mobileWork && !mobileParticipation && !mobileUnits && !mobileFinance && !route.path.startsWith('/info/')" type="button" aria-label="打开主导航" @click="drawerOpen = true"><UiIcon name="menu" /></button>
         </div>
         <div v-else class="topbar-inner row">
           <button v-if="!phoneHome" type="button" class="portal-nav-toggle" :aria-label="collapsed ? '展开导航' : '收起导航'"
@@ -62,7 +62,7 @@
         </div>
       </header>
       <main ref="main" class="portal-main layout-main" :class="{ 'business-page': route.path !== '/', 'phone-secondary': secondary }">
-        <SubNavBar v-if="!mobileFinance && active.node && active.node.children" :items="active.node.children" :badges="{ pendingReview: housing.pendingReviewCount }" />
+        <SubNavBar v-if="!mobileWork && !mobileParticipation && !mobileUnits && !mobileFinance && active.node && active.node.children" :items="active.node.children" :badges="{ pendingReview: housing.pendingReviewCount }" />
         <router-view v-slot="{ Component }">
           <KeepAlive include="InfoList">
             <component :is="Component" :key="route.path.startsWith('/polls/') || route.path.startsWith('/info/') ? route.path : undefined" />
@@ -103,7 +103,24 @@ provide('refreshInbox', () => inbox.refresh(true))
 const route = useRoute()
 const router = useRouter()
 const desktop = useIsWide()
+const mobileWork = computed(() => !desktop.value && ['/workbench','/tasks','/claims','/income','/historical-expenses'].includes(route.path))
+provide('mobileWork', computed(() => !desktop.value))
+const mobileParticipation = computed(() => !desktop.value && /^\/(resolutions|polls)(\/|$)/.test(route.path))
+provide('mobileParticipation', computed(() => !desktop.value))
+const pollKind = ref('')
+provide('pollKind', pollKind)
 const mobileFinance = computed(() => !desktop.value && route.path === '/reports')
+const mobileUnits = computed(() => !desktop.value && (route.path.startsWith('/units') || route.path === '/me/identity'))
+const unitTitle = computed(() => {
+  if (!mobileUnits.value) return ''
+  const { guide, tab, unit } = route.query
+  if (tab === 'review' || route.hash === '#review') return '待处理申请'
+  if (tab === 'records' || tab === 'mine') return '认证记录'
+  if (route.path === '/units/appeal') return '提交证明材料'
+  if (route.path === '/units/pick') return ({ owner:'业主认证', resident:'同住申请' })[guide] || '身份认证'
+  if (route.path === '/units/applications') return tab === 'form' ? '同住申请' : '同住管理'
+  return unit ? '房屋详情' : '我的房屋'
+})
 const phoneHome = computed(() => !desktop.value && route.path === '/')
 const secondary = computed(() => !desktop.value && !['/', '/info', '/cyber', '/me'].includes(route.path))
 const phoneTitles = {
@@ -111,10 +128,10 @@ const phoneTitles = {
   '/me/cancel':'账号注销', '/me/privacy':'隐私保护', '/me/style':'主题外观', '/me/settings':'系统设置',
   '/units':'我的房屋', '/me/identity':'我的房屋', '/units/pick':'身份认证', '/units/appeal':'产权核验',
   '/units/applications':'同住管理', '/reports':'财务公开', '/income':'收入管理', '/claims':'报销与备用金',
-  '/polls':'意见收集', '/resolutions':'公开决议', '/resolutions/todo':'待我表决', '/resolutions/mine':'我发起的'
+  '/polls':'意见收集', '/resolutions':'公开决议', '/resolutions/todo':'待我处理', '/resolutions/mine':'我发起的'
 }
 const detailParents = { info:'/info', polls:'/polls', resolutions:'/resolutions', users:'/me', units:'/me', me:'/me' }
-const phoneTitle = computed(() => workTitle.value || phoneTitles[route.path] ||
+const phoneTitle = computed(() => (mobileParticipation.value && route.path.startsWith('/polls') && (pollKind.value || route.query.kind)==='REP_VOTE' ? '业主代表表决' : '') || unitTitle.value || workTitle.value || phoneTitles[route.path] ||
   ({ info:'信息公开详情', polls:'意见收集详情', resolutions:'决议详情', users:'个人主页' })[route.path.split('/')[1]] || '社区服务')
 function back() {
   const previous = window.history.state?.back
@@ -122,6 +139,9 @@ function back() {
     return router.replace({ query:{ ...route.query, report_id:undefined, view:'reports' } })
   }
   if (previous && !/^\/(admin|login|register|forgot-password)(\/|\?|$)/.test(previous)) return router.back()
+  if (mobileUnits.value && (route.path !== '/units' || route.query.unit || route.query.tab || route.hash)) return router.replace('/units')
+  if (route.path.startsWith('/polls/') && (pollKind.value || route.query.kind)==='REP_VOTE') return router.replace('/polls?kind=REP_VOTE')
+  if (mobileWork.value && (route.query.id || route.query.action)) return router.replace({path:route.path,query:{view:route.query.view,kind:route.query.kind}})
   const parent = detailParents[route.path.split('/')[1]]
   router.replace(parent && parent !== route.path ? parent : '/')
 }
@@ -208,8 +228,9 @@ window.addEventListener('resize', onWindowResize)
 onBeforeUnmount(() => { stopResize(); window.removeEventListener('resize', onWindowResize) })
 // 菜单按身份显示，需要先取 /me；未加载时先显示全员项（AC-211-04）
 const workTitle = computed(() => ({
-  '/workbench':'我的工作台', '/tasks':'审批待办', '/historical-expenses':'历史支出导入',
-  '/claims':({ create:'新建申请', settle:'备用金核销' })[route.query?.action]
+  '/workbench':'我的工作台', '/tasks':route.query.id?'审批详情':'审批中心', '/historical-expenses':'历史支出导入',
+  '/income':route.query.action==='create'?'新增收入':'收入管理',
+  '/claims':({ create:route.query.type==='ADVANCE'?'预借备用金':'报销申请', settle:'备用金核销' })[route.query?.action]
 })[route.path])
 const menu = computed(() => visibleMenu(PORTAL_MENU, { isCommittee: auth.isCommittee }))
 const communityMenu = computed(() => menu.value.filter(node => node.key !== 'cyber' && (!isWide.value || !['home', 'info'].includes(node.key))))

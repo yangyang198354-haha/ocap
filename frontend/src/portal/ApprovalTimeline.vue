@@ -1,7 +1,7 @@
 <template>
   <div>
     <p v-if="loading" class="muted">加载中…</p>
-    <p v-else-if="error" class="muted">{{ error }}</p>
+    <p v-else-if="error" class="muted">{{ error }} <el-button @click="load">重试</el-button></p>
     <template v-else-if="timeline">
       <div class="row" style="justify-content: space-between">
         <b>{{ timeline.subject_title }}</b>
@@ -61,8 +61,8 @@ import AuthImage from './parts/AuthImage.vue'
 import { ElMessage } from 'element-plus'
 import { downloadApprovalPdf } from '@/shared/approvalPdf'
 
-const props = defineProps({ instanceId: { type: Number, required: true }, admin: Boolean })
-const timeline = ref(null)
+const props = defineProps({ initial:Object, instanceId: { type: Number, required: true }, admin: Boolean })
+const timeline = ref(props.initial || null)
 const loading = ref(false)
 const error = ref('')
 const exporting = ref(false)
@@ -90,7 +90,7 @@ async function exportPdf(print) {
   finally { exporting.value = false }
 }
 
-watch(() => props.instanceId, load, { immediate: true })
+watch(() => props.instanceId, load, { immediate: !props.initial })
 defineExpose({ reload: load })
 </script>
 

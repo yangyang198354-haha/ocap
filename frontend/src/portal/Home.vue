@@ -103,9 +103,8 @@
             </div>
             <router-link to="/polls" class="link card-link">查看全部<span class="card-link-arrow">→</span></router-link>
           </div>
-          <p v-if="pollError" role="status">意见收集加载失败，<button class="retry" @click="sharedPolls ? inbox.refresh(true) : loadPolls()">重试</button></p>
-          <p v-else-if="!polls" role="status">正在加载意见收集…</p>
-          <template v-else-if="poll">
+          <p v-if="!pollError && !polls" role="status">正在加载意见收集…</p>
+          <template v-else-if="!pollError && poll">
             <router-link :to="`/polls/${poll.id}`" class="home-poll-title home-action">{{ poll.title }}</router-link>
             <div class="meta">
               <span>{{ poll.kind === 'REP_VOTE' ? '业主代表投票' : '调查' }}</span>

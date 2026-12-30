@@ -1,0 +1,7 @@
+@media(max-width:767.98px) {
+  html[data-theme] .portal-shell .topbar-inner .topbar-user { display:none }
+  html[data-theme] .portal-shell .topbar-inner { min-height:52px; padding:4px 12px }
+  html[data-theme] .portal-shell .home-toolbar { position:static; background:transparent; backdrop-filter:none; border:0; box-shadow:none }
+  html[data-theme] .portal-shell .home-toolbar .topbar-inner { min-height:44px; padding:0 12px; justify-content:space-between }
+}
+html[data-theme] .portal-shell.is-cyber .portal-main { padding:0; width:100%; max-width:none; margin:0; container: cyber-panel / inline-size; display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }

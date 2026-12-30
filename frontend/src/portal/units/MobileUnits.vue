@@ -173,7 +173,7 @@ const view = computed(() => {
 const prefill = computed(() => {
   const proof = view.value==='proof'
   const row = (proof ? store.myAppeals : store.myApplications)
-    .find(r => r.status==='WITHDRAWN' && String(r.id)===route.query.retry)
+    .find(record => record.status==='WITHDRAWN' && String(record.id)===route.query.retry)
   if (!row) return null
   return { nonce:row.id, address:row.unit?.specific_part, unitId:row.unit?.unit_id, ...(proof
     ? { ownerName:row.owner_name, previousAppealId:row.id }

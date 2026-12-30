@@ -35,11 +35,16 @@ function setViewport(wide) {
     delete window.matchMedia
   }
 }
+let mountedWrapper = null
 async function mountApp() {
+  // 用例间复用单例 router 但每例新建 pinia；先卸载上一例残留 App，避免其异步 store 回调把 active pinia 切回旧实例
+  mountedWrapper?.unmount()
+  mountedWrapper = null
   new Function(INLINE)() // 与真实页面加载一致：先执行首屏风格脚本
   const pinia = createPinia()
   setActivePinia(pinia)
   const wrapper = mount(App, { global: { plugins: [pinia, router, ElementPlus] }, attachTo: document.body })
+  mountedWrapper = wrapper
   await flushPromises()
   return wrapper
 }
@@ -94,7 +99,7 @@ function installPortalServer(accounts) {
     if (url === '/me/housing') return { summary: { code: 'HEAD', label: '户主' }, units: [HEAD_UNIT], pending_review_count: S.pending.length }
     if (url === '/resident-applications/to-review') return S.pending
     if (url === '/resident-applications/mine' || url === '/appeals/mine') return []
-    if (url === '/resolutions') { S.resolutionScopes.push(arg?.params?.scope); return { count: 1, results: [{ id: 12, title: '更换电梯', status: 'APPROVED' }] } }
+    if (url === '/resolutions') { S.resolutionScopes.push(arg?.params?.scope); return { count: 1, has_mine: true, results: [{ id: 12, title: '更换电梯', status: 'APPROVED' }] } }
     if (url === '/claims') return { count: 0, results: [] }
     if (url === '/info/posts') return { count: 0, results: [] }
     if (url.startsWith('/resolutions/')) return { id: 12, title: '更换电梯', content: 'x', status: 'APPROVED' }
@@ -135,7 +140,7 @@ beforeEach(async () => {
   setViewport(true)
   await router.replace('/login').catch(() => {})
 })
-afterEach(() => { delete window.matchMedia })
+afterEach(() => { mountedWrapper?.unmount(); mountedWrapper = null; delete window.matchMedia })
 
 describe('TC-E2E-801 用户端宽屏旅程（业委会成员）', () => {
   it('登录页品牌 → 登录 → 左侧导航展开/高亮 → 二级分区 → 审批并更新角标 → 右上角菜单进入个人资料并改昵称 → 旧地址兼容 → 退出', async () => {
@@ -274,22 +279,25 @@ describe('TC-E2E-802 用户端旅程：非业委会成员与窄屏', () => {
     // 2 直达 /claims 行为与改动前一致：页面能渲染，不出现新增按钮（AC-211-03）
     await go('/claims')
     expect(router.currentRoute.value.path).toBe('/claims')
-    expect(wrapper.find('h1').text()).toBe('报销与备用金')
+    // 窄屏标题统一由 PortalLayout 的 phone-header 渲染（三主题手机端改造）
+    expect(wrapper.get('.phone-header strong').text()).toBe('报销与备用金')
     expect(wrapper.findAll('button').find((b) => b.text().includes('新建申请'))).toBeUndefined()
-    // 3 窄屏二级切换条：决议公开 3 项（REQ-FUNC-405），点"我发起的"切换
+    // 3 窄屏分区切换条（手机端三主题：nav.act-segments）；非委员不显示“待我处理”，meta.has_mine 时显示“我发起的”
     await go('/resolutions')
-    expect(wrapper.findAll('nav.sub-nav-bar .sub-nav-item')).toHaveLength(3)
-    await wrapper.findAll('nav.sub-nav-bar a').find((a) => a.text() === '我发起的').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('nav.act-segments').exists()).toBe(true))
+    expect(wrapper.findAll('nav.act-segments a')).toHaveLength(2)
+    await wrapper.findAll('nav.act-segments a').find((a) => a.text() === '我发起的').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/resolutions/mine'))
     await settle()
-    expect(wrapper.find('nav.sub-nav-bar .sub-nav-item.is-active').text()).toBe('我发起的')
+    expect(wrapper.get('nav.act-segments a[aria-pressed="true"]').text()).toBe('我发起的')
     // 二级页回到一级页后再切换底栏
     expect(wrapper.find('nav.tabbar').exists()).toBe(false)
     await go('/')
     await wrapper.findAll('nav.tabbar a').find((a) => a.text() === '我的').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/me'))
     await settle()
-    expect(wrapper.findAll('nav.me-overview a')).toHaveLength(7)
+    // 三主题改造后“账号与偏好”新增手写签名入口，共 8 个链接
+    expect(wrapper.findAll('nav.me-overview a')).toHaveLength(8)
     expect(wrapper.findAll('.section-title')).toHaveLength(0)
     // 5 进入资料后用顶部返回回到总览
     await wrapper.findAll('nav.me-overview a').find((a) => a.text().includes('个人资料')).trigger('click')

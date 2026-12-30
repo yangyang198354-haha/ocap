@@ -186,12 +186,12 @@ class CyberJourneyTests(ApiTestBase):
 
     def test_tc_e2e_005_privacy_refusal_and_failed_generation_still_analyzed(self):
         """US-415,417 / AC-439-03,441-03: real QUESTION fails closed, independent RISK still executes."""
-        self.upload_doc('张测试的案件尚未判决')
+        self.upload_doc('张测试的案件尚未判决', kind='CASE')
         question=self.ask('案件历史')
         with patch('apps.cyber.privacy.chat',return_value='{"complete":false,"entities":[]}'):
             events=self.process_and_stream(question)
         self.assertEqual([event['type'] for event in events if event['type'] not in ('progress','process','thinking')][-1],'error')
-        # 答案增量先于隐私复核下发，复核未通过时由 error 覆盖；不得出现 done。
+        self.assertFalse(question.events.filter(type__in=['draft','delta','revision']).exists())
         self.assertEqual(question.events.filter(type='done').count(),0)
         question.refresh_from_db();self.assertEqual(question.state,'FAILED')
         self.assertFalse(CyberJob.objects.filter(kind='RISK',object_id=str(question.pk)).exists())

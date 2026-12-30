@@ -19,6 +19,7 @@ class GraphState(TypedDict, total=False):
     outcome: str
     direct: bool
     needs_retrieval: bool
+    single_finished: bool
     task_index: int
     batch_results: Annotated[list, operator.add]
 
@@ -90,8 +91,10 @@ def build_graph(nodes, has_task):
                 runtime.context.nodes.get(name, lambda: None)()
             return {'tick':state.get('tick',0)+1,**runtime.context.snapshot()}
         graph.add_node(name,guarded_node(invoke, name=name))
-    for left,right in [(START,'route'),('route','plan'),('retrieve','expert'),('expert','dispatch'),('delegate','collect'),('collect','assess'),('assess','dispatch'),('fuse','review'),('review','publish'),('publish',END)]:
+    for left,right in [(START,'route'),('route','plan'),('retrieve','expert'),('expert','dispatch'),('delegate','collect'),('assess','dispatch'),('fuse','review'),('review','publish'),('publish',END)]:
         graph.add_edge(left,right)
+    graph.add_conditional_edges('collect', lambda state: 'fuse' if state.get('single_finished') else 'assess',
+                                {'fuse': 'fuse', 'assess': 'assess'})
     def after_plan(state):
         # 直出与澄清不检索；确需证据的计划才进检索阶段。
         if state.get('direct') or state.get('outcome') == 'CLARIFY':

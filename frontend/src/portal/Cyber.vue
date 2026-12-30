@@ -50,7 +50,7 @@
           </div>
           <div class="message-body">
             <div v-if="message.role === 'assistant'" class="assistant-content">
-              <p v-if="(message.pending && !message.text) || ([interrupted, incomplete].includes(message.status) && message.progress)" class="processing-status" role="status"><span v-if="message.pending" class="process-dot working" />{{ message.pending ? pendingStatus(message) : message.progress }}</p>
+              <p v-if="(message.pending && !message.text) || ((message.status === interrupted || message.status.startsWith(incomplete)) && message.progress)" class="processing-status" role="status"><span v-if="message.pending" class="process-dot working" />{{ message.pending ? pendingStatus(message) : message.progress }}</p>
               <div v-if="message.thinkingBlocks?.length" class="thinking-stack">
                 <details v-for="(block, index) in message.thinkingBlocks" :key="block.expert" class="thinking-details" :open="message.pending && !message.text">
                   <summary><span class="process-dot" :class="{ working: message.pending && !message.text }" />{{ thinkingLabels[block.expert] || '专家' }} · {{ message.thinkingDone ? (index === 0 ? `已深度思考（用时 ${message.thinkingSeconds || 1} 秒）` : '已深度思考') : '思考中…' }}</summary>
@@ -128,6 +128,13 @@ let current, recorder, media, timer, leaving = false, voiceGeneration = 0
 const outcomeLabels = { ANSWERED: '连接完成', NO_EVIDENCE: '证据不足', PARTIAL_FAILURE: '部分失败', CLARIFY: '主脑需要更多线索', REJECTED: '回答不可用' }
 const interrupted = '连接中断，请稍后重连'
 const incomplete = '回应未完成'
+function failureStatus(code) {
+  if (!code) return interrupted
+  if (/^(OUTPUT_REJECTED(?:_|$)|PRIVACY_REJECTED$|PRIVACY_UNKNOWN_ENTITY$|CITATION_REJECTED$)/.test(code)) return incomplete + '，未通过核验'
+  if (code === 'OUTPUT_REVIEW_SIZE') return incomplete + '，请缩小提问范围'
+  if (/^(OUTPUT_REVIEW_FAILED|PRIVACY_DISCOVERY_FORMAT|PRIVACY_DISCOVERY_INCOMPLETE)$/.test(code)) return incomplete + '，核验服务异常'
+  return incomplete
+}
 function pendingStatus(message) {
   if (message?.text) return '正在接收回应'
   return message?.progress || (message?.serverQuestion ? '主脑正在寻找线索' : '正在连接主脑')
@@ -197,7 +204,7 @@ async function receive(active, message, id, after = 0) {
   const request = { controller: new AbortController(), cancelled: false, id, message, characters: Array.from(message.text || ''), shown: Array.from(message.text || '').length, typingTimer: null, thinkingBlocks: {}, thinkingChars: {}, thinkingShown: {}, thinkingTimer: null, drain: null }
   current = request
   try { await consume(request, active, after); if (request.typingTimer) await new Promise(resolve => { request.drain = resolve }); if (!request.cancelled) message.status ||= '连接完成' }
-  catch (reason) { if (!request.cancelled) { message.status = state.value = reason.code ? incomplete : interrupted; error.value = reason.message }; if (reason.code === 'CYBER_DISABLED' && !leaving) loadCapability() }
+  catch (reason) { if (!request.cancelled) { message.status = state.value = failureStatus(reason.code); error.value = reason.message }; if (reason.code === 'CYBER_DISABLED' && !leaving) loadCapability() }
   finally { clearTimeout(request.typingTimer); clearTimeout(request.thinkingTimer); message.pending = false; if (current === request) { current = null; busy.value = false } }
 }
 async function consume(request, active, after = 0) {
@@ -243,7 +250,7 @@ async function consume(request, active, after = 0) {
       finishThinking(request); request.characters = Array.from(event.data.text || ''); request.shown = request.characters.length
       request.message.text = request.characters.join(''); request.message.drafting = false; scrollBottom()
     }
-    if (event.type === 'error') { clearTimeout(request.typingTimer); request.typingTimer = null; clearTimeout(request.thinkingTimer); request.thinkingTimer = null; request.characters = []; request.shown = 0; request.thinkingChars = {}; request.thinkingShown = {}; request.message.text = ''; request.message.thinking = ''; request.message.thinkingBlocks = []; request.message.thinkingDone = false; request.message.thinkingSeconds = 0; request.message.sources = []; request.drain?.() }
+    if (event.type === 'error') { request.message.drafting = false; clearTimeout(request.typingTimer); request.typingTimer = null; clearTimeout(request.thinkingTimer); request.thinkingTimer = null; request.characters = []; request.shown = 0; request.thinkingChars = {}; request.thinkingShown = {}; request.message.text = ''; request.message.thinking = ''; request.message.thinkingBlocks = []; request.message.thinkingDone = false; request.message.thinkingSeconds = 0; request.message.sources = []; request.drain?.() }
     if (event.type === 'done') { finishThinking(request); request.message.status = outcomeLabels[event.data.outcome] || '连接完成'; request.id = null; remember(active, null, event.seq) }
   }, request.controller.signal, after)
 }
@@ -359,7 +366,7 @@ async function send() {
     if (!request.cancelled && !leaving) { message.status ||= '连接完成'; state.value = message.status; step(message, message.status) }
   } catch (reason) {
     if (!leaving && !request.cancelled && current === request) {
-      message.status = state.value = reason.code ? incomplete : interrupted
+      message.status = state.value = failureStatus(reason.code)
       error.value = reason.message
       step(message, message.status)
     }

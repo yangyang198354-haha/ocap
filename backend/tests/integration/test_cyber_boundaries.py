@@ -19,6 +19,16 @@ from tests.support import ApiTestBase
 
 @tag('integration')
 class CyberBoundaryTests(ApiTestBase):
+    @patch('apps.cyber.providers.embed', return_value=[[1., 0.]])
+    @patch('apps.cyber.providers.fingerprint', return_value='test')
+    def test_colloquial_recall_and_irrelevant_moderate_vectors(self, *_):
+        doc = self.chunk('GENERAL', (.58, .815), '装修施工限工作日上午进行。')
+        doc.title = '装修须知'
+        doc.save()
+        self.chunk('GENERAL', (.75, .661), '请保持楼道畅通。')
+        self.assertEqual([hit.document_id for hit in search('室内装潢几点能开工？', 'GENERAL')], [doc.pk])
+        self.assertEqual(search('火星基地在哪里建造？', 'GENERAL'), [])
+
     def setUp(self):
         super().setUp()
         self.user, self.token = self.make_user()

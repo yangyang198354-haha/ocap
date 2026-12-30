@@ -192,6 +192,10 @@ def validate_sources(user, sources, *, lock=False):
                         from .public_evidence import snapshot, image_refs
                         row = public_rows.get(object_id)
                         value = snapshot(row, public_media) if row else None
+                        # Previously delivered v2 snapshots covered the first 3000
+                        # characters only. New long-body references bind the full hash.
+                        if value and 'body_hash' in value and business_version(value, name) != version:
+                            value.pop('body_hash')
                         if value is not None and image_refs(value) != source.get('images'):
                             raise ValueError()
                     else:

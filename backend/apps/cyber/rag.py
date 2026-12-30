@@ -156,6 +156,24 @@ def _cached_vector(parts, cache):
     return vector
 
 
+def _hybrid_order(entries, limit):
+    """Bound each ranked list before fusion. Keep the calibrated score for tie breaks."""
+    from heapq import nlargest
+    depth = 4 * limit
+    semantic = nlargest(depth, entries, key=lambda e: (e[2].cosine, e[0], e[1]))
+    lexical = nlargest(depth, (e for e in entries if e[2].coverage),
+                       key=lambda e: (e[2].coverage, e[0], e[1]))
+    ranks = {}
+    pool = {}
+    for channel in (semantic, lexical):
+        for rank, entry in enumerate(channel, 1):
+            key = entry[1]
+            pool[key] = entry
+            ranks[key] = ranks.get(key, 0) + 1 / (10 + rank)
+    return [entry[2] for entry in sorted(pool.values(),
+            key=lambda e: (e[0] + ranks[e[1]], e[1]), reverse=True)]
+
+
 @audited('knowledge_search', kind='query', actor='tool')
 def search(query: str, kind: str | None = None, limit: int = 5, *,
            start: date | None = None, end: date | None = None, exact_subject: str | None = None) -> list[Hit]:
@@ -226,6 +244,7 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     update_current(minimum_cosine=minimum_cosine, minimum_coverage=minimum_coverage)
     fingerprint = providers.fingerprint()
     terms = relevance.terms(query)
+    groups = relevance.concepts(query) if kind in ('GENERAL', 'CASE') and not exact_subject else ()
     from .subjects import matches
     corpus = None if law_ids else _corpus(kind, fingerprint, len(vector))
     scanned = 0
@@ -271,8 +290,18 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     for row, score in entries():
         key = (row.document_id, row.revision, row.locator)
         coverage, title_coverage = relevance.coverage(terms, row.text, row.document.title)
+        if groups:
+            concept, title_match = relevance.concept_coverage(groups, row.text, row.document.title)
+            # Preserve full literal matches. A standalone topic needs corroboration
+            # in the question or title to rescue a below-threshold embedding.
+            if len(groups) >= 2 or title_match or coverage:
+                coverage = max(coverage, .65 * concept + .35 * coverage)
+                title_coverage = max(title_coverage, title_match)
         if kind == 'LAW' and (focus or requested_articles):
             law_rows.setdefault(key, []).append((row, score))
+        if (kind in ('GENERAL', 'CASE') and not exact_subject and len(terms) >= 3
+                and not coverage and score < .8):
+            continue
         if not terms or (score < minimum_cosine and (len(terms) < 2 or coverage < minimum_coverage)):
             continue
         cosine = score
@@ -314,7 +343,8 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
         hits = selected[:limit] if requested_articles else (
             selected + [entry[2] for entry in sorted(best.values(), reverse=True)])[:limit]
     else:
-        hits = [entry[2] for entry in sorted(best.values(), reverse=True)]
+        hits = (_hybrid_order(best.values(), limit) if kind in ('GENERAL', 'CASE') and not exact_subject
+                else [entry[2] for entry in sorted(best.values(), reverse=True)])
         if hits and kind in ('GENERAL', 'CASE') and not exact_subject and hits[0].coverage >= minimum_coverage:
             # Keep semantic paraphrases with high cosine, but do not fill all five
             # slots with weak matches once we have a well-grounded leading hit.

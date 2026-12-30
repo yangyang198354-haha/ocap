@@ -19,7 +19,7 @@ PURPOSES = {
     'business_version': 'business', 'validate_sources': 'source_validation',
     'eligible': 'permissions', 'require_eligible': 'permissions',
     'charge': 'scheduling', 'stale': 'scheduling', 'check': 'scheduling',
-    'load_context': 'context', 'save_context': 'context',
+    'load_context': 'context', 'prepare_context': 'context',
     '_emit_process': 'audit', '_record_detail_locked': 'audit',
     'record_diagnostic': 'audit', 'flush_traces': 'audit',
     'save_orchestration': 'audit', 'flush': 'draft',

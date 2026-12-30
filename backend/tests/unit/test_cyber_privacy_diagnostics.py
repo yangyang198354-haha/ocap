@@ -10,6 +10,34 @@ from apps.cyber.contracts import Budget, current_budget
 
 
 class PrivacyDiagnosticTests(SimpleTestCase):
+    def test_format_repair_shares_one_budget_and_never_retries_refusal(self):
+        budget = Budget(time.monotonic()+60)
+        token = current_budget.set(budget)
+        self.addCleanup(current_budget.reset, token)
+        with patch.object(privacy, 'chat', side_effect=['{}','{"complete":true,"entities":["李小明"]}']) as model:
+            self.assertEqual(privacy.protect('李小明',{},[],legal_review=False), '李某明')
+            self.assertEqual(model.call_count, 2)
+        self.assertEqual(budget.privacy_retries_remaining, 0)
+        with patch.object(privacy, 'chat', return_value='{}') as model:
+            with self.assertRaisesMessage(privacy.PrivacyError, 'PRIVACY_DISCOVERY_FORMAT'):
+                privacy.discover('李小明')
+            self.assertEqual(model.call_count, 1)
+
+    def test_review_retries_only_an_empty_protocol_response(self):
+        for first in ('{}', '不予展示', '{"safe":false,"quote":"不在正文"}'):
+            with self.subTest(first=first):
+                token = current_budget.set(Budget(time.monotonic()+60))
+                self.addCleanup(current_budget.reset, token)
+                replies = ['{"complete":true,"entities":[]}', first, '{"safe":true}']
+                with patch.object(privacy, 'chat', side_effect=replies) as model:
+                    if first == '{}':
+                        self.assertEqual(privacy.protect('正文', {}, [], legal_review=True), '正文')
+                        self.assertEqual(model.call_count, 3)
+                    else:
+                        with self.assertRaisesMessage(privacy.PrivacyError, 'OUTPUT_REVIEW_FAILED'):
+                            privacy.protect('正文', {}, [], legal_review=True)
+                        self.assertEqual(model.call_count, 2)
+
     def test_review_reason_is_closed_and_malformed_verdict_fails(self):
         for reason in sorted(privacy.REVIEW_REASONS):
             with self.assertRaisesRegex(privacy.PrivacyError, '^OUTPUT_REJECTED_' + reason + '$'):

@@ -390,17 +390,19 @@ class Meditations(APIView):
         messages = []
         for row in turns[:limit]:
             events = list(row.events.order_by('seq'))
-            from .sessions import valid_turn
+            from .sessions import approved_text, valid_turn
             available = valid_turn(request.user, row)
-            # 复核改写过的答案以 revision 为准，避免历史里回放未复核文本。
-            revisions = [e.payload.get('text', '') for e in events if e.type == 'revision']
+            published = available and row.state == 'COMPLETE'
             messages.append({'id': str(row.pk), 'inquiry': row.question, 'state': row.state, 'outcome': row.outcome,
-                             'text': (revisions[-1] if revisions else ''.join(e.payload.get('text', '') for e in events if e.type == 'delta')) if available else '',
-                             'sources': next((e.payload.get('sources', []) for e in events if e.type == 'sources'), []) if available else [],
+                             'text': approved_text(events) if published else '',
+                             'sources': next((e.payload.get('sources', []) for e in events if e.type == 'sources'), []) if published else [],
                              'unavailable': not available,
                              'diagnostic_id':str(row.pk), 'process':__import__('apps.cyber.observability',fromlist=['public_process']).public_process(row),
                              'last_seq': events[-1].seq if events else 0})
         return Response({'id': str(meditation.pk), 'rounds': messages, 'next_before': str(turns[limit - 1].pk) if len(turns) > limit else None})
+
+
+_RECEIVED = '已收到探寻，正在分析并检索相关材料…'
 
 
 class Inquiries(APIView):
@@ -408,6 +410,7 @@ class Inquiries(APIView):
 
     def post(self, request):
         from uuid import UUID
+        begin = time.perf_counter()
         require_eligible(request.user)
         data = request.data
         if not isinstance(data, dict) or not isinstance(data.get("inquiry"), str) or not 1 <= len(data["inquiry"].strip()) <= 2000:
@@ -418,7 +421,9 @@ class Inquiries(APIView):
             raise ApiError("INVALID_REQUEST_ID", "请求编号不合法") from None
         with transaction.atomic():
             from .jobs import capacity_lock
+            lock_start = time.perf_counter()
             capacity_lock()
+            lock_ms = (time.perf_counter() - lock_start) * 1000
             previous = CyberQuestion.all_objects.filter(user=request.user, client_request_id=request_id).first()
             if previous:
                 if previous.expires_at <= timezone.now():
@@ -447,10 +452,13 @@ class Inquiries(APIView):
             # 提交即回执：前端不必等待 worker 领取或模型首 token 才有反馈。
             CyberEvent.objects.create(question=row, seq=1, type='thinking',
                 payload={'version': 1, 'task_id': None, 'expert': 'coordinator',
-                         'text': '已收到探寻，正在分析并检索相关材料…'})
+                         'text': _RECEIVED})
             before_commit = timezone.now().timestamp()
             transaction.on_commit(lambda: notify_question_ready(row.pk, before_commit))
-        return Response({"id": str(row.pk), 'diagnostic_id':str(row.pk), 'meditation_id': str(row.session_id), "state": "QUEUED"}, status=201)
+        response = Response({"id": str(row.pk), 'diagnostic_id':str(row.pk), 'meditation_id': str(row.session_id), "state": "QUEUED"}, status=201)
+        response['Server-Timing'] = (f'capacity;dur={lock_ms:.1f}, '
+                                     f'admission;dur={(time.perf_counter() - begin) * 1000:.1f}')
+        return response
 
 
 def owned(user, inquiry_id):
@@ -496,6 +504,7 @@ class ResponseStream(APIView):
             intents = DeliveryIntents(row.pk) if use_journal() else None
             streaming = intents is not None and live_stream.enabled()
             seq = after
+            revision_seq = None
             heartbeat = time.monotonic() + 15
             idle_delay = .05
             try:
@@ -516,18 +525,33 @@ class ResponseStream(APIView):
                     # boundaries, including sources -> delta -> done.
                     batches = []
                     for event in events:
-                        if event.type in ('process', 'thinking') and batches and batches[-1][0].type == event.type:
+                        if event.type == 'process' and batches and batches[-1][0].type == event.type:
                             batches[-1].append(event)
                         else:
                             batches.append([event])
                     for batch in batches:
                         event = batch[0]
                         require_eligible(request.user)
+                        # Older workers persisted previews before review. Preserve
+                        # sequence numbers without issuing text delivery receipts.
+                        if event.type in PROTECTED and current.state in ('QUEUED', 'RUNNING'):
+                            # The publisher may have committed between the two poll queries.
+                            current.refresh_from_db(fields=['state'])
+                        if event.type in PROTECTED and current.state == 'COMPLETE' and revision_seq is None:
+                            revision_seq = current.events.filter(type='revision').order_by('-seq').values_list('seq', flat=True).first() or 0
+                        legacy_reasoning = event.type == 'thinking' and (event.seq != 1 or event.payload.get('text') != _RECEIVED)
+                        if (event.type == 'draft' or legacy_reasoning or event.type in PROTECTED and current.state != 'COMPLETE'
+                                or event.type in ('delta', 'revision') and event.seq < (revision_seq or 0)):
+                            if event.pk is None:
+                                with transaction.atomic():
+                                    live_stream.archive_locked(CyberQuestion.objects.select_for_update().get(pk=row.pk))
+                            seq = event.seq
+                            yield 'data: ' + json.dumps({'seq': seq, 'type': 'progress', 'data': {}}) + '\n\n'
+                            continue
                         local = intents is not None and event.type in PROGRESS
                         checked = streaming and event.type in PROTECTED
                         with nullcontext() if local else transaction.atomic():
                             delivery = CyberQuestion.objects.filter(pk=row.pk, user=request.user)
-                            # Live drafts already have a durable spool and sequence.
                             if event.type in PROGRESS:
                                 locked = delivery.only('state').first()
                             else:
@@ -535,11 +559,11 @@ class ResponseStream(APIView):
                                     'state', 'context', 'session_id', 'expires_at').first()
                             if locked is None:
                                 raise ApiError('RESPONSE_EXPIRED', '回应已到期', 410)
-                            if (event.type == 'draft' or event.pk is None) and locked.state not in ('RUNNING', 'COMPLETE'):
+                            if event.pk is None and locked.state not in ('RUNNING', 'COMPLETE'):
                                 seq = batch[-1].seq
                                 continue
                             if event.type in ('sources', 'delta', 'revision'):
-                                # 答案在隐私复核前即已定稿下发；复核结论由 revision/done/error 收敛。
+                                # 新回答只在审核后写入正文。兼容历史 revision 的重放。
                                 if locked.state not in ('RUNNING', 'COMPLETE'):
                                     seq = batch[-1].seq
                                     continue
@@ -581,7 +605,9 @@ class ResponseStream(APIView):
                     # This request owns its connection until the stream ends.
                     # Do not reconnect to MySQL on every empty poll.
                     if events:
-                        idle_delay = .05
+                        # Poll promptly once after progress. Slow responses
+                        # still back off to the same cap, Redis uses XREAD.
+                        idle_delay = .025
                         if seq == events[-1].seq:
                             continue
                     elif streaming:

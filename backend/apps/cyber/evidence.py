@@ -13,14 +13,14 @@ def quotes(material, *, query=''):
     if article:
         parts=[text] if len(text)<=2400 else []
     else:
-        parts=[text[:320]]
+        parts=[text[:320], *material.get('matched_passages', ())]
         pattern='|'.join(re.escape(term) for term in dict.fromkeys(
             [q for q in re.split(r'\s+',query) if 1<len(q)<30]+['责令于','期限','送达','生效','届满','交接','退出','履行','裁判主文']))
         # Scan iteratively: a long OCR must not allocate a list of every matching word.
         targets=[term for term in ('送达','回证','签收','期限','截止','届满','责令于','生效','解除','终止','裁判主文','退场','退出','交接','移交','履行') if term in query]
         # A natural-language question rarely occurs verbatim in a long post.
         # Keep the header and add the most relevant later window with its original text.
-        if len(text) > 320 and not targets:
+        if len(text) > 320 and not targets and len(parts) < 3:
             keys = relevance.terms(query, public=material.get('kind') == 'public_info')
             if keys:
                 def score(offset):
@@ -134,6 +134,10 @@ def fetch_passages(user, refs, query, budget):
             if key not in cache:
                 post=ContentPost.objects.get(pk=int(source['locator']))
                 media=media_map([post]);row=snapshot(post,media)
+                bound_body = 'body_hash' in row and key.endswith(':'+version(row))
+                if 'body_hash' in row and not bound_body:
+                    # An old reference cannot authorize fetching previously unbound text.
+                    row.pop('body_hash')
                 if not key.endswith(':'+version(row)):
                     # recent/history 列表生成的是旧版 business_version，与新版快照版本算法不同。
                     from apps.content.posts import PostService
@@ -142,7 +146,11 @@ def fetch_passages(user, refs, query, budget):
                     if not key.endswith(':'+business_version(legacy,'public_info')):
                         raise ValueError('SOURCE_REVOKED')
                 # Read full OCR only after validating the exact original image/text identities.
-                text=row['text'].split('\n图片文字',1)[0]
+                from .public_evidence import _body
+                text=_body(post) if bound_body else row['text'].split('\n图片文字',1)[0]
+                if len(text)>100000:
+                    from .providers import ProviderError
+                    raise ProviderError('EVIDENCE_MESSAGE_BUDGET')
                 for image in row.get('images',[]):
                     additional=media[image['media_id']].text.text.strip()
                     if len(text)+len(additional)>100000:
@@ -178,3 +186,30 @@ def valid_review_packet(value):
             if set(claim)!={'id','kind','text','quote_refs','expert'} or any(q not in ids for q in claim['quote_refs']):return False
         return True
     except (ValueError,TypeError,KeyError,AttributeError):return False
+
+
+def independent_records(candidate, packet):
+    """Only verbatim, standalone records can be regrouped without losing qualifications."""
+    if (not valid_review_packet(packet) or packet['evidence_dates']
+            or any(t.get('gaps') or t.get('status') != 'COMPLETE' for t in packet['tasks'])):
+        return []
+    claims = packet['claims']
+    if len(claims) < 2 or any(c['kind'] not in ('document_record', 'current_fact', 'rule')
+                             or not c['quote_refs'] for c in claims):
+        return []
+    if any(re.search(r'但|例外|除外|除非|除.+外|前提|仅限|若|如果|否则|上述|前述|其中|该项|后者|前者|另有规定|不适用', c['text'])
+           for c in claims):
+        return []
+    # Exclude fused prose, notices, date/period prefixes and conditional analyses.
+    if re.sub(r'\s', '', candidate) != re.sub(r'\s', '', ''.join(c['text'] for c in claims)):
+        return []
+    return claims
+
+
+def record_packet(packet, claims):
+    """Keep entire quotes (including exceptions) and the original coverage metadata."""
+    refs = {ref for claim in claims for ref in claim['quote_refs']}
+    quotes = [q for q in packet['quotes'] if q['id'] in refs]
+    source_ids = {q['source_id'] for q in quotes}
+    return {**packet, 'claims': claims, 'quotes': quotes,
+            'sources': [s for s in packet['sources'] if s['source_id'] in source_ids]}

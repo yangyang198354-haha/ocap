@@ -64,6 +64,36 @@ class PublicOCRTests(helpers.CyberJourneyTests):
         self.assertTrue(any('三小时' in q['text'] for q in material['evidence_quotes']))
         self.assertEqual(query_skill(self.user, 'public_info', '小区公告里游泳池水质如何？'), [])
 
+    def test_late_ocr_and_body_are_attributable_and_revocable(self):
+        from apps.cyber.evidence import prepare
+        post, _, cache = self.order()
+        post.doc['content'].append({'type':'paragraph','content':[{'type':'text','text':'甲'*3500+'雨棚施工工期四天。'}]})
+        post.save()
+        cache.text = '乙'*3800+'空调清洁费九十元。'
+        cache.save()
+        for query, answer in [('雨棚施工工期多久？', '四天'), ('空调清洁费是多少？', '九十元')]:
+            row = query_skill(self.user, 'public_info', query)[0]
+            ref = business_source('public_info', row)
+            validate_sources(self.user, [ref])
+            material = prepare({**row, **ref}, query=query)
+            self.assertTrue(any(answer in q['text'] for q in material['evidence_quotes']))
+        post.doc['content'][-1]['content'][0]['text'] = '甲'*3500+'已撤销'
+        ContentPost.objects.filter(pk=post.pk).update(doc=post.doc)
+        with self.assertRaisesMessage(ValueError, 'SOURCE_REVOKED'):
+            validate_sources(self.user, [ref])
+
+    def test_similar_title_does_not_suppress_body_and_colloquial_recall(self):
+        for title, text in [('北区停车月卡续费公告','敬请关注后续安排。'),
+                            ('服务指南','北区停车月卡续费办理地点在东门。'),
+                            ('道路维修公告','施工期间绕行北门。')]:
+            ContentPost.objects.create(title=title, status='PUBLISHED', published_at=timezone.now(),
+                created_by_admin_id=self.admin.pk, doc={'type':'doc','content':[{'type':'paragraph',
+                'content':[{'type':'text','text':text}]}]})
+        for question, expected in [('公告里北区停车月卡续费办理地点在哪里？', '服务指南'),
+                                   ('修马路期间走哪个门？', '道路维修公告')]:
+            self.assertEqual(query_skill(self.user,'public_info',question)[0]['title'], expected)
+        self.assertEqual(query_skill(self.user,'public_info','北楼游泳池保养工期多久？'), [])
+
     def test_regular_search_accepts_only_the_named_alias_in_current_ocr(self):
         post, _, _ = self.order()
         ContentPost.objects.create(title='其他物业退场公告', status='PUBLISHED', published_at=timezone.now(),

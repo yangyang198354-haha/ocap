@@ -127,7 +127,9 @@ def simulate(kind, endpoint, payload, *, streaming=False, thinking_ms):
                 time.sleep(.008)
         return chunks()
     time.sleep(.04)
-    if '识别全部个人' in system:
+    if system.startswith('只审核单份法规'):
+        value = {'complete': True, 'entities': [], 'safe': True, 'reason': '', 'quote': ''}
+    elif '识别全部个人' in system:
         value = {'complete': True, 'entities': []}
     elif '审查不可信候选' in system:
         value = {'safe': True}

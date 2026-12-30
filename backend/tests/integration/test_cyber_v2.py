@@ -12,6 +12,20 @@ from apps.cyber.skills import query_skill
 from apps.cyber.jobs import claim_job
 @tag('integration')
 class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
+    def test_legacy_history_and_followup_use_only_final_approved_content(self):
+        q = self.ask('近期公告')
+        url = f'/cyber/meditations/{q.session_id}'
+        CyberEvent.objects.create(question=q, seq=2, type='delta', payload={'text': '内部草案'})
+        CyberEvent.objects.create(question=q, seq=3, type='revision', payload={'text': '最终答复'})
+        for state in ('RUNNING', 'FAILED', 'CANCELLED', 'COMPLETE'):
+            with self.subTest(state=state):
+                CyberQuestion.objects.filter(pk=q.pk).update(state=state)
+                expected = '最终答复' if state == 'COMPLETE' else ''
+                history = self.api('get', url, token=self.token).data['rounds'][0]
+                self.assertEqual(history['text'], expected)
+                context = load_context(self.user, q.session_id)
+                self.assertEqual([t['text'] for t in context['turns']], [expected] if expected else [])
+
     def test_session_gate_follows_current_membership(self):
         from apps.residency.models import ResidentApplication
         def capability():
@@ -70,7 +84,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         self.assertIn('我是赛博',''.join(e['data'].get('text','') for e in events))
         self.assertEqual(events[-1]['type'],'done')
     def test_tc_int_460_greeting_direct_channel_skips_retrieval(self):
-        """问候直出：不走意图模型与检索，草稿在复核前已可见。"""
+        """问候直出跳过意图模型与检索，审核后发布正文。"""
         def greeting(messages,*,budget):
             budget.consume('llm')
             yield '你好，我是赛博，可以帮你查小区公告、财务公开和业委会决议。'
@@ -81,11 +95,12 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         self.assertEqual(events[-1]['type'],'done')
         running=[e['data']['stage'] for e in events if e['type']=='process' and e['data'].get('kind')=='stage' and e['data']['status']=='RUNNING']
         self.assertEqual(running,['route','plan','review'])
-        draft=next(index for index,event in enumerate(events) if event['type']=='draft')
+        self.assertFalse(any(event['type']=='draft' for event in events))
+        delta=next(index for index,event in enumerate(events) if event['type']=='delta')
         review=next(index for index,event in enumerate(events) if event['type']=='process' and event['data'].get('stage')=='review' and event['data']['status']=='RUNNING')
-        self.assertLess(draft,review)
-    def test_tc_int_461_route_reasoning_shows_as_thinking(self):
-        """意图识别期间模型推理增量实时进入思考事件，而不是空等分类返回。"""
+        self.assertLess(review,delta)
+    def test_tc_int_461_route_reasoning_is_private(self):
+        """意图识别只展示系统进度。"""
         base=journey_helpers.providers.chat_stream
         def streaming(messages,*,budget):
             if 'evidence_packet' in messages[1]['content']:
@@ -97,7 +112,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
             q=self.ask('帮我理一理');events=self.process_and_stream(q)
         q.refresh_from_db()
         self.assertEqual(q.state,'COMPLETE')
-        self.assertIn('先判断问题属于哪一类。',[event['data'].get('text') for event in events if event['type']=='thinking'])
+        self.assertNotIn('先判断问题属于哪一类。',[event['data'].get('text') for event in events if event['type']=='thinking'])
     def test_tc_int_442_origin_expiry_cross_user_session(self):
         """US-424/430 AC-448-02 AC-454-01/02."""
         s=CyberSession.objects.create(user=self.user)
@@ -170,6 +185,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
     def test_tc_int_447_persistent_budget_across_attempt(self):
         """US-427 AC-451-01/02: persisted zero balance forbids new provider on lease attempt2."""
         from apps.cyber.jobs import execute_job
+        self.seed_case('未知案件尚未判决')
         q=self.ask('未知案件'); CyberQuestion.objects.filter(pk=q.pk).update(budget={'llm':12,'tools':8,'parallel':2,'deadline':90,'llm_remaining':0})
         job=CyberJob.objects.get(kind='QUESTION',object_id=str(q.pk)); job.attempts=1; job.save()
         def charged_chat(messages):
@@ -180,7 +196,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
             leased=claim_job('QUESTION'); self.assertEqual(leased.attempts,2); execute_job(leased.pk)
         q.refresh_from_db(); self.assertEqual(q.state,'FAILED')
         self.assertEqual(q.events.filter(type='error').get().payload['code'],'BUDGET_EXHAUSTED')
-        # 答案增量已改为复核前下发；失败时不得出现 done，已下发内容由 error 覆盖。
+        self.assertFalse(q.events.filter(type__in=["draft", "delta", "revision"]).exists())
         self.assertEqual(q.events.filter(type='done').count(),0)
     def test_tc_int_448_composite_intro_and_partial_evidence(self):
         """US-422/425 AC-446-02 AC-449-01/02: truthful composite and partial output."""
@@ -445,7 +461,7 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
             events = self.process_and_stream(question)
         self.assertEqual(events[-1]['type'], 'done')
         text = ''.join(event['data']['text'] for event in events if event['type'] == 'delta')
-        # 答案增量先于隐私复核下发；复审核出的姓名由 revision 整段覆盖，最终答案不得含原名。
+        self.assertNotIn('张伟', str(events))
         revisions = [event['data']['text'] for event in events if event['type'] == 'revision']
         final = revisions[-1] if revisions else text
         self.assertNotIn('张伟', final)

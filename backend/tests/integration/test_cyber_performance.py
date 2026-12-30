@@ -53,7 +53,7 @@ class PerformanceIntegrationTests(helpers.CyberJourneyTests):
         self.assertTrue(all(r['elapsed_ms'] >= 0 for r in data['operations']))
         return data
 
-    def test_single_lookup_checkpoints_before_transport_and_preserves_draft_tail(self):
+    def test_single_lookup_checkpoints_before_transport_and_withholds_draft(self):
         from apps.cyber.performance import mark_request
         from tests.cyber_contract_helpers import response
         self.upload_doc('楼道不得堆放杂物', title='楼道管理规约')
@@ -71,19 +71,19 @@ class PerformanceIntegrationTests(helpers.CyberJourneyTests):
             wire = response(messages, '楼道不得堆放杂物。')
             split = wire.index('不得')
             yield wire[:split]
-            observed.append(question.events.get(type='draft').payload['text'])
+            observed.append(question.events.filter(type__in=['draft','sources','delta']).exists())
             yield wire[split:]
         with patch('apps.cyber.providers.chat_stream', side_effect=stream):
             frames = self.process_and_stream(question)
-        self.assertEqual(observed, ['PLANNED', 'RUNNING', True, '楼道'])
-        self.assertEqual(''.join(f['data']['text'] for f in frames if f['type']=='draft'), '楼道不得堆放杂物。')
+        self.assertEqual(observed, ['PLANNED', 'RUNNING', True, False])
+        self.assertFalse(any(f['type']=='draft' for f in frames))
         self.assertEqual([f['data']['text'] for f in frames if f['type']=='delta'], ['楼道不得堆放杂物。'])
         self.assertEqual([f['type'] for f in frames if f['type'] in ('sources','delta','done')],
                          ['sources','delta','done'])
         self.assertEqual(frames[-1]['type'], 'done')
         self.assertEqual(self.summary(question)['counters']['model_requests'], 1)
 
-    def test_live_archive_and_review_debit_share_checkpoint(self):
+    def test_review_checkpoint_does_not_publish_unapproved_text(self):
         from apps.cyber.contracts import current_budget
         from apps.cyber.performance import mark_request
         from apps.cyber import privacy
@@ -107,8 +107,8 @@ class PerformanceIntegrationTests(helpers.CyberJourneyTests):
                 patch('apps.cyber.privacy.chat', side_effect=review):
             frames = self.process_and_stream(question)
         self.assertEqual(frames[-1]['type'], 'done')
-        self.assertEqual(record[:2], [False, True])
-        self.assertTrue(question.events.filter(type='draft').exists())
+        self.assertEqual(record[:2], [False, False])
+        self.assertFalse(question.events.filter(type='draft').exists())
         self.assertEqual(question.events.filter(type='delta').count(), 1)
 
     def test_reserved_lookup_is_debited_once_and_plan_saved_before_http(self):
@@ -161,7 +161,7 @@ class PerformanceIntegrationTests(helpers.CyberJourneyTests):
         self.assertEqual(delivery_ms(question), {})
         self.process_and_stream(question)
         first = delivery_ms(question)
-        self.assertLessEqual(first['draft'], first['delta'])
+        self.assertNotIn('draft', first)
         self.assertLessEqual(first['delta'], first['done'])
         replay = self.api('get', f'/cyber/inquiries/{question.pk}/response', token=self.token)
         self.assertIn(b'"done"', b''.join(replay.streaming_content))

@@ -64,8 +64,8 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
         self.assertTrue(first); self.assertEqual(len(calls),1)
         self.assertEqual([hit.document_id for hit in first],[hit.document_id for hit in second])
 
-    def test_tc_int_487_generation_streams_thinking_and_draft_before_answer(self):
-        """生成期思考/草稿实时可见，正式 delta 仍只在审核通过后发布。"""
+    def test_tc_int_487_only_trusted_progress_precedes_approved_answer(self):
+        """只发送系统进度。未核验的推理、草稿不能进入事件表和回放。"""
         self.upload_doc()
         def streaming(messages, *, budget):
             budget.consume('llm')
@@ -85,11 +85,11 @@ class LangGraphIntegrationTests(helpers.CyberJourneyTests):
             events = self.process_and_stream(question)
         types = [event['type'] for event in events]
         self.assertIn('thinking', types)
-        self.assertIn('draft', types)
+        self.assertNotIn('draft', types)
+        self.assertFalse(question.events.filter(type='draft').exists())
         self.assertLess(types.index('thinking'), types.index('sources'))
-        self.assertLess(types.index('draft'), types.index('sources'))
-        self.assertIn('先核对本次材料', ''.join(e['data']['text'] for e in events if e['type'] == 'thinking'))
-        self.assertIn('草案第一段', ''.join(e['data']['text'] for e in events if e['type'] == 'draft'))
+        self.assertLess(types.index('sources'), types.index('delta'))
+        self.assertNotIn('先核对本次材料', ''.join(e['data']['text'] for e in events if e['type'] == 'thinking'))
         self.assertIn('草案第一段', ''.join(e['data']['text'] for e in events if e['type'] == 'delta'))
         record = self.api('get', f'/admin/cyber/audits/{question.pk}', token=self.admin_token).data['results'][0]
         self.assertFalse(any(e['type'] in ('draft', 'thinking') for e in record['sent_events']))

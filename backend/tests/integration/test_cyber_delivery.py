@@ -42,21 +42,39 @@ class SSEDeliveryTests(TransactionTestCase):
     def stream(self):
         return iter(self.client.get(f'/api/v1/cyber/inquiries/{self.q.pk}/response').streaming_content)
 
-    def test_progress_and_draft_piggyback_on_next_protected_commit(self):
+    def test_legacy_draft_is_redacted_without_a_delivery_receipt(self):
         self.event(1, 'process')
         self.event(2, 'draft')
         self.event(3, 'delta')
         stream = self.stream()
         with CaptureQueriesContext(connection) as queries:
             self.assertIn(b'process', next(stream))
-            self.assertIn(b'draft', next(stream))
+            self.assertIn(b'progress', next(stream))
             self.assertFalse(self.q.events.filter(emitted_at__isnull=False).exists())
-            self.assertEqual(len(list(spool_root().glob('*.sse'))), 2)
+            self.assertEqual(len(list(spool_root().glob('*.sse'))), 1)
             self.assertIn(b'delta', next(stream))
         self.assertEqual(sum(q['sql']=='COMMIT' for q in queries), 1)
         self.assertFalse(list(spool_root().glob('*.sse')))
-        self.assertEqual(self.q.events.filter(emitted_at__isnull=False).count(), 3)
+        self.assertEqual(self.q.events.filter(emitted_at__isnull=False).count(), 2)
         self.assertEqual(list(stream), [])
+
+    def test_legacy_revision_and_failed_replay_keep_order_without_leaking_preview(self):
+        import json
+        self.event(1, 'thinking')
+        self.event(2, 'delta')
+        self.event(3, 'revision')
+        self.q.events.filter(seq=3).update(payload={'text': 'approved'})
+        data = [json.loads(frame.split(b'data: ')[1]) for frame in self.stream()]
+        self.assertEqual([item['seq'] for item in data], [1, 2, 3])
+        self.assertNotIn('test-payload', str(data))
+        self.assertEqual(data[-1]['data']['text'], 'approved')
+        CyberQuestion.objects.filter(pk=self.q.pk).update(state='FAILED')
+        self.event(4, 'error')
+        self.q.events.filter(seq=4).update(payload={'code':'OUTPUT_REJECTED'})
+        frames = b''.join(self.stream())
+        self.assertNotIn(b'approved', frames)
+        self.assertNotIn(b'test-payload', frames)
+        self.assertIn(b'OUTPUT_REJECTED', frames)
 
     def test_disconnect_and_revocation_do_not_mark_unsent_text(self):
         progress = self.event(1, 'process')
@@ -89,7 +107,7 @@ class SSEDeliveryTests(TransactionTestCase):
         self.assertFalse(path.exists())
 
     def test_no_journal_or_database_means_no_handoff(self):
-        self.event(1, 'draft')
+        self.event(1, 'process')
         stream = self.stream()
         with patch('apps.cyber.delivery.write_signed', side_effect=OSError()), \
                 patch.object(CyberEvent, 'save', side_effect=DatabaseError()):
@@ -98,10 +116,10 @@ class SSEDeliveryTests(TransactionTestCase):
         self.assertNotIn(b'test-payload', result)
 
     def test_protected_content_stays_blocked_on_commit_failure(self):
-        self.event(1, 'thinking')
+        self.event(1, 'process')
         self.event(2, 'delta')
         stream = self.stream()
-        self.assertIn(b'thinking', next(stream))
+        self.assertIn(b'process', next(stream))
         with patch.object(connection, 'commit', side_effect=DatabaseError()):
             result = b''.join(stream)
         self.assertIn(b'STREAM_FAILED', result)
@@ -245,11 +263,11 @@ class SSEDeliveryTests(TransactionTestCase):
         request = self.client.get(f'/api/v1/cyber/inquiries/{self.q.pk}/response?after=1')
         stream = iter(request.streaming_content)
         frame = next(stream)
-        self.assertTrue(frame.startswith(b': live\n\ndata: '))
-        self.assertIn(b'masked', frame)
-        self.assertFalse(self.q.events.filter(seq=2).exists())
+        self.assertIn(b'progress', frame)
+        self.assertNotIn(b'masked', frame)
+        self.assertIsNone(self.q.events.get(seq=2).emitted_at)
         request.close()
-        self.assertIsNotNone(self.q.events.get(seq=2).emitted_at)
+        self.assertFalse(self.q.events.filter(seq=2, emitted_at__isnull=False).exists())
         self.assertFalse(list(spool_root().glob('*.live')))
         self.assertFalse(list(spool_root().glob('*.sse')))
 
@@ -305,6 +323,8 @@ class SSEDeliveryTests(TransactionTestCase):
 
     def test_revocation_between_sources_and_delta_stops_stream(self):
         self.enable_streams()
+        self.q.state = 'COMPLETE'
+        self.q.save(update_fields=['state'])
         self.event(1, 'sources')
         self.event(2, 'delta')
         stream = self.stream()

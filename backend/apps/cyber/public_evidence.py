@@ -73,6 +73,35 @@ def _fresh_candidates(rows, terms):
     return list(rows.filter(_condition(terms)).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
 
 
+def _candidates(rows, keys, terms, by_title):
+    preferred = _title_candidates(rows, keys) if by_title else None
+    if not preferred:
+        return _fresh_candidates(rows, terms)
+    # A distinctive title is sufficient only if the body also answers the
+    # distinguishing terms. Otherwise an unrelated headline can hide the answer.
+    if len(preferred) == 1:
+        post = preferred[0]
+        extra = [key for key in keys if key not in post.title.lower()]
+        body = _body(post).lower()
+        if sum(key in body for key in extra) >= max(3, len(extra) * .4):
+            return preferred
+    return list({p.pk: p for p in preferred + _fresh_candidates(rows, terms)}.values())
+
+
+def _late_excerpt(text, terms):
+    """Return one original window around a late match, never concatenate separated quotes."""
+    if len(text) <= 3000:
+        return ''
+    lower = text.lower()
+    positions = {lower.find(term.lower(), 2990) for term in terms if term}
+    positions.discard(-1)
+    if not positions:
+        return ''
+    offsets = sorted({max(0, pos - 100) for pos in positions})
+    best = max(offsets, key=lambda start: sum(key.lower() in lower[start:start + 320] for key in terms))
+    return text[best:best + 320]
+
+
 def sha(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -126,13 +155,15 @@ def snapshot(post, media, *, body=None):
     if missing:
         text += f'\n另有{missing}项媒体未取得有效图片文字，不能据此认定其没有相关内容。'
     return {'id': post.pk, 'title': post.title, 'text': text, 'source_date': str(post.published_at),
+        **({'body_hash': sha(body)} if len(body) > 3000 else {}),
         'evidence_version': 2, 'updated_at': str(post.updated_at), 'images': image_rows,
         'body_truncated': len(body) > 3000, 'ocr_unavailable': missing}
 
 
 def version(row):
     # Derived prompt annotations must not revoke historical v2 source references.
-    return sha(json.dumps({k:v for k,v in row.items() if k!='date_evidence'}, sort_keys=True, ensure_ascii=False))[:24]
+    return sha(json.dumps({k:v for k,v in row.items() if k not in ('date_evidence', 'matched_passages')},
+                          sort_keys=True, ensure_ascii=False))[:24]
 
 
 def image_refs(row):
@@ -149,7 +180,8 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
     subject_terms = names or aliases(query.split()[0] if query.split() else query)
     followup = subject and query not in subject_terms
     keys = relevance.terms(query, public=True)
-    terms = subject_terms if subject else (names + keys or (query,))
+    groups = () if subject or names else relevance.concepts(query)
+    terms = subject_terms if subject else (names + relevance.expanded_terms(keys, groups) or (query,))
     from .contracts import current_budget
     budget=current_budget.get()
     by_title = (not subject and not names and
@@ -158,7 +190,7 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
     cache_key=(tuple(terms),str(start),str(end),by_title)
     cacheable=budget and getattr(budget,'execution_user',None) is not None
     cached=budget.publication_catalogs.get(cache_key) if cacheable else None
-    fresh=(_title_candidates(rows, keys) if by_title else None) or _fresh_candidates(rows, terms)
+    fresh = _candidates(rows, keys, terms, by_title)
     signature=[(post.pk,post.updated_at) for post in fresh]
     cache_hit=False
     if cached and cached[0]==signature:
@@ -183,7 +215,14 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
         row = snapshot(post, media, body=body)
         snapshots.append(row)
         # Exclude generated OCR disclaimers and media identifiers from topic matches.
-        body = body[:3000] + '\n' + '\n'.join(img['text'] for img in row['images'])
+        excerpts = [_late_excerpt(body, terms)]
+        for img in row['images']:
+            if img['truncated']:
+                excerpts.append(_late_excerpt(media[img['media_id']].text.text.strip(), terms))
+        excerpts = list(dict.fromkeys(part for part in excerpts if part))
+        if excerpts:
+            row['matched_passages'] = sorted(excerpts, key=lambda part: -sum(k in part for k in terms))[:2]
+        body = '\n'.join([body[:3000], *(img['text'] for img in row['images']), *row.get('matched_passages', [])])
         searchable = row['title'] + '\n' + body
         if subject and not any(term in searchable for term in subject_terms):
             continue
@@ -192,10 +231,19 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
             if names and not any(name in searchable for name in names):
                 continue
             overlap, title_overlap = relevance.coverage(keys, body, row['title'])
+            concept, title_match = relevance.concept_coverage(groups, body, row['title'])
+            # A generic maintenance verb alone is not evidence about a facility.
+            if groups and all(group[0] == '检修' for group in groups):
+                concept = 0.
+            if len(groups) > 1 and concept < 1 and not overlap:
+                continue
+            if concept and (len(groups) >= 2 or title_match or overlap):
+                overlap = max(overlap, .65 * concept + .35 * overlap)
             if not names and query not in searchable and (not overlap or
                     (len(keys) >= 6 and overlap * len(keys) < 1.99 and not event_terms)):
                 continue
-            score += 12 * overlap + 5 * title_overlap
+            body_overlap, _ = relevance.coverage(keys, body, '')
+            score += 12 * overlap + 5 * title_overlap + 5 * body_overlap
         # Administrative orders about the requested event outrank incidental mentions.
         if not followup and event_terms & {'退出', '退场'} and any(word in searchable for word in ('责令', '决定书')):
             score += 12

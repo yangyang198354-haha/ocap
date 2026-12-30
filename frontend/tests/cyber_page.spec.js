@@ -206,6 +206,18 @@ it('keeps processing feedback after failure without model thinking', async () =>
   expect(wrapper.text()).toContain('回应未完成')
 })
 
+it.each([
+  ['OUTPUT_REJECTED_PRIVACY', '未通过核验'],
+  ['OUTPUT_REVIEW_FAILED', '核验服务异常'],
+  ['OUTPUT_REVIEW_SIZE', '请缩小提问范围']
+])('explains %s and clears the draft indicator', async (code, explanation) => {
+  mockStream(frame(1,'draft',{text:'旧版草稿'})+frame(2,'error',{code}))
+  await ready(); await send(); await finishTyping()
+  expect(wrapper.find('.message-actions').text()).toContain(explanation)
+  expect(wrapper.find('.draft-note').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('旧版草稿')
+})
+
 it('cycles the three batches and sends the selected question through the normal stream', async () => {
   mockStream(frame(1, 'delta', { text: '已查询' }) + frame(2, 'done'))
   await ready()

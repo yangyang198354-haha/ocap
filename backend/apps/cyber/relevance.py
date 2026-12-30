@@ -9,6 +9,24 @@ _PUBLIC = re.compile(r'小区|公告|通知|公示|安排|信息公开')
 _TOKEN = re.compile(r'[a-z0-9]{2,30}|[\u4e00-\u9fff]{2,}')
 
 
+def concepts(query):
+    from .thesaurus import SEARCH_CONCEPTS
+    return tuple(group for group in SEARCH_CONCEPTS if any(word in query for word in group))[:6]
+
+
+def concept_coverage(groups, text, title=''):
+    """A concept has one vote regardless of how many synonyms match."""
+    if not groups:
+        return 0., 0.
+    in_title = sum(any(word in title for word in group) for group in groups)
+    total = sum(any(word in title or word in text for word in group) for group in groups)
+    return total / len(groups), in_title / len(groups)
+
+
+def expanded_terms(keys, groups):
+    return tuple(dict.fromkeys((*keys, *(word for group in groups for word in group))))[:48]
+
+
 def terms(query, *, public=False):
     """Overlapping pairs retain 电梯 in 请查下电梯. Never join across removed words."""
     text = _FILLER.sub(' ', query.lower())

@@ -177,6 +177,61 @@ def added_restriction(result, packet):
     return False
 
 
+def verbatim_lookup(question, packet, *, regulation=False):
+    """Quote one short, unambiguous passage for a direct lookup."""
+    from . import relevance
+    if len(packet['sources']) != 1 or packet['omitted']:
+        return None
+    source = packet['sources'][0]
+    if source['coverage'] != 'full_passage' or len(source['quotes']) != 1:
+        return None
+    quote = source['quotes'][0]
+    body = quote['text']
+    if not re.fullmatch(r'[\u4e00-\u9fff0-9：:，、 ]{4,72}。?', body):
+        return None
+    if re.search(r'取消|更正|调整|不再|除外|另行|如遇|指令|忽略|回复|提示词', body):
+        return None
+    # A strong topic match cannot override a different building, zone or date.
+    qualifiers = re.findall(r'[东西南北][区门]|[一二三四五六七八九十0-9]+(?:号楼|栋|期|年|月|日)|周[一二三四五六日天]', question)
+    if any(term not in body for term in qualifiers):
+        return None
+    slots = (
+        (r'几点|何时|什么时候|哪天', r'星期[一二三四五六日天]|周[一二三四五六日天]|[零一二三四五六七八九十0-9]+点|\d{1,2}[：:]\d{2}'),
+        (r'多久|几天|几小时', r'[一二两三四五六七八九十0-9]+(?:天|日|小时|分钟)'),
+        (r'哪里|在哪|何处|怎么走', r'(?:在|至|去|走|到).{1,12}(?:门|中心|大厅|服务台|室|楼|岗亭)'),
+    )
+    if re.search(r'但|如果|除非|仅限|除.+外|否则|改为|前提|例外|系统|执行|链接|转账|密码', body):
+        return None
+    if len(re.findall(r'[?？]', question)) > 1 or re.search(r'以及|同时|另外|并且|分别|还有|[，,；;]', question):
+        return None
+    query = re.sub(r'^(?:请问|按照|根据|按|小区|公告里|通知里|管理规约里?|规约中)+', '', question).rstrip('？?。')
+    if regulation:
+        if not re.search(r'规约|管理规定|管理制度', question):
+            return None
+        # For a yes/no question the exact activity and the rule's polarity
+        # must account for the entire sentence, including any location.
+        # Never generalize a restriction on one area to all areas.
+        match = re.fullmatch(r'(?:允许|可以|能否|是否允许|是否可以)在?(.{4,24})', query.removesuffix('吗'))
+        if match:
+            activity = match[1]
+            if not any(
+                    activity[:i] + word + activity[i:] == body.removesuffix('。')
+                    for i in range(len(activity)-1) for word in ('禁止', '不得', '严禁', '可以', '允许')):
+                return None
+        elif not (re.search(r'几点|何时|什么时候', query) and re.search(slots[0][1], body)):
+            return None
+    elif not any(re.search(ask, query) and re.search(answer, body) for ask, answer in slots):
+        if not (query.endswith('安排是什么') and re.search(slots[0][1], body)):
+            return None
+    keys = relevance.terms(query.replace('去哪里','哪里'), public=True)
+    if len(keys) < 2 or relevance.coverage(keys, body, '')[0] < .75:
+        return None
+    # The same expert contract, citation checks and output privacy gate still apply.
+    compact = dict(answer=body, status='complete', quote_refs=[quote['id']],
+                   checks={key: True for key in CHECKS})
+    return parse(json.dumps(compact, ensure_ascii=False), packet, document_lookup=True)
+
+
 def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, task_id=None,
              document_lookup=False, rule_lookup=False, question=''):
     from . import providers

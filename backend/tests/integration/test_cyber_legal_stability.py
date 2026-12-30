@@ -21,6 +21,72 @@ class LegalStabilityIntegrationTests(helpers.CyberJourneyTests):
     def law(self):
         return self.upload_doc('第六十九条\n合同终止后物业应退出并移交资料。\n第七十条\n拒绝交接时依法处理。', kind='LAW', title='测试物业条例')
 
+    def test_rejected_fact_is_removed_then_remainder_rechecked_before_delivery(self):
+        self.law()
+        supported = '合同终止后物业应退出并移交资料。'
+        unsupported = '对方已经移交。'
+        seen = []
+        def stream(messages, *, budget):
+            budget.consume('llm')
+            result = json.loads(expert_response(messages, supported, kind='document_record'))
+            result['answer'] += '\n\n' + unsupported
+            result['claims'].append(dict(result['claims'][0], id='c2', text=unsupported))
+            yield json.dumps(result)
+        def review(messages):
+            self.assertFalse(q.events.filter(type__in=['draft', 'sources', 'delta', 'revision']).exists())
+            seen.append(messages[0]['content'][:4])
+            if len(seen) == 1:
+                self.assertIn(unsupported, messages[-1]['content'])
+                return json.dumps(dict(safe=False, reason='UNSUPPORTED_FACT', quote=unsupported))
+            self.assertNotIn(unsupported, str(messages))
+            if '识别全部个人' in messages[0]['content']:
+                return '{"complete":true,"entities":[]}'
+            return '{"safe":true}'
+        q = self.ask('《测试物业条例》第六十九条规定什么？')
+        with patch.object(providers, 'chat_stream', side_effect=stream), patch('apps.cyber.privacy.chat', side_effect=review):
+            frames = self.process_and_stream(q)
+        self.assertEqual(len(seen), 3)
+        self.assertEqual(frames[-1]['data']['outcome'], 'PARTIAL_FAILURE')
+        self.assertIn(supported, str(frames))
+        self.assertNotIn(unsupported, str(frames))
+        replay = self.api('get', f'/cyber/inquiries/{q.pk}/response', token=self.token)
+        self.assertNotIn(unsupported, b''.join(replay.streaming_content).decode())
+
+    def test_size_limit_trims_only_whole_records_and_rechecks_retained_evidence(self):
+        from apps.cyber.privacy import PrivacyError, protect
+        self.law()
+        first = '合同终止后物业应退出并移交资料。'
+        second = '移交资料的时间尚待确认。'
+        checked = []
+        def stream(messages, *, budget):
+            budget.consume('llm')
+            result = json.loads(expert_response(messages, first, kind='document_record'))
+            result['answer'] += '\n\n' + second
+            result['claims'].append(dict(result['claims'][0], id='c2', text=second))
+            yield json.dumps(result)
+        def limit(text, *args, **kwargs):
+            checked.append(text)
+            if len(checked) == 1:
+                raise PrivacyError('OUTPUT_REVIEW_SIZE')
+            self.assertEqual([c['text'] for c in kwargs['source_text']['claims']], [first])
+            return protect(text, *args, **kwargs)
+        q = self.ask('《测试物业条例》第六十九条规定什么？')
+        with patch.object(providers, 'chat_stream', side_effect=stream), patch('apps.cyber.orchestrator.protect', side_effect=limit):
+            frames = self.process_and_stream(q)
+        self.assertEqual(checked, [first + '\n\n' + second, first])
+        self.assertIn(first, str(frames))
+        self.assertNotIn(second, str(frames))
+        self.assertEqual(frames[-1]['data']['outcome'], 'PARTIAL_FAILURE')
+
+    def test_invalid_refusal_quote_never_leaks_to_storage_or_replay(self):
+        self.law()
+        q = self.ask('《测试物业条例》第六十九条规定什么？')
+        with patch('apps.cyber.privacy.chat', return_value='{"safe":false,"reason":"UNSUPPORTED_FACT","quote":"假引文"}') as review:
+            frames = self.process_and_stream(q)
+        self.assertEqual(review.call_count, 1)
+        self.assertEqual(frames[-1]['data']['code'], 'OUTPUT_REVIEW_FAILED')
+        self.assertFalse(q.events.filter(type__in=['draft','sources','delta','revision']).exists())
+
     def test_single_article_joint_review_preserves_evidence_and_checks(self):
         self.upload_doc('第五条\n电子系统由市住房主管部门维护。', kind='LAW', title='成都市业主电子投票规则')
         seen = []
@@ -122,7 +188,7 @@ class LegalStabilityIntegrationTests(helpers.CyberJourneyTests):
         q.refresh_from_db()
         self.assertEqual((q.state, q.outcome), ('COMPLETE', 'CLARIFY'))
         final = ''.join(q.events.filter(type='delta').values_list('payload__text', flat=True))
-        # 法审拒绝后由 revision 整段覆盖，最终可见文本必须是安全兜底句。
+        self.assertFalse(q.events.filter(type__in=['draft','revision']).exists())
         revisions = list(q.events.filter(type='revision').values_list('payload__text', flat=True))
         if revisions:
             final = revisions[-1]

@@ -1,6 +1,5 @@
 """MOD-402: expert coordination with protected, durable output."""
 import json
-import re
 import time
 from dataclasses import dataclass
 
@@ -12,7 +11,7 @@ from . import providers
 from .audit import analyse_risk
 from .models import CyberDocument, CyberEvent, CyberQuestion, CyberRisk
 from .permissions import require_eligible
-from .privacy import discover, alias, protect, mask_stream, public_official_identity, PRIVACY_CODES
+from .privacy import discover, alias, protect, public_official_identity, PRIVACY_CODES
 from .rag import search
 from .skills import query_skill
 
@@ -23,14 +22,6 @@ class ExpertResult:
     status: str
     text: str
     citations: list
-
-
-class _EmitterTask:
-    """draft_emitter 只读取任务标识与专家名；协调层事件用固定占位。"""
-    __slots__ = ('id', 'expert')
-
-    def __init__(self, id=None, expert='coordinator'):
-        self.id, self.expert = id, expert
 
 
 def coordinate(user, question, request_id) -> list[ExpertResult]:
@@ -136,6 +127,13 @@ TERMINAL_MESSAGES = {
     'PROVIDER_UNAVAILABLE': '模型服务暂时不可用，请稍后重试',
     'BUDGET_EXHAUSTED': '本次查询已达到处理上限，请缩小查询范围后重试',
     'DEADLINE_EXCEEDED': '本次查询已超时，请稍后重试',
+    'OUTPUT_REVIEW_FAILED': '复核结果格式异常，未能确认答复，请稍后重试',
+    'OUTPUT_REVIEW_SIZE': '引用材料过多，请按事项或时间范围拆分提问',
+    'OUTPUT_REJECTED_UNSUPPORTED_FACT': '现有证据无法支持答复，请补充公告名称、时间或相关材料',
+    'OUTPUT_REJECTED_LEGAL_CERTAINTY': '现有材料不足以判断法律责任，请补充合同与履行情况',
+    'OUTPUT_REJECTED_PRIVACY': '答复涉及私人信息，无法展示',
+    'OUTPUT_REJECTED_INJECTION': '材料中含有不可信指令，答复未通过核验',
+    'OUTPUT_REJECTED_OTHER': '答复未通过核验，请补充具体问题或资料',
     'PRIVACY_DISCOVERY_INCOMPLETE': '资料的隐私识别暂未完成，请稍后重试',
     'PRIVACY_DISCOVERY_FORMAT': '隐私检查返回格式异常，请稍后重试',
     'PRIVACY_ENTITY_INVALID': '隐私检查结果未通过校验，请稍后重试',
@@ -191,7 +189,7 @@ def terminal(question_id, code, *, attempt=None, stage='review', elapsed_ms=0):
 
 
 def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
-    from .live_stream import archive_locked, enabled as streams_enabled, notify, stage_locked
+    from .live_stream import archive_locked, notify
     execution_started = time.monotonic()
     audit_started = time.perf_counter()
     execution_started_at = timezone.now()
@@ -203,11 +201,11 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
     from .contracts import Budget, current_budget, measured_sql
     from .routing import route
     from .experts import EXPERTS
-    from .sessions import load_context, save_context
+    from .sessions import load_context, prepare_context
     from .synthesis import should_synthesize, synthesis_reason, synthesize
     from .skills import business_source, validate_sources
     from .models import CyberJob, CyberTrace
-    from .privacy import PrivacyError
+    from .privacy import PrivacyError, requires_legal_review
     from .conf import orchestration_config, provider_config
     question = CyberQuestion.objects.select_related('user').filter(pk=question_id, state__in=['QUEUED', 'RUNNING']).first()
     if not question:
@@ -227,7 +225,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
     pending_debit = None
 
     def charge(key, *, checkpoint=False):
-        nonlocal pending_debit, preview_pending, prepaid_tool
+        nonlocal pending_debit, collection_pending, prepaid_tool
         if prepaid_tool and key == 'tool_remaining':
             # Budget.consume serializes spenders. Recheck the lease without
             # using its short-lived cancellation cache at this boundary.
@@ -245,12 +243,10 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
         from .audit_buffer import current_buffer
         buffer=current_buffer()
         with buffer.atomic() if buffer else transaction.atomic():
-            if preview_pending and key == 'llm_remaining' and checkpoint:
-                # The review transport has not sent any bytes. Persist the
-                # completed task, preview and first review debit atomically.
+            if collection_pending and key == 'llm_remaining' and checkpoint:
+                # Checkpoint completed work with the review debit, without exposing the candidate.
                 persist_collection(charge_key=key)
-                publish_preview(candidate)
-                preview_pending = False
+                collection_pending = False
                 return
             current = CyberQuestion.objects.select_for_update().only('budget').get(pk=question.pk)
             if stale():
@@ -358,26 +354,22 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
 
     from .persona import load_profile, self_introduction, persona_instruction
     profile=None
-    context=plan=tasks=evidence=raw=privacy_input=entity_map=parts=citations=failures=sections=expert_labels=candidate=outcome=text=used_entities=frozen=task_specs=metadata=retrieve=None
+    context=plan=tasks=evidence=raw=entity_map=parts=citations=failures=sections=expert_labels=candidate=outcome=text=used_entities=frozen=task_specs=metadata=retrieve=None
     public_names=public_phones=frozenset()
     successful=failed=cursor=0
     results={}
     clarification={}
     feedback_seen=set()
-    review_inputs={}
     direct=False
     direct_text=''
     needs_retrieval=True
-    preview={'emitted': False, 'text': ''}
-    draft_tail = None
     collection_pending = False
-    preview_pending = False
     from threading import Lock
-    privacy_lock=Lock(); state_lock=Lock()
+    state_lock=Lock()
 
     def node_route():
         nonlocal profile, direct, direct_text
-        nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
+        nonlocal context, plan, tasks, evidence, raw, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         profile=load_profile()
         require_eligible(question.user)
         if question.orchestration:
@@ -388,14 +380,8 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
         budget.add_timing('first_event', time.monotonic() - started)
         audit.mark_first_event()
         context = load_context(question.user, question.session_id)
-        # 意图识别过程中把模型推理增量实时推成思考事件，用户不必空等分类模型返回。
-        feed_reasoning, close_reasoning = draft_emitter('thinking', _EmitterTask())
-        reasoning_token = providers.current_reasoning.set(feed_reasoning)
-        try:
-            plan = route(question.question, context, budget)
-        finally:
-            providers.current_reasoning.reset(reasoning_token)
-            close_reasoning()
+        # Only trusted process events reach clients until publication.
+        plan = route(question.question, context, budget)
         for action in plan.actions:
             trace('route', tool='context_' + ('rewrite' if action.action == 'rewrite' else 'followup' if action.entities else 'independent'))
             if action.time:
@@ -420,7 +406,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
 
     def build_tasks(*, batch_retrieval):
         nonlocal pending_debit
-        nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
+        nonlocal context, plan, tasks, evidence, raw, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         nonlocal direct, direct_text, needs_retrieval, public_names, public_phones
         progress('plan', 'STARTED')
         tasks = []
@@ -478,7 +464,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
             # Specific classifier clarification is untrusted and must pass the normal output gate.
             text = '\n'.join(a.clarify for a in plan.actions if a.clarify) or '请补充要查询的具体对象和所需资料；请勿提供私人电话号码或证件号码。'
             candidate = text
-            entity_map={}; privacy_input=question.question
+            entity_map={}
             outcome = 'CLARIFY'
             evidence, citations, used_entities = [], [], []
             for task in metadata['tasks']:
@@ -492,7 +478,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
 
     def node_retrieve():
         nonlocal pending_debit
-        nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
+        nonlocal context, plan, tasks, evidence, raw, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         progress('retrieve', 'STARTED')
 
         @measured_sql
@@ -530,6 +516,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                     rows=execute_skill(next(t for t in task_specs if t.action is action),user=question.user,budget=budget,plan=frozen,fallback_question=question.question)
                     sources = list(spec.source_refs) if spec.skill=='public_passage' else [business_source(action.domain, row) for row in rows]
                     materials = [{**source, 'text': row['text'] if row.get('evidence_version') == 2 else json.dumps(row, ensure_ascii=False, default=str),
+                        **({'matched_passages':row['matched_passages']} if row.get('matched_passages') else {}),
                         **({'date_evidence':row['date_evidence']} if row.get('date_evidence') else {})} for source, row in zip(sources, rows)]
                     from .evidence import prepare
                     materials=[prepare(m,query=query) if not row.get('passage_quotes') else
@@ -593,12 +580,17 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
         from .runtime import current_execution
         if getattr(current_execution.get(), 'question_limit', 1) == 2:
             parallel = 1
-        if parallel > 1 and len(tasks) > 1 and not any(t.depends_on for t in task_specs):
+        roots = [i for i, spec in enumerate(task_specs) if not spec.depends_on]
+        evidence = [{'action': action, 'expert': expert, 'materials': [], 'sources': [],
+                     'error': None, 'deferred': True} for action, expert in tasks]
+        if parallel > 1 and len(roots) > 1:
             with ThreadPoolExecutor(max_workers=parallel) as pool:
-                futures = [pool.submit(copy_context().run, retrieve, task) for task in tasks]
-                evidence = [future.result() for future in futures]
+                futures = {i: pool.submit(copy_context().run, retrieve, tasks[i]) for i in roots}
+                for i, future in futures.items():
+                    evidence[i] = future.result()
         else:
-            evidence = [retrieve(task) if not task_specs[i].depends_on else {'action':task[0],'expert':task[1],'materials':[],'sources':[],'error':None,'deferred':True} for i,task in enumerate(tasks)]
+            for i in roots:
+                evidence[i] = retrieve(tasks[i])
         if pending_debit is not None:
             # A rejected or skipped lookup did not consume a tool.
             save_orchestration(question.pk, metadata, attempt=attempt)
@@ -607,7 +599,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
 
 
     def node_expert():
-        nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
+        nonlocal context, plan, tasks, evidence, raw, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         nonlocal public_names, public_phones
         progress('expert', 'STARTED')
         if not evidence:
@@ -626,7 +618,6 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
             largest['partial'] = True
             raw = json.dumps([{'expert': item['expert'].id, 'materials': item['materials']} for item in evidence], ensure_ascii=False)
         used_entities = [entity for action in plan.actions if action.action not in ('selfintro', 'clarify') for entity in action.entities]
-        privacy_input = question.question + '\n' + raw + '\n' + json.dumps({'entities': used_entities, 'queries': [action.query for action in plan.actions]}, ensure_ascii=False)
         # 输入侧不做隐私识别：保留原始问题与材料用于检索和生成，只在输出侧去隐私。
         entity_map = {}
         public_names, public_phones = public_official_identity()
@@ -635,60 +626,6 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
         sections = []
         expert_labels = {'community': '小区信息', 'public': '公开查询', 'case': '案件', 'legal': '法律'}
 
-
-    def draft_emitter(kind, spec):
-        """把生成中的思考/草稿以脱敏后的增量事件持久化，SSE 轮询实时送达前端。
-
-        草稿只作体验展示：最终正文仍须 review 通过后才以 delta 发布；写入失败不阻断回答。
-        """
-        state = {'buffer': '', 'last': 0.0, 'closed': False}
-        def flush(force=False):
-            text = state['buffer']
-            if not text:
-                return
-            if force:
-                chunk, state['buffer'] = text, ''
-            else:
-                # Never split a phone/card number across separately masked frames.
-                tail = re.search(r'\d+$', text)
-                end = tail.start() if tail else len(text)
-                chunk, state['buffer'] = text[:end], text[end:]
-                if not chunk:
-                    return
-            try:
-                safe = mask_stream(alias(chunk, entity_map or {}), public_phones=public_phones)
-                if not safe:
-                    return
-                with buffer.atomic():
-                    current = CyberQuestion.objects.select_for_update().only('state').filter(pk=question.pk).first()
-                    if current is None or current.state != 'RUNNING' or stale():
-                        return
-                    payload = {'version': 1, 'task_id': spec.id, 'expert': spec.expert, 'text': safe}
-                    # A tail already inside collection shares its write transaction.
-                    if force or not stage_locked(current, kind, payload):
-                        archive_locked(current)
-                        seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
-                        CyberEvent.objects.create(question=current, seq=seq, type=kind, payload=payload)
-
-            except Exception:
-                return
-            state['last'] = time.monotonic()
-        def feed(value):
-            state['buffer'] += value
-            if time.monotonic() - state['last'] >= (0.25 if kind == 'draft' else 0.8) or len(state['buffer']) >= 1200:
-                flush()
-        def close(*, batch_tail=False):
-            nonlocal draft_tail
-            if state['closed']:
-                return
-            state['closed'] = True
-            if batch_tail and state['last'] and state['buffer']:
-                # First text and periodic updates were already sent. Only
-                # the final partial frame can share the collection commit.
-                draft_tail = lambda: flush(force=True)
-                return
-            flush(force=True)
-        return feed, close
 
     def direct_prompt():
         intro = (profile or {}).get('introduction', '')
@@ -701,52 +638,23 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
 
     def direct_answer():
         """直出通道：单次生成即答复，跳过检索与专家契约，随后仍走同一输出复核。"""
-        feed, close = draft_emitter('draft', _EmitterTask('t1', 'community'))
         fast_token = providers.fast_response.set(True)
         try:
             if not budget.can_start(reserve=2, seconds=20):
-                raise providers.ProviderError('TASK_BUDGET_INSUFFICIENT')
+                raise providers.ProviderError('BUDGET_EXHAUSTED' if not budget.llm_remaining else 'TASK_BUDGET_INSUFFICIENT')
             chunks = []
             for chunk in providers.chat_stream([{'role': 'system', 'content': direct_prompt()},
                                                 {'role': 'user', 'content': question.question}], budget=budget):
                 chunks.append(chunk)
-                feed(chunk)
             answer = ''.join(chunks).strip()
             if not answer:
                 raise providers.ProviderError('PROVIDER_BAD_RESPONSE')
             return answer
         finally:
             providers.fast_response.reset(fast_token)
-            close()
-
-    def publish_preview(value):
-        """答案定稿即先下发，隐私复核随后完成；文本有改动时由 revision 事件覆盖。"""
-        safe = mask_stream(alias(value, entity_map or {}), public_phones=public_phones)
-        if not safe:
-            return
-        try:
-            with buffer.atomic():
-                current = CyberQuestion.objects.select_for_update().only('state').filter(pk=question.pk).first()
-                if current is None or current.state != 'RUNNING' or stale():
-                    return
-                validate_sources(question.user, citations)
-                archive_locked(current)
-                seq = (current.events.order_by('-seq').values_list('seq', flat=True).first() or 0) + 1
-                # Short single-task replies are already streamed via draft.
-                # Avoid forcing two delivery commits for one final paragraph.
-                chunk = 500 if len(task_specs) == 1 else min(500, max(1, (len(safe) + 1) // 2))
-                events = [CyberEvent(question=current, seq=seq, type='sources', payload={'sources': citations})]
-                events += [CyberEvent(question=current, seq=seq + 1 + offset, type='delta', payload={'text': safe[start:start + chunk]})
-                           for offset, start in enumerate(range(0, len(safe), chunk))]
-                CyberEvent.objects.bulk_create(events)
-                notify(events[-1])
-            preview['emitted'], preview['text'] = True, safe
-        except Exception:
-            return
 
     def node_delegate(index):
         nonlocal pending_debit
-        nonlocal privacy_input
         cursor=index
         tick=time.monotonic()
         parts=[]; citations=[]; successful=failed=0; failures=[]; sections=[]; text=None
@@ -766,10 +674,6 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
             item.update(retrieve(tasks[cursor]))
             while len(json.dumps(item['materials'],ensure_ascii=False))>16000:
                 item['materials'].pop(); item['sources'].pop(); item['partial']=True
-            added=question.question+'\n'+json.dumps({'materials':item['materials'],'dependencies':[d.get('text','') for d in dependencies]},ensure_ascii=False)
-            with privacy_lock:
-                # 输入侧不做隐私实体识别，保留原文供专家理解与引用。
-                privacy_input += '\n'+added
         item['provenance_sources']=merge_sources(item['sources'],*(d['sources'] for d in task_context['dependency_results']))
         from .evidence_dates import collect as collect_dates,merge as merge_dates,audit_facts,sha,conflicts,model_facts
         item['date_evidence']=merge_dates(collect_dates(item['materials'],item['sources']),task_context.get('evidence_dates',[]))
@@ -809,11 +713,11 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
         else:
             try:
                 if not budget.can_start(reserve=3, seconds=20):
-                    raise providers.ProviderError('TASK_BUDGET_INSUFFICIENT')
+                    raise providers.ProviderError('BUDGET_EXHAUSTED' if not budget.llm_remaining else 'TASK_BUDGET_INSUFFICIENT')
                 validate_sources(question.user,item['provenance_sources'])
                 from .prompts import expert as expert_prompt,identity
                 from .evidence import packet
-                from .expert_contract import generate,audit_result
+                from .expert_contract import generate, audit_result, verbatim_lookup
                 # The packet is the authoritative shared contract; legacy summaries are explicitly excerpts.
                 payload={'question':action.query or question.question,'query':task_context['query'],
                     'time':task_context['time'],'entities':task_context['entities'],
@@ -879,34 +783,24 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                     if view(item['evidence_packet'])<=view(original['evidence_packet']):
                         cached=original['contract'];item['evidence_packet']=original['evidence_packet']
                         audit.decision('expert','analysis_cache_hit',task_id=spec.id,status='COMPLETE')
-                with privacy_lock:
-                    review_inputs[spec.id]=messages[1]['content']
                 from .performance import update_current
                 item['evidence_input_hash']=original['evidence_input_hash'] if cached else sha(messages[1]['content'])
                 update_current(**identity(expert.id,messages[0]['content']),evidence_input_hash=item['evidence_input_hash'],cache_hit=bool(cached))
                 if item['date_evidence']:update_current(date_facts=audit_facts(item['date_evidence']))
                 reserve_token=providers.current_reserve.set(3)
                 fast_token=providers.fast_response.set(fast)
-                feed_draft=feed_thinking=None
                 try:
-                    live=index==0 or (spec.expert=='legal' and any(t.completion=='EVIDENCE_ONLY' for t in task_specs))
-                    # 每个专家的思考都实时推送，由前端按 expert 分区展示；正文草稿仍只跟随首个专家，避免多专家串台。
-                    feed_thinking,close_thinking=draft_emitter('thinking',spec)
-                    feed_draft,close_draft=draft_emitter('draft',spec) if live else (None,None)
-                    if feed_draft and item['date_evidence']:
-                        from .evidence_dates import render
-                        feed_draft(render(item['date_evidence'])+'\n\n')
-                    try:
-                        if cached:
-                            result=cached
-                            if feed_draft:feed_draft(result['answer'])
-                        else:
-                            result=generate(messages,item['evidence_packet'],budget=budget,
-                                dates=item['date_evidence'],draft=feed_draft,thinking=feed_thinking,task_id=spec.id,
-                                document_lookup=lookup, rule_lookup=rule_lookup, question=question.question)
-                    finally:
-                        close_thinking()
-                        if close_draft:close_draft(batch_tail=fast and len(task_specs) == 1)
+                    extracted = None
+                    if (fast and action.domain in ('public_info', 'GENERAL') and not spec.depends_on
+                            and not action.time and not item['materials'][0].get('images')
+                            and not requires_legal_review(question.question + item['materials'][0]['text'])):
+                        extracted = verbatim_lookup(question.question, item['evidence_packet'],
+                                                    regulation=action.domain == 'GENERAL')
+                        if extracted:
+                            audit.decision('expert', 'verbatim_lookup', task_id=spec.id)
+                    result = cached or extracted or generate(messages, item['evidence_packet'], budget=budget,
+                        dates=item['date_evidence'], task_id=spec.id, document_lookup=lookup,
+                        rule_lookup=rule_lookup, question=question.question)
                 finally:
                     providers.fast_response.reset(fast_token)
                     providers.current_reserve.reset(reserve_token)
@@ -945,8 +839,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
 
 
     def node_fuse():
-        nonlocal collection_pending, preview_pending
-        nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
+        nonlocal context, plan, tasks, evidence, raw, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         progress('expert', 'COMPLETE')
         if failed == len(tasks):
             roots = [code for code in failures if code != 'DEPENDENCY_FAILED']
@@ -1043,25 +936,11 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
             # reanalysis_limit 等补查上限由综合模型用自然语言说明，这里不再追加固定句式。
             if react['stop_reason'] in notices: candidate+='\n'+notices[react['stop_reason']]
             if react['state']=='WAITING_INPUT': outcome='CLARIFY'
-        # 答案已定稿：不等隐私复核，先作为可修正增量下发，用户不必再空等复核耗时。
-        if collection_pending and streams_enabled():
-            # No open transaction while preparing the reviewer request.
-            preview_pending = True
-            collection_pending = False
-        elif collection_pending:
-            # A single complete result needs no synthesis or further tools.
-            # Only open this transaction after building and checking the answer.
-            with buffer.atomic():
-                persist_collection()
-                publish_preview(candidate)
-            collection_pending = False
-        else:
-            publish_preview(candidate)
         progress('fuse', 'COMPLETE')
 
 
     def node_review():
-        nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
+        nonlocal context, plan, tasks, evidence, raw, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         nonlocal public_names, public_phones
         progress('review', 'STARTED')
         from .persona import identity_terms
@@ -1071,24 +950,75 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
         terms=frozenset(term for term in terms if term not in candidate.replace(intro,''))
         from .evidence import review_packet
         from .evidence_dates import model_facts,merge as merge_dates
-        from .privacy import requires_legal_review
         # A new reviewer must not receive a revoked source or unused dates from a failed expert.
         validate_sources(question.user,citations)
         allowed_review_ids={source['source_id'] for source in citations}
         dates=[fact for fact in merge_dates(*(item.get('date_evidence',[]) for item in evidence
             if not item.get('superseded_by') and item.get('answered'))) if fact['source_id'] in allowed_review_ids]
-        # 普通事实查询跳过两次 LLM 复审；涉法或证据不足兜底时仍完整复审。
+        # 普通事实题仍做隐私识别，涉法任务另校验事实。
         legal_review=requires_legal_review(candidate,task_specs) or outcome=='CLARIFY'
+        # Only trusted literals with no user, retrieval or model text are eligible.
+        if (outcome == 'NO_EVIDENCE' and not citations and not legal_review and len(task_specs) == 1
+                and candidate in {label + '：未找到匹配材料，无法确认事实或案件进展。'
+                                  for label in expert_labels.values()}):
+            text = candidate
+            audit.decision('review', 'trusted_empty_result', status='COMPLETE')
+            progress('review', 'COMPLETE')
+            return
         audit_packet=review_packet(evidence,trusted_dates=model_facts(dates)) if legal_review else None
         if not legal_review:
             audit.decision('review','output_review_skipped',status='COMPLETE')
-        text = protect(candidate, entity_map, citations, source_text=audit_packet, identity_terms=terms,
+        options = dict(identity_terms=terms,
                        public_names=public_names, public_phones=public_phones,
                        legal_gap_fallback=any(t.completion == 'EVIDENCE_ONLY' for t in task_specs),
                        legal_review=legal_review,
                        statute_lookup=(outcome == 'ANSWERED' and len(evidence) == 1
                                        and evidence[0].get('statute_lookup', False)
                                        and evidence[0].get('contract', {}).get('status') == 'complete'))
+        try:
+            text = protect(candidate, entity_map, citations, source_text=audit_packet, **options)
+        except PrivacyError as error:
+            from .evidence import independent_records, record_packet
+            records = independent_records(candidate, audit_packet) if outcome == 'ANSWERED' else []
+            if not records or options['legal_gap_fallback'] or not budget.can_start(calls=2, seconds=10):
+                raise
+            if str(error) == 'OUTPUT_REJECTED_UNSUPPORTED_FACT' and error.quote:
+                # A unique offending claim can be removed. Never resubmit the same
+                # candidate, cut a sentence in half or separate legal conditions.
+                rejected = [r for r in records if error.quote in r['text']]
+                if len(rejected) != 1 or rejected[0]['kind'] == 'rule':
+                    raise
+                kept = [r for r in records if r is not rejected[0]]
+                reason = 'review_removed_claim'
+                notice = '另有部分说法缺少依据，未列入本次答复。'
+            elif str(error) == 'OUTPUT_REVIEW_SIZE':
+                kept = records[:-1]
+                while kept:
+                    subset = record_packet(audit_packet, kept)
+                    size = len(json.dumps([subset, [r['text'] for r in kept]], ensure_ascii=False))
+                    if size <= 12500:
+                        break
+                    kept = kept[:-1]
+                if not kept:
+                    raise
+                reason = 'review_reduced_scope'
+                notice = '本次仅核验了部分材料，请按事项分别提问以核对其余内容。'
+            else:
+                raise
+            reduced = record_packet(audit_packet, kept)
+            keys = {(q['source_id'], q['locator'], q['article']) for q in reduced['quotes']}
+            retained = [s for s in citations if (s['source_id'], s['locator'], s.get('article')) in keys]
+            if not retained or not keys.issubset({(s['source_id'], s['locator'], s.get('article')) for s in retained}):
+                raise
+            validate_sources(question.user, retained)
+            audit.decision('review', reason, citation_count=len(retained))
+            # Full privacy and factual recheck of the remaining answer together.
+            reduced_text = '\n\n'.join(r['text'] for r in kept)
+            text = protect(reduced_text, entity_map, retained, source_text=reduced,
+                           public_names=public_names, public_phones=public_phones, legal_review=True)
+            text += '\n\n' + notice
+            citations = retained
+            outcome = 'PARTIAL_FAILURE'
         if getattr(budget, 'review_fallback_used', False):
             outcome = 'CLARIFY'
         validate_sources(question.user, citations)
@@ -1096,8 +1026,8 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
 
 
     def node_publish():
-        nonlocal preview_pending
-        nonlocal context, plan, tasks, evidence, raw, privacy_input, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
+        nonlocal collection_pending
+        nonlocal context, plan, tasks, evidence, raw, entity_map, parts, citations, successful, failed, failures, sections, expert_labels, candidate, outcome, text, used_entities, frozen, task_specs, metadata, cursor, results, retrieve
         budget.check()
         audit.stage('publish', 'STARTED')
         with buffer.atomic():
@@ -1109,33 +1039,32 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                     return
             if stale():
                 return
-            validate_sources(question.user, citations, lock=True)
-            if preview_pending:
+            verified = validate_sources(question.user, citations, lock=True)
+            if collection_pending:
                 # Local-only review made no request and consumes no model budget.
                 persist_collection()
-                preview_pending = False
+                collection_pending = False
             archive_locked(current)
             from .observability import emit_process
             emit_process(question.pk,attempt=attempt,event={'kind':'terminal','stage':'review','status':'COMPLETE'})
             buffer.flush(materialize=True)
             offset = current.events.order_by('-seq').values_list('seq', flat=True).first() or 0
-            events = []
-            if not preview['emitted']:
-                events.append(('sources', {'sources': citations}))
-                chunk_size = 500 if len(task_specs) == 1 else min(500, max(1, (len(text) + 1) // 2))
-                events += [('delta', {'text': text[start:start + chunk_size]}) for start in range(0, len(text), chunk_size)]
-            elif text != preview['text']:
-                # 复核改写了已下发文本（例如补做姓名脱敏）：整段覆盖，避免用户看到未复核内容。
-                events.append(('revision', {'text': text}))
+            events = [('sources', {'sources': citations})]
+            chunk_size = 500 if len(task_specs) == 1 else min(500, max(1, (len(text) + 1) // 2))
+            events.extend(('delta', {'text': text[start:start + chunk_size]})
+                          for start in range(0, len(text), chunk_size))
             events.append(('done', {'state': 'COMPLETE', 'outcome': outcome}))
             published = [CyberEvent(question=current, seq=offset + index + 1, type=kind, payload=payload)
                          for index, (kind, payload) in enumerate(events)]
             CyberEvent.objects.bulk_create(published)
             notify(published[-1])
             saved_entities = []
+            published_ids = {s['source_id'] for s in citations}
             for item in evidence:
                 if item.get('answered'):
                     for source in item['sources']:
+                        if source['source_id'] not in published_ids:
+                            continue
                         saved_entities.append({'label': item.get('labels', {}).get(source['source_id'], (item['action'].query or item['action'].domain)[:100]),
                                                'source_id': source['source_id'], 'origin_question_id': str(current.pk)})
             saved_actions = [{'domain': a.domain, 'query': a.query, 'time': a.time} for a in plan.actions if a.action not in ('rewrite', 'clarify', 'selfintro')]
@@ -1143,16 +1072,15 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                 if action.action == 'rewrite':
                     original = next(t for t in context['turns'] if t['origin_question_id'] == action.origin_question_id)
                     saved_actions.extend(original['actions'])
-            save_context(current.pk, {'origin_question_ids': [entity['origin_question_id'] for entity in used_entities] +
+            prepare_context(current, {'origin_question_ids': [entity['origin_question_id'] for entity in used_entities] +
                                       [a.origin_question_id for a in plan.actions if a.action == 'rewrite'],
-                                      'entities': saved_entities, 'source_refs': citations,
-                                      'actions': saved_actions})
+                                      'entities': saved_entities, 'actions': saved_actions}, verified)
             metadata['published']=True; metadata['state']='COMPLETE'
             if metadata.get('react') and metadata['react']['state']!='WAITING_INPUT':
                 metadata['react']['state']='COMPLETE'
             current.orchestration=metadata
             current.state, current.outcome = 'COMPLETE', outcome
-            fields = ['state', 'outcome', 'orchestration']
+            fields = ['state', 'outcome', 'orchestration', 'context', 'expires_at']
             if prepaid_tool:
                 # Successful no-tool answers (e.g. self-introduction) refund
                 # their unused reservation in the final publication transaction.
@@ -1306,10 +1234,6 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
 
 
     def persist_collection(*, charge_key=None):
-        nonlocal draft_tail
-        if draft_tail is not None:
-            draft_tail()
-            draft_tail = None
         save_orchestration(question.pk, metadata, attempt=attempt, charge_key=charge_key)
 
     def node_collect(batch):
@@ -1368,7 +1292,9 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
             prerequisites={d for t in task_specs if t.id not in results for d in t.depends_on}
             ready=[i for i in ready if task_specs[i].completion=='EVIDENCE_ONLY' or not task_specs[i].depends_on or task_specs[i].id in prerequisites]
         return {'plan':frozen,'ready_task_ids':ready,'results':dict(results),'candidate':candidate,'citations':citations,'outcome':outcome,
-                'direct':direct,'needs_retrieval':needs_retrieval}
+                'direct':direct,'needs_retrieval':needs_retrieval,
+                'single_finished': bool(react and len(task_specs) == 1 and len(results) == 1
+                                        and react['state'] == 'READY' and react['stop_reason'] == 'finish')}
 
     sql_context = budget.measure_sql()
     retired = False

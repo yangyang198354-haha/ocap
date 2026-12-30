@@ -211,6 +211,15 @@ def _intent_plan(question, period):
             RouteAction('case', 'CASE', query=party, task_id='t2', evidence_only=True),
             RouteAction('legal', 'LAW', query=text, task_id='t3', depends_on=['t1', 't2'], on_failure='continue'),
         ])
+    # Explicit statutes, cases, finance and notices retain their original priority.
+    if not re.search(r'公告|通知|公示|安排|何时发布|上次|最新', text):
+        if re.search(r'物业(?:服务)?合同(?:到期|结束|终止).{0,12}(?:交接|移交|交哪些|交什么)', text) and not case_re.search(text):
+            return RoutePlan([RouteAction('legal', 'LAW', query=text, time=period)])
+        if (re.search(r'遛狗|遛犬|携犬|狗狗|犬只|养犬|牵引绳|狗绳|装修|装潢|走廊|楼道|消防车道|消防通道', text)
+                and re.search(r'允许|能否|能|可以|不得|禁止|几点|最晚|要不要|得拴|规定|吗|么|规约', text)
+                and not any(pattern.search(text) for pattern, _, domain, _ in rules
+                            if domain in ('LAW', 'CASE', 'finance_summary'))):
+            return RoutePlan([RouteAction('knowledge', 'GENERAL', query=text, time=period)])
     for index, (pattern, action, domain, _strength) in enumerate(rules):
         if pattern.search(text):
             from .performance import collector

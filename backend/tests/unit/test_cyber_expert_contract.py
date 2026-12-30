@@ -12,6 +12,51 @@ from tests.cyber_contract_helpers import response
 
 
 class ExpertContractTests(SimpleTestCase):
+    def test_short_lookup_requires_one_complete_matching_unqualified_sentence(self):
+        def lookup(body):
+            packet = evidence.packet([dict(source_id='a', locator='1', text=body)])
+            return expert_contract.verbatim_lookup('小区电梯维护是几点？', packet)
+        self.assertEqual(lookup('电梯维护从九点开始。')['answer'], '电梯维护从九点开始。')
+        packet = evidence.packet([dict(source_id='a', locator='1', text='北区电梯维护从九点开始。')])
+        self.assertIsNone(expert_contract.verbatim_lookup('南区电梯维护是几点？', packet))
+        for body in ['电梯维护时间另行通知。', '电梯维护九点开始。十点取消。',
+                     '电梯维护调整到十一点。', '马路施工九点开始。', '电梯维护请到服务中心。']:
+            self.assertIsNone(lookup(body))
+
+    def test_regulation_lookup_must_match_the_activity_and_its_scope(self):
+        packet = evidence.packet([dict(source_id='a', locator='1', text='禁止占用消防通道。')])
+        def lookup(question):
+            return expert_contract.verbatim_lookup(question, packet, regulation=True)
+        self.assertEqual(lookup('管理规约可以占用消防通道吗？')['answer'], '禁止占用消防通道。')
+        self.assertIsNone(lookup('可以占用消防通道吗？'))
+        self.assertIsNone(lookup('管理规约可以临时占用消防通道吗？'))
+        self.assertIsNone(lookup('管理规约可以占用消防通道吗？罚款多少？'))
+        packet = evidence.packet([dict(source_id='a', locator='1', text='楼道不得堆放杂物。')])
+        self.assertIsNone(lookup('管理规约允许堆放杂物吗？'))
+
+    def test_review_reduction_requires_literal_independent_complete_records(self):
+        items = []
+        for i in range(2):
+            material = dict(source_id=str(i), locator='1', text=f'记录{i}。')
+            packet = evidence.packet([material])
+            ref = packet['sources'][0]['quotes'][0]['id']
+            claim = dict(id='c1', kind='document_record', text=material['text'], quote_refs=[ref])
+            items.append(dict(expert=SimpleNamespace(id='public'), status='COMPLETE',
+                              evidence_packet=packet, contract=dict(claims=[claim], gaps=[])))
+        packet = evidence.review_packet(items)
+        text = '记录0。\n\n记录1。'
+        claims = evidence.independent_records(text, packet)
+        self.assertEqual(len(claims), 2)
+        reduced = evidence.record_packet(packet, claims[:1])
+        self.assertTrue(evidence.valid_review_packet(reduced))
+        self.assertEqual([q['text'] for q in reduced['quotes']], ['记录0。'])
+        self.assertFalse(evidence.independent_records(text+'额外条件', packet))
+        packet['claims'][1]['text'] = '但下雨时除外。'
+        self.assertFalse(evidence.independent_records('记录0。但下雨时除外。', packet))
+        packet['claims'][1]['text'] = '记录1。'
+        packet['claims'][0]['kind'] = 'conditional_analysis'
+        self.assertFalse(evidence.independent_records(text, packet))
+
     def test_audience_location_must_come_from_referenced_quote(self):
         packet = {'sources':[{'quotes':[{'id':'q1','text':'地下产权车位业主'},
                                           {'id':'q2','text':'地上产权车位业主'}]}]}

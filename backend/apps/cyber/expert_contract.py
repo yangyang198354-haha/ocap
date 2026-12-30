@@ -212,7 +212,13 @@ def audience_lookup(question, packet):
         return None
     group = groups.pop()
     line = re.search(r'通知\s*\n([^\n，。、；：:]{0,24})' + group + r'[：:]', header['text'])
-    if not line or re.search(r'非|不|以外|除|仅|或|和|及|业主|车位|商铺|住宅|街道|栋|区[东西南北]', line[1]):
+    if not line:
+        return None
+    prefix = line[1].strip()
+    # Site names can contain conjunctions. Only accept a corroborated prefix.
+    if prefix not in ('', '本小区', '全体', '各位') and prefix not in title:
+        return None
+    if re.search(r'非|不|以外|除|仅|[或和及与]$|业主|车位|商铺|住宅|街道|栋|区[东西南北]', prefix):
         return None
     raw = dict(answer=f'通知抬头称呼的是“{group}”。', status='complete',
                quote_refs=[header['id']], checks=dict.fromkeys(CHECKS, True))

@@ -19,6 +19,9 @@ class ExpertContractTests(SimpleTestCase):
             return expert_contract.audience_lookup(q, packet)
         body = '领取通知\n本小区地下产权车位业主：\n请阅读以下事项。'
         self.assertIn('地下产权车位业主', check(body)['answer'])
+        named = body.replace('本小区', '和美苑')
+        self.assertIsNone(check(named))
+        self.assertIn('地下产权车位业主', check(named, title='和美苑定期会议领取通知')['answer'])
         self.assertIsNone(check(body, title='其他会议通知'))
         self.assertIsNone(check(body, q=question+'有表决权吗？'))
         self.assertIsNone(check(body.replace('地下', '非地下')))

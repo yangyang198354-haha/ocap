@@ -75,7 +75,7 @@ describe('主页我的房屋卡（US-146 → US-232 → US-355/356）', () => {
     expect(housingCardOf(wrapper)).toBeUndefined()
     const link = wrapper.findAll('a').find((a) => a.text() === '去认证')
     expect(link).toBeTruthy()
-    expect(link.attributes('href')).toBe('/units/pick')
+    expect(link.attributes('href')).toBe('/units/pick?guide=1')
     expect(text).not.toContain('共 0 套')
   })
 })

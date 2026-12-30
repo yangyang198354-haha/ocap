@@ -3,9 +3,9 @@
   <section class="card">
     <h2 class="title">审批手写签字</h2>
     <p class="muted">保存后可在 Web 和微信小程序复用，每次审批仍须本人确认。更换或删除不会修改已签单据。</p>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="error" role="alert">{{ error }} <el-button v-if="!ready" @click="load">重试</el-button></p>
     <img v-if="saved?.preview" :src="saved.preview" class="signature-preview" alt="本人保存的审批手写签字" />
-    <p v-else class="muted">尚未保存审批手写签字</p>
+    <p v-else-if="ready" class="muted">尚未保存审批手写签字</p>
     <template v-if="editing">
       <SignaturePad v-model="drawing" :disabled="busy" />
       <div class="row"><el-button type="primary" :loading="busy" @click="save">保存本人的签字</el-button><el-button :disabled="busy" @click="editing = false">取消</el-button></div>
@@ -24,6 +24,7 @@ import { errorText } from '@/shared/format'
 import SignaturePad from '@/shared/SignaturePad.vue'
 const saved = ref(null), drawing = ref(null), busy = ref(false), editing = ref(false), ready = ref(false), error = ref('')
 async function load() {
+  error.value = ''
   try { saved.value = await approvalApi.signatureTemplate(); ready.value = true }
   catch (e) { error.value = errorText(e); ready.value = false }
 }

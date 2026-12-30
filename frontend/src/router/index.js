@@ -6,7 +6,7 @@ import { LEGACY_UNITS_HASH } from '@/layout/menus'
 import { isWideNow } from '@/layout/useBreakpoint'
 
 // 同一组件按 section 对应多条路由：各只 import 一次（兄弟路由复用同一组件实例，ADR-119）
-const UnitsPage = () => import('@/portal/Units.vue')
+const UnitsPage = () => import('@/portal/UnitsPage.vue')
 const ResolutionsPage = () => import('@/portal/Resolutions.vue')
 const ClaimsPage = () => import('@/portal/Claims.vue')
 const AdminFinancePage = () => import('@/admin/AdminFinance.vue')
@@ -18,7 +18,9 @@ const routes = [
   { path: '/join', component: () => import('@/portal/Join.vue'), meta: { public: true } },
   { path: '/forgot-password', component: () => import('@/portal/ForgotPassword.vue'), meta: { public: true } },
   { path: '/login', component: () => import('@/portal/Login.vue'), meta: { public: true } },
-  { path: '/register', component: () => import('@/portal/Register.vue'), meta: { public: true } },
+  { path: '/register', component: () => import('@/portal/Register.vue'), meta: { public: true },
+    beforeEnter: to => isWideNow() ? true : {path:'/login', query:{...to.query, mode:'register'}, replace:true} },
+  { path: '/profile-setup', component: () => import('@/portal/FirstLogin.vue') },
   { path: '/login/wechat', component: () => import('@/portal/WechatCallback.vue'), meta: { public: true } },
   {
     path: '/',
@@ -67,7 +69,7 @@ const routes = [
       { path: 'historical-expenses', component: () => import('@/portal/HistoricalExpenses.vue') },
       { path: 'polls', component: () => import('@/portal/Polls.vue') },
       { path: 'polls/:id', component: () => import('@/portal/PollDetail.vue') },
-      { path: 'reports', component: () => import('@/portal/Reports.vue') },
+      { path: 'reports', component: () => import('@/portal/ReportsPage.vue') },
       { path: 'info', component: () => import('@/portal/InfoList.vue') },
       { path: 'info/:id', component: () => import('@/portal/InfoDetail.vue') }
     ]

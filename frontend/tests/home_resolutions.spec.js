@@ -349,14 +349,15 @@ describe('e2e', () => {
     const style = readPortal('Home.vue')
     expect(style).toMatch(/\.home-action:is\(:hover,\s*:focus-visible\)[^{]*\{[^}]*background:\s*var\(--surface-tint/)
     for (const field of ['number', 'balance']) {
-      if (field === 'number') await wrapper.get('.home-accounts button[aria-expanded]').trigger('click')
+      await wrapper.get('.home-accounts button[aria-expanded]').trigger('click')
       const row = wrapper.findAll('a.home-account-row')[1]
       expect(row.text()).toMatch(/维修资金.*000456.*456.00/)
       row.element.focus()
       expect(document.activeElement).toBe(row.element)
       expect(row.attributes('href')).toBe('/reports?account_id=8')
       await row.get('.home-account-' + field).trigger('click')
-      await vi.waitFor(() => expect(wrapper.get('.account-card[aria-pressed="true"]').text()).toContain('维修资金'))
+      await vi.waitFor(() => expect(wrapper.get('.mobile-finance .account-pick').text()).toContain('维修资金'))
+      expect(wrapper.get('.finance-banner').text()).toContain('456.00')
       expect(router.currentRoute.value.fullPath).toBe('/reports?account_id=8')
       expect(wrapper.text()).toContain('2008 年度')
       expect(wrapper.text()).not.toContain('2007 年度')
@@ -384,7 +385,7 @@ describe('e2e', () => {
     await group.trigger('click')
     await vi.waitFor(() => expect(document.querySelector('.inbox-dialog a[href="/units?tab=review"]')).toBeTruthy())
     document.querySelector('.inbox-dialog a[href="/units?tab=review"]').click()
-    await vi.waitFor(() => expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toContain('待我确认的同住人申请'))
+    await vi.waitFor(() => expect(wrapper.get('.mobile-units #review h2').text()).toContain('待我确认的同住人申请'))
     expect(router.currentRoute.value.fullPath).toBe('/units?tab=review')
     expect(calls('/resident-applications/to-review').length).toBeGreaterThan(0)
     expect(wrapper.text()).toContain('申请人4')
@@ -406,6 +407,8 @@ describe('e2e', () => {
     ['TC-E2E-4203', 'mine', '/resolutions/mine'],
     ['TC-E2E-4204', 'todo', '/resolutions/todo']
   ])('%s / AC-380-01、AC-381-01 %s 支持上一页、下一页、页码、50 和 100 条/页', async (_id, scope, path) => {
+    // 桌面分页，手机端采用加载更多。
+    vi.stubGlobal('matchMedia', query => ({ matches:query.includes('768px'), addEventListener() {}, removeEventListener() {} }))
     installRoutes({ '/resolutions': (arg) => resolutionPage(arg) })
     await router.push(path)
     const pinia = createPinia()

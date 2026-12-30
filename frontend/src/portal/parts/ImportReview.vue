@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" title="导入预检" width="min(780px,94vw)" :close-on-click-modal="false">
+  <el-dialog v-model="visible" class="work-dialog" :fullscreen="mobile" :title="mobile?'2 核对数据':'导入预检'" width="min(780px,94vw)" :close-on-click-modal="false">
     <div v-if="preview" class="personal-stack">
       <b>{{ source.name }} · 有效 {{ preview.valid_count }} 笔 · 合计 ¥{{ preview.total_amount }}</b>
       <span>重复 {{ preview.duplicate_count }} 行　错误 {{ preview.error_count }} 行</span>
@@ -17,7 +17,8 @@
         <div v-for="issue in preview.errors" :key="issue.row">第 {{ issue.row }} 行 · {{ issue.detail }}</div>
       </div>
       <small class="muted">预览最多显示前 100 笔和前 100 条异常。重复及其他无效行会跳过。</small>
-      <el-table :data="preview.records" max-height="300">
+      <WorkLines v-if="mobile" :key="preview.preview_id" :rows="preview.records || []" />
+      <el-table v-else :data="preview.records" max-height="300">
         <el-table-column prop="occurred_on" label="日期" width="125" />
         <el-table-column prop="category" label="类型" />
         <el-table-column :prop="expense?'purpose':'source_note'" label="来源 / 用途事由" />
@@ -32,7 +33,9 @@
   </el-dialog>
 </template>
 <script setup>
-import { ref } from 'vue'
+import { ref,inject } from 'vue'
+import WorkLines from './WorkLines.vue'
+const mobile=inject('mobileWork',ref(false))
 import { ElMessage } from 'element-plus'
 import { historicalExpenseApi, incomeApi } from '@/shared/api'
 import { errorText } from '@/shared/format'
@@ -63,7 +66,7 @@ function open(file,accountId,flowId) {
   return inspect()
 }
 function confirm() {
-  if(!visible.value) return
+  if(!visible.value || busy.value) return
   visible.value=false
   emit('confirm', source, {accountId:account,flowId:flow,previewId:preview.value.preview_id,mapping})
 }

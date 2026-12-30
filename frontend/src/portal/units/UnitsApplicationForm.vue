@@ -60,7 +60,7 @@ async function applyResident() {
     applicantName.value = ''
     previousApplicationId.value = null
     cascaderKey.value += 1
-    await store.loadLists()
+    await store.loadLists().catch(() => ElMessage.warning('已提交，请刷新查看最新记录'))
     emit('submitted')
   } catch (e) {
     ElMessage.error(errorText(e))

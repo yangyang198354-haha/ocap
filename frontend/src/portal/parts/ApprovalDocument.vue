@@ -1,6 +1,6 @@
 <template>
   <section v-loading="busy" class="personal-stack">
-    <p v-if="error" role="alert">{{ error }} <el-button @click="load">重试</el-button></p>
+    <p v-if="error" role="alert">{{ error }} <el-button @click="load(!!doc)">重试</el-button></p>
     <template v-if="doc">
       <div class="community-line"><h2>{{ doc.title }}</h2><el-tag>{{ doc.type_label }}</el-tag></div>
       <div class="document-fields">
@@ -27,17 +27,20 @@ import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { approvalApi, attachmentApi } from '@/shared/api'
 import { errorText } from '@/shared/format'
-const props=defineProps({id:{type:Number,required:true}})
-const busy=ref(false), error=ref(''), doc=ref(null), visible=ref(false), url=ref(''), pdf=ref(false)
+const props=defineProps({initial:Object,id:{type:Number,required:true}})
+const emit=defineEmits(['available'])
+const busy=ref(false), error=ref(''), doc=ref(props.initial || null), visible=ref(false), url=ref(''), pdf=ref(false)
 let disposed=false
 async function load(more=false) {
   if(busy.value) return
   busy.value=true
   error.value=''
+  emit('available',false)
   try {
     const data=await approvalApi.document(props.id, more===true ? doc.value.details.length : 0)
     if(more===true) doc.value.details.push(...data.document.details)
     else doc.value=data.document
+    emit('available',!!doc.value)
   } catch(e) { error.value=errorText(e) }
   finally { busy.value=false }
 }
@@ -59,7 +62,7 @@ async function preview(file) {
   finally { busy.value=false }
 }
 onBeforeUnmount(()=>{ disposed=true;release() })
-onMounted(load)
+onMounted(()=>{ if(!props.initial) load() })
 </script>
 <style scoped>
 .document-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;padding:16px;background:var(--glass);border-radius:var(--radius-sm)}

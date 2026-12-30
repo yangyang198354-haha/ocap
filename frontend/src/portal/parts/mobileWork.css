@@ -1,0 +1,34 @@
+.phone-work { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:14px; line-height:1.55; overflow-wrap:anywhere }
+.phone-work .card { margin:0; padding:16px; border:1px solid var(--panel-edge); background:var(--panel-bg); border-radius:var(--panel-radius); box-shadow:var(--panel-shadow); min-width:0 }
+.phone-work .card h2,.phone-work h2 { font-size:17px; margin:0 }
+.phone-work small { font-size:13px; color:var(--muted) }
+.phone-work .pair { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.phone-work .stack { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
+.phone-work .amount { font-size:20px; font-weight:700; font-variant-numeric:tabular-nums }
+.phone-work .work-hero { position:relative; isolation:isolate; overflow:hidden; padding-right:23% }
+.phone-work .work-hero > .business-art { position:absolute; width:22%; right:2%; top:8%; height:84%; object-fit:contain; z-index:-1 }
+.phone-work .work-hero .amount { font-size:clamp(23px,6.6vw,32px); line-height:1.25 }
+.phone-work .work-tabs,.phone-work .work-actions { display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.phone-work .work-tabs { padding:4px; background:var(--panel-bg); border:1px solid var(--panel-edge); border-radius:var(--radius-btn) }
+.phone-work .work-tabs button,.phone-work .work-chips button,.phone-work .work-link { font:inherit; border:0; color:var(--text); border-radius:var(--radius-btn); background:none; padding:8px 10px; min-height:40px; cursor:pointer }
+.phone-work .work-chips { display:flex; gap:6px; flex-wrap:wrap }
+.phone-work .work-chips button { font-size:14px; background:var(--panel-bg); border:1px solid var(--line) }
+.phone-work .work-tabs [aria-pressed=true],.phone-work .work-chips [aria-pressed=true] { color:var(--on-accent); background:var(--accent); font-weight:600 }
+.phone-work .work-link,.phone-work a { color:var(--accent-text); text-decoration:none }
+.phone-work a.card,.phone-work button.card { color:var(--text); font:inherit; text-align:left; cursor:pointer }
+.phone-work .work-actions > *,.phone-work .row > * { min-width:0; max-width:100%; margin-left:0 }
+.phone-work .row,.phone-work .community-line { flex-wrap:wrap }
+.phone-work .el-button { min-height:40px; white-space:normal; line-height:1.4; max-width:100%; height:auto }
+.phone-work input[type=date],.phone-work input[type=month],.phone-work .work-field { display:block; font:inherit; padding:9px 10px; color:var(--text); background:var(--surface); border-radius:var(--radius-btn); border:1px solid var(--line); width:100%; min-width:0; box-sizing:border-box; min-height:44px }
+.phone-work .work-end { padding:10px; text-align:center; color:var(--muted) }
+.phone-work .work-dock { position:sticky; bottom:0; background:var(--surface); padding:12px 10px calc(12px + env(safe-area-inset-bottom)); z-index:5; border-top:1px solid var(--line) }
+.phone-work .work-dock .el-button { min-height:44px }
+.phone-work .el-select,.phone-work .el-input { max-width:100% }
+.phone-work .el-button > span { overflow-wrap:anywhere; min-width:0 }
+.phone-work summary { cursor:pointer; padding:8px 0; color:var(--accent-text) }
+@media (max-width:767.98px) {
+  .work-dialog.el-dialog { width:100%!important; max-width:100%!important; overflow-wrap:anywhere; padding:16px 14px calc(20px + env(safe-area-inset-bottom)) }
+  .work-dialog .el-dialog__footer { background:var(--surface); position:sticky; bottom:0; z-index:3; padding-block:12px }
+  .work-dialog .row { flex-wrap:wrap }
+  .work-dialog .row > * { min-width:0; max-width:100% }
+}

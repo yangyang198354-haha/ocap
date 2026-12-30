@@ -1,5 +1,17 @@
 <template>
-  <div class="page">
+  <div v-if="route?.query?.tab==='signature'" class="page">
+    <SignatureManager />
+  </div>
+  <div v-else-if="mobile" class="page">
+    <MobileSecurity v-if="route?.query?.tab==='security'" />
+    <template v-else>
+      <MobileThemes />
+      <div class="card community-line"><label for="motion">减少动态效果（本设备）</label>
+        <el-switch id="motion" v-model="reduced" @change="setMotion" />
+      </div>
+    </template>
+  </div>
+  <div v-else class="page">
     <PersonalNav />
     <PageHead title="系统设置" />
     <div class="personal-split">
@@ -39,7 +51,11 @@
   </div>
 </template>
 <script setup>
-import { ref } from 'vue'
+import { inject, ref } from 'vue'
+import MobileThemes from './MobileThemes.vue'
+import MobileSecurity from './MobileSecurity.vue'
+import SignatureManager from '../SignatureManager.vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import PageHead from '@/shared/PageHead.vue'
 import ThemePicker from '@/theme/ThemePicker.vue'
@@ -47,7 +63,9 @@ import UiIcon from '../UiIcon.vue'
 import PersonalNav from '../parts/PersonalNav.vue'
 defineProps({ initialTab: { type:String, default:'style' } })
 const auth = useAuthStore()
-const section = ref(1)
+const mobile = inject('mobileAccount', false)
+const route = useRoute()
+const section = ref(route?.query?.tab === 'security' ? 0 : 1)
 const items = [
   {label:'账号与安全',icon:'key'}, {label:'界面风格',icon:'settings'},
   {label:'隐私保护',icon:'user'}, {label:'账号注销',icon:'close'}

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import Cyber from '../src/portal/Cyber.vue'
 const api = vi.hoisted(() => ({ capabilities: vi.fn(), connect: vi.fn(), disconnect: vi.fn(), transcribe: vi.fn() }))
 vi.mock('../src/shared/api', () => ({ cyberApi: api }))
+beforeEach(() => setActivePinia(createPinia()))
 let wrapper
 const frame = (seq, type, data = {}) => `data: ${JSON.stringify({ seq, type, data })}\n\n`
 function mockStream(text) {
@@ -27,7 +29,7 @@ it('opens the Cyber Universe with a community question instead of an assistant i
   expect(wrapper.get('.cyber-greeting').text()).toBe('在赛博宇宙，洞悉身边事')
   expect(wrapper.get('.chat-welcome p').text()).toContain('小区档案')
   expect(wrapper.get('textarea').attributes('placeholder')).toBe('此刻，你想探寻什么？')
-  expect(wrapper.get('[data-testid=send]').text()).toContain('连接')
+  expect(wrapper.get('[data-testid=send]').text()).toContain('发送')
   expect(wrapper.get('.composer-note').text()).toContain('请结合原始资料核实主脑回应')
   expect(wrapper.text()).not.toMatch(/助手|你好，我是/)
 })

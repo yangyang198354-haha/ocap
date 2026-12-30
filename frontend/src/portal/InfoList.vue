@@ -1,6 +1,6 @@
 <template>
   <div class="page" :class="{ split: wide }">
-    <PageHead title="信息公开" description="公告、公示与小区动态">
+    <PageHead v-if="desktop" title="信息公开" description="公告、公示与小区动态">
       <template v-if="wide">
         <input v-model.trim="search" type="search" aria-label="搜索已加载的公告" placeholder="搜索已加载的标题、摘要或作者" />
         <button v-for="name in modes" :key="name" class="filter" :aria-pressed="mode === name" @click="mode = name">{{ name }}</button>
@@ -9,38 +9,49 @@
       </template>
       <el-button :disabled="feed.loading" @click="reset">刷新</el-button>
     </PageHead>
-    <nav class="category-bar" aria-label="文章标签">
-      <div ref="categoryStrip" class="category-strip" :class="{ expanded }">
-        <button v-for="name in labels" :key="name" class="category-tab"
-                :aria-pressed="name === tag" @click="selectCategory(name)">{{ name }}</button>
-      </div>
-      <button v-if="labels.length > 1" class="category-expand" :aria-expanded="expanded"
-              :aria-label="expanded ? '收起分类' : '展开分类'" @click="toggleCategories" />
-    </nav>
+    <component :is="desktop ? 'div' : InfoDiscovery"
+               v-bind="desktop ? {} : { feed, filters, total, tag, interactive }"
+               @apply="applyFilters" @clear="tag = '全部'; applyFilters({})">
+      <nav class="category-bar" aria-label="文章标签">
+        <div ref="categoryStrip" class="category-strip" :class="{ expanded:desktop && expanded }">
+          <button v-for="name in labels" :key="name" class="category-tab"
+                  :aria-pressed="name === tag" @click="selectCategory(name)">{{ name }}</button>
+        </div>
+        <button v-if="labels.length > 1" class="category-expand" :aria-expanded="expanded"
+                :aria-label="expanded ? '收起标签' : '展开标签'" @click="toggleCategories" />
+      </nav>
+      <InfoSheet v-if="!desktop && expanded" title="选择标签" @dismiss="toggleCategories">
+        <div class="tag-options">
+          <button v-for="name in labels" :key="name" class="filter" :aria-pressed="name === tag" @click="selectCategory(name)">{{ name }}</button>
+        </div>
+      </InfoSheet>
+    </component>
     <div class="reader-layout">
-      <div ref="readerList" class="card reader-list">
-        <p v-if="feed.items.length && !rows.length" class="muted">已加载的公告中没有匹配项</p>
-        <el-empty v-if="!feed.items.length && !feed.loading && !feed.error" description="暂无公开信息" />
-        <article v-for="item in rows" :key="item.id" class="list-item info-record"
-                 :class="{ selected: wide && current === item, unread: wide && !marks.read.includes(item.id) }"
-                 @click.capture="choose($event,item)">
-          <router-link v-if="item.publication?.cover_url" :to="`/info/${item.id}`" class="info-cover-link" tabindex="-1" aria-hidden="true">
-            <CoverImage class="info-cover" :src="item.publication.cover_thumbnail_url || item.publication.cover_url"
-                        :crop="item.publication.cover_thumbnail_url ? undefined : item.publication.cover_crop" loading="lazy" />
-          </router-link>
-          <div class="info-record-body">
-            <h2 class="info-record-title"><router-link :to="`/info/${item.id}`">{{ item.title }}</router-link></h2>
-            <div class="info-publication">
-              <span>作者：{{ item.publication?.author || '未署名' }}</span>
-              <span>发布地点：{{ item.publication?.location || '未填写' }}</span>
-              <time :datetime="item.published_at">发布时间：{{ formatDateTime(item.published_at) }}</time>
+      <div ref="readerList" :class="{ card:desktop }" class="reader-list">
+        <template v-if="desktop">
+          <p v-if="feed.items.length && !rows.length" class="muted">已加载的公告中没有匹配项</p>
+          <el-empty v-if="!feed.items.length && !feed.loading && !feed.error" description="暂无公开信息" />
+          <article v-for="item in rows" :key="item.id" class="list-item info-record"
+                   :class="{ selected: wide && current === item, unread: wide && !marks.read.includes(item.id) }"
+                   @click.capture="choose($event,item)">
+            <router-link v-if="item.publication?.cover_url" :to="`/info/${item.id}`" class="info-cover-link" tabindex="-1" aria-hidden="true">
+              <CoverImage class="info-cover" :src="item.publication.cover_thumbnail_url || item.publication.cover_url"
+                          :crop="item.publication.cover_thumbnail_url ? undefined : item.publication.cover_crop" loading="lazy" />
+            </router-link>
+            <div class="info-record-body">
+              <h2 class="info-record-title"><router-link :to="`/info/${item.id}`">{{ item.title }}</router-link></h2>
+              <div class="info-publication">
+                <span>作者：{{ item.publication?.author || '未署名' }}</span>
+                <span>发布地点：{{ item.publication?.location || '未填写' }}</span>
+                <time :datetime="item.published_at">发布时间：{{ formatDateTime(item.published_at) }}</time>
+              </div>
+              <div v-if="item.publication?.tags?.length" class="info-tags">
+                <span v-for="name in item.publication.tags" :key="name" class="info-tag">{{ name }}</span>
+              </div>
+              <p v-if="item.summary" class="info-summary">{{ item.summary }}</p>
             </div>
-            <div v-if="item.publication?.tags?.length" class="info-tags">
-              <span v-for="tag in item.publication.tags" :key="tag" class="info-tag">{{ tag }}</span>
-            </div>
-            <p v-if="item.summary" class="info-summary">{{ item.summary }}</p>
-          </div>
-        </article>
+          </article>
+        </template>
         <div ref="endOfList" class="info-list-footer">
           <p v-if="feed.loading" class="muted" role="status">正在加载信息</p>
           <template v-else-if="feed.error">
@@ -66,6 +77,9 @@
 </template>
 
 <script setup>
+import InfoSheet from './parts/InfoSheet.vue'
+import InfoDiscovery from './parts/InfoDiscovery.vue'
+import { discoveryParams } from './parts/infoDiscovery'
 import InfoDetail from './InfoDetail.vue'
 import { useIsWide } from '@/layout/useBreakpoint'
 import PageHead from '@/shared/PageHead.vue'
@@ -84,12 +98,52 @@ const tag = ref('全部')
 const expanded = ref(false)
 const categoryStrip = ref(null)
 const readerList = ref(null)
-const { loadMore, reset } = createInfoFeed(feed, params => infoApi.list({
-  ...params, discovery: 1, tag: tag.value === '全部' ? '' : tag.value
-}), data => {
+const desktop = useIsWide()
+const filters = ref({})
+const interactive = ref(true)
+const total = ref(0)
+function applyFilters(value) {
+  filters.value = value
+  expanded.value = false
+  if (window.scrollY) window.scrollTo(0, 0)
+  reset()
+}
+const { loadMore, reset } = createInfoFeed(feed, async params => {
+  const criteria = desktop.value ? {} : filters.value
+  try {
+    return await infoApi.list({ ...params, ...discoveryParams(criteria, tag.value) })
+  } catch (error) {
+    if (error.code !== 'INFO_INTERACTION_DISABLED' || !criteria.sort || filters.value !== criteria) throw error
+    interactive.value = false
+    applyFilters({ ...criteria, sort:'' })
+  }
+}, (data, page) => {
+  if (page !== 1) return
+  interactive.value = data.interaction_enabled !== false
+  if (!interactive.value && filters.value.sort) filters.value = { ...filters.value, sort:'' }
+  total.value = data.count ?? data.results.length
   labels.value = ['全部', ...(data.tags || [])]
   // 公众号标签可能被调整，刷新时回到有效的标签。
   if (!labels.value.includes(tag.value)) nextTick(() => selectCategory('全部'))
+})
+
+// 列表由 KeepAlive 缓存，阅读后就地更新，避免重置游标和滚动位置。
+const engagement = inject('infoEngagement', ref(null))
+watch(engagement, update => {
+  if (desktop.value || !update) return
+  const index = feed.items.findIndex(item => String(item.id) === String(update.id))
+  if (index < 0) return
+  if (update.stats.interaction_enabled === false) interactive.value = false
+  if (filters.value.read === 'unread') {
+    feed.items.splice(index, 1)
+    total.value = Math.max(0, total.value - 1)
+    return
+  }
+  const item = feed.items[index]
+  item.is_read = true
+  for (const key of ['read_count','like_count','comment_count']) {
+    if (update.stats[key] != null) item[key] = update.stats[key]
+  }
 })
 
 function revealCategory() {
@@ -151,6 +205,10 @@ let observer
 let active = false
 let detailScroll = null
 
+watch(desktop, () => {
+  if (active) reset()
+  else detailScroll = null
+})
 function observeEnd() {
   observer?.disconnect()
   if (active && endOfList.value && !feed.loading && !feed.error && feed.hasMore) {
@@ -223,5 +281,13 @@ onBeforeUnmount(deactivate)
 @media(prefers-reduced-motion:no-preference) {
   .reader-pane { animation:open-reader .2s ease-out }
   @keyframes open-reader { from { opacity:.4; transform:translateX(12px) } }
+}
+@media (max-width:767.98px) {
+  .category-bar { margin:4px 0 10px }
+  .category-strip { scrollbar-width:none; mask-image:linear-gradient(to right,black calc(100% - 18px),transparent) }
+  .category-tab { font-size:14px }
+  .category-expand { border-left:1px solid var(--line) }
+  .tag-options { display:flex; flex-wrap:wrap; gap:8px }
+  .tag-options button { min-height:44px; overflow-wrap:anywhere }
 }
 </style>

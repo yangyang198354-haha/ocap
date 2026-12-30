@@ -230,7 +230,7 @@ describe('表单字段与流程不变（AC-207-01、AC-207-02、AC-209-06、AC-2
     await flush()
     const tabs = wrapper.findAll('.el-tabs__item').map((t) => t.text())
     expect(tabs).toEqual(['验证码', '密码'])
-    expect(wrapper.findAll('a').find((a) => a.text() === '用户注册').attributes('href')).toBe('/register')
+    expect(wrapper.findAll('a').find((a) => a.text().includes('用户注册')).attributes('href')).toBe('/register')
     expect(wrapper.find('.auth-sub').exists()).toBe(false)
     expect(wrapper.text()).toContain('赛博红枫')
     expect(wrapper.text()).not.toContain('业主委员会')

@@ -136,3 +136,15 @@ html .portal-shell .info-reading-sheet .info-detail-meta {
   .info-cover { aspect-ratio: 2.35 / 1; }
   .info-publication { gap: 4px 14px; }
 }
+
+/* 手机端跨页主题色与场景渐变 */
+:root {
+  --phone-welcome-neon: linear-gradient(90deg,#100f2c,#100f2ce6 41%,transparent 77%),radial-gradient(ellipse at 93% 20%,#c865f830,transparent 48%);
+  --phone-welcome-bento: linear-gradient(90deg,#f4f6ff,#f4f6ffe6 41%,transparent 77%),radial-gradient(ellipse at 87% 14%,#fff8,transparent 50%);
+  --phone-welcome-terminal: repeating-linear-gradient(#cdff9c0a 0 1px,transparent 1px 4px),linear-gradient(90deg,#090f0c,#090f0ce6 41%,transparent 77%),radial-gradient(circle at 75% 50%,#95b85952,transparent 36%);
+  --phone-pending-badge: #cc3548;
+  --phone-finance-card-neon: linear-gradient(116deg,#192a41f5,#161f36f5);
+  --phone-funds-neon: linear-gradient(115deg,#133754,#1c2c50 55%,#3b2458);
+  --phone-funds-bento: linear-gradient(118deg,#eeedff,#e4ecff 65%,#f4e4ff);
+  --phone-sheet-backdrop: rgb(5 10 25 / .48);
+}

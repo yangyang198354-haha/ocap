@@ -9,9 +9,12 @@
     </div>
     <div v-else class="invite-grid">
       <div class="ticket">
-        <img :src="card?.poster || (resident ? residentCover : ownerCover)" alt="赛博红枫邀请卡"/>
-        <div>{{ card ? '扫码打开邀请' : busy ? '正在生成邀请…' : '暂未生成邀请' }}</div>
-        <small v-if="card">{{ resident ? '仅限一人 · ' + new Date(card.expires_at).toLocaleString('zh-CN',{hour12:false,month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}) + ' 前有效' : '长期有效 · 可多人使用' }}</small>
+        <a v-if="card?.poster" :href="card.poster" target="_blank" rel="noopener" aria-label="预览邀请海报">
+          <img :src="card.poster" alt="赛博红枫邀请卡"/>
+        </a>
+        <img v-else class="placeholder" :src="resident ? residentCover : ownerCover" alt=""/>
+        <div>{{ card ? '扫码打开邀请' : busy ? '正在生成邀请…' : failure || '暂未生成邀请' }}</div>
+        <small v-if="card">{{ resident ? '仅限一人 · ' + new Date(card.expires_at).toLocaleString('zh-CN',{hour12:false,month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}) + ' 前有效' : '长期有效 · 可分享给多位业主' }}</small>
       </div>
       <div class="invite-options">
         <label v-if="resident">邀请关联房屋
@@ -42,6 +45,7 @@ import residentCover from '@/assets/invite-resident.png'
 import ownerCover from '@/assets/invite-owner.png'
 
 const props=defineProps({unitId:Number,label:{type:String,default:'邀请加入'}})
+const failure=ref('')
 const auth=useAuthStore()
 const owners=computed(()=>auth.ownerUnits || [])
 const options=[
@@ -65,12 +69,13 @@ function open(){
 async function generate(type){
   const current=++version
   busy.value=true
+  failure.value=''
   kind.value=type
   card.value=null
   try {
     const data=await unitApi.invite(type,resident.value?selected.value:undefined)
     if(current===version)card.value=data
-  } catch(e){ElMessage.error(e.message)}
+  } catch(e){if(current===version) failure.value=e.message || '邀请生成失败，请重试'}
   finally{if(current===version)busy.value=false}
 }
 async function copy(){
@@ -103,8 +108,11 @@ async function revoke(){
 .ticket img{width:100%;display:block}.ticket small{color:var(--muted)}
 .invite-options p{margin:0;line-height:1.7}.invite-options a{text-align:center;color:var(--el-color-primary);padding:10px;border:1px solid;border-radius:12px}
 .invite-options .el-select{margin-top:7px}.invite-options .revoke{color:var(--el-color-danger)}
-@media(max-width:760px){
+@media(max-width:767.98px){
+.ticket img.placeholder{display:none}
 :global(.el-dialog.invite-dialog){margin:auto auto 0!important;max-width:100%;width:100%!important;border-radius:25px 25px 0 0;padding:20px 20px calc(22px + env(safe-area-inset-bottom))}
+.invite-options label{min-width:0;max-width:100%}.invite-options .el-select{width:100%}
+.invite-options .revoke,.invite-options .back{min-height:44px}
 .invite-grid{display:flex;flex-direction:column;gap:14px}.ticket{width:min(100%,300px,38dvh)}.invite-grid .invite-options{display:contents}.invite-options label{order:-1}.invite-options{gap:10px}.invite-options strong{display:none}.invite-options p{font-size:13px}
 }
 </style>

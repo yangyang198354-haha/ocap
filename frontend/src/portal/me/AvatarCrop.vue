@@ -4,18 +4,18 @@
       <img ref="image" :src="url" alt="裁剪预览" draggable="false" :style="imageStyle" @load="ready=true" @error="failed=true" />
     </div>
     <p v-if="failed" role="alert">无法读取这张图片，请选择其他 JPG 或 PNG 图片。</p>
-    <p v-else class="muted">拖动图片调整位置，滑动缩放。确认后将立即更新头像。</p>
+    <p v-else class="muted">拖动图片调整位置，滑动缩放。{{ staged?'保存资料后更新头像。':'确认后将立即更新头像。' }}</p>
     <el-slider v-model="zoom" :min="1" :max="3" :step="0.05" aria-label="头像缩放" @input="clampOffset" />
     <template #footer>
       <el-button @click="$emit('cancel')">取消</el-button>
-      <el-button type="primary" :disabled="!ready || saving" @click="apply">确认上传</el-button>
+      <el-button type="primary" :disabled="!ready || saving" @click="apply">{{ staged?'使用头像':'确认上传' }}</el-button>
     </template>
   </el-dialog>
 </template>
 <script setup>
 import { computed, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-const props = defineProps({ file: { type:File, required:true } })
+const props = defineProps({ staged:Boolean, file: { type:File, required:true } })
 const emit = defineEmits(['accept','cancel'])
 const url = URL.createObjectURL(props.file)
 const image = ref(null)

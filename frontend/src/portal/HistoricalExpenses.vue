@@ -1,6 +1,26 @@
 <!-- MOD-210：历史支出批量导入（仅业委会成员；导入后提交审批，通过后写入台账） -->
 <template>
   <div class="page" v-if="auth.isCommittee">
+    <ImportReview ref="review" expense @confirm="importReviewed" />
+    <MobileFinanceRecords v-if="mobile" ref="mobileList" expense :expense-state="statusText" :flows="flows" :upload="uploadFile"
+      v-model:account="accountId" v-model:flow="flowId" :importing="importing" @template="downloadTemplate" @detail="openDetail">
+      <template #result>
+        <section v-if="result" class="card stack" role="status">
+          <div class="pair"><b>3 {{ result.batch?'已提交审批':'未创建批次' }}</b><el-button link @click="result=null">关闭</el-button></div>
+          <span v-if="result.batch">有效 {{ result.batch.imported_rows }} 笔 · ¥{{ result.batch.total_amount }}，审批通过后入账</span>
+          <small v-if="result.batch">重复 {{ result.batch.skipped_rows }} 行 · 错误 {{ result.batch.failed_rows }} 行</small>
+          <small v-for="e in result.errors" :key="e.row">第 {{ e.row }} 行 · {{ e.detail }}</small>
+        </section>
+      </template>
+      <template #actions="{item}">
+        <div class="pair">
+          <el-button link @click="openDetail(item)">查看明细</el-button>
+          <el-button v-if="item.status==='PENDING'" type="danger" plain @click="withdraw(item)">撤回</el-button>
+          <el-button v-if="item.status==='IMPORTED'" type="danger" plain @click="openVoid(item)">整批作废</el-button>
+        </div>
+      </template>
+    </MobileFinanceRecords>
+    <template v-else>
     <PageHead title="历史支出导入">
       <el-button @click="downloadTemplate('xlsx')">下载 xlsx 模板</el-button>
       <el-button @click="downloadTemplate('csv')">下载 csv 模板</el-button>
@@ -18,7 +38,6 @@
             :value="f.id"
           />
         </el-select>
-        <ImportReview ref="review" expense @confirm="importReviewed" />
         <el-upload :show-file-list="false" :http-request="uploadFile" accept=".csv,.xlsx">
           <el-button type="primary">批量导入</el-button>
         </el-upload>
@@ -84,7 +103,8 @@
     </div>
     <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
-    <el-dialog v-model="showDetail" title="历史支出批次明细" width="860px">
+    </template>
+    <el-dialog class="work-dialog" :fullscreen="mobile" v-model="showDetail" title="历史支出批次明细" width="860px">
       <template v-if="detail">
         <ApprovalTimeline v-if="detail.approval_instance_id" :key="detail.approval_instance_id" :instance-id="detail.approval_instance_id" />
         <p class="muted">
@@ -93,7 +113,8 @@
           · 金额合计 ¥{{ detail.total_amount }}
           <template v-if="detail.status === 'VOIDED'"> · 已作废：{{ detail.void_reason }}</template>
         </p>
-        <el-table :data="detail.rows || []" size="small" max-height="460">
+        <WorkLines v-if="mobile" :key="detail.id" :rows="detail.rows || []" :state="rowStatusText" />
+        <el-table v-else :data="detail.rows || []" size="small" max-height="460">
           <el-table-column class-name="data-number" prop="line_no" label="#" width="60" />
           <el-table-column class-name="data-number" prop="occurred_on" label="日期" width="110" />
           <el-table-column prop="amount" label="金额" min-width="115" align="right" class-name="business-money" />
@@ -110,7 +131,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="showVoid" title="整批作废" width="440px">
+    <el-dialog v-model="showVoid" title="整批作废" width="min(94vw,440px)">
       <p class="muted">作废后本批支出将从台账中扣除，季报、年报和后续结余将自动更新。可重新导入同一批数据。</p>
       <el-input v-model="voidReason" type="textarea" :rows="3" maxlength="200" placeholder="作废原因（1~200 字，必填）" />
       <template #footer>
@@ -130,7 +151,9 @@ import ImportReview from './parts/ImportReview.vue'
 
 import ApprovalTimeline from './ApprovalTimeline.vue'
 import PageHead from '@/shared/PageHead.vue'
-import { onMounted, ref } from 'vue'
+import MobileFinanceRecords from './parts/MobileFinanceRecords.vue'
+import WorkLines from './parts/WorkLines.vue'
+import { onMounted, ref, inject, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { approvalApi, historicalExpenseApi } from '@/shared/api'
 import PagerBar from '@/shared/PagerBar.vue'
@@ -141,6 +164,10 @@ import { usePaging } from '@/shared/usePaging'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const mobile = inject('mobileWork',ref(false))
+const mobileList = ref(null)
+function refresh() { return mobile.value ? mobileList.value?.refresh() : reload() }
+watch(mobile, active=>{ if (!active && auth.isCommittee) refresh() })
 
 const { items, total, page, pageSize, reload, goto, setPageSize } = usePaging({
   fetch: (params) => historicalExpenseApi.batches(params)
@@ -186,7 +213,7 @@ async function importReviewed(file, options) {
     result.value = await historicalExpenseApi.importFile(file, options)
     if (result.value.batch) ElMessage.success('已导入并提交审批')
     else ElMessage.warning('没有可导入的有效行')
-    reload()
+    refresh()
   } catch (e) {
     ElMessage.error(errorText(e))
   } finally {
@@ -212,7 +239,7 @@ async function withdraw(row) {
   try {
     await historicalExpenseApi.withdrawBatch(row.id)
     ElMessage.success('已撤回')
-    reload()
+    refresh()
   } catch (e) {
     ElMessage.error(errorText(e))
   }
@@ -248,7 +275,7 @@ async function confirmVoid() {
     await historicalExpenseApi.voidBatch(voidTarget.value.id, reason)
     ElMessage.success('已作废')
     showVoid.value = false
-    reload()
+    refresh()
   } catch (e) {
     ElMessage.error(errorText(e))
   }
@@ -258,7 +285,7 @@ onMounted(async () => {
   await auth.fetchMe().catch(() => null)
   if (!auth.isCommittee) return // AC-338-02：无权限不发起导入请求
   try {
-    await reload()
+    if (!mobile.value) await reload()
   } catch (e) {
     ElMessage.error(errorText(e))
   }

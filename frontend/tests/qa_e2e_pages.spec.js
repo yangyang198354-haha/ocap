@@ -21,18 +21,21 @@ const html = () => document.documentElement
 vi.setConfig({ testTimeout: 120000 })
 
 let accountTheme = null
-const PORTAL = ['/login', '/register', '/login/wechat', '/', '/me', '/units', '/resolutions', '/resolutions/1', '/tasks', '/claims', '/income', '/polls', '/polls/1', '/reports']
+const PORTAL = ['/register', '/login/wechat', '/login', '/', '/cyber', '/me', '/units', '/resolutions', '/resolutions/1', '/tasks', '/claims', '/income', '/polls', '/polls/1', '/reports']
 const PORTAL_TITLES = { '/claims': '报销与备用金', '/income': '收入管理', '/resolutions': '公开决议', '/polls': '意见收集' }
 const ADMIN = ['/admin/login', '/admin/home', '/admin/registry', '/admin/appeals', '/admin/memberships', '/admin/seats', '/admin/flows', '/admin/finance', '/admin/users', '/admin/audit']
 
 beforeEach(() => {
   vi.clearAllMocks()
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true }
+  HTMLDialogElement.prototype.close ??= function () { this.open = false }
   localStorage.clear()
   sessionStorage.clear()
   document.body.innerHTML = ''
   accountTheme = null
   html().removeAttribute('data-theme')
   const respond = async (url) => {
+    if (url === '/cyber/capabilities') return { enabled: true, eligible: true }
     if (url === '/me/theme') return { theme: accountTheme }
     if (url === '/me') return { profile: { id: 1, nickname: '张三', phone: '138****0000' }, identities: { is_guest: false, units: [{ id: 1 }], committee: { position: 'CHAIR' }, labels: ['户主', '主任'] } }
     if (url === '/me/profile') return { nickname: '张三' }
@@ -48,7 +51,12 @@ async function visit(wrapper, p) {
   await router.push(p)
   await flushPromises()
   await flushPromises()
-  expect(router.currentRoute.value.path, `未能进入 ${p}`).toBe(p)
+  if (p === '/register') {
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(router.currentRoute.value.query.mode).toBe('register')
+    expect(wrapper.get('dialog.login-fields').element.open).toBe(true)
+  } else expect(router.currentRoute.value.path, `未能进入 ${p}`).toBe(p)
+  if (p === '/cyber') expect(wrapper.findAll('.query-grid button')).toHaveLength(3)
   // 风格选择器与登录页左侧品牌文案随风格变化；只比较表单等业务文本
   const clone = wrapper.element.cloneNode(true)
   clone.querySelector('.phone-me .current-theme')?.remove()
@@ -74,10 +82,10 @@ function inlineColors() {
     .filter((s) => /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/.test(s))
 }
 
-describe('TC-E2E-104 用户端 14 页 × 三套风格逐页走查（AC-081-01/02/03 自动化部分）', () => {
+describe('TC-E2E-104 用户端 15 页 × 三套风格逐页走查（AC-081-01/02/03 自动化部分）', () => {
   it('每页在 neon / bento / terminal 下 data-theme 正确、文本内容一致、无内联颜色', async () => {
     localStorage.setItem('ocap_token', 'tok')
-    expect(PORTAL).toHaveLength(14)
+    expect(PORTAL).toHaveLength(15)
     const wrapper = mountApp()
     const texts = {}
     const bad = []

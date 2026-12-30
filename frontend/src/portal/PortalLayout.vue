@@ -287,11 +287,11 @@ watch([() => route.fullPath, () => themeStore.current, isWide], () => { drawerOp
   .home-toolbar .brand :deep(.maple-name) { width:109px; height:25px }
 }
 .portal-shell > .shell-main { grid-column: 2; }
-/* Chat owns the remaining viewport; the header keeps its actual theme-dependent height. */
-.portal-shell.is-cyber { height: 100dvh; min-height: 0; overflow: hidden; }
+/* 赛博宇宙使用独立导航，窄屏保留公共底栏。 */
+.portal-shell.is-cyber { display:block; height: 100dvh; min-height: 0; overflow: hidden; }
 .is-cyber > .shell-main { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.is-cyber .topbar { flex: none; }
-.is-cyber .portal-main { container: cyber-panel / inline-size; display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
+.portal-shell.is-cyber .topbar, .portal-shell.is-cyber .portal-sidebar-frame { display:none; }
+html[data-theme] .portal-shell.is-cyber .portal-main { padding:0; width:100%; max-width:none; margin:0; container: cyber-panel / inline-size; display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
 @media (max-width: 767.98px) {
   .portal-shell.is-cyber { box-sizing: border-box; padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
   .is-cyber .portal-main { padding-bottom: 0; }

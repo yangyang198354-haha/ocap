@@ -1,10 +1,12 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {mount,flushPromises} from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import Cyber from '../src/portal/Cyber.vue'
-const api=vi.hoisted(()=>({capabilities:vi.fn(),meditation:vi.fn(),createMeditation:vi.fn()}))
+const api=vi.hoisted(()=>({capabilities:vi.fn(),meditation:vi.fn(),meditations:vi.fn(),createMeditation:vi.fn()}))
 vi.mock('../src/shared/api',()=>({cyberApi:api}))
+beforeEach(() => setActivePinia(createPinia()))
 let wrapper
-beforeEach(()=>{localStorage.clear();vi.clearAllMocks();api.capabilities.mockResolvedValue({eligible:true,user_id:440});localStorage.setItem('ocap_cyber_current:440',JSON.stringify({session:'s440'}));api.meditation.mockResolvedValue({id:'s440',rounds:[{id:'q440',inquiry:'历史案件',text:'第一轮受保护文本',state:'COMPLETE',outcome:'ANSWERED',sources:[{source_id:'1:1',locator:'第1页'}],last_seq:3}]})})
+beforeEach(()=>{localStorage.clear();vi.clearAllMocks();api.meditations.mockResolvedValue({items:[],has_more:false});api.capabilities.mockResolvedValue({eligible:true,user_id:440});localStorage.setItem('ocap_cyber_current:440',JSON.stringify({session:'s440'}));api.meditation.mockResolvedValue({id:'s440',rounds:[{id:'q440',inquiry:'历史案件',text:'第一轮受保护文本',state:'COMPLETE',outcome:'ANSWERED',sources:[{source_id:'1:1',locator:'第1页'}],last_seq:3}]})})
 afterEach(()=>{wrapper?.unmount();localStorage.clear();vi.unstubAllGlobals()})
 it('TC-INT-454 US-424 AC-448-01 restores server text and sources after refresh',async()=>{wrapper=mount(Cyber);await flushPromises();expect(api.meditation).toHaveBeenCalledWith('s440');expect(wrapper.text()).toContain('第一轮受保护文本');expect(wrapper.text()).toContain('第1页');expect(wrapper.text()).toContain('连接完成')})
 it('TC-INT-455 US-424 AC-448-02 clears another user cache and persists selected server session',async()=>{
@@ -32,4 +34,29 @@ it('paginates older turns, keeps the visible anchor and ignores overlap', async 
   expect(area.scrollTop).toBe(60)
   expect(wrapper.find('.older-turns').exists()).toBe(false)
   rect.mockRestore()
+})
+
+it('loads server history, keeps drafts separate and opens only real citations', async () => {
+  api.meditations.mockResolvedValue({items:[{id:'s2',title:'公共收益',updated_at:'2026-03-01'}],has_more:false})
+  wrapper = mount(Cyber)
+  await flushPromises()
+  await wrapper.get('textarea').setValue('未发出的追问')
+  api.meditation.mockResolvedValueOnce({id:'s2', rounds:[{
+    id:'q2', inquiry:'公共收益', outcome:'ANSWERED',
+    text:'## 公开信息\n详见 [1] 和 [9]\n|项目|金额|\n|---|---|\n|维修|300|',
+    sources:[{title:'年度公示',locator:'第 5 页'}]
+  }]})
+  await wrapper.findAll('.session-item').find(b => b.text()==='公共收益').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('textarea').element.value).toBe('')
+  expect(wrapper.get('.answer h3').text()).toBe('公开信息')
+  expect(wrapper.get('table').text()).toContain('维修300')
+  expect(wrapper.findAll('.inline-source')).toHaveLength(1)
+  await wrapper.get('.inline-source').trigger('click')
+  expect(wrapper.get('#reader').text()).toContain('第 5 页')
+  await wrapper.get('.paper .pick').trigger('click')
+  expect(wrapper.get('textarea').element.value).toContain('年度公示')
+  await wrapper.findAll('.session-item').find(b => b.text()==='历史案件').trigger('click')
+  expect(wrapper.get('textarea').element.value).toBe('未发出的追问')
+  expect(wrapper.find('#reader').exists()).toBe(false)
 })

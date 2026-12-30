@@ -6,6 +6,7 @@ const get = (url, params) => http.get(url, { params })
 const post = (url, data) => http.post(url, data)
 
 export const cyberApi = {
+  meditations: (params) => get('/cyber/meditations', params),
   createMeditation: () => post('/cyber/meditations', {}),
   meditation: (id, params) => get(`/cyber/meditations/${id}`, params),
   capabilities: () => get('/cyber/capabilities'),

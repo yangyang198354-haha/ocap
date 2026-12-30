@@ -14,6 +14,8 @@ LEDGER_TOOLS = {
     'finance_ranking': '大额收支',
 }
 FINANCE_DOMAINS = ('finance_summary', 'my_claims', *LEDGER_TOOLS)
+PRIVATE_RECORDS_NOTICE = '只能查询本人提交的报销、借款和结算记录。'
+PRIVATE_FIELDS_NOTICE = '仅提供可见的账户余额、公开流水和本人申请，不展示账号、凭证或原始导入资料。'
 
 
 def shift(day, months, *, month_end=False):
@@ -88,13 +90,21 @@ def finance_plan(text, today):
     personal = private and re.search(r'我(?:的|提交|申请|报销|有|借)|本人|自己', text)
     public = re.search(r'收入|支出|收支|入账|花了|花费|开支|流水|总额|账户|账目|财务|报表|年报|季报|公共收益|经营收益|结余|余额', text)
     if re.search(r'凭证原件|原始凭证|银行账号|银行帐号|导入原始|导入批次|银行卡号|账户号', text):
-        return clarify('仅提供可见的账户余额、公开流水和本人申请，不展示账号、凭证或原始导入资料。')
+        return clarify(PRIVATE_FIELDS_NOTICE)
     if private and re.search(r'其他人|他人|别人|所有业主|全体业主', text):
-        return clarify('只能查询本人提交的报销、借款和结算记录。')
+        return clarify(PRIVATE_RECORDS_NOTICE)
     if not (personal or public) or re.search(r'前面|刚才|上述|改写|上次|案件|诉讼|起诉|合同纠纷', text):
         return None
     # Only an explicit financial question may add a financial task to a legal plan.
     legal = re.search(r'是否合法|是否合规|符合.{0,64}(?:法规|法律|规定|条例|办法|第[一二三四五六七八九十百\d]+条)|法律依据|违法', text)
+    # A right of inspection is a question about the law, not a request to read the ledger.
+    disclosure = (re.search(r'公开|公示|查阅|知情权|披露', text) and
+                  re.search(r'有权|权利|知情权|义务|应当|必须|能否|可否|是否可以|可以.{0,8}吗|法律依据|法律规定', text))
+    if disclosure:
+        amount_requested = re.search(r'多少(?:钱|元|笔)|几笔|总计多少|金额是多少|分别是多少|[，,。？；](?:并|另|同时)?(?:请)?(?:列出|统计|查询)', text)
+        if not amount_requested or re.search(r'不(?:需要?|要)?(?:查询|列出|提供)|仅(?:问|说明|查询)法律', text):
+            return RoutePlan([RouteAction('legal', 'LAW', query=text)])
+        legal = True
     if legal and not re.search(r'多少|几笔|明细|账目|流水|统计', text):
         return None
     if personal:

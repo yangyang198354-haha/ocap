@@ -124,6 +124,9 @@ class ExecutionAudit:
                 self.task_work_ms += row['elapsed_ms']
             if error is not None:
                 row['code'] = _code(error)
+                status = getattr(error, 'http_status', None)
+                if row['kind'] == 'external_request' and type(status) is int and 100 <= status <= 599:
+                    row['http_status'] = status
                 row['status'] = 'CANCELLED' if str(error) == 'CANCELLED' else 'FAILED'
             elif row['status'] == 'RUNNING':
                 row['status'] = 'COMPLETE'
@@ -357,7 +360,7 @@ def validate_snapshot(data):
     op_keys |= {'candidate_hash', 'quote_hash'}
     op_keys |= {'ocr_image_count'}
     op_keys |= {'query_hash','ranking_mode'}
-    op_keys |= {'cache_hit'}
+    op_keys |= {'cache_hit', 'http_status'}
     op_keys |= {'date_facts','evidence_input_hash'}
     op_keys |= {'prompt_hash','contract_hash','claim_count','gap_count'}
     decision_keys = {'stage', 'code', 'occurred_at', 'expert', 'task_id', 'skill', 'depends_on',
@@ -397,6 +400,9 @@ def validate_snapshot(data):
         from .passages import valid_reference, valid_images
         import re
         for operation in data['operations']:
+            if 'http_status' in operation and (operation.get('kind') != 'external_request'
+                    or type(operation['http_status']) is not int or not 100 <= operation['http_status'] <= 599):
+                return False
             if 'date_facts' in operation:
                 from .evidence_dates import valid_audit_facts
                 if not valid_audit_facts(operation['date_facts']):return False

@@ -18,7 +18,7 @@ def _text(value, maximum, *, empty=False):
         and not any(0xD800<=ord(c)<=0xDFFF or (ord(c)<32 and c not in '\n\r\t') for c in value))
 
 
-def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False):
+def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False, assemble=False):
     """Check shape, exact quote membership, and complete presentation coverage, not model confidence."""
     from .providers import ProviderError
     try:
@@ -36,7 +36,7 @@ def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False
         # A retry need not reproduce each claim twice. Only an explicit marker
         # permits assembly. Never silently replace a contradictory answer.
         if raw['answer'] == '$claims':
-            if not retry or not isinstance(raw['claims'], list) or not 1 <= len(raw['claims']) <= 16:
+            if not (retry or assemble) or not isinstance(raw['claims'], list) or not 1 <= len(raw['claims']) <= 16:
                 raise ValueError('answer_or_claims_shape')
             raw['answer'] = '\n\n'.join(c['text'] for c in raw['claims'])
         if raw['status'] not in {'complete','partial','no_evidence'}:raise ValueError('status_enum')
@@ -87,6 +87,8 @@ def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False
         if exc.contract_rule=='gap_source_ids':
             known='、'.join(sorted({s['source_id'] for s in packet.get('sources',[])}))
             exc.contract_hint='gaps.source_ids 必须逐字复制 evidence_packet.sources 中的 source_id，不得编造或简写；本次可用值：'+known[:600]
+        elif exc.contract_rule=='fetch_passage_source':
+            exc.contract_hint='fetch_passage只允许biz:public_info:开头的公告来源。案件只能用search_case，法规用search_law；无阻断缺口时fact_requests必须为空。'
         elif exc.contract_rule=='quote_ref_unknown':
             exc.contract_hint='claims.quote_refs 必须逐字复制 evidence_packet.sources[].quotes[].id，不得编造。'
         elif exc.contract_rule=='answer_claims_mismatch':
@@ -233,7 +235,7 @@ def verbatim_lookup(question, packet, *, regulation=False):
 
 
 def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, task_id=None,
-             document_lookup=False, rule_lookup=False, question=''):
+             document_lookup=False, rule_lookup=False, question='', assemble=False):
     from . import providers
     from .evidence_dates import conflicts
     for attempt in range(2):
@@ -251,7 +253,7 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
         text=''.join(chunks)
         try:
             result=parse(text,packet,document_lookup=document_lookup and not attempt,
-                         rule_lookup=rule_lookup and not attempt, retry=bool(attempt))
+                         rule_lookup=rule_lookup and not attempt, retry=bool(attempt), assemble=assemble)
             if dates and conflicts(result['answer'],dates):raise providers.ProviderError('DATE_EVIDENCE_CONFLICT')
             if rule_lookup and added_restriction(result, packet):
                 error = providers.ProviderError('EXPERT_CONTRACT_INVALID')

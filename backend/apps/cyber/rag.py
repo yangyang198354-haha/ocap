@@ -156,6 +156,17 @@ def _cached_vector(parts, cache):
     return vector
 
 
+def _case_bonus(query, title, text):
+    """Reward matching document type and the requested acts in the same passage."""
+    kinds = [word for word in ('传票', '判决书', '裁定书', '起诉状', '调解书') if word in query]
+    if not kinds:
+        return 0.
+    if not any(word in title or word in text[:100] for word in kinds):
+        return 0.
+    facts = [word for word in ('移交','返还','撤诉','开庭','应到事项','物业服务合同纠纷','诉讼请求') if word in query]
+    return .09 + (.18 * sum(word in text for word in facts) / len(facts) if facts else 0.)
+
+
 def _hybrid_order(entries, limit):
     """Bound each ranked list before fusion. Keep the calibrated score for tie breaks."""
     from heapq import nlargest
@@ -306,6 +317,8 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
             continue
         cosine = score
         score = 0.65 * score + 0.30 * coverage + 0.05 * title_coverage
+        if kind == 'CASE' and not exact_subject:
+            score = min(1., score + _case_bonus(query, row.document.title, row.text))
         entry = (score, row.pk, Hit(row.document_id, row.revision, row.locator, row.text, score, row.document.source_date, cosine, coverage, row.document.title))
         if key not in best or entry[:2] > best[key][:2]:
             best[key] = entry

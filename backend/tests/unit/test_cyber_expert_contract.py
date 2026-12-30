@@ -77,6 +77,29 @@ class ExpertContractTests(SimpleTestCase):
             {'role':'user','content':json.dumps({'evidence_packet':packet})}]
         return packet,messages,json.loads(response(messages,'如合同已终止，应依条款核实交接。'))
 
+    def test_concise_assembly_requires_opt_in_and_valid_quotes(self):
+        packet, _, raw = self.fixture()
+        original = raw['answer']
+        raw['answer'] = '$claims'
+        with self.assertRaises(providers.ProviderError):
+            expert_contract.parse(json.dumps(raw), packet)
+        self.assertEqual(expert_contract.parse(json.dumps(raw), packet, assemble=True)['answer'], original)
+        raw['claims'][0]['quote_refs'] = ['unknown']
+        with self.assertRaises(providers.ProviderError):
+            expert_contract.parse(json.dumps(raw), packet, assemble=True)
+
+    def test_case_cannot_fetch_public_passage_by_document_id(self):
+        packet, _, raw = self.fixture()
+        raw.update(status='partial', gaps=[dict(id='g1',kind='document_coverage',
+            state='not_read',needed='核对原文',blocking=True,source_ids=['1:1'])],
+            fact_requests=[dict(gap_id='g1',action='fetch_passage',query='交接',source_ids=['1:1'])])
+        with self.assertRaises(providers.ProviderError) as exc:
+            expert_contract.parse(json.dumps(raw), packet)
+        self.assertEqual(exc.exception.contract_rule, 'fetch_passage_source')
+        self.assertIn('search_case', exc.exception.contract_hint)
+        raw['fact_requests'][0]['action'] = 'search_case'
+        self.assertEqual(expert_contract.parse(json.dumps(raw), packet)['status'], 'partial')
+
     def test_closed_claim_binding_and_audit_excludes_raw_text(self):
         packet,_,raw=self.fixture()
         result=expert_contract.parse(json.dumps(raw),packet)

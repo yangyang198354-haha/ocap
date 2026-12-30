@@ -140,6 +140,7 @@ TERMINAL_MESSAGES = {
     'PROVIDER_READ_TIMEOUT': '模型响应等待超时，请稍后重试',
     'PROVIDER_CONNECT_TIMEOUT': '连接模型服务超时，请稍后重试',
     'PROVIDER_AUTH_FAILED': '模型服务认证失败，请联系管理员检查配置',
+    'PROVIDER_PAYMENT_REQUIRED': '模型服务暂不可用，请联系管理员检查服务余额',
     'PROVIDER_RATE_LIMITED': '模型服务请求受限，请稍后重试',
     'PROVIDER_BAD_RESPONSE': '模型返回格式异常，请稍后重试',
     'PROVIDER_NOT_CONFIGURED': '模型服务尚未配置完整，请联系管理员',
@@ -708,7 +709,8 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
             parts.append(label + '：查询失败，无法确认该部分信息。')
             failed += 1
         elif not item['materials'] and expert.id == 'finance':
-            parts.append('财务：没有匹配的可见记录，无法确认金额。请核对期间、启用账户或公开收支分类。')
+            from .finance import NO_RECORDS
+            parts.append(NO_RECORDS)
         elif not item['materials']:
             parts.append(label + '：未找到匹配材料，无法确认事实或案件进展。')
         elif expert.id == 'finance':
@@ -745,6 +747,21 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                     'evidence_packet':packet(item['materials'],dependencies),
                     'evidence_dates':model_facts(item['date_evidence'])}
                 system_prompt=expert_prompt(expert.id,dates=bool(item['date_evidence']))
+                from .temporal import committee_activity
+                summary = action.domain == 'public_info' and action.time and committee_activity(question.question)
+                case_lookup = (action.domain == 'CASE' and
+                    any(w in question.question for w in ('传票','判决书','裁定书','起诉状')) and
+                    not any(w in question.question for w in ('责任','期限','生效','送达','违法','分析','如何处理','上诉')))
+                concise = bool(len(task_specs) == 1 and not spec.depends_on and
+                               (summary or case_lookup) and len(question.question) <= 160)
+                if concise:
+                    system_prompt += ('answer首字段填固定字符串"$claims"，只在claims[].text内写答复，由程序拼接，'
+                                      '逐项引用，限四条、共250字以内。')
+                    if summary:
+                        system_prompt += ('先说明time中的起止日期，仅按发布日期从新到旧列出范围内的公开工作，'
+                                          '不要把通知日期写成事件日期，不推断当前完成情况。')
+                    else:
+                        system_prompt += '只述所问文书中的明确记载，区分诉讼请求和裁判结果，不列个人信息。'
                 named_clause = (action.domain == 'LAW' and all(m.get('article') for m in item['materials'])
                                 and len({m['source_id'] for m in item['materials']}) == 1
                                 and (('条' in action.query and len(item['materials']) == 1)
@@ -773,7 +790,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                                           '仅输出一个JSON对象，结束后立即停止。')
                     if lookup and any(word in question.question for word in ('哪类', '哪种', '面向', '对象')):
                         system_prompt += '先逐字引用通知抬头或正文中的完整对象名称，逐项核对位置、权属和参与条件，再说明领取或参与资格。'
-                elif fast:
+                elif fast and not concise:
                     system_prompt += '单项查询先回答具体问题，用一至三句话引用关键事实和必要条件，无需逐篇复述。'
                 # 材料被裁剪时只向模型说明覆盖范围，由模型自行组织自然语言说明，不使用固定提示句。
                 if item.get('partial'):
@@ -804,7 +821,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                 update_current(**identity(expert.id,messages[0]['content']),evidence_input_hash=item['evidence_input_hash'],cache_hit=bool(cached))
                 if item['date_evidence']:update_current(date_facts=audit_facts(item['date_evidence']))
                 reserve_token=providers.current_reserve.set(3)
-                fast_token=providers.fast_response.set(fast)
+                fast_token=providers.fast_response.set(fast or concise)
                 try:
                     extracted = None
                     if (fast and action.domain in ('public_info', 'GENERAL') and not spec.depends_on
@@ -816,7 +833,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                             audit.decision('expert', 'verbatim_lookup', task_id=spec.id)
                     result = cached or extracted or generate(messages, item['evidence_packet'], budget=budget,
                         dates=item['date_evidence'], task_id=spec.id, document_lookup=lookup,
-                        rule_lookup=rule_lookup, question=question.question)
+                        rule_lookup=rule_lookup, question=question.question, assemble=concise)
                 finally:
                     providers.fast_response.reset(fast_token)
                     providers.current_reserve.reset(reserve_token)
@@ -978,6 +995,17 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
             if not item.get('superseded_by') and item.get('answered'))) if fact['source_id'] in allowed_review_ids]
         # 普通事实题仍做隐私识别，涉法任务另校验事实。
         legal_review=requires_legal_review(candidate,task_specs) or outcome=='CLARIFY'
+        from .finance import NO_RECORDS
+        from .finance_intent import PRIVATE_FIELDS_NOTICE, PRIVATE_RECORDS_NOTICE
+        if (not citations and len(task_specs) == 1 and (
+                (outcome == 'NO_EVIDENCE' and task_specs[0].expert == 'finance' and candidate == NO_RECORDS)
+                or (outcome == 'CLARIFY' and task_specs[0].action.action == 'clarify'
+                    and candidate in (PRIVATE_FIELDS_NOTICE, PRIVATE_RECORDS_NOTICE)))):
+            # Only byte-identical server literals. No user, model, or database text.
+            text = candidate
+            audit.decision('review', 'trusted_empty_result', status='COMPLETE')
+            progress('review', 'COMPLETE')
+            return
         # Only trusted literals with no user, retrieval or model text are eligible.
         if (outcome == 'NO_EVIDENCE' and not citations and not legal_review and len(task_specs) == 1
                 and candidate in {label + '：未找到匹配材料，无法确认事实或案件进展。'

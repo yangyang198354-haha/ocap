@@ -4,6 +4,13 @@ import re
 from datetime import date
 
 
+def committee_activity(text):
+    """Only broad work summaries. Keep specific subjects on the normal search path."""
+    return bool(re.search(r'业委会|业主委员会', text)
+                and re.search(r'做了?(?:些?什么|哪些|啥)|干了?(?:什么|哪些|啥)|工作(?:情况|总结|动态|进展)|有哪些工作', text)
+                and not re.search(r'诉讼|案件|合法|违法|法规|合同|财务|表决|决议|报销|维修|选举|退场', text))
+
+
 def relative_range(text, today):
     """Resolve an unambiguous common period; complex expressions stay with routing."""
     years = set(re.findall(r'(?<!\d)(20\d{2})年', text))

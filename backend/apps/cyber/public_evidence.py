@@ -1,6 +1,7 @@
 """Published text and cached image OCR, with current-document provenance."""
 import hashlib
 import json
+import re
 from uuid import UUID
 from django.core.exceptions import FieldError
 from django.db.models import Q
@@ -10,6 +11,7 @@ from apps.content.richtext import extract_media_ids, render_text
 from .subjects import aliases, ALIASES
 from .performance import update_current
 from . import relevance
+from .temporal import committee_activity
 
 SCAN_LIMIT = 200
 EVENT_GROUPS = (('退场', '退出', '交接', '移交'), ('责令', '决定书', '行政命令'),
@@ -73,7 +75,7 @@ def _fresh_candidates(rows, terms):
     return list(rows.filter(_condition(terms)).distinct().order_by('-published_at', '-pk')[:SCAN_LIMIT + 1])
 
 
-def _candidates(rows, keys, terms, by_title):
+def _candidates(rows, keys, terms, by_title, query=''):
     preferred = _title_candidates(rows, keys) if by_title else None
     if not preferred:
         return _fresh_candidates(rows, terms)
@@ -84,6 +86,21 @@ def _candidates(rows, keys, terms, by_title):
         extra = [key for key in keys if key not in post.title.lower()]
         body = _body(post).lower()
         if sum(key in body for key in extra) >= max(3, len(extra) * .4):
+            return preferred
+    # For image-only notices check the current attachments before scanning the
+    # full feed. A stale OCR index alone cannot justify stopping the search.
+    if len(preferred) <= 3 and not any(_body(p) for p in preferred):
+        strong = [p for p in preferred if sum(k in p.title.lower() for k in keys) >= max(5, .4 * len(keys))]
+        media = media_map(strong)
+        for post in strong:
+            row = snapshot(post, media)
+            if row['ocr_unavailable'] or not row['images']:
+                continue
+            text = '\n'.join(img['text'] for img in row['images'])
+            if sum(k in text.lower() for k in keys) < max(4, len(keys) * .3):
+                continue
+            if re.search(r'多少|几名|几人', query) and not re.search(r'[\d一二三四五六七八九十百千万]+\s*(?:元|名|人|个|户|位)', text):
+                continue
             return preferred
     return list({p.pk: p for p in preferred + _fresh_candidates(rows, terms)}.values())
 
@@ -180,6 +197,7 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
     subject_terms = names or aliases(query.split()[0] if query.split() else query)
     followup = subject and query not in subject_terms
     keys = relevance.terms(query, public=True)
+    activity = not subject and start and end and committee_activity(query)
     groups = () if subject or names else relevance.concepts(query)
     terms = subject_terms if subject else (names + relevance.expanded_terms(keys, groups) or (query,))
     from .contracts import current_budget
@@ -187,10 +205,12 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
     by_title = (not subject and not names and
                 any(word in query for word in ('通知', '公告', '声明', '答复', '纪要', '公示', '通告')) and
                 not any(word in query for group in EVENT_GROUPS for word in group))
-    cache_key=(tuple(terms),str(start),str(end),by_title)
+    if activity:
+        terms = ('业主委员会', '业委会')
+    cache_key=(tuple(terms),str(start),str(end),by_title,bool(activity))
     cacheable=budget and getattr(budget,'execution_user',None) is not None
     cached=budget.publication_catalogs.get(cache_key) if cacheable else None
-    fresh = _candidates(rows, keys, terms, by_title)
+    fresh = _candidates(rows, keys, terms, by_title and not activity, query)
     signature=[(post.pk,post.updated_at) for post in fresh]
     cache_hit=False
     if cached and cached[0]==signature:
@@ -224,6 +244,10 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
             row['matched_passages'] = sorted(excerpts, key=lambda part: -sum(k in part for k in terms))[:2]
         body = '\n'.join([body[:3000], *(img['text'] for img in row['images']), *row.get('matched_passages', [])])
         searchable = row['title'] + '\n' + body
+        if activity:
+            if any(term in searchable for term in terms):
+                ranked.append((0, post.published_at, post.pk, row))
+            continue
         if subject and not any(term in searchable for term in subject_terms):
             continue
         score = sum(3 if word in row['title'] else 1 for word in event_terms if word in searchable)

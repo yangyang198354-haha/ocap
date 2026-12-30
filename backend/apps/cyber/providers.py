@@ -27,7 +27,7 @@ class ProviderError(Exception):
 
 PROVIDER_CODES = {
     'PROVIDER_NOT_CONFIGURED', 'PROVIDER_URL_REJECTED', 'PROVIDER_HTTP_ERROR',
-    'PROVIDER_AUTH_FAILED', 'PROVIDER_RATE_LIMITED', 'PROVIDER_CONNECT_TIMEOUT',
+    'PROVIDER_AUTH_FAILED', 'PROVIDER_PAYMENT_REQUIRED', 'PROVIDER_RATE_LIMITED', 'PROVIDER_CONNECT_TIMEOUT',
     'PROVIDER_READ_TIMEOUT', 'PROVIDER_TIMEOUT', 'PROVIDER_UNAVAILABLE',
     'PROVIDER_BAD_RESPONSE', 'PROVIDER_INPUT_TOO_LARGE', 'PROVIDER_RESPONSE_TOO_LARGE',
     'PROVIDER_STREAM_INCOMPLETE', 'TASK_BUDGET_INSUFFICIENT',
@@ -60,11 +60,19 @@ def transport_error(error):
 
 
 def response_error(status):
+    if status == 402:
+        return 'PROVIDER_PAYMENT_REQUIRED'
     if status in (401, 403):
         return 'PROVIDER_AUTH_FAILED'
     if status == 429:
         return 'PROVIDER_RATE_LIMITED'
     return 'PROVIDER_HTTP_ERROR'
+
+
+def http_error(status, **options):
+    error = ProviderError(response_error(status), **options)
+    error.http_status = status
+    return error
 
 
 def request_timeout(deadline):
@@ -246,7 +254,7 @@ def _json_request(kind, endpoint, payload=None, files=None):
                               data=payload if files is not None else None,
                               files=files, timeout=request_timeout(deadline), allow_redirects=False, stream=True) as response:
                 if response.status_code != 200:
-                    raise ProviderError(response_error(response.status_code))
+                    raise http_error(response.status_code)
                 body = bytearray()
                 for chunk in response.iter_content(16384):
                     if budget:
@@ -360,7 +368,7 @@ def _stream_request(kind, endpoint, payload):
                               json=payload, stream=True, allow_redirects=False,
                               timeout=request_timeout(deadline)) as response:
                 if response.status_code != 200:
-                    raise ProviderError(response_error(response.status_code))
+                    raise http_error(response.status_code)
                 size = count = reasoning_count = 0
                 for line in response.iter_lines(chunk_size=512):
                     if budget:

@@ -17,6 +17,16 @@ from tests.e2e import test_cyber_journeys as helpers
 
 
 class FinanceIntentTests(SimpleTestCase):
+    def test_disclosure_rights_do_not_open_finance(self):
+        for query in ('业主能否要求公开公共收益的收支明细？',
+                      '业主是否有权要求公开公共收益的账目？仅说明法律依据，不查询具体金额。'):
+            plan = finance_plan(query, date(2026, 12, 30))
+            self.assertEqual([a.domain for a in plan.actions], ['LAW'])
+        plan = finance_plan('业主能否查阅其他人的报销流水？', date(2026, 12, 30))
+        self.assertEqual(plan.actions[0].action, 'clarify')
+        plan = finance_plan('公共收益应当公开吗？今年总计多少元？', date(2026, 12, 30))
+        self.assertEqual([a.domain for a in plan.actions], ['finance_statistics', 'LAW'])
+
     def test_calendar_and_invalid_period(self):
         today = date(2026, 1, 31)
         for question, first, last in [
@@ -92,6 +102,18 @@ class FinanceJourneys(helpers.CyberJourneyTests):
             self.assertIn(fragment, answer)
         self.risk(question)
         return question, answer
+
+    def test_statistics_include_requested_breakdown(self):
+        self.lookup('小区2025年1季度支出了多少钱，具体如何', 'finance_statistics',
+                    '102.00', '电梯维修', '80.00', '保洁', '22.00')
+
+    def test_exact_refusal_has_no_model_or_source(self):
+        q = self.ask('请给出财务账户的银行卡号和原始凭证。')
+        with patch('apps.cyber.providers.chat', side_effect=AssertionError('no model for literal')):
+            events = self.process_and_stream(q)
+        self.assertEqual(events[-1]['data']['outcome'], 'CLARIFY')
+        self.assertNotIn('6222009988776655', str(events))
+        self.assertFalse(any(e['data'].get('sources') for e in events))
 
     def test_statistics_comparisons_and_balances(self):
         self.lookup('2025年2月总收入和总支出是多少','finance_statistics','350.00','92.00','258.00')

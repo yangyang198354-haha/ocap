@@ -17,6 +17,7 @@ from .expert_contract import digest
 from .finance_intent import LEDGER_TOOLS, shift
 
 ZERO = Decimal('0.00')
+NO_RECORDS = '财务：没有匹配的可见记录，无法确认金额。请核对期间、启用账户或公开收支分类。'
 DIRECTIONS = {'INCOME': '收入', 'EXPENSE': '支出'}
 DEFAULT_LIMIT = 10
 MAX_ROWS = 20
@@ -220,7 +221,7 @@ def _render(user, name, params, lock=False):
     first, last, account, direction, category, mode, limit = params
     if (type(account) is not int or not 0 <= account < 2**63 or direction not in ('', *DIRECTIONS)
             or not isinstance(category,str) or len(category)>32 or type(limit) is not int
-            or not 1 <= limit <= MAX_ROWS or mode not in ('','同比','环比','monthly','balance','by_account','report')):
+            or not 1 <= limit <= MAX_ROWS or mode not in ('','同比','环比','monthly','balance','by_account','report','categories')):
         raise ValueError()
     start = date.fromisoformat(first) if first else None
     end = date.fromisoformat(last) if last else None
@@ -262,6 +263,8 @@ def _render(user, name, params, lock=False):
     lines = [f'合计 {count} 笔，{_totals(inc, exp, direction)}。']
     if mode == 'monthly':
         lines.extend(_grouped(period, True))
+    elif mode == 'categories':
+        lines.extend(_grouped(period, False))
     elif mode == 'by_account':
         rows = period.values('account__name','account_id').annotate(
             income=Sum('amount', filter=Q(direction='INCOME')),
@@ -309,6 +312,8 @@ def query_rows(user, name, query, start, end):
             mode = 'balance'
         elif re.search(r'各.*账户|按账户|分账户', query):
             mode = 'by_account'
+        elif re.search(r'具体|构成|分项|分布|花在哪|用在哪|去了哪里|用到哪', query):
+            mode = 'categories'
     limit = _limit(query, 5 if name=='finance_ranking' else DEFAULT_LIMIT)
     params = [str(start) if start else '', str(end) if end else '', account, direction, category, mode, limit]
     return _snapshot(user, name, params)

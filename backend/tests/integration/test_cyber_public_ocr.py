@@ -112,6 +112,31 @@ class PublicOCRTests(helpers.CyberJourneyTests):
             self.assertEqual([row['id'] for row in hits], [post.pk])
         self.assertEqual(query_skill(self.user, 'public_info', '信息公开里有火星基地量子传送舱启用公告吗？'), [])
 
+    def test_activity_filters_before_ranking_and_excludes_drafts(self):
+        for days, status in [(150, 'PUBLISHED'), (14, 'PUBLISHED'), (1, 'DRAFT'), (6, 'PUBLISHED')]:
+            ContentPost.objects.create(title=f'业主委员会工作公示{days}', status=status,
+                published_at=timezone.now()-timedelta(days=days), created_by_admin_id=self.admin.pk,
+                doc={'type':'doc','content':[]})
+        today = timezone.localdate()
+        rows = query_skill(self.user, 'public_info', '最近业委会做了哪些事',
+                           start=today-timedelta(days=89),end=today)
+        self.assertEqual([r['title'] for r in rows], ['业主委员会工作公示6', '业主委员会工作公示14'])
+
+    def test_image_title_shortcut_requires_current_ocr(self):
+        post, image, cache = self.order()
+        post.title = '关于全小区业主代表推荐名额的通知'
+        post.save()
+        cache.text = '全小区业主代表推荐名额共计六十名'
+        cache.save()
+        with patch('apps.cyber.public_evidence._fresh_candidates', return_value=[]) as scan:
+            rows = query_skill(self.user,'public_info','全小区业主代表推荐名额的通知中有多少名？')
+            self.assertEqual([r['id'] for r in rows],[post.pk])
+            scan.assert_not_called()
+            cache.sha256 = 'c'*64
+            cache.save()
+            query_skill(self.user,'public_info','全小区业主代表推荐名额的通知中有多少名？')
+            scan.assert_called_once()
+
     def test_mysql_native_match_used_when_available(self):
         post, _, _ = self.order()
         from django.db import connection

@@ -86,6 +86,7 @@ class ResidentTransportAuditTests(SimpleTestCase):
         self.assertTrue(validate_snapshot(data))
         requests = [r for r in data['operations'] if r['kind'] == 'external_request']
         self.assertEqual(len(attempts), 2)
+        self.assertEqual([r.get('http_status') for r in requests], [503, None])
         self.assertEqual(data['counters']['external_requests'], 2)
         self.assertEqual(data['counters']['model_requests'], 2)
         self.assertEqual([r['status'] for r in requests], ['FAILED', 'COMPLETE'])

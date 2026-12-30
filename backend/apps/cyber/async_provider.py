@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from .providers import ProviderError, response_error, STREAM_WIRE_LIMIT, STREAM_REASONING_LIMIT
+from .providers import ProviderError, http_error, STREAM_WIRE_LIMIT, STREAM_REASONING_LIMIT
 
 
 class ProviderPool:
@@ -81,7 +81,7 @@ async def frames(pool, config, allowed, endpoint, payload, *, deadline, streamin
                             delay = max(0, (date - datetime.now(timezone.utc)).total_seconds())
                         except (ValueError, TypeError, AttributeError, OverflowError):
                             pass
-                    raise ProviderError(response_error(response.status_code),
+                    raise http_error(response.status_code,
                         retryable=response.status_code in (429,500,502,503,504), retry_after=delay)
                 size = count = reasoning_count = 0
                 if not streaming:

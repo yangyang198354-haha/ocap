@@ -6,11 +6,11 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 from django.utils import timezone
 from . import providers
-from .temporal import relative_range
+from .temporal import committee_activity, relative_range
 from .finance_intent import FINANCE_DOMAINS, finance_plan
 
 ACTIONS = ('selfintro', 'recent', 'search', 'history', 'knowledge', 'case', 'legal', 'followup', 'clarify', 'rewrite')
@@ -190,11 +190,34 @@ def _intent_plan(question, period, *, today=None):
     financial = finance_plan(text, today or timezone.localdate())
     if financial:
         return financial
-    if _CONTEXT_REF_RE.search(text):
+    if re.search(r'前面|刚才|上述|这两个|后来|上次', text):
         return None
+    if committee_activity(text):
+        if period is None and re.search(r'最近|近期|近来|这段时间', text):
+            if re.search(r'年|月|季度|\d+天|日|周|星期', text):
+                return None
+            today = today or timezone.localdate()
+            period = dict(start=(today - timedelta(days=89)).isoformat(), end=today.isoformat())
+        if period:
+            return RoutePlan([RouteAction('search', 'public_info', query=text, time=period)])
     # Unresolved explicit dates belong to the classifier, not an unfiltered
     # domain rule (for example 2025年2月财务情况).
     if period is None and re.search(r'20\d{2}年.*(?:月|日)|20\d{2}-\d{2}-\d{2}', text):
+        return None
+    # Named exit disputes need evidence from both stores even if the user
+    # explicitly mentions disclosure, litigation and law in the same request.
+    named = re.match(r'^(?:请问)?([\u4e00-\u9fffA-Za-z0-9]{2,20}物业(?:公司)?)(?:拒不|拒绝|不肯|未|不)(?:退场|退出|移交|交接)', text)
+    if named and law_strong_re and law_strong_re.search(text) and named[1] not in ('某某物业', '这家物业', '这个物业', '某家物业'):
+        party = named[1]
+        return RoutePlan([
+            RouteAction('search', 'public_info', query=party, task_id='t1', evidence_only=True),
+            RouteAction('case', 'CASE', query=party, task_id='t2', evidence_only=True),
+            RouteAction('legal', 'LAW', query=text, task_id='t3', depends_on=['t1', 't2'], on_failure='continue'),
+        ])
+    if re.search(r'传票|判决书|裁定书|起诉状', text) and not re.search(r'法律依据|是否合法|违法|法条|上诉期|如何处理|怎么办', text):
+        if not re.search(r'对比|比较|以及|、|公告|通知|民法典|条例|为什么', text):
+            return RoutePlan([RouteAction('case', 'CASE', query=text, time=period)])
+    if _CONTEXT_REF_RE.search(text):
         return None
     if '公开' in text:
         if (text.startswith('信息公开') and any(w in text for w in ('答复', '声明', '公告', '通知'))
@@ -208,15 +231,6 @@ def _intent_plan(question, period, *, today=None):
     if law_weak_re and law_weak_re.search(text) and not (law_strong_re and law_strong_re.search(text)) \
             and public_re and public_re.search(text):
         return None
-    # Named-party legality requires current facts as well as general rules.
-    named = re.match(r'^(?:请问)?([\u4e00-\u9fffA-Za-z0-9]{2,20}物业(?:公司)?)(?:拒不|拒绝|不肯|未|不)(?:退场|退出|移交|交接)', text)
-    if named and law_strong_re and law_strong_re.search(text) and named[1] not in ('某某物业', '这家物业', '这个物业', '某家物业'):
-        party = named[1]
-        return RoutePlan([
-            RouteAction('search', 'public_info', query=party, task_id='t1', evidence_only=True),
-            RouteAction('case', 'CASE', query=party, task_id='t2', evidence_only=True),
-            RouteAction('legal', 'LAW', query=text, task_id='t3', depends_on=['t1', 't2'], on_failure='continue'),
-        ])
     # Explicit statutes, cases, finance and notices retain their original priority.
     if not re.search(r'公告|通知|公示|安排|何时发布|上次|最新', text):
         if re.search(r'物业(?:服务)?合同(?:到期|结束|终止).{0,12}(?:交接|移交|交哪些|交什么)', text) and not case_re.search(text):

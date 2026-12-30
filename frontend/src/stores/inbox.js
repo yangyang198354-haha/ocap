@@ -48,7 +48,7 @@ export const useInboxStore = defineStore('inbox', () => {
       housing.refreshPendingBadge()
     ]).then(([polls, work, home]) => {
       if (id !== version) return
-      data.value = { ...work.value, polls: polls.value?.results || [] }
+      data.value = { ...work.value, polls: polls.value?.results || [], pollError: polls.status === 'rejected' }
       failed.value = [polls, work, home].some(r => r.status === 'rejected') ||
         !!work.value?.failed || (auth.hasOwnerUnit && housing.housingError)
       last = Date.now()

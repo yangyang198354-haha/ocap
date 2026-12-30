@@ -58,7 +58,8 @@
 .resolutions .res-x { width:72rpx; min-height:72rpx; font-size:42rpx; color:var(--text) }
 .res-sheet .wb-grid { margin:28rpx 0 0 }
 .res-business { text-align:center; padding:0 28rpx 26rpx; background:var(--bg); border-radius:var(--wb-radius); overflow:hidden }
-.res-sky { display:block; object-fit:cover; max-width:none; width:calc(100% + 56rpx); margin:0 -28rpx; height:316rpx }
+.res-landscape { margin:0 -28rpx; height:316rpx; overflow:hidden }
+.res-sky { display:block; width:100% }
 .res-business-inner { position:relative; border-radius:var(--wb-radius); background:var(--wb-card); border:1px solid var(--line); box-shadow:var(--shadow); margin-top:-50rpx; padding:0 32rpx 50rpx }
 .res-big { width:180rpx; height:180rpx; margin:-98rpx auto 20rpx; border:8rpx solid var(--surface);font-size:74rpx }
 .res-nick { font-size:44rpx; font-weight:700 }

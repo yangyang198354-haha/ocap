@@ -190,8 +190,8 @@ const items=[
  ['财务公示','十一月公共收益明细','本月收入 ¥ 12,800.00','本期公共收益已完成核对，收入主要来自公共停车位及公共区域租赁。','停车位收入|¥ 9,600','场地租赁|¥ 3,200'],
  ['赛博助手','最近有哪些社区公告？','赛博 · 资料摘要','最新公告是地下车库清洗通知，涉及 B1 层，作业时间为上午九点至下午五点。','来源|社区公告'],
  ['赛博助手','本月的公共收入有多少？','赛博 · 资料摘要','本月已登记公共收入 12,800 元，其中停车位收入占 75%。','来源|财务公示'],
- ['个人资料','林小枫','已认证业主','以下信息仅用于本次交互演示。','昵称|林小枫','所属社区|红枫岭'],
- ['我的房屋','红枫岭花园','已认证','当前账号已关联一套房屋。','楼栋|3 栋','身份|业主'],
+ ['个人资料','林小枫','已认证业主','以下信息仅用于本次交互演示。','昵称|林小枫','所属社区|本小区'],
+ ['我的房屋','本小区','已认证','当前账号已关联一套房屋。','楼栋|3 栋','身份|业主'],
  ['界面风格','主题设置','三款主题','通过样板上方或左侧的主题按钮，可以对比同一换页动作在不同主题下的效果。','可选风格|3 款']]
 
 function render(){
@@ -206,7 +206,7 @@ function render(){
  <button class="card" data-item="0"><div class="row"><b>公共账户余额</b><span class="arrow">›</span></div><div class="money">¥ 286,450.00</div><div class="track"></div><div class="row"><small>公共收益 57%</small><small>维修资金 26%</small><small>备用金 17%</small></div></button>
  <div class="card"><div class="row"><b>意见收集</b><span class="tag">进行中</span></div>${rows([items[1][1]],1)}<small>已有 86 户参与</small></div><div class="card"><b>最新公告</b>${rows([items[2][1]],2)}</div>`,
  `<div class="search">⌕　搜索公告、文章、历史资料</div><div class="cats"><b>全部</b>社区公告　公开决议　财务公示</div>${items.slice(2,5).map(([k,t,d],i)=>`<button class="card" data-item="${i+2}"><div class="row"><span class="tag">${i?k:'置顶 · '+k}</span><span class="arrow">›</span></div><h3 style="margin-top:13px">${t}</h3><small>${d}</small></button>`).join('')}`,
- `<div class="cyber"><div class="orbit">${leaf}</div><div class="headline">你好，我是<span class="accent">赛博</span></div><div class="sub">红枫岭的社区智能体，帮你查资料、理收支</div><div class="card"><h3>试试这样问</h3>${rows(items.slice(5,7).map(i=>i[1]),5)}</div></div>`,
+ `<div class="cyber"><div class="orbit">${leaf}</div><div class="headline">你好，我是<span class="accent">赛博</span></div><div class="sub">赛博红枫的数字智能体，帮你查资料、理收支</div><div class="card"><h3>试试这样问</h3>${rows(items.slice(5,7).map(i=>i[1]),5)}</div></div>`,
  `<button class="profile card" data-item="7"><div class="portrait">枫</div><div><h3>林小枫</h3><span class="tag">已认证业主</span></div><span class="arrow" style="margin-left:auto">›</span></button><div class="card"><h3>个人中心</h3>${rows(['个人资料','我的房屋','界面风格'],7)}</div><div class="card"><h3>社区服务</h3>${rows(['公共账户','意见收集'],0)}</div>`]
  pages.forEach(p=>p.remove())
  pages=contents.map((html,i)=>{

@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 const walk = (dir, exts) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
   e.isDirectory() ? walk(path.join(dir, e.name), exts) : (exts.some((x) => e.name.endsWith(x)) ? [path.join(dir, e.name)] : []))
-const OLD_NAMES = /赛博[@＠]?红枫岭|[Cc][Yy][Bb][Ee][Rr]@(?:HFL|hongfengling)|业主委员会\s*[·•]\s*(登录|管理后台)|<title>\s*业主委员会\s*<\/title>|navigationBarTitleText"\s*:\s*"业主委员会"/
+const OLD_NAMES = /红枫岭|[Cc][Yy][Bb][Ee][Rr]@(?:HFL|hongfengling)|业主委员会\s*[·•]\s*(登录|管理后台)|<title>\s*业主委员会\s*<\/title>|navigationBarTitleText"\s*:\s*"业主委员会"/
 
 describe('产品名常量与网页标题', () => {
   it('TC-UNIT-841 / C-67、AC-207-01：BRAND_NAME 字面为 赛博红枫（无地名、无空格）；管理端标题为"赛博红枫 · 管理后台"', () => {
@@ -74,13 +74,16 @@ describe('REQ-NFUNC-041：9 处用户可见产品名位置残留旧名为 0', ()
 
   it('TC-UNIT-845 / AC-208-02：小程序 tabBar 文案与功能页标题同步', () => {
     const cfg = JSON.parse(read('miniprogram/pages.json'))
-    expect(cfg.tabBar.list.map((t) => t.text)).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
+    // 主分支保留赛博宇宙、no-ai 新增财务公开，合并后底栏 5 项并存
+    expect(cfg.tabBar.list.map((t) => t.text)).toEqual(['首页', '信息公开', '赛博宇宙', '财务公开', '我的'])
     const titleOf = (p) => cfg.pages.find((x) => x.path === p).style.navigationBarTitleText
     expect(titleOf('pages/resolutions/index')).toBe('公开决议')
     expect(titleOf('pages/reports/index')).toBe('财务公开')
+    expect(titleOf('pages/reports/overview')).toBe('财务公开')
     expect(titleOf('pages/polls/index')).toBe('意见收集')
     expect(titleOf('pages/info/index')).toBe('信息公开')
     expect(titleOf('pages/cyber/index')).toBe('赛博宇宙')
+    expect(cfg.pages.some(p => p.path.startsWith('pages/cyber/'))).toBe(true)
     expect(titleOf('pages/claims/index')).toBe('报销与备用金')
     expect(titleOf('pages/login/index')).toBe('登录')
   })

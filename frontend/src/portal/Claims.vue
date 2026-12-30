@@ -1,11 +1,17 @@
 <template>
-  <div class="page">
-    <WorkNav v-if="auth.isCommittee" />
+  <div class="page" :class="{'phone-work':mobile}">
+    <WorkNav v-if="!mobile && auth.isCommittee" />
     <template v-if="!showCreate && !showSettle">
+    <MobileClaims v-if="mobile" ref="mobileList" :unsettled="unsettled" @withdraw="withdraw" @reissue="openReissue" />
+    <template v-else>
     <PageHead :title="PORTAL_TITLES.claims">
       <el-button v-if="auth.isCommittee" type="primary" @click="openCreate()">新建申请</el-button>
       <el-button v-if="auth.isCommittee" @click="openSettle()">备用金核销</el-button>
     </PageHead>
+    <BusinessBanner v-if="auth.isCommittee && scope==='mine' && dueAdvances.length" name="wallet"
+                    label="待核销备用金" :description="`本页共 ${dueAdvances.length} 笔待核销`">
+      ¥{{ moneyText(dueCents / 100) }}
+    </BusinessBanner>
     <div class="card">
       <p class="muted">报销凭发票；备用金为预借现金，办完后核销，实际支出再凭票报销；核销按差额调整支出，多退少补。</p>
       <el-tabs v-model="activeTab" class="claims-tabs">
@@ -62,12 +68,13 @@
     <PagerBar panel :total="total" :page="page" :page-size="pageSize" @change="gotoPage" @update:page-size="setPageSize" />
 
     </template>
+    </template>
     <section v-if="showCreate && auth.isCommittee" class="card personal-enter">
-      <PageHead title="新建申请"><el-button @click="closeForm">返回列表</el-button></PageHead>
+      <PageHead v-if="!mobile" title="新建申请"><el-button @click="closeForm">返回列表</el-button></PageHead>
       <p v-if="originId" class="muted">重新发起自 #{{ originId }}（原申请已结束，本申请独立审批）</p>
       <div class="claim-form-wrap">
         <div class="claim-form">
-          <div class="field-block">
+          <div v-if="!mobile" class="field-block">
             <label class="field-label">申请类型</label>
             <div class="type-cards" role="radiogroup" aria-label="申请类型">
               <button
@@ -105,7 +112,8 @@
           <template v-if="form.type === 'REIMBURSEMENT'">
             <div class="field-block">
               <label class="field-label">费用发生日期</label>
-              <el-date-picker v-model="form.occurred_on" type="date" value-format="YYYY-MM-DD" placeholder="费用发生日期" style="width: 100%" />
+              <input v-if="mobile" type="date" aria-label="费用发生日期" v-model="form.occurred_on" />
+              <el-date-picker v-else v-model="form.occurred_on" type="date" value-format="YYYY-MM-DD" placeholder="费用发生日期" style="width: 100%" />
             </div>
             <div class="field-block">
               <label class="field-label">附件（发票，至少 1 张）</label>
@@ -132,7 +140,8 @@
             </div>
             <div class="field-block">
               <label class="field-label">预计核销日期</label>
-              <el-date-picker v-model="form.expected_settle_on" type="date" value-format="YYYY-MM-DD" placeholder="预计核销日期（须晚于今日）" style="width: 100%" />
+              <input v-if="mobile" type="date" aria-label="预计核销日期" v-model="form.expected_settle_on" />
+              <el-date-picker v-else v-model="form.expected_settle_on" type="date" value-format="YYYY-MM-DD" placeholder="预计核销日期（须晚于今日）" style="width: 100%" />
             </div>
           </template>
           <div class="field-block">
@@ -142,7 +151,7 @@
             </el-select>
           </div>
         </div>
-        <aside class="claim-aside">
+        <aside v-if="!mobile" class="claim-aside">
           <div class="claim-flow">
             <div class="card-head"><h2 class="title title-flat">审批流程预览</h2><span v-if="selectedFlow" class="mode-tag">{{ flowModeText(selectedFlow.mode) }}</span></div>
             <ol class="claim-steps">
@@ -180,7 +189,7 @@
     </section>
 
     <section v-if="showSettle && auth.isCommittee" class="card personal-enter">
-      <PageHead title="备用金核销"><el-button @click="closeForm">返回列表</el-button></PageHead>
+      <PageHead v-if="!mobile" title="备用金核销"><el-button @click="closeForm">返回列表</el-button></PageHead>
       <p v-if="!advances.length" class="personal-hint">当前没有待核销的备用金。</p>
       <div class="claim-form-wrap">
       <div class="personal-stack">
@@ -194,6 +203,7 @@
       </el-select>
       <small>原类型 · {{ selectedAdvance?.category || '未分类' }}　可按实际用途调整</small>
       <b>关联已审批报销单</b>
+      <small v-if="mobile">仅可选择同一账户下已通过且未核销的报销单。</small>
       <el-select v-model="settle.reimbursement_ids" multiple placeholder="选择关联的凭票报销单（已通过、未核销）" style="margin-top: 10px; width: 100%">
         <el-option v-for="r in eligible" :key="r.id" :label="`#${r.id} ¥${r.amount} ${r.reason}`" :value="r.id" />
       </el-select>
@@ -241,10 +251,14 @@
 </template>
 
 <script setup>
+import MobileClaims from './parts/MobileClaims.vue'
+import BusinessBanner from './parts/BusinessBanner.vue'
 import { inject } from 'vue'
 import ApprovalDocument from './parts/ApprovalDocument.vue'
 import WorkNav from './parts/WorkNav.vue'
 import { useCategories } from './parts/useCategories'
+const mobile = inject('mobileWork',ref(false))
+const mobileList = ref(null)
 const refreshInbox = inject('refreshInbox', () => {})
 const { categories, categoryError, refreshCategories } = useCategories('EXPENSE')
 import PageHead from '@/shared/PageHead.vue'
@@ -312,6 +326,10 @@ const TYPE_CARDS = [
   { value: 'REIMBURSEMENT', label: '报销', hint: '已垫付费用，凭票报销', icon: 'receipt' },
   { value: 'ADVANCE', label: '备用金预借', hint: '先借后用，事后核销', icon: 'coin' }
 ]
+const dueAdvances = computed(() => items.value.filter(item =>
+  item.type === 'ADVANCE' && item.status === 'APPROVED' && !item.settlement_id
+))
+const dueCents = computed(() => dueAdvances.value.reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0))
 const advances = ref([])
 const reimbursements = ref([])
 const showCreate = ref(false)
@@ -363,6 +381,7 @@ const diffText = computed(() => {
 })
 
 async function load() {
+  if (mobile.value) return mobileList.value?.refresh()
   try {
     await reload()
   } catch (e) {
@@ -548,8 +567,10 @@ async function withdraw(id) {
 }
 
 // 兄弟路由复用同一实例，分区变化时重新加载
-watch(scope, () => { stateFilter.value=''; resetAndLoad() })
+watch(mobile, active => { if (!active) load() })
+watch(scope, () => { if (mobile.value) return; stateFilter.value=''; resetAndLoad() })
 watch(()=>route?.fullPath,()=>{
+  if (mobile.value && route.query.tab==='todo') return router.replace('/tasks')
   request++
   reviewing.value=false
   showCreate.value=showSettle.value=false
@@ -562,7 +583,7 @@ watch(categories,names=>{
 
 onMounted(async () => {
   await auth.fetchMe().catch(() => null)
-  load()
+  if (!mobile.value) load()
   loadFlows()
   loadLimits()
 })
@@ -584,4 +605,9 @@ onMounted(async () => {
   .claim-record:not(.claim-heading){ grid-template-columns:1fr 1fr }
   .reason,.claim-record .row{ grid-column:1/-1 }
 }
+.phone-work .claim-form { display:flex; flex-direction:column; gap:12px }
+.phone-work .field-block:has(#claim-amount) { order:-1 }
+.phone-work .claim-form-wrap { display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
+.phone-work .field-block { min-width:0 }
+.phone-work .form-actions-sticky { flex-wrap:wrap }
 </style>

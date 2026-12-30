@@ -12,6 +12,7 @@ DATABASES = {
     }
 }
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+INVITE_MINIAPP_CODE = False
 SMS_GATEWAY_BACKEND = "memory"
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 MIGRATION_MODULES = {app.split(".")[-1]: None for app in INSTALLED_APPS if app.startswith("apps.")}  # noqa: F405

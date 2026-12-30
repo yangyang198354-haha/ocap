@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .invitations import InvitationView, InvitationDetailView, RevokeInvitationView
 from .views import (
     AdminAppealDecisionView, AdminAppealListView, AppealListCreateView, AppealWithdrawView,
     CertificationView, MyHousingView, RegistryMatchesConfirmView, RegistryMatchesDismissView,
@@ -10,6 +11,9 @@ from .views import (
 )
 
 urlpatterns = [
+    path("invitations", InvitationView.as_view()),
+    path("invitations/resolve", InvitationDetailView.as_view()),
+    path("invitations/revoke", RevokeInvitationView.as_view()),
     path("me/housing", MyHousingView.as_view()),
     path("me/registry-matches", RegistryMatchesView.as_view()),
     path("me/registry-matches/confirm", RegistryMatchesConfirmView.as_view()),

@@ -6,6 +6,7 @@ const loginOptions = (rememberMe, privacyAgreed) => ({
   privacy_agreed: privacyAgreed === true, privacy_version: PRIVACY_VERSION
 })
 
+// 赛博宇宙语音转写：音频经 uni.uploadFile 直传，保留 notice_version 同意版本
 export const cyberTranscribe = (filePath, noticeVersion) => new Promise((resolve, reject) => uni.uploadFile({
     url: apiUrl('/cyber/transcriptions'), filePath, name: 'audio', formData: { notice_version: noticeVersion },
     header: { Authorization: `Bearer ${getToken()}` },
@@ -58,6 +59,7 @@ export const api = {
   cancelAccount: (phone, code) => http.post('/me/cancel', { phone, code }),
   bindPhoneGuided: (phone, code, confirm_merge) => http.post('/me/phone/bind-guided', { phone, code, confirm_merge }),
   bindPhone: (phone, code) => http.post('/me/phone/bind', { phone, code }),
+  bindPhoneGuided: (phone, code, confirm_merge) => http.post('/me/phone/bind-guided', { phone, code, confirm_merge }),
   changePhone: (oldPhone, newPhone, oldCode, newCode) =>
     http.post('/me/phone/change', { old_phone: oldPhone, new_phone: newPhone, old_code: oldCode, new_code: newCode }),
   // 返回 { level, skipped, has_empty, options }；level=room 时每项含 label/unit_type_label/area（IFC-152）
@@ -68,6 +70,9 @@ export const api = {
   myAppeals: () => http.get('/appeals/mine'),
   withdrawAppeal: (id) => http.post(`/appeals/${id}/withdraw`, {}),
   // 同住人链路（REQ-FUNC-142~145）
+  invite: (kind, unit_id) => http.post('/invitations', { kind, unit_id }),
+  resolveInvite: (token) => http.post('/invitations/resolve', { token }),
+  revokeInvite: (token) => http.post('/invitations/revoke', { token }),
   createResidentApplication: (data) => http.post('/resident-applications', data),
   myResidentApplications: () => http.get('/resident-applications/mine'),
   residentApplicationsToReview: () => http.get('/resident-applications/to-review'),
@@ -148,9 +153,3 @@ export const api = {
 }
 
 export { setToken, getToken }
-
-// Cyber SourceRef: optional article, chunk_ids and excerpt_hash are passed through unchanged.
-
-// Cyber SourceRef v2 publication evidence: evidence_version=2, images[{media_id,sha256,text_hash}].
-
-// Cyber orchestration.react: bounded state, gaps, stop_reason, observed_tasks and append-only plan revisions pass through unchanged.

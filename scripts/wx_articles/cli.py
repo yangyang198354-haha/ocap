@@ -448,6 +448,115 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def _merge_tags(existing: list[str], incoming: list[str]) -> list[str]:
+    result: list[str] = []
+    for value in [*(incoming or []), *(existing or [])]:
+        value = clean_text(value)
+        if value and value not in result:
+            result.append(value)
+    return result[:30]
+
+
+def cmd_tags(args: argparse.Namespace) -> int:
+    """只刷新文章标签（话题标签 + 合集），不重新下载正文与图片。
+
+    列表接口的合集（albums）已在 sync 时更新；本命令逐篇打开文章页，
+    补抓页面内的话题标签（hashtags/public_tag_info/标题#）与合集。
+    默认只处理 tags 与 albums 均为空的已下载文章。
+    """
+    out_dir = Path(args.out_dir).expanduser().resolve()
+    manifest = Manifest(out_dir).load()
+    targets = [
+        article
+        for article in manifest.articles
+        if article.get("status") == "downloaded" and article.get("url")
+    ]
+    if getattr(args, "only_key", ""):
+        targets = [a for a in targets if str(a.get("key")) == args.only_key]
+    elif not getattr(args, "all", False):
+        targets = [
+            a for a in targets
+            if not (a.get("tags") or a.get("albums"))
+        ]
+    targets.sort(key=lambda a: str(a.get("publish_time") or ""), reverse=True)
+    if args.limit:
+        targets = targets[: args.limit]
+
+    if args.dry_run:
+        print(f"待刷新标签 {len(targets)} 篇（dry-run，不写文件）：")
+        _print_targets(targets)
+        return 0
+
+    session = make_session()
+    stats = {"updated": 0, "unchanged": 0, "failed": 0}
+    for index, article in enumerate(targets, 1):
+        title = article.get("title", "(无标题)")
+        try:
+            page_html = fetch_article_html(
+                session, article["url"], timeout=args.timeout
+            )
+            parsed = parse_article(page_html, article["url"], fallback=article)
+            old_tags = list(article.get("tags") or [])
+            old_albums = list(article.get("albums") or [])
+            tags = _merge_tags(old_tags, parsed.tags)
+            # parse_article 的 albums 已包含列表接口回传的现有合集。
+            albums = _merge_tags(old_albums, parsed.albums)
+            changed = tags != old_tags or albums != old_albums
+
+            article["tags"] = tags
+            article["albums"] = albums
+            article["updated_at"] = now_str()
+            manifest.save()
+
+            article_dir = out_dir / str(article.get("folder") or "")
+            meta_path = article_dir / "metadata.json"
+            if meta_path.is_file():
+                try:
+                    metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+                except json.JSONDecodeError:
+                    metadata = {}
+                metadata["tags"] = tags
+                metadata["albums"] = albums
+                meta_path.write_text(
+                    json.dumps(metadata, ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
+
+            md_path = article_dir / "article.md"
+            if md_path.is_file() and changed:
+                text = md_path.read_text(encoding="utf-8")
+                if "\n---\n" in text:
+                    _, body = text.split("\n---\n", 1)
+                    md_path.write_text(
+                        _article_header(article) + "\n---\n" + body,
+                        encoding="utf-8",
+                    )
+
+            if changed:
+                stats["updated"] += 1
+                print(
+                    f"[{index}/{len(targets)}] 新增标签 {tags or albums} | {title}",
+                    flush=True,
+                )
+            else:
+                stats["unchanged"] += 1
+                print(f"[{index}/{len(targets)}] 无变化 | {title}", flush=True)
+        except (WeChatError, ContentError, OSError, ValueError) as exc:
+            stats["failed"] += 1
+            print(f"[{index}/{len(targets)}] 失败：{exc} | {title}", flush=True)
+        except Exception as exc:  # noqa: BLE001
+            stats["failed"] += 1
+            print(
+                f"[{index}/{len(targets)}] 失败：{type(exc).__name__}: {exc} | {title}",
+                flush=True,
+            )
+        if args.delay and index < len(targets):
+            time.sleep(args.delay)
+
+    print("完成：" + json.dumps(stats, ensure_ascii=False))
+    return 0 if stats["failed"] == 0 else 1
+
+
 def cmd_login(args: argparse.Namespace) -> int:
     cookie_path = Path(args.cookie_file).expanduser()
     if not args.no_browser:
@@ -569,6 +678,16 @@ def build_parser() -> argparse.ArgumentParser:
     status = subparsers.add_parser("status", help="查看清单状态")
     _add_common_options(status)
     status.set_defaults(func=cmd_status)
+
+    tags_cmd = subparsers.add_parser(
+        "tags", help="逐篇刷新文章标签（话题标签/合集），不重新下载图片"
+    )
+    _add_common_options(tags_cmd)
+    tags_cmd.add_argument("--only-key", default="", help="只处理指定 key 的文章")
+    tags_cmd.add_argument("--all", action="store_true", help="处理全部已下载文章")
+    tags_cmd.add_argument("--limit", type=int, default=0, help="本次最多处理 N 篇")
+    tags_cmd.add_argument("--dry-run", action="store_true", help="只列出目标，不写文件")
+    tags_cmd.set_defaults(func=cmd_tags)
 
     login = subparsers.add_parser("login", help="保存公众号后台登录 Cookie")
     _add_common_options(login)

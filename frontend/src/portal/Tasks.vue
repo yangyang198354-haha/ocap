@@ -1,7 +1,11 @@
 <template>
-  <div class="page business-page">
+  <MobileTasks v-if="mobile" />
+  <div v-else class="page business-page">
     <WorkNav />
-    <PageHead title="审批待办" description="查看待处理事项、审批进度与已处理记录" />
+    <div class="task-heading">
+      <BusinessArt name="desk-approval" />
+      <PageHead title="审批待办" description="查看待处理事项、审批进度与已处理记录" />
+    </div>
     <section class="card business-panel business-summary business-enter task-toolbar">
       <el-tabs v-model="view" @tab-change="resetAndLoad">
         <el-tab-pane label="待办" name="todo" />
@@ -82,6 +86,9 @@
 </template>
 
 <script setup>
+import MobileTasks from './parts/MobileTasks.vue'
+import './parts/mobileWork.css'
+import BusinessArt from './parts/BusinessArt.vue'
 import { inject } from 'vue'
 import { useRoute } from 'vue-router'
 import { watch } from 'vue'
@@ -101,6 +108,7 @@ import { APPROVAL_ACTION_LABELS, APPROVAL_STATUS_LABELS, FLOW_SCOPE_TEXT, STEP_S
 import { useInboxStore } from '@/stores/inbox'
 import { usePaging } from '@/shared/usePaging'
 
+const mobile = inject('mobileWork',ref(false))
 const refreshInbox = inject('refreshInbox', () => {})
 const inbox = useInboxStore()
 const scope = ref('')
@@ -174,6 +182,7 @@ const narrowTasks = computed(() => {
   return match ? [match, ...tasks.value.filter(t => t !== match)] : tasks.value
 })
 async function enter() {
+  if (mobile.value) return
   selectedId.value = Number(route?.query?.id)
   view.value = route?.query?.view === 'handled' ? 'handled' : 'todo'
   scope.value = ''
@@ -185,10 +194,14 @@ async function enter() {
   await load()
 }
 watch(() => route?.query?.id, enter)
+watch(mobile, enter)
 onMounted(enter)
 </script>
 
 <style scoped>
+.task-heading { display:flex; align-items:center; gap:12px }
+.task-heading .business-art { width:40px; height:40px }
+.task-heading .page-head { flex:1; min-width:0; margin:0 }
 .split { display:grid;grid-template-columns:minmax(260px,32%) minmax(0,1fr);gap:18px;align-items:start }
 .split > section { max-height:max(400px,calc(100dvh - 360px));overflow:auto }
 .choice { display:grid;gap:9px;width:100%;text-align:left;padding:16px 12px;margin-bottom:6px;background:none;color:var(--text);border:1px solid transparent;border-radius:var(--radius-sm);font:inherit;cursor:pointer;overflow-wrap:anywhere }

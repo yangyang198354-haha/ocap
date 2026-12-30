@@ -15,7 +15,7 @@ vi.mock('@/shared/api', () => ({ infoApi: {
   comments: vi.fn().mockResolvedValue({ count: 0, results: [] })
 } }))
 
-afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = '' })
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = '' })
 
 function assertCrop(crop, width, height) {
   expect(isValidCrop(crop)).toBeTruthy()
@@ -110,6 +110,17 @@ it('封面按保存的选区展示在列表，文章详情只保留作者等信�
   expect(optimizedList.find('img[src="/cover.jpg"]').exists()).toBe(false)
   expect(optimizedList.findComponent(CoverImage).props('crop')).toBeUndefined()
   optimizedList.unmount()
+  await router.push('/info/1')
+  const phone = mount(InfoDetail, { global: { plugins: [router, ElementPlus] } })
+  await flushPromises()
+  expect(phone.get('article h1').text()).toBe('公告')
+  expect(phone.get('.article-heading .info-detail-meta').text()).toContain('业委会')
+  expect(phone.get('.ask-about-post').attributes('href')).toBe('/cyber')
+  expect(phone.find('textarea').exists()).toBe(false)
+  expect(phone.get('.compose').text()).toContain('写留言')
+  phone.unmount()
+  await router.push('/info/1')
+  vi.stubGlobal('matchMedia', () => ({ matches:true }))
   const detail = mount(InfoDetail, { global: { plugins: [router, ElementPlus] } })
   await flushPromises()
   expect(detail.find('img[src="/cover.jpg"]').exists()).toBe(false)

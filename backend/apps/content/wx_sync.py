@@ -22,6 +22,27 @@ KEY = "content.wechat_sync"
 DEFAULTS = {"enabled": False, "minutes": 60, "offline": False, "logs": [], "queued": False}
 
 
+def _extract_item_tags(item):
+    """从微信图文条目提取合集/话题标签（接口字段缺失时返回空列表）。"""
+    candidates = []
+    for field in ("appmsg_album_infos", "tags", "tag_infos"):
+        raw = item.get(field)
+        if isinstance(raw, list):
+            candidates.extend(raw)
+    tags = []
+    for entry in candidates:
+        if isinstance(entry, dict):
+            value = entry.get("title") or entry.get("name") or entry.get("tag_name") or ""
+        else:
+            value = entry
+        text = str(value).strip().lstrip("#").strip()
+        if text and len(text) <= 20 and text not in tags:
+            tags.append(text)
+        if len(tags) >= 10:
+            break
+    return tags
+
+
 def identity(account):
     credentials = PlatformAccountService.credentials_of(account.pk)
     if not credentials.get("appid") or not credentials.get("appsecret"):
@@ -136,6 +157,9 @@ def apply_article(account, run_id, source, key, pos, stamp, version, item, admin
             if publication.get("cover_media_id") != cover:
                 publication.pop("cover_crop", None)
             publication.update(author=item.get("author") or account.display_name, cover_media_id=cover)
+            item_tags = _extract_item_tags(item)
+            if item_tags:
+                publication["tags"] = item_tags
             location = publication.get("location") or "未知"
             post.publication = PostService.validate_publication(publication)
             post.publication["location"] = location

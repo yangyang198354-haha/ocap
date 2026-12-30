@@ -8,6 +8,10 @@
       }
     },
     {
+      "path": "pages/invite/index",
+      "style": { "navigationBarTitleText": "邀请加入" }
+    },
+    {
       "path": "pages/login/index",
       "style": {
         "navigationBarTitleText": "登录"
@@ -120,6 +124,13 @@
       }
     },
     {
+      "path": "pages/reports/overview",
+      "style": {
+        "navigationBarTitleText": "财务公开",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
       "path": "pages/reports/index",
       "style": {
         "navigationBarTitleText": "财务公开",
@@ -195,6 +206,12 @@
         "text": "赛博宇宙",
         "iconPath": "static/navigation/orbit-bento-idle.png",
         "selectedIconPath": "static/navigation/orbit-bento-active.png"
+      },
+      {
+        "pagePath": "pages/reports/overview",
+        "text": "财务公开",
+        "iconPath": "static/navigation/wallet-bento-idle.png",
+        "selectedIconPath": "static/navigation/wallet-bento-active.png"
       },
       {
         "pagePath": "pages/me/index",

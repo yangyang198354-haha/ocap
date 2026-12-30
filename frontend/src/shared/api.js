@@ -6,6 +6,7 @@ const get = (url, params) => http.get(url, { params })
 const post = (url, data) => http.post(url, data)
 
 export const cyberApi = {
+  meditations: (params) => get('/cyber/meditations', params),
   createMeditation: () => post('/cyber/meditations', {}),
   meditation: (id, params) => get(`/cyber/meditations/${id}`, params),
   capabilities: () => get('/cyber/capabilities'),
@@ -37,7 +38,7 @@ export const cyberApi = {
 export const authApi = {
   sendCode: (target, purpose, targetType = 'PHONE') =>
     post('/auth/codes', { target, purpose, target_type: targetType }),
-  register: (phone, code, email) => post('/auth/register', { phone, code, email }),
+  register: (phone, code, email, remember) => post('/auth/register', { phone, code, email, ...(remember == null ? {} : {remember_me:remember}) }),
   loginByCode: (phone, code, rememberMe) => post('/auth/login/code', { phone, code, remember_me: rememberMe }),
   loginByPassword: (identifier, password, rememberMe) =>
     post('/auth/login/password', { identifier, password, remember_me: rememberMe }),
@@ -59,6 +60,8 @@ export const meApi = {
   // 当前生效的规则限制（IFC-272）
   limits: () => get('/system/limits'),
   profile: () => get('/me/profile'),
+  checkMapleId: maple_id => get('/me/maple-id', { maple_id }),
+  updateMapleId: (maple_id, code) => http.put('/me/maple-id', { maple_id, code }),
   // 他人 profile 白名单（IFC-370 / ADR-147）：昵称、头像、身份、签名、可选实名
   userProfile: (userId) => get(`/users/${userId}/profile`),
   updateProfile: (data) => http.patch('/me/profile', data),
@@ -87,6 +90,9 @@ export const unitApi = {
   myAppeals: () => get('/appeals/mine'),
   // IFC-381：撤回待审申诉（仅本人、仅 PENDING）
   withdrawAppeal: (id) => post(`/appeals/${id}/withdraw`, {}),
+  invite: (kind, unit_id) => post('/invitations', { kind, unit_id }),
+  resolveInvite: (token) => post('/invitations/resolve', { token }),
+  revokeInvite: (token) => post('/invitations/revoke', { token }),
   createResidentApplication: (data) => post('/resident-applications', data),
   myResidentApplications: () => get('/resident-applications/mine'),
   residentApplicationsToReview: () => get('/resident-applications/to-review'),
@@ -121,7 +127,7 @@ export const resolutionApi = {
   withdraw: (id) => post(`/resolutions/${id}/withdraw`, {}),
   // 重新提交需带标题、正文、流程（半数以上参与者同意另需 vote_deadline），后端 _validate_submission
   resubmit: (id, data) => post(`/resolutions/${id}/resubmit`, data),
-  vote: (id, choice) => post(`/resolutions/${id}/votes`, { choice })
+  vote: (id, choice, revision) => post(`/resolutions/${id}/votes`, { choice, ...(revision ? { revision } : {}) })
 }
 
 export const claimApi = {
@@ -198,6 +204,7 @@ export const historicalExpenseApi = {
 }
 
 export const ledgerApi = {
+  entries: (params) => get('/ledger/entries', params),
   dashboard: (params) => get('/ledger/entries', { ...params, dashboard: 1 }),
   reports: (params) => get('/ledger/reports', params),
   // params 可含 account_id：报表详情的账户视角（IFC-413 / ADR-179）

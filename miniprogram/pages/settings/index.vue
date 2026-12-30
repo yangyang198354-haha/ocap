@@ -9,7 +9,7 @@
             :class="{ 'is-selected': theme.current === item.key }" :data-theme-key="item.key"
             role="button" @click="pickTheme(item.key)">
         <view class="preview" :style="{ background:item.tokens['--hero'] }">
-          <image class="sky" :src="'/static/me/' + item.key + '.svg'" mode="scaleToFill" />
+          <image class="sky" :src="'/static/me/' + item.key + '.jpg'" mode="scaleToFill" />
           <image class="sample" src="/static/me/avatar.svg" />
           <view><view v-for="(c,i) in item.swatch" :key="i" class="stripe" :style="{ background:c }" /></view>
         </view>

@@ -9,7 +9,7 @@
       <el-input v-model="form.email" type="email" autocomplete="email" placeholder="邮箱（选填，用于找回密码）" aria-label="找回密码邮箱" style="margin-top: 10px" />
       <el-button type="primary" style="width: 100%; margin-top: 14px" :loading="loading" @click="submit">注册并登录</el-button>
       <div class="row" style="justify-content: space-between; margin-top: 12px">
-        <router-link to="/login">返回登录</router-link>
+        <router-link :to="{path:'/login', query:route.query}">返回登录</router-link>
       </div>
     </div>
   </AuthShell>
@@ -17,7 +17,7 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { authApi } from '@/shared/api'
 import { SMS_CODE_SENT } from '../../../shared/sms.mjs'
@@ -27,6 +27,7 @@ import { useThemeStore } from '@/theme/store'
 import AuthShell from '@/brand/AuthShell.vue'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const loading = ref(false)
 const left = ref(0)
@@ -55,7 +56,7 @@ async function submit() {
     await useThemeStore().reconcileAfterLogin()
     ElMessage.success('注册成功')
     // 手机号匹配到清册专有部分：进入"认证产权"页由用户确认后绑定（REQ-FUNC-234/236）；否则进入主页
-    router.replace(result.registry_match?.pending ? '/units/pick' : '/')
+    router.replace(/^\/join#[a-f0-9]{32}$/.test(route.query.redirect) ? route.query.redirect : result.registry_match?.pending ? '/units/pick' : '/')
   } catch (e) {
     ElMessage.error(errorText(e))
   } finally {

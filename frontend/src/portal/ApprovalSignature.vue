@@ -27,13 +27,22 @@ import { onMounted, ref } from 'vue'
 import { approvalApi } from '@/shared/api'
 import { errorText } from '@/shared/format'
 import SignaturePad from '@/shared/SignaturePad.vue'
-const props = defineProps({ initialComment:{type:String,default:''}, instanceId: { type: Number, required: true }, action: { type: String, required: true } })
-const emit = defineEmits(['done', 'cancel', 'busy'])
+const props = defineProps({ expectedStep:Number, expectedRevision:Number, initialComment:{type:String,default:''}, instanceId: { type: Number, required: true }, action: { type: String, required: true } })
+const emit = defineEmits(['done', 'cancel', 'busy','changed'])
 const timeline = ref(null), saved = ref(null), loading = ref(true), busy = ref(false), error = ref('')
 const drawing = ref(null), mode = ref('draw'), confirmed = ref(false), saveForLater = ref(false), comment = ref(props.initialComment), templateReady = ref(false)
 async function load() {
   loading.value = true
-  try { timeline.value = await approvalApi.instance(props.instanceId) } catch (e) { error.value = errorText(e) }
+  try {
+    const current = await approvalApi.instance(props.instanceId)
+    if (props.expectedStep!=null && (!current.can_decide || current.current_step_order!==props.expectedStep || current.revision!==props.expectedRevision)) {
+      timeline.value=null
+      loading.value=false
+      emit('changed')
+      return
+    }
+    timeline.value=current
+  } catch (e) { timeline.value=null; error.value = errorText(e) }
   try { saved.value = await approvalApi.signatureTemplate(); templateReady.value = true } catch { templateReady.value = false }
   loading.value = false
 }

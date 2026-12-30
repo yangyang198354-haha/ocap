@@ -213,6 +213,7 @@ describe('管理端表格宽度（ADR-121，R-02，AC-231-02）', () => {
     expect(by['AdminRegistry.vue#0']).toMatchObject({ cols: 9, total: 980 })
     expect(by['AdminMemberships.vue#0']).toMatchObject({ cols: 13, total: 1550 })
     expect(by['AdminSeats.vue#0']).toMatchObject({ cols: 15, total: 1590 })
+    // 管理端申诉页保留 main 的抽屉式六列布局（f8bc975/633efd4），合并后 AdminAppeals 取 main 版
     expect(by['AdminAppeals.vue#0']).toMatchObject({ cols: 6, total: 880 })
     expect(by['AdminUsers.vue#1']).toMatchObject({ cols: 9, total: 1085 })
     expect(by['AdminUsers.vue#0']).toMatchObject({ cols: 4, total: 480 })

@@ -133,12 +133,12 @@ class PostApiTests(ContentTestBase):
 
         cover = self.upload_media(PNG).data["id"]
         post_id = self.create_post().data["id"]
-        publication = {"author": "业委会", "location": "成都 · 红枫岭", "cover_media_id": cover,
+        publication = {"author": "业委会", "location": "成都 · 示例小区", "cover_media_id": cover,
                        "cover_crop": {"x": .1, "y": .2, "width": .8, "height": .5}}
         saved = self.api("patch", f"/admin/content/posts/{post_id}",
                          {"publication": publication}, token=self.admin_token)
         self.assert_ok(saved)
-        self.assertEqual(saved.data["publication"], {**publication, "location": ""})
+        self.assertEqual(saved.data["publication"], {**publication, "location": "", "tags": []})
         self.assertIn(cover, saved.data["media_urls"])
         self.assertTrue(ContentPostMedia.objects.filter(post_id=post_id, media_id=cover).exists())
         self.assert_ok(self.publish(post_id))
@@ -185,6 +185,31 @@ class PostApiTests(ContentTestBase):
                 response = self.api("patch", f"/admin/content/posts/{post_id}",
                                     {"publication": {"cover_media_id": cover, "cover_crop": crop}},
                                     token=self.admin_token)
+                self.assert_error(response, 400, "INVALID_VALUE")
+
+    def test_publication_tags_normalized_and_visible_to_members(self):
+        post_id = self.create_post().data["id"]
+        tags = [" 公示公开 ", "投诉举报", "公示公开", "", "#通知通告"]
+        saved = self.api("patch", f"/admin/content/posts/{post_id}",
+                         {"publication": {"tags": tags}}, token=self.admin_token)
+        self.assert_ok(saved)
+        self.assertEqual(saved.data["publication"]["tags"],
+                         ["公示公开", "投诉举报", "通知通告"])
+        self.assert_ok(self.publish(post_id))
+        listing = self.api("get", "/info/posts", token=self.member_token)
+        row = next(row for row in listing.data["results"] if row["id"] == post_id)
+        self.assertEqual(row["publication"]["tags"],
+                         ["公示公开", "投诉举报", "通知通告"])
+        detail = self.api("get", f"/info/posts/{post_id}", token=self.member_token)
+        self.assertEqual(detail.data["publication"]["tags"],
+                         ["公示公开", "投诉举报", "通知通告"])
+
+    def test_publication_rejects_invalid_tags(self):
+        post_id = self.create_post().data["id"]
+        for tags in ([f"标签{i}" for i in range(11)], ["x" * 21], "not-a-list", [1], [None]):
+            with self.subTest(tags=tags):
+                response = self.api("patch", f"/admin/content/posts/{post_id}",
+                                    {"publication": {"tags": tags}}, token=self.admin_token)
                 self.assert_error(response, 400, "INVALID_VALUE")
 
     def test_tc_int_301_create_and_list_excludes_doc(self):

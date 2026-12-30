@@ -1,7 +1,8 @@
 <template>
   <ThemeRoot :motion="motion">
     <view v-if="!ready" class="home-placeholder" aria-label="正在加载首页">
-      <image class="placeholder-hero" :src="'/static/login/' + theme.current + '-scene.jpg'" mode="aspectFill" />
+      <image class="placeholder-hero" :src="'/static/login/' + theme.current + '-scene.jpg'"
+             :mode="theme.current === 'terminal' ? 'scaleToFill' : 'aspectFill'" aria-hidden="true" />
       <view class="placeholder-row" /><view class="placeholder-row" />
     </view>
     <view v-else class="home-grid">
@@ -30,6 +31,7 @@
           </template>
           <view class="home-identity">
             当前身份：{{ identityText }}
+            <InviteEntry v-if="auth.ownerUnits?.length" label="邀请邻居" />
             <text v-if="meError" class="link" @click="load">重试</text>
             <text v-else-if="auth.isGuest" class="link" @click="go('/pages/units/index')">去认证</text>
           </view>
@@ -95,14 +97,14 @@
       </view>
 
       <view class="card home-accounts">
-        <view class="card-head" @click="go('/pages/reports/index')">
+        <view class="card-head" @click="go('/pages/reports/overview')">
           <view class="line-icon wallet-icon" /><view class="title">财务公开</view>
           <text class="link">查看全部 ›</text>
         </view>
         <view v-if="accountsError" class="muted">加载失败<text class="link" @click="loadAccounts"> 重试</text></view>
         <view v-else-if="!accountsLoaded" class="muted">正在加载…</view>
         <block v-else>
-          <view @click="go('/pages/reports/index')">
+          <view @click="go('/pages/reports/overview')">
             <view class="label">账户总余额（元）<text v-if="asOf"> · 截至 {{ asOf }}</text></view>
             <view class="stat-value">¥{{ money(accountsTotal) }}</view>
           </view>
@@ -192,6 +194,7 @@
 </template>
 
 <script setup>
+import InviteEntry from '@/components/InviteEntry.vue'
 import InboxList from '@/components/InboxList.vue'
 import { buildInbox, committeeInbox } from '../../../shared/inbox.mjs'
 import CyberMaple from '@/components/CyberMaple.vue'

@@ -27,7 +27,9 @@
         <view v-if="profileError" class="wb-empty">{{ profileError }}<view class="wb-link" @click="open(selected)">重试</view></view>
         <view v-else-if="!profile" class="wb-empty">正在加载名片…</view>
         <view v-else class="res-business">
-          <image class="res-sky" :src="'/static/profile/'+theme.current+'.png'" mode="aspectFill" />
+          <view class="res-landscape" aria-hidden="true">
+            <image class="res-sky" :src="'/static/profile/'+theme.current+'.jpg'" mode="widthFix" />
+          </view>
           <view class="res-business-inner">
             <view class="res-big"><Portrait :person="profile" /></view>
             <view class="res-nick">{{ publicName || profile.nickname || selected.display_name }}</view>

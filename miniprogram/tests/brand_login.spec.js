@@ -39,7 +39,7 @@ describe('pages.json 标题（US-208）', () => {
   })
 
   it('TC-UNIT-882 / AC-208-02：tabBar 文案与功能页标题同步', () => {
-    expect(pagesJson.tabBar.list.map((t) => t.text)).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
+    expect(pagesJson.tabBar.list.map((t) => t.text)).toEqual(['首页', '信息公开', '赛博宇宙', '财务公开', '我的'])
     const titleOf = (p) => pagesJson.pages.find((x) => x.path === p).style.navigationBarTitleText
     for (const tab of pagesJson.tabBar.list) expect(titleOf(tab.pagePath)).toBe(tab.text)
     expect(titleOf('pages/login/index')).toBe('登录')
@@ -50,7 +50,8 @@ describe('pages.json 标题（US-208）', () => {
     expect(titleOf('pages/units/index')).toBe('我的房屋')
     expect(titleOf('pages/privacy/index')).toBe('隐私保护')
     expect(titleOf('pages/me/index')).toBe('我的')
-    expect(pagesJson.pages).toHaveLength(26)
+    expect(titleOf('pages/invite/index')).toBe('邀请加入')
+    expect(pagesJson.pages).toHaveLength(28)
     const branded = pagesJson.pages.filter((p) => p.style.navigationBarTitleText.includes('赛博红枫'))
     expect(branded).toEqual([])
   })
@@ -145,9 +146,11 @@ describe('登录页品牌头与配图（US-208、US-228）', () => {
     await code.setValue('012345')
     expect(wrapper.vm.code).toBe('012345')
     await wrapper.get('.login-footer .link').trigger('click')
-    expect(wrapper.get('.login-eye').classes()).toContain('masked')
+    expect(wrapper.get('button[aria-label="显示密码"]').attributes('aria-pressed')).toBe('false')
+    const hiddenIcon = wrapper.get('.login-eye').attributes('style')
     await wrapper.get('.login-field .login-action').trigger('click')
-    expect(wrapper.get('.login-eye').classes()).not.toContain('masked')
+    expect(wrapper.get('button[aria-label="隐藏密码"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('.login-eye').attributes('style')).not.toBe(hiddenIcon)
     wrapper.vm.privacyAgreed = true
     respondWith({ 'POST /auth/login/password': { token: 'T' }, 'GET /me': { profile: {} }, 'GET /me/theme': { theme: null } })
     const pending = wrapper.vm.loginPassword()

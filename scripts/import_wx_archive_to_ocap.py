@@ -605,6 +605,18 @@ class MediaImporter:
 # ---------------------------------------------------------------------------
 
 
+def article_tags(article: dict) -> list[str]:
+    """话题标签与公众号合集合并为网站标签，口径同后端：去 #、20 字、10 个。"""
+    tags: list[str] = []
+    for raw_tag in [*(article.get("tags") or []), *(article.get("albums") or [])]:
+        tag = str(raw_tag).strip().lstrip("#").strip()
+        if tag and len(tag) <= 20 and tag not in tags:
+            tags.append(tag)
+        if len(tags) >= 10:
+            break
+    return tags
+
+
 def parse_publish_time(value: str | None):
     if not value:
         return None
@@ -658,19 +670,37 @@ def import_one(
     update: bool,
     skip_large: bool,
     dry_run: bool,
+    tags_only: bool = False,
 ) -> tuple[str, str]:
     title = str(article.get("title") or "").strip()[:200]
     folder = str(article.get("folder") or "")
     url = str(article.get("url") or "")
     if not title or not folder:
         return "skipped", "缺少标题或文件夹"
+    published_at = parse_publish_time(str(article.get("publish_time") or ""))
+    if published_at is None:
+        return "skipped", "发布时间格式不合法"
+
+    tags = article_tags(article)
+
+    if tags_only:
+        # 只回填 publication.tags，不转换正文、不上传媒体、不覆盖其他发布信息。
+        existing = None if dry_run else _find_existing(article, published_at)
+        if existing is None:
+            return "skipped", "网站中不存在对应文章，跳过标签回填"
+        if dry_run:
+            return "updated", f"标签 {len(tags)} 个（dry-run）：{'、'.join(tags)}"
+        current = [str(t) for t in (existing.publication.get("tags") or [])]
+        if current == tags:
+            return "skipped", "标签无变化"
+        existing.publication = {**existing.publication, "tags": tags}
+        existing.save(update_fields=["publication", "updated_at"])
+        return "updated", f"标签 {len(tags)} 个：{'、'.join(tags) or '（空）'}"
+
     content_html = archive.read(f"{folder}/content.html")
     if content_html is None:
         return "skipped", "缺少 content.html"
     fragment = extract_content_fragment(content_html.decode("utf-8", errors="replace"))
-    published_at = parse_publish_time(str(article.get("publish_time") or ""))
-    if published_at is None:
-        return "skipped", "发布时间格式不合法"
 
     # 先按归档 HTML 判断原始规模，超过内容中心限制的直接跳过
     if fragment:
@@ -700,8 +730,6 @@ def import_one(
 
     author = str(article.get("author") or article.get("account") or "未知").strip()[:64]
     location = str(article.get("location") or "未知").strip()[:64]
-    tags = [str(t) for t in (article.get("tags") or []) if str(t).strip()][:30]
-    albums = [str(t) for t in (article.get("albums") or []) if str(t).strip()][:30]
     source_key = str(article.get("key") or "")
     publication = {
         "author": author,
@@ -710,11 +738,8 @@ def import_one(
         "source_url": url,
         "source_key": source_key,
         "archive_publish_time": str(article.get("publish_time") or ""),
+        "tags": tags,
     }
-    if tags:
-        publication["tags"] = tags
-    if albums:
-        publication["albums"] = albums
 
     # 公众号后台专属封面（cover.jpg）优先；缺失时回退正文首图。
     archive_cover_id = media.import_cover(folder, title)
@@ -800,6 +825,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-skip-large", action="store_true", help="不要跳过超限文章（通常会校验失败）"
     )
+    parser.add_argument(
+        "--tags-only",
+        action="store_true",
+        help="只回填 publication.tags（话题+合集），不转换正文、不上传媒体",
+    )
     args = parser.parse_args(argv)
 
     admin_id = args.admin_id
@@ -838,7 +868,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"开始导入：{len(articles)} 篇，admin_id={admin_id}，"
             f"dry_run={args.dry_run}，update={not args.no_update}，"
-            f"skip_large={not args.no_skip_large}"
+            f"skip_large={not args.no_skip_large}，tags_only={args.tags_only}"
         )
         for index, article in enumerate(articles, 1):
             title = str(article.get("title") or "")
@@ -852,6 +882,7 @@ def main(argv: list[str] | None = None) -> int:
                     update=not args.no_update,
                     skip_large=not args.no_skip_large,
                     dry_run=args.dry_run,
+                    tags_only=args.tags_only,
                 )
             except Exception as exc:  # noqa: BLE001
                 action, note = "failed", f"{type(exc).__name__}: {exc}"

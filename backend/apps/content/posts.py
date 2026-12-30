@@ -106,6 +106,25 @@ class PostService:
             raise ApiError("INVALID_VALUE", "文章分类不合法", 400)
         if category.strip():
             result["category"] = category.strip()
+        tags = value.get("tags", [])
+        if tags is None:
+            tags = []
+        if not isinstance(tags, list):
+            raise ApiError("INVALID_VALUE", "标签格式不合法", 400)
+        clean_tags: list[str] = []
+        for raw_tag in tags:
+            if not isinstance(raw_tag, str):
+                raise ApiError("INVALID_VALUE", "标签格式不合法", 400)
+            tag = raw_tag.strip().lstrip("#").strip()
+            if not tag:
+                continue
+            if len(tag) > 20:
+                raise ApiError("INVALID_VALUE", "单个标签不能超过 20 个字", 400)
+            if tag not in clean_tags:
+                clean_tags.append(tag)
+        if len(clean_tags) > 10:
+            raise ApiError("INVALID_VALUE", "最多设置 10 个标签", 400)
+        result["tags"] = clean_tags
         if value.get("pin_until"):
             try:
                 result["pin_until"] = date.fromisoformat(value["pin_until"]).isoformat()

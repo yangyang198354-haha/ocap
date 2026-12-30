@@ -4,7 +4,7 @@ import { mountPage, respondWith, byText, requests } from './helpers'
 import Info from '../pages/info/index.vue'
 
 const article = { id: 10, title: '公共收益公告', summary: '公共收益公示', read_count: 8, comment_count: 3, like_count: 1 }
-const result = { results: [article], count: 1, next_cursor: null, categories: ['财务公示', '社区生活'] }
+const result = { results: [article], count: 1, next_cursor: null, tags: ['财务公示', '社区生活'] }
 const last = () => requests().filter(r => r.path === '/info/posts').at(-1).data
 let wrapper
 async function start(data = result) {
@@ -18,8 +18,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('独立展示置顶与精选，分类和关键词组合时高亮标题及正文', async () => {
-  await start(params => params.category ? result : { ...result, results: [
+it('独立展示置顶与精选，标签和关键词组合时高亮标题及正文', async () => {
+  await start(params => params.tag ? result : { ...result, results: [
     { ...article, id: 12, placement: 'pin', publication: { pin_until: '2027-01-01' } },
     { ...article, id: 11, placement: 'feature', publication: { cover_url: '/cover' } },
     article
@@ -32,7 +32,7 @@ it('独立展示置顶与精选，分类和关键词组合时高亮标题及正�
   await wrapper.get('input').setValue(' 公共收益 ')
   await wrapper.get('.search-action').trigger('click')
   await flushPromises()
-  expect(last()).toMatchObject({ discovery: 1, page: 1, category: '财务公示', q: '公共收益' })
+  expect(last()).toMatchObject({ discovery: 1, page: 1, tag: '财务公示', q: '公共收益' })
   expect(wrapper.findAll('.hit').map(el => el.text())).toEqual(['公共收益', '公共收益'])
   expect(wrapper.find('.spotlight').exists()).toBe(false)
 })

@@ -4,12 +4,12 @@
       <div class="community-line"><h2>已关联房屋</h2><span class="muted">共 {{ units.length }} 处</span></div>
       <button v-for="unit in units" :key="unit.unit_id" class="personal-panel property-choice"
               :aria-pressed="unit.unit_id===selected.unit_id" @click="picked=unit.unit_id">
-        <PropertyScene :parking="unit.unit_type_label==='车位'">
-          <span>{{ unit.role_label }}</span>
+        <span class="property-choice-title">
+          <PersonalIcon :name="unit.unit_type_label==='车位' ? 'parking' : 'home'" />
           <strong>{{ unit.specific_part }}</strong>
-        </PropertyScene>
+        </span>
         <span class="community-line">
-          <span>{{ unit.unit_type_label }} · {{ unit.area_display }}</span>
+          <span>{{ unit.role_label }} · {{ unit.unit_type_label }} · {{ unit.area_display }}</span>
           <span v-if="unit.pending_application_count"><i class="personal-dot" /> {{ unit.pending_application_count }} 待确认</span>
           <span v-else-if="isOwner(unit) && unit.residents?.length">{{ unit.residents.length }} 位同住人</span>
           <span v-else>已关联 ›</span>
@@ -21,7 +21,7 @@
     <div :key="selected.unit_id" class="personal-stack personal-enter">
       <section class="personal-panel property-overview">
         <PropertyScene :parking="selected.unit_type_label==='车位'">
-          <small>我的专有部分</small>
+          <small>我的专有部分 · {{ selected.unit_type_label }}</small>
           <h2>{{ selected.specific_part }}</h2>
           <span>✓ 已认证 · {{ selected.role_label }}</span>
         </PropertyScene>
@@ -49,6 +49,7 @@
           <div class="community-line"><h2>同住人 · {{ selected.residents?.length || 0 }}</h2>
             <router-link to="/units/applications?tab=linked">同住管理 ›</router-link>
           </div>
+          <InviteButton :unit-id="selected.unit_id" label="＋ 邀请同住人" />
           <p v-if="!selected.residents?.length" class="muted">暂无已关联同住人</p>
           <div v-for="r in selected.residents" :key="r.user_id" class="community-line property-member">
             <span class="personal-initial">{{ (r.real_name || r.nickname || '住').slice(0,1) }}</span>
@@ -77,6 +78,8 @@
   </section>
 </template>
 <script setup>
+import PersonalIcon from '@/portal/parts/PersonalIcon.vue'
+import InviteButton from '@/portal/InviteButton.vue'
 import { useRoute } from 'vue-router'
 import { computed, ref, onMounted } from 'vue'
 import { useHousingStore } from '@/stores/housing'

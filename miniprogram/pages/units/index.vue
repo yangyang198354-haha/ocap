@@ -8,13 +8,17 @@
     </view>
     <view v-else class="housing">
       <RegistryMatchCard v-if="view === 'list' || view === 'auth'" @resolved="resolved" />
+      <view v-if="confirmed && auth.ownerUnits?.length" class="card">
+        <view class="title">认证成功，欢迎加入赛博红枫</view>
+        <InviteEntry label="邀请邻居或家人加入 ›"/>
+      </view>
       <view v-if="view === 'list' && units.length">
         <view class="intro">已关联 {{ units.length }} 套房屋 · 汇总身份：{{ housing.summary?.label }}</view>
         <view v-if="housing.real_names?.length" class="intro">真实姓名：{{ housing.real_names.join('、') }}</view>
         <view v-for="unit in units" :key="unit.unit_id" class="card house" @click="goHousing('detail', unit.unit_id)">
           <view class="sky">
-            <image :src="'/static/me/' + theme.current + '.svg'" mode="scaleToFill" />
-            <view class="card-head">红枫岭 <text class="tag">{{ unit.role_label }}</text></view>
+            <image :src="'/static/me/' + theme.current + '.jpg'" mode="scaleToFill" />
+            <view class="card-head">我的房屋 <text class="tag">{{ unit.role_label }}</text></view>
             <view class="address">{{ unit.specific_part }}</view>
           </view>
           <view class="card-head facts">
@@ -41,13 +45,13 @@
       </view>
       <view v-else-if="view === 'detail' && selected">
         <view class="card">
-          <view class="muted">红枫岭</view>
           <view class="address">{{ selected.specific_part }}</view>
           <view class="card-head facts">房屋类型 <text>{{ selected.unit_type_label }}</text></view>
           <view class="card-head facts">建筑面积 <text>{{ selected.area_display }}</text></view>
           <view class="card-head facts">我的身份 <text class="tag">{{ selected.role_label }}</text></view>
           <view v-if="isOwner(selected)" class="facts">共有产权人：{{ (selected.co_owners || []).join('、') || '无' }}</view>
         </view>
+        <button v-if="isOwner(selected)" class="btn" @click="inviteHouse">＋ 邀请同住人</button>
         <view v-if="isOwner(selected)" class="card card-head" @click="goHousing('manage', selected.unit_id)">
           同住管理 <text>{{ (selected.residents || []).length }} 人 · {{ selected.pending_application_count || 0 }} 条待处理 ›</text>
         </view>
@@ -68,6 +72,7 @@
   </ThemeRoot>
 </template>
 <script setup>
+import InviteEntry from '@/components/InviteEntry.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import UiState from '@/components/UiState.vue'
@@ -91,6 +96,9 @@ const housing = ref(null)
 const units = computed(() => housing.value?.units || [])
 const selected = computed(() => units.value.find(u => String(u.unit_id) === requested.value))
 const error = ref(false)
+function inviteHouse() {
+  uni.navigateTo({url:'/pages/invite/index?unit='+selected.value.unit_id})
+}
 function decodeQuery(value) {
   if (!value) return ''
   try {
@@ -125,7 +133,9 @@ async function load() {
     error.value = false
   } catch { if (id === version) error.value = true }
 }
-async function resolved() {
+const confirmed=ref(false)
+async function resolved(data) {
+  confirmed.value=!!data?.succeeded
   await auth.fetchMe().catch(() => null)
   await load()
 }

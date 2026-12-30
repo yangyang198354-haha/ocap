@@ -13,7 +13,7 @@
             <view class="finance-shade" aria-hidden="true" />
             <image class="finance-art" mode="aspectFit" aria-hidden="true"
               :src="'/static/dashboard/' + theme.current + (rep ? '-vote.svg' : '-survey.svg')" />
-            <view class="wb-note">{{ rep ? '代表议事' : '红枫岭 · 社区调查' }}</view>
+            <view class="wb-note">{{ rep ? '代表议事' : '社区调查' }}</view>
             <view class="ui-heading">{{ rep ? '参与小区事务表决' : '听听你的想法' }}</view>
             <view class="wb-note">{{ rep ? '仅受邀业主代表可参与。' : '每个专有部分限交一份。' }}</view>
             <view class="wb-note">截止后统一公开汇总结果。</view>

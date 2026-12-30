@@ -37,6 +37,7 @@ import { statusLabel } from '@/shared/labels'
 import { unitApi } from '@/shared/api'
 import { useHousingStore } from '@/stores/housing'
 
+const props = defineProps({ preloaded:Boolean })
 defineEmits(['resubmit'])
 
 const detail = ref(null)
@@ -60,6 +61,7 @@ async function withdraw(item) {
 }
 
 onMounted(async () => {
+  if (props.preloaded) return
   try {
     await store.loadLists()
   } catch (e) {

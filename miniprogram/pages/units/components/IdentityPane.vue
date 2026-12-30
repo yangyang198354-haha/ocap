@@ -9,11 +9,11 @@
       <view class="ui-track"><view class="ui-fill" :style="{width:stage==='select'?'33%':stage==='done'?'100%':'66%'}" /></view>
     </view>
     <view v-if="stage === 'select'" class="card">
-      <view class="title">红枫岭 · 选择房屋</view>
+      <view class="title">选择房屋</view>
       <UnitPicker v-model="pickedUnitId" @change="onUnitPicked" />
     </view>
     <view v-if="stage === 'check'" id="certify" class="card">
-      <view class="muted">认证产权 · 红枫岭</view>
+      <view class="muted">产权认证</view>
       <view class="title">{{ pickedUnitLabel }}</view>
       <view class="link ui-row ui-section" @click="reselect">重新选择 ›</view>
       <view class="mt-16">本人姓名</view>
@@ -27,6 +27,7 @@
     <view v-if="stage === 'done'" class="card">
       <view class="title">{{ result }}</view>
       <view class="muted">{{ pickedUnitLabel }}</view>
+      <InviteEntry v-if="certified" label="邀请邻居或家人加入 ›"/>
     </view>
     <view v-if="stage !== 'proof'" class="dock">
       <button v-if="stage === 'done'" class="btn" @click="finish">{{ certified ? '查看我的房屋' : '查看认证记录' }}</button>
@@ -53,6 +54,7 @@
   </view>
 </template>
 <script setup>
+import InviteEntry from '@/components/InviteEntry.vue'
 import { computed, onMounted, ref } from 'vue'
 import PortalDialog from '@/components/PortalDialog.vue'
 import UnitPicker from '@/components/UnitPicker.vue'

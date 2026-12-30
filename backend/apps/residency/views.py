@@ -23,6 +23,7 @@ from apps.registry.ownership import (
 from apps.registry.services import RegistryService
 
 from .housing import housing_view
+from .invitations import check_available, load_invite
 from .models import Appeal, Membership, ResidentApplication
 from .phone_match import PhoneMatchService
 from .services import MembershipService
@@ -427,6 +428,7 @@ class AdminAppealDecisionView(APIView):
 class ResidentApplicationCreateView(APIView):
     permission_classes = [IsMember]
 
+    @transaction.atomic
     def post(self, request):
         data = request.data or {}
         try:
@@ -441,6 +443,16 @@ class ResidentApplicationCreateView(APIView):
                 raise ApiError("NAME_REQUIRED", "请输入本人实名", 400)
             if len(applicant_name) > APPLICANT_NAME_MAX:
                 raise ApiError("INVALID_VALUE", f"实名过长（最多 {APPLICANT_NAME_MAX} 字）")
+        invite = None
+        if "invite_token" in data:
+            invite = load_invite(data["invite_token"], lock=True)
+            check_available(invite)
+            if not invite.expires_at or invite.membership.unit_id != unit_id:
+                raise ApiError("INVALID_INVITE", "邀请与所选房屋不符", 409)
+            if not applicant_name:
+                raise ApiError("NAME_REQUIRED", "请输入本人实名")
+            if Membership.objects.filter(user=request.user, unit_id=unit_id, ended_at=None).exists():
+                raise ApiError("ALREADY_CERTIFIED", "您已关联该房屋", 409)
         previous = _validate_previous_application(
             request.user, _parse_previous_id(data, "previous_application_id"))
         if RegistryService.get_unit(unit_id) is None:
@@ -456,6 +468,9 @@ class ResidentApplicationCreateView(APIView):
         application = ResidentApplication.objects.create(
             applicant=request.user, unit_id=unit_id, applicant_name=applicant_name,
             previous_application=previous)
+        if invite:
+            invite.application = application
+            invite.save(update_fields=["application"])
         return Response(application_view(application), status=status.HTTP_201_CREATED)
 
 

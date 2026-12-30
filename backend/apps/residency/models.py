@@ -1,4 +1,5 @@
 """房屋关系（MOD-005）。"""
+import uuid
 from django.db import models
 
 from apps.registry.models import RegistryUnit
@@ -93,3 +94,11 @@ class PhoneMatchPrompt(models.Model):
     status = models.CharField(max_length=12, choices=STATUSES, default="PENDING")
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+
+
+class Invitation(models.Model):
+    token = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    membership = models.ForeignKey(Membership, on_delete=models.CASCADE)
+    expires_at = models.DateTimeField(null=True)  # 仅同住邀请限时、单次使用
+    revoked = models.BooleanField(default=False)
+    application = models.OneToOneField(ResidentApplication, null=True, on_delete=models.CASCADE)

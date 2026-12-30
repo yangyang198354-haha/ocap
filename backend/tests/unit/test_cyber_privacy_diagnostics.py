@@ -42,10 +42,10 @@ class PrivacyDiagnosticTests(SimpleTestCase):
 
     def test_persona_identity_is_never_masked_without_declaration(self):
         """问候/闲聊路径不声明 identity_terms，自介名也不能被当姓名脱敏（回归：赛博→赛某）。"""
-        with patch.object(privacy, 'chat', side_effect=['{"complete":true,"entities":["赛博","红枫岭","李小明"]}']):
-            safe = privacy.protect('你好，我是赛博，红枫岭的智能助理。李小明尚未判决', {}, [],
+        with patch.object(privacy, 'chat', side_effect=['{"complete":true,"entities":["赛博","赛博红枫","李小明"]}']):
+            safe = privacy.protect('你好，我是赛博，赛博红枫的智能助理。李小明尚未判决', {}, [],
                                    legal_review=False)
-        self.assertEqual(safe, '你好，我是赛博，红枫岭的智能助理。李某明尚未判决')
+        self.assertEqual(safe, '你好，我是赛博，赛博红枫的智能助理。李某明尚未判决')
 
     def test_persona_identity_hint_stays_scoped_to_declared_selfintro(self):
         """公开人设名不参与脱敏，但复审提示仍只在调用方声明自介时追加。"""

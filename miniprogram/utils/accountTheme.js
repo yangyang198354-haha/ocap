@@ -20,6 +20,7 @@ export function useAccountTheme() {
       user: icon('M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21q0-7 8-7t8 7', current.value.tokens['--text']),
       edit: icon('M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4M13 21h8', current.value.tokens['--on-accent']),
       eye: icon('M2 12Q12-3 22 12Q12 27 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'),
+      eyeOff: icon('M3 3l18 18 M10.6 10.6a2 2 0 0 0 2.8 2.8 M9.9 5.2A11 11 0 0 1 12 5c7 0 10 7 10 7a17 17 0 0 1-3.1 4.1 M6.2 6.2A17 17 0 0 0 2 12s3 7 10 7a11 11 0 0 0 5.8-1.8'),
       pen: icon('M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4M13 21h8'),
       lock: icon('M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3')
     }

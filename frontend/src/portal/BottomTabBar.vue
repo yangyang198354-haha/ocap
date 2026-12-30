@@ -24,3 +24,5 @@ const tabs = [
 // 当前项：路径前缀匹配，'/' 仅精确匹配
 const isActive = (to) => (to === '/' ? route.path === '/' : route.path === to || route.path.startsWith(`${to}/`))
 </script>
+
+<style scoped src="./BottomTabBar.theme.css"></style>

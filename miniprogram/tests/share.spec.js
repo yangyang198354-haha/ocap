@@ -118,6 +118,17 @@ describe('微信分享权限', () => {
     expect(shareTarget('reports', { id: 1 })).toBeNull()
   })
 
+  it('邀请卡和扫码邀请在登录、完善资料后回到同一份邀请', () => {
+    const invite = '0123456789abcdef'.repeat(2)
+    const page = {route:'pages/invite/index',options:{scene:invite}}
+    vi.stubGlobal('getCurrentPages', () => [page])
+    expect(shareDestination('/pages/login/index')).toBe('/pages/login/index?invite='+invite)
+    page.options = { invite }
+    expect(shareDestination('/pages/profile-setup/index')).toBe('/pages/profile-setup/index?invite='+invite)
+    expect(shareDestination()).toBe('/pages/invite/index?invite='+invite)
+    page.options.invite += '&next=other'
+    expect(shareDestination()).toBe('/pages/index/index')
+  })
   it('登录和完善资料只保留允许的详情路径', () => {
     const page = { route: 'pages/info/detail', options: { id: '3', token: 'private' } }
     vi.stubGlobal('getCurrentPages', () => [page])
@@ -141,7 +152,6 @@ describe('微信分享权限', () => {
     expect(uni.reLaunch).toHaveBeenLastCalledWith({ url: '/pages/info/detail?id=12' })
     wrapper.unmount()
   })
-
   it.each(['0', '1&token=x', '../2', '1.5', '9999999999999999999'])('拒绝非法编号 %s', id => {
     expect(shareTarget('info', { id })).toBeNull()
   })

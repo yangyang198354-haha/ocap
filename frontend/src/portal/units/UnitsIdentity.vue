@@ -35,20 +35,15 @@
             <h2 id="linked-housing-title" class="title housing-section-title">已关联房屋（{{ housing.units.length }}）</h2>
             <div class="housing-grid">
               <article v-for="unit in housing.units" :key="unit.unit_id" class="card business-panel housing-property">
-                <header class="housing-property-head">
-                  <div class="housing-property-title">
-                    <h3 class="title title-flat">{{ unit.specific_part }}</h3>
-                    <div class="muted housing-property-meta">
-                      <span>{{ unit.unit_type_label }}</span>
-                      <span>{{ unit.area_display }}</span>
-                    </div>
-                  </div>
-                  <el-tag class="housing-role" type="info">{{ unit.role_label }}</el-tag>
-                </header>
-
+                <PropertyScene :parking="unit.unit_type_label==='车位'">
+                  <small>{{ unit.unit_type_label }} · {{ unit.area_display }}</small>
+                  <h3 class="title title-flat">{{ unit.specific_part }}</h3>
+                  <span class="housing-role">{{ unit.role_label }}</span>
+                </PropertyScene>
                 <div class="housing-property-details">
                   <p class="muted co-owners">共有产权人：{{ (unit.co_owners || []).length ? unit.co_owners.join('、') : '无' }}</p>
                   <div v-if="isOwner(unit)">
+                    <InviteButton :unit-id="unit.unit_id" label="＋ 邀请同住人" />
                     <p class="muted">同住人：{{ unit.residents.length ? '' : '暂无' }}</p>
                     <div v-for="r in unit.residents" :key="r.user_id" class="housing-resident row">
                       <span class="muted">实名：{{ r.real_name || '—' }}</span>
@@ -86,6 +81,8 @@
 </template>
 
 <script setup>
+import PropertyScene from '../parts/PropertyScene.vue'
+import InviteButton from '@/portal/InviteButton.vue'
 import HousingBoard from './HousingBoard.vue'
 import { useIsWide } from '@/layout/useBreakpoint'
 import PageHead from '@/shared/PageHead.vue'
@@ -234,9 +231,8 @@ onMounted(async () => {
   min-height: 180px;
   margin-bottom: 0;
 }
-.housing-property-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
-.housing-property-title { min-width: 0; overflow-wrap: anywhere; }
-.housing-property-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.housing-property .property-scene { border-radius:var(--radius-md) }
+.housing-role { font-size:13px; padding:3px 8px; color:var(--accent-text) }
 .housing-property-details { display: grid; gap: 6px; overflow-wrap: anywhere; }
 .housing-property-details p, .housing-empty p { margin: 0; }
 .housing-property-details > .el-button { justify-self: start; }

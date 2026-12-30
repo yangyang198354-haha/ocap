@@ -56,7 +56,7 @@
 .welcome-scene { object-fit:cover }
 .welcome-light { background:linear-gradient(90deg,#100f2c,#100f2ce6 41%,transparent 77%),radial-gradient(ellipse at 93% 20%,#c865f830,transparent 48%) }
 .theme-bento .welcome-light { background:linear-gradient(90deg,#f4f6ff,#f4f6ffe6 41%,transparent 77%),radial-gradient(ellipse at 87% 14%,#fff8,transparent 50%) }
-.theme-terminal .welcome-scene { transform:scaleX(-1); object-fit:fill }
+.theme-terminal .welcome-scene,.theme-terminal .placeholder-hero { transform:scaleX(-1); object-fit:fill }
 .theme-terminal .welcome-light { background:linear-gradient(90deg,#090f0c,#090f0ce6 41%,transparent 77%),radial-gradient(circle at 75% 50%,#95b85952,transparent 36%) }
 .welcome-scan { background:repeating-linear-gradient(#cdff9c0a 0 1px,transparent 1px 4px) }
 .theme-root .home-grid .home-hero .home-greeting { color:var(--text); font-family:var(--font) }

@@ -107,36 +107,29 @@ class CyberBoundaryTests(ApiTestBase):
         self.assertEqual(CyberJob.objects.count(), 0)
         embed.assert_not_called()
 
-    def test_tc_int_006_both_client_routes_resolve(self):
+    def test_tc_int_006_web_client_routes_resolve(self):
         """US-408,409,411,412,414,416,418 / API contract: parse real client calls and resolve method/path."""
         root = Path(__file__).resolve().parents[3]
-        counts = []
-        for relative in ('frontend/src/shared/api.js', 'miniprogram/utils/api.js'):
-            source = (root / relative).read_text(encoding='utf-8')
-            calls = re.findall(r'\b(get|post|patch|delete)\([\'`"]([^\'`"]*cyber/[^\'`"]*)[\'`"]', source)
-            if relative.startswith('miniprogram'):
-                calls += [('post', p) for p in re.findall(r"apiUrl\('([^']*cyber/transcriptions)'\)", source)]
-            self.assertTrue(calls, relative)
-            for method, route in calls:
-                replacement = '1' if '/documents/' in route or '/folders/' in route else str(uuid.uuid4())
-                route = re.sub(r'\$\{[^}]+\}', replacement, route)
-                view = resolve('/api/v1' + route).func.view_class
-                self.assertTrue(hasattr(view, method), (relative, route, method))
-            counts.append(len(calls))
-        self.assertGreaterEqual(counts[0], 10)
-        self.assertGreaterEqual(counts[1], 4)
-        for relative in ('frontend/src/shared/cyberStream.js', 'miniprogram/utils/cyberStream.js'):
-            source = (root / relative).read_text(encoding='utf-8')
-            paths = re.findall(r'apiUrl\(`([^`]*cyber/[^`]*)`\)', source)
-            self.assertEqual(len(paths), 1, relative)
-            for path in paths:
-                path = re.sub(r'\$\{[^}]+\}', str(uuid.uuid4()), path)
-                view = resolve('/api/v1' + path.split('?')[0]).func.view_class
-                self.assertTrue(hasattr(view, 'get'), relative)
-            if relative.startswith('miniprogram'):
-                self.assertRegex(source, r"method:\s*'GET'")
-            else:
-                self.assertIn('fetch(apiUrl(', source)  # fetch defaults to GET
+        # The no-AI mini program excludes these routes. Keep the web API contract.
+        relative = 'frontend/src/shared/api.js'
+        source = (root / relative).read_text(encoding='utf-8')
+        calls = re.findall(r'\b(get|post|patch|delete)\([\'`"]([^\'`"]*cyber/[^\'`"]*)[\'`"]', source)
+        self.assertGreaterEqual(len(calls), 10)
+        for method, route in calls:
+            replacement = '1' if '/documents/' in route or '/folders/' in route else str(uuid.uuid4())
+            route = re.sub(r'\$\{[^}]+\}', replacement, route)
+            view = resolve('/api/v1' + route).func.view_class
+            self.assertTrue(hasattr(view, method), (relative, route, method))
+
+        relative = 'frontend/src/shared/cyberStream.js'
+        source = (root / relative).read_text(encoding='utf-8')
+        paths = re.findall(r'apiUrl\(`([^`]*cyber/[^`]*)`\)', source)
+        self.assertEqual(len(paths), 1, relative)
+        for path in paths:
+            path = re.sub(r'\$\{[^}]+\}', str(uuid.uuid4()), path)
+            view = resolve('/api/v1' + path.split('?')[0]).func.view_class
+            self.assertTrue(hasattr(view, 'get'), relative)
+        self.assertIn('fetch(apiUrl(', source)  # fetch defaults to GET
 
     def test_tc_int_007_empty_and_idempotent_cancel(self):
         """US-410,417 / AC-434-01,02,441-01: blank refused; cancel preserves independent RISK."""

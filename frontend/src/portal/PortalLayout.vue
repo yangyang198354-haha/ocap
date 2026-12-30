@@ -32,21 +32,28 @@
            @pointerdown="startResize" @keydown="resizeWithKeyboard" />
     </div>
     <div class="shell-main">
-      <header class="topbar">
-        <div class="topbar-inner row">
-          <button type="button" class="portal-nav-toggle" :aria-label="collapsed ? '展开导航' : '收起导航'"
+      <header v-if="desktop || !['/info','/me'].includes(route.path)" class="topbar" :class="{ 'home-toolbar': phoneHome }">
+        <div v-if="secondary" class="phone-header">
+          <button type="button" aria-label="返回" @click="back">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 4l-8 8 8 8"/></svg>
+          </button>
+          <strong>{{ mobileFinance && route.query.report_id ? '报表详情' : phoneTitle }}</strong>
+          <button v-if="!mobileAccount && !mobileWork && !mobileParticipation && !mobileUnits && !mobileFinance && !route.path.startsWith('/info/')" type="button" aria-label="打开主导航" @click="drawerOpen = true"><UiIcon name="menu" /></button>
+        </div>
+        <div v-else class="topbar-inner row">
+          <button v-if="!phoneHome" type="button" class="portal-nav-toggle" :aria-label="collapsed ? '展开导航' : '收起导航'"
                   :title="collapsed ? '展开导航' : '收起导航'" :aria-expanded="!collapsed" @click="toggleSidebar">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18" />
               <path :d="collapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'" />
             </svg>
           </button>
-          <button type="button" class="portal-menu-btn" aria-label="打开主导航"
+          <button v-if="!phoneHome" type="button" class="portal-menu-btn" aria-label="打开主导航"
                   aria-controls="portal-nav-drawer" :aria-expanded="drawerOpen" @click="drawerOpen = true">
             <UiIcon name="menu" />
           </button>
           <router-link to="/" class="brand brand-wordmark brand-lockup">
-            <BrandMark :size="40" />
+            <BrandMark v-if="!phoneHome" :size="40" />
             <BrandWordmark />
           </router-link>
           <strong class="shell-caption">{{ workTitle || primary[primaryIndex]?.label || active.leaf?.label || active.node?.label || '个人中心' }}</strong>
@@ -54,16 +61,16 @@
           <div class="topbar-user"><PortalUserMenu /></div>
         </div>
       </header>
-      <main ref="main" class="portal-main layout-main" :class="{ 'business-page': route.path !== '/' }">
-        <SubNavBar v-if="active.node && active.node.children" :items="active.node.children" :badges="{ pendingReview: housing.pendingReviewCount }" />
+      <main ref="main" class="portal-main layout-main" :class="{ 'business-page': route.path !== '/', 'phone-secondary': secondary }">
+        <SubNavBar v-if="!mobileAccount && !mobileWork && !mobileParticipation && !mobileUnits && !mobileFinance && active.node && active.node.children" :items="active.node.children" :badges="{ pendingReview: housing.pendingReviewCount }" />
         <router-view v-slot="{ Component }">
           <KeepAlive include="InfoList">
-            <component :is="Component" :key="route.path.startsWith('/polls/') ? route.path : undefined" />
+            <component :is="Component" :key="route.path.startsWith('/polls/') || route.path.startsWith('/info/') ? route.path : undefined" />
           </KeepAlive>
         </router-view>
       </main>
     </div>
-    <BottomTabBar />
+    <BottomTabBar v-if="!secondary" />
     <el-drawer v-model="drawerOpen" direction="ltr" size="min(300px, 84vw)" append-to-body
                class="portal-nav-drawer" title="主导航">
       <SideNav id="portal-nav-drawer" id-prefix="portal-drawer-sub" :menu="menu"
@@ -74,7 +81,7 @@
 
 <script setup>
 import { computed, provide, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useHousingStore } from '@/stores/housing'
 import BrandMark from '@/brand/BrandMark.vue'
@@ -94,7 +101,63 @@ import { useInboxStore } from '@/stores/inbox'
 const inbox = useInboxStore()
 provide('refreshInbox', () => inbox.refresh(true))
 const route = useRoute()
+const router = useRouter()
+const desktop = useIsWide()
+const mobileAccount = computed(() => !desktop.value && (
+  (route.path.startsWith('/me/') && route.path !== '/me/identity') || route.path.startsWith('/users/')
+))
+provide('mobileAccount', mobileAccount)
+const accountTitle = computed(() => {
+  if (!mobileAccount.value || !['/me/settings','/me/style'].includes(route.path)) return ''
+  return route.query.tab === 'security' ? '账号安全' : route.query.tab === 'signature' ? '手写签名' : '主题外观'
+})
+const mobileWork = computed(() => !desktop.value && ['/workbench','/tasks','/claims','/income','/historical-expenses'].includes(route.path))
+provide('mobileWork', computed(() => !desktop.value))
+const mobileParticipation = computed(() => !desktop.value && /^\/(resolutions|polls)(\/|$)/.test(route.path))
+provide('mobileParticipation', computed(() => !desktop.value))
+const pollKind = ref('')
+provide('pollKind', pollKind)
+const mobileFinance = computed(() => !desktop.value && route.path === '/reports')
+const mobileUnits = computed(() => !desktop.value && (route.path.startsWith('/units') || route.path === '/me/identity'))
+const unitTitle = computed(() => {
+  if (!mobileUnits.value) return ''
+  const { guide, tab, unit } = route.query
+  if (tab === 'review' || route.hash === '#review') return '待处理申请'
+  if (tab === 'records' || tab === 'mine') return '认证记录'
+  if (route.path === '/units/appeal') return '提交证明材料'
+  if (route.path === '/units/pick') return ({ owner:'业主认证', resident:'同住申请' })[guide] || '身份认证'
+  if (route.path === '/units/applications') return tab === 'form' ? '同住申请' : '同住管理'
+  return unit ? '房屋详情' : '我的房屋'
+})
+const phoneHome = computed(() => !desktop.value && route.path === '/')
+const secondary = computed(() => !desktop.value && !['/', '/info', '/cyber', '/me'].includes(route.path))
+const phoneTitles = {
+  '/me/profile':'个人资料', '/me/phone':'绑定手机', '/me/email':'邮箱验证', '/me/password':'设置密码',
+  '/me/cancel':'账号注销', '/me/privacy':'隐私保护', '/me/style':'主题外观', '/me/settings':'系统设置',
+  '/units':'我的房屋', '/me/identity':'我的房屋', '/units/pick':'身份认证', '/units/appeal':'产权核验',
+  '/units/applications':'同住管理', '/reports':'财务公开', '/income':'收入管理', '/claims':'报销与备用金',
+  '/polls':'意见收集', '/resolutions':'公开决议', '/resolutions/todo':'待我处理', '/resolutions/mine':'我发起的'
+}
+const detailParents = { info:'/info', polls:'/polls', resolutions:'/resolutions', users:'/me', units:'/me', me:'/me' }
+const phoneTitle = computed(() => (mobileParticipation.value && route.path.startsWith('/polls') && (pollKind.value || route.query.kind)==='REP_VOTE' ? '业主代表表决' : '') || accountTitle.value || unitTitle.value || workTitle.value || phoneTitles[route.path] ||
+  ({ info:'信息公开详情', polls:'意见收集详情', resolutions:'决议详情', users:'个人主页' })[route.path.split('/')[1]] || '社区服务')
+function back() {
+  const previous = window.history.state?.back
+  if (mobileFinance.value && route.query.report_id && !previous?.startsWith('/reports')) {
+    return router.replace({ query:{ ...route.query, report_id:undefined, view:'reports' } })
+  }
+  if (previous && !/^\/(admin|login|register|forgot-password)(\/|\?|$)/.test(previous)) return router.back()
+  if (mobileUnits.value && (route.path !== '/units' || route.query.unit || route.query.tab || route.hash)) return router.replace('/units')
+  if (route.path.startsWith('/polls/') && (pollKind.value || route.query.kind)==='REP_VOTE') return router.replace('/polls?kind=REP_VOTE')
+  if (mobileWork.value && (route.query.id || route.query.action)) return router.replace({path:route.path,query:{view:route.query.view,kind:route.query.kind}})
+  if (mobileAccount.value) {
+    return router.replace(['/me/phone','/me/password','/me/email','/me/cancel'].includes(route.path) ? '/me/settings?tab=security' : '/me')
+  }
+  const parent = detailParents[route.path.split('/')[1]]
+  router.replace(parent && parent !== route.path ? parent : '/')
+}
 const auth = useAuthStore()
+provide('infoEngagement', ref(null))
 provide('portalProfileId', computed(() => auth.me?.profile?.id))
 const housing = useHousingStore()
 const themeStore = useThemeStore()
@@ -111,6 +174,11 @@ const primaryIndex = computed(() => primary.findIndex(item => item.to === route.
 const main = ref()
 watch(() => route.path, path => {
   stopResize()
+  // 公告列表自行恢复阅读位置。其他手机页面进入时避免沿用上一页的滚动偏移。
+  if (!desktop.value && path !== '/info') {
+    const top = window.history.state?.scroll?.top || 0
+    if (window.scrollY !== top) window.scrollTo(0, top)
+  }
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
   const top = primary.some(item => item.to === path)
   main.value?.animate?.([{ opacity: .4, transform: top ? 'translateY(8px)' : 'translateX(24px)' },
@@ -171,8 +239,9 @@ window.addEventListener('resize', onWindowResize)
 onBeforeUnmount(() => { stopResize(); window.removeEventListener('resize', onWindowResize) })
 // 菜单按身份显示，需要先取 /me；未加载时先显示全员项（AC-211-04）
 const workTitle = computed(() => ({
-  '/workbench':'我的工作台', '/tasks':'审批待办', '/historical-expenses':'历史支出导入',
-  '/claims':({ create:'新建申请', settle:'备用金核销' })[route.query?.action]
+  '/workbench':'我的工作台', '/tasks':route.query.id?'审批详情':'审批中心', '/historical-expenses':'历史支出导入',
+  '/income':route.query.action==='create'?'新增收入':'收入管理',
+  '/claims':({ create:route.query.type==='ADVANCE'?'预借备用金':'报销申请', settle:'备用金核销' })[route.query?.action]
 })[route.path])
 const menu = computed(() => visibleMenu(PORTAL_MENU, { isCommittee: auth.isCommittee }))
 const communityMenu = computed(() => menu.value.filter(node => node.key !== 'cyber' && (!isWide.value || !['home', 'info'].includes(node.key))))
@@ -202,13 +271,23 @@ watch(isWide, () => stopResize())
 watch([() => route.fullPath, () => themeStore.current, isWide], () => { drawerOpen.value = false })
 </script>
 
+<style scoped src="./PortalLayout.theme.css"></style>
 <style scoped>
+.phone-header { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; padding:4px 10px; text-align:center; font-size:17px }
+.phone-header button { display:grid; place-items:center; height:44px; border:0; background:none; color:var(--text); font-size:20px; cursor:pointer }
+.portal-shell .phone-secondary { --tabbar-h:0px; padding-bottom:env(safe-area-inset-bottom) }
+.phone-secondary :deep(.personal-nav) { display:none }
+.phone-secondary :deep(.page-head:not(:has(.page-desc,.page-actions > *))) {
+  position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; margin:0; padding:0;
+}
+@media(max-width:767.98px) {
+  .home-toolbar .brand :deep(.maple-name) { width:109px; height:25px }
+}
 .portal-shell > .shell-main { grid-column: 2; }
-/* Chat owns the remaining viewport; the header keeps its actual theme-dependent height. */
-.portal-shell.is-cyber { height: 100dvh; min-height: 0; overflow: hidden; }
+/* 赛博宇宙使用独立导航，窄屏保留公共底栏。 */
+.portal-shell.is-cyber { display:block; height: 100dvh; min-height: 0; overflow: hidden; }
 .is-cyber > .shell-main { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.is-cyber .topbar { flex: none; }
-.is-cyber .portal-main { container: cyber-panel / inline-size; display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
+.portal-shell.is-cyber .topbar, .portal-shell.is-cyber .portal-sidebar-frame { display:none; }
 @media (max-width: 767.98px) {
   .portal-shell.is-cyber { box-sizing: border-box; padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
   .is-cyber .portal-main { padding-bottom: 0; }

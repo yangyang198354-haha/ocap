@@ -51,12 +51,14 @@ afterEach(() => {
 })
 
 describe('窄屏导航与主题契约', () => {
-  it('底栏与 Web 顺序、文案和图标一致，所有路由与图标有实体', () => {
+  it('共用底栏项与 Web 顺序、文案和图标一致，所有路由与图标有实体', () => {
     const source = readFileSync(resolve(testDir, '../../frontend/src/portal/BottomTabBar.vue'), 'utf8')
     const webTabs = [...source.matchAll(/label: (?:'([^']+)'|PORTAL_TITLES\.(\w+)), to: '([^']+)', icon: '([^']+)'/g)]
       .map(([, label, key, to, icon]) => ({ label: label ?? PORTAL_TITLES[key], to, icon }))
-    expect(webTabs[2]).toEqual({ label: '赛博宇宙', to: '/cyber', icon: 'orbit' })
-    expect(MP_BOTTOM_TABS.map(({ label, icon }) => ({ label, icon }))).toEqual(
+    // 主分支保留赛博宇宙入口，no-ai 新增财务公开：小程序底栏二者并存（5 项），Web 底栏保留赛博宇宙（4 项）
+    expect(MP_BOTTOM_TABS[2]).toMatchObject({ label: '赛博宇宙', path: '/pages/cyber/index', icon: 'orbit' })
+    expect(MP_BOTTOM_TABS[3]).toMatchObject({ label: '财务公开', path: '/pages/reports/overview', icon: 'wallet' })
+    expect(MP_BOTTOM_TABS.filter(tab => tab.icon !== 'wallet').map(({ label, icon }) => ({ label, icon }))).toEqual(
       webTabs.map(({ label, icon }) => ({ label, icon }))
     )
     expect(config.tabBar.list.map(tab => [tab.text, '/' + tab.pagePath])).toEqual(MP_BOTTOM_TABS.map(tab => [tab.label, tab.path]))

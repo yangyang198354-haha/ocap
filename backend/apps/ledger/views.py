@@ -143,13 +143,18 @@ def _dashboard(entries, params):
     return Response(data)
 
 
+def member_entries():
+    """Shared visibility boundary for public dashboards and read-only agents."""
+    return LedgerEntry.objects.select_related("account").filter(status="ACTIVE", account__status="ENABLED")
+
+
 class PublicEntryListView(APIView):
     """与账户概览共用字段白名单，不返回内部凭证、操作人和来源编号。"""
     permission_classes = [IsMember]
 
     def get(self, request):
         params = request.query_params
-        entries = LedgerEntry.objects.select_related("account").filter(status="ACTIVE", account__status="ENABLED")
+        entries = member_entries()
         if params.get("account_id"):
             try:
                 account = int(params["account_id"])

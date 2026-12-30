@@ -166,9 +166,10 @@ class ContextSynthesisJourneys(journey_helpers.CyberJourneyTests):
         with patch.object(providers, 'chat', side_effect=classified), patch('apps.cyber.routing.timezone.now', return_value=datetime(2026, 12, 6, tzinfo=dt_timezone.utc)):
             events = self.process_and_stream(self.ask('去年我的报销'))
         self.assertIn('2025-01-01 至 2025-12-31', self.text(events))
-        expert_input = next(json.loads(msg[1]['content']) for msg in self.messages if msg[0]['content'].startswith('你是public'))
-        self.assertEqual(len(expert_input['materials']), 1)
-        self.assertIn('2025-01-01', expert_input['materials'][0]['text'])
+        self.assertIn('2025-01-01', self.text(events))
+        self.assertNotIn('2026-01-01', self.text(events))
+        sources = next(e['data']['sources'] for e in events if e['type']=='sources')
+        self.assertEqual([(r['kind'],r['source_date']) for r in sources], [('my_claims','2025-01-01')])
 
     def test_financial_answer_explicitly_marks_larger_report_period(self):
         from apps.ledger.models import LedgerReport

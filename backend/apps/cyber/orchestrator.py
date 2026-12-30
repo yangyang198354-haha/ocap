@@ -518,6 +518,10 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                     materials = [{**source, 'text': row['text'] if row.get('evidence_version') == 2 else json.dumps(row, ensure_ascii=False, default=str),
                         **({'matched_passages':row['matched_passages']} if row.get('matched_passages') else {}),
                         **({'date_evidence':row['date_evidence']} if row.get('date_evidence') else {})} for source, row in zip(sources, rows)]
+                    if expert.id == 'finance':
+                        from .finance import material_text
+                        materials = [{**source, 'text': material_text(action.domain, row)}
+                                     for source, row in zip(sources, rows)]
                     from .evidence import prepare
                     materials=[prepare(m,query=query) if not row.get('passage_quotes') else
                         {**m,'text':'\n'.join(q['text'] for q in row['passage_quotes']),
@@ -538,6 +542,8 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                             materials.pop(); sources.pop()
                     labels = {source['source_id']: str(row.get('title') or row.get('reason') or action.query or action.domain)[:100]
                               for source, row in zip(sources, rows)}
+                    if expert.id == 'finance':
+                        labels = {src['source_id']:src['title'] for src in sources}
                     periods = [(row['id'], row['period_start'], row['period_end']) for row in rows] if action.domain == 'finance_summary' else []
                 else:
                     from .skill_registry import execute_skill
@@ -624,7 +630,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
         parts, citations, successful, failed = [], [], 0, 0
         failures = []
         sections = []
-        expert_labels = {'community': '小区信息', 'public': '公开查询', 'case': '案件', 'legal': '法律'}
+        expert_labels = {'community': '小区信息', 'public': '公开查询', 'finance': '财务', 'case': '案件', 'legal': '法律'}
 
 
     def direct_prompt():
@@ -701,8 +707,18 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
             failures.append(item['error'])
             parts.append(label + '：查询失败，无法确认该部分信息。')
             failed += 1
+        elif not item['materials'] and expert.id == 'finance':
+            parts.append('财务：没有匹配的可见记录，无法确认金额。请核对期间、启用账户或公开收支分类。')
         elif not item['materials']:
             parts.append(label + '：未找到匹配材料，无法确认事实或案件进展。')
+        elif expert.id == 'finance':
+            from .finance import answer
+            validate_sources(question.user, item['sources'])
+            text = answer(item)
+            parts.append(text)
+            citations.extend(item['sources'])
+            sections.append({'expert': 'finance', 'text': text, 'sources': item['sources']})
+            successful += 1
         elif spec.completion == 'EVIDENCE_ONLY':
             validate_sources(question.user, item['sources'])
             per_record=min(1200,1800//max(1,len(item['materials']))) if spec.depends_on else 1200
@@ -874,7 +890,9 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
         if react.get('stop_reason'):
             limitations['stop_reason'] = react['stop_reason']
         from .synthesis import should_synthesize
-        if should_synthesize(question.question,[item for item in active if not item['action'].evidence_only]) and successful:
+        # Never let a free-form synthesis rewrite the accountant's exact figures.
+        if (not any(item['expert'].id == 'finance' for item in active) and successful
+                and should_synthesize(question.question,[item for item in active if not item['action'].evidence_only])):
             trace('fuse', tool='synthesis_' + synthesis_reason(question.question, evidence), expert='coordinator')
             combined, reason = synthesize(question.question, sections,
                                           [{**item, 'materials': item['materials'] if item.get('answered') else [],
@@ -923,6 +941,9 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                         candidate += f'\n报表#{object_id}所属期间 {first} 至 {last}：{coverage}。'
         outcome = 'PARTIAL_FAILURE' if failed or synthesis_incomplete else 'CLARIFY' if any(a.action == 'clarify' for a in plan.actions) else 'ANSWERED' if successful else 'NO_EVIDENCE'
         contracts=[item['contract'] for item in active if item.get('contract')]
+        if successful and any(item['expert'].id == 'finance' and (
+                not item.get('answered') or item.get('contract', {}).get('status') == 'partial') for item in active):
+            outcome = 'PARTIAL_FAILURE'
         if not failed and contracts and all(c['kind']=='uncertainty' for r in contracts for c in r['claims']):
             outcome='CLARIFY'
         if react:

@@ -6,6 +6,7 @@ import json
 from datetime import date
 
 from .permissions import require_eligible
+from .finance_intent import LEDGER_TOOLS
 from .performance import audited, update_current
 
 
@@ -53,6 +54,9 @@ def query_skill(user, name, query='', limit=20, *, action='search', start=None, 
         if end:
             rows = rows.filter(decided_at__date__lte=end)
         return list(rows.order_by('-decided_at', '-pk').values("id", "title", "content", "status", "decided_at")[:limit])
+    if name in LEDGER_TOOLS or (name == 'my_claims' and re.search(r'借款|预借', query) and re.search(r'余额|未核销|未结清|未结算', query)):
+        from .finance import query_rows
+        return query_rows(user, name, query, start, end)
     # [CODE: backend/apps/ledger/views.py:169]
     if name == "finance_summary":
         from apps.ledger.models import LedgerReport
@@ -75,6 +79,10 @@ def query_skill(user, name, query='', limit=20, *, action='search', start=None, 
     if name == "my_claims":
         from apps.claims.models import Claim
         rows = Claim.objects.filter(submitter=user)
+        types = [kind for pattern, kind in [('报销','REIMBURSEMENT'),('借款|预借','ADVANCE'),('核销|结算','SETTLEMENT')]
+                 if re.search(pattern, query)]
+        if types:
+            rows = rows.filter(type__in=types)
         if start:
             rows = rows.filter(occurred_on__gte=start)
         if end:
@@ -101,7 +109,12 @@ def business_version(row, name):
 
 def business_source(name, row):
     from .public_evidence import image_refs
+    if name in LEDGER_TOOLS or (name == 'my_claims' and 'locator' in row):
+        from .finance import reference
+        return reference(name, row)
     title = row.get('title') or row.get('name') or row.get('reason') or row.get('type')
+    if name in ('finance_summary','my_claims'):
+        title = '财务报表' if name == 'finance_summary' else '本人申请'
     url = {'public_info': f'/info/{row["id"]}', 'resolutions': f'/resolutions/{row["id"]}'}.get(name)
     return {'source_id': f'biz:{name}:{row["id"]}:{business_version(row, name)}', 'kind': name,
             'locator': str(row['id']), 'source_date': str(row.get('source_date') or row.get('decided_at') or row.get('occurred_on') or '') or None,
@@ -185,6 +198,11 @@ def validate_sources(user, sources, *, lock=False):
                         raise ValueError()
             else:
                 _, name, object_id, version = parts
+                if name in LEDGER_TOOLS or (name == 'my_claims' and str(source.get('locator')).startswith('F1:')):
+                    from .finance import validate
+                    validate(user, source, lock=lock)
+                    validated.append(source)
+                    continue
                 object_id = int(object_id)
                 if name == 'public_info':
                     from apps.content.posts import PostService

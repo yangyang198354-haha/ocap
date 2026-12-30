@@ -1,6 +1,7 @@
 """MOD-455: strict trusted capability definitions; never imports user handlers."""
 import json
 from pathlib import Path
+from .finance_intent import FINANCE_DOMAINS
 
 _SKILLS_CACHE = {}
 
@@ -13,10 +14,10 @@ def load_skills():
         if cached is not None and cached[0] == mtime:
             return cached[1]
         raw=path.read_bytes(); rows=json.loads(raw)
-        if len(raw)>32768 or not isinstance(rows,list) or not 1<=len(rows)<=16: raise ValueError()
+        if len(raw)>32768 or not isinstance(rows,list) or not 1<=len(rows)<=24: raise ValueError()
         result={}
         from .experts import EXPERTS
-        known_domains={'identity','GENERAL','CASE','LAW','RISK','public_info','resolutions','finance_summary','my_claims'}
+        known_domains={'identity','GENERAL','CASE','LAW','RISK','public_info','resolutions',*FINANCE_DOMAINS}
         for row in rows:
             if set(row)!={'id','version','description','input_schema','output_kind','allowed_experts','domains','side_effect','failure_codes'} or row['id'] in result:
                 raise ValueError()
@@ -61,7 +62,7 @@ def execute_skill(task, *, user, budget, dependency_results=(), plan, fallback_q
     a=task.action
     query=a.query or fallback_question
     start,end=(date.fromisoformat(a.time[k]) if a.time and a.time[k] else None for k in ('start','end'))
-    business={'public_info','resolutions','finance_summary','my_claims','public_passage'}
+    business={'public_info','resolutions',*FINANCE_DOMAINS,'public_passage'}
     knowledge={'community_knowledge','case_knowledge','legal_knowledge'}
     if task.skill not in business|knowledge: raise ValueError('SKILL_NOT_ALLOWED')
     budget.consume('tool')

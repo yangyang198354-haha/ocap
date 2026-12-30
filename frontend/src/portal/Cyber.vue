@@ -197,7 +197,7 @@ async function restoreSession() {
     scrollBottom()
   } catch (reason) { if ([404, 410].includes(reason.status)) localStorage.removeItem(key); else error.value = reason.message }
 }
-const thinkingLabels = { community: '小区信息', public: '公开查询', case: '案件', legal: '法律', risk: '风险', coordinator: '协调' }
+const thinkingLabels = { community: '小区信息', public: '公开查询', finance: '财务专家', case: '案件', legal: '法律', risk: '风险', coordinator: '协调' }
 async function receive(active, message, id, after = 0) {
   busy.value = true; message.pending = true
   message.thinkingBlocks ||= []

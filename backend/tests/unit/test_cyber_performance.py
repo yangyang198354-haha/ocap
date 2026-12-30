@@ -30,13 +30,14 @@ class AuditFactsTests(SimpleTestCase):
         self.assertIsNone(result['final_answer_ms'])
         self.assertAlmostEqual(result['total_ms'], result['queue_ms'] + result['execution_ms'], places=2)
 
-    def test_explicit_month_reaches_classifier_instead_of_unfiltered_domain_rule(self):
+    def test_explicit_financial_month_resolves_without_classifier(self):
         from apps.cyber.routing import route
         period = {'start': '2025-02-01', 'end': '2025-02-28'}
         response = json.dumps({'actions': [{'action': 'history', 'domain': 'finance_summary', 'time': period}]})
         with patch('apps.cyber.providers.chat', return_value=response) as classifier:
             plan = route('2025年2月财务情况', {}, Budget(time.monotonic() + 10))
-        classifier.assert_called_once()
+        classifier.assert_not_called()
+        self.assertEqual(plan.actions[0].domain, 'finance_summary')
         self.assertEqual(plan.actions[0].time, period)
 
     def test_classifier_result_reused_for_identical_question_context_and_day(self):

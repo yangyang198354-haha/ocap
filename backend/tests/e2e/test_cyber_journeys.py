@@ -127,7 +127,9 @@ class CyberJourneyTests(ApiTestBase):
         self.assertTrue(all(source['locator'] and source['source_id'] for source in sources))
         self.assertIn(timezone.localdate().isoformat(),[source['source_date'] for source in sources])
         self.assertIn(None,[source['source_date'] for source in sources])
-        self.assertIn('本人唯一记录',str(self.messages))
+        self.assertNotIn('本人唯一记录',str(self.messages))
+        self.assertIn('本人报销',str(events))
+        self.assertIn('12.30',str(events))
         self.risk(question)
         audits=self.api('get',f'/admin/cyber/audits/{question.pk}',token=self.admin_token)
         record=audits.data['results'][0]

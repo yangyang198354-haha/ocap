@@ -124,7 +124,7 @@ class CyberV2UnitTests(SimpleTestCase):
                ('杨主任的联系电话是多少','search','public_info'),
                ('业委会值班通知里公布的联系电话是多少？','search','public_info'),
                ('小区停车收费规定','search','public_info'),
-               ('小区公共收益收支明细','search','finance_summary'),
+               ('小区公共收益收支明细','search','finance_transactions'),
                ('起诉物业公司','case','CASE'),
                ('物业合同是否合法','legal','LAW'),
                ('业主如何依法参与物业管理？','legal','LAW'),

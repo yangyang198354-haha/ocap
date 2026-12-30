@@ -10,7 +10,9 @@ def quotes(material, *, query=''):
     if not isinstance(text,str):return []
     sid=material['source_id'];article=material.get('article')
     # Never clip a retrieved law article and silently drop its exceptions.
-    if article:
+    if material.get('kind', '').startswith('finance_') or material.get('kind') == 'my_claims':
+        parts = [text[i:i+2400] for i in range(0, len(text), 2400)]
+    elif article:
         parts=[text] if len(text)<=2400 else []
     else:
         parts=[text[:320], *material.get('matched_passages', ())]

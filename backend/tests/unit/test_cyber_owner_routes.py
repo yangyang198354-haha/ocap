@@ -3,7 +3,8 @@ from datetime import date
 from django.test import SimpleTestCase
 
 from apps.cyber import prompts, providers
-from apps.cyber.rag import _case_bonus
+from apps.cyber.rag import _case_bonus, _case_query
+from apps.cyber.public_evidence import _quantity_match
 from apps.cyber.routing import _intent_plan
 from apps.cyber.temporal import relative_range
 
@@ -37,3 +38,16 @@ class OwnerRouteTests(SimpleTestCase):
         self.assertEqual(str(providers.http_error(402)), 'PROVIDER_PAYMENT_REQUIRED')
         self.assertEqual(providers.http_error(502).http_status, 502)
         self.assertEqual(str(providers.http_error(502)), 'PROVIDER_HTTP_ERROR')
+
+    def test_search_keeps_case_facts_but_not_response_instructions(self):
+        self.assertEqual(_case_query('请检索已上传的民事裁定书，哪份案件材料涉及撤诉，裁定结果是什么？不列当事人信息。'),
+                         '民事裁定书 撤诉')
+        text = '2025年甲方诉乙方民事裁定书是否记载撤诉'
+        self.assertEqual(_case_query(text), text)
+
+    def test_incomplete_ocr_needs_local_quantity_and_correct_unit(self):
+        keys = ['小区','业主','委员','每月','补贴','停发','决定','四届','第三','每人']
+        context = '小区业主委员每月补贴'
+        self.assertTrue(_quantity_match(context+'500元','每月补贴多少钱',keys,True))
+        self.assertFalse(_quantity_match(context+'500名','每月补贴多少钱',keys,True))
+        self.assertFalse(_quantity_match(context+'。'*120+'500元','每月补贴多少钱',keys,True))

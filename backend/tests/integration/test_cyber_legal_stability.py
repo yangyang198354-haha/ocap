@@ -87,6 +87,14 @@ class LegalStabilityIntegrationTests(helpers.CyberJourneyTests):
         self.assertEqual(frames[-1]['data']['code'], 'OUTPUT_REVIEW_FAILED')
         self.assertFalse(q.events.filter(type__in=['draft','sources','delta','revision']).exists())
 
+    def test_revenue_disclosure_requires_both_concepts_in_one_article(self):
+        self.upload_doc('第五条\n共有部分的经营与收益情况应当公布。\n第六条\n不得挪用公共收益。\n第七条\n应当公示收费标准。',
+                        kind='LAW', title='测试条例')
+        hits = rag.search('从法律上看业主有权要求公开公共收益的账目吗？', kind='LAW')
+        self.assertEqual([h.article for h in hits], ['第五条'])
+        named = rag.search('《测试条例》第六条公共收益是否要公开？', kind='LAW')
+        self.assertEqual([h.article for h in named], ['第六条'])
+
     def test_single_article_joint_review_preserves_evidence_and_checks(self):
         self.upload_doc('第五条\n电子系统由市住房主管部门维护。', kind='LAW', title='成都市业主电子投票规则')
         seen = []

@@ -376,26 +376,3 @@ def material_text(domain, row):
     if row['stale']:
         lines.append('报表已过期，请核对最新流水。')
     return ''.join(lines)
-
-
-def answer(item):
-    """Use exact database facts through the same evidence, privacy and audit gates."""
-    from .evidence import packet
-    from .expert_contract import CHECKS, audit_result, parse
-    proof = packet(item['materials'])
-    claims = []
-    for i, source in enumerate(proof['sources'][:16], 1):
-        quotes = source['quotes']
-        claims.append(dict(id=f'c{i}', kind='document_record',
-                           text=''.join(q['text'] for q in quotes), quote_refs=[q['id'] for q in quotes]))
-    text = '\n\n'.join(c['text'] for c in claims)
-    partial = item.get('partial') or proof['omitted'] or len(claims) < len(proof['sources'])
-    if partial:
-        claims[-1]['text'] += '\n仅列出部分记录，请缩小时间范围。'
-        text = '\n\n'.join(c['text'] for c in claims)
-    raw = dict(answer=text, status='partial' if partial else 'complete', claims=claims,
-               gaps=[], fact_requests=[], checks=dict.fromkeys(CHECKS, True))
-    contract = parse(json.dumps(raw,ensure_ascii=False), proof)
-    item.update(text=text, answered=True, evidence_packet=proof, contract=contract,
-                contract_facts=audit_result(contract, proof))
-    return text

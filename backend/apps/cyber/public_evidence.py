@@ -94,15 +94,30 @@ def _candidates(rows, keys, terms, by_title, query=''):
         media = media_map(strong)
         for post in strong:
             row = snapshot(post, media)
-            if row['ocr_unavailable'] or not row['images']:
+            if not row['images']:
                 continue
             text = '\n'.join(img['text'] for img in row['images'])
             if sum(k in text.lower() for k in keys) < max(4, len(keys) * .3):
                 continue
-            if re.search(r'多少|几名|几人', query) and not re.search(r'[\d一二三四五六七八九十百千万]+\s*(?:元|名|人|个|户|位)', text):
+            # Missing attachments are still disclosed in snapshot(). Only a
+            # positive, local match on a verified image can narrow a count lookup.
+            numeric = re.search(r'多少|几名|几人', query)
+            if row['ocr_unavailable'] and not numeric:
+                continue
+            if numeric and not any(_quantity_match(img['text'], query, keys, bool(row['ocr_unavailable']))
+                                   for img in row['images']):
                 continue
             return preferred
     return list({p.pk: p for p in preferred + _fresh_candidates(rows, terms)}.values())
+
+
+def _quantity_match(text, query, keys, incomplete):
+    unit = '元' if re.search(r'钱|金额|费用|补贴|单价', query) else '名|人|个|户|位|元'
+    for match in re.finditer(r'[\d一二三四五六七八九十百千万]+(?:\.\d+)?\s*(?:' + unit + ')', text):
+        window = text[max(0, match.start()-100):match.end()+100].lower()
+        if sum(k in window for k in keys) >= max(4, len(keys) * (.5 if incomplete else .3)):
+            return True
+    return False
 
 
 def _late_excerpt(text, terms):

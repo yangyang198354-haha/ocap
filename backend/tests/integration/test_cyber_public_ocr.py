@@ -36,6 +36,20 @@ class PublicOCRTests(helpers.CyberJourneyTests):
         return query_skill(self.user, 'public_info', '中房物业', limit=4, exact_subject=True,
             evidence_query='中房物业拒不退场是否违法')
 
+    def test_recent_committee_publications_use_only_current_visible_titles(self):
+        for title, age, status in [('业主委员会工作公示', 1, 'PUBLISHED'),
+                                   ('业主委员会过期公示', 200, 'PUBLISHED'),
+                                   ('业主委员会未发布公示', 1, 'DRAFT')]:
+            ContentPost.objects.create(title=title, status=status, published_at=timezone.now()-timedelta(days=age),
+                created_by_admin_id=self.admin.pk, doc={'type':'doc','content':[{'type':'paragraph',
+                'content':[{'type':'text','text':'业委会拟开展工作，尚未完成。'}]}]})
+        with patch.object(providers, 'chat_stream', side_effect=AssertionError('unexpected generation')):
+            frames = self.process_and_stream(self.ask('最近业委会做了哪些事？'))
+        answer = ''.join(e['data']['text'] for e in frames if e['type']=='delta')
+        self.assertIn('发布《业主委员会工作公示》', answer)
+        self.assertNotIn('过期公示', answer)
+        self.assertNotIn('未发布公示', answer)
+
     def test_old_ocr_order_ranks_above_recent_incidental_mentions(self):
         post, image, cache = self.order()
         for i in range(12):

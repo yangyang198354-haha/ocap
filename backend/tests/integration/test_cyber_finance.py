@@ -115,6 +115,13 @@ class FinanceJourneys(helpers.CyberJourneyTests):
         self.assertNotIn('6222009988776655', str(events))
         self.assertFalse(any(e['data'].get('sources') for e in events))
 
+    def test_empty_period_only_has_fixed_notice_and_verified_dates(self):
+        q = self.ask('2025年7月的收支是多少？')
+        with patch('apps.cyber.providers.chat', side_effect=AssertionError('no model for empty period')):
+            events = self.process_and_stream(q)
+        self.assertEqual(events[-1]['data']['outcome'], 'NO_EVIDENCE')
+        self.assertIn('2025-07-01', ''.join(e['data']['text'] for e in events if e['type']=='delta'))
+
     def test_statistics_comparisons_and_balances(self):
         self.lookup('2025年2月总收入和总支出是多少','finance_statistics','350.00','92.00','258.00')
         self.lookup('2025年2月收入同比增长多少','finance_comparison','2024-02-29','250.00%')

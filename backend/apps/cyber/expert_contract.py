@@ -89,6 +89,8 @@ def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False
             exc.contract_hint='gaps.source_ids 必须逐字复制 evidence_packet.sources 中的 source_id，不得编造或简写；本次可用值：'+known[:600]
         elif exc.contract_rule=='fetch_passage_source':
             exc.contract_hint='fetch_passage只允许biz:public_info:开头的公告来源。案件只能用search_case，法规用search_law；无阻断缺口时fact_requests必须为空。'
+        elif exc.contract_rule=='fact_request_source_ids':
+            exc.contract_hint='补查的source_ids最多四个，只能复制对应gap中已有的source_ids。非公告检索可用空列表，不要填引文编号。'
         elif exc.contract_rule=='quote_ref_unknown':
             exc.contract_hint='claims.quote_refs 必须逐字复制 evidence_packet.sources[].quotes[].id，不得编造。'
         elif exc.contract_rule=='answer_claims_mismatch':
@@ -296,3 +298,25 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
                 ('；'+hint if hint else '')+
                 '。仅依同一证据重新返回完整JSON契约，answer首字段，逐主张绑定输入quote_refs，保留法律前提和未核实事实，不推算送达，不输出内部字段到answer。'}]
             if len(json.dumps(messages,ensure_ascii=False))>16000:raise error
+
+
+def record_answer(item):
+    """Use exact database facts through the same evidence, privacy and audit gates."""
+    from .evidence import packet
+    proof = packet(item['materials'])
+    claims = []
+    for i, source in enumerate(proof['sources'][:16], 1):
+        quotes = source['quotes']
+        claims.append(dict(id=f'c{i}', kind='document_record',
+                           text=''.join(q['text'] for q in quotes), quote_refs=[q['id'] for q in quotes]))
+    text = '\n\n'.join(c['text'] for c in claims)
+    partial = item.get('partial') or proof['omitted'] or len(claims) < len(proof['sources'])
+    if partial:
+        claims[-1]['text'] += '\n仅列出部分记录，请缩小时间范围。'
+        text = '\n\n'.join(c['text'] for c in claims)
+    raw = dict(answer=text, status='partial' if partial else 'complete', claims=claims,
+               gaps=[], fact_requests=[], checks=dict.fromkeys(CHECKS, True))
+    contract = parse(json.dumps(raw,ensure_ascii=False), proof)
+    item.update(text=text, answered=True, evidence_packet=proof, contract=contract,
+                contract_facts=audit_result(contract, proof))
+    return text

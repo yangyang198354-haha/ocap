@@ -156,6 +156,16 @@ def _cached_vector(parts, cache):
     return vector
 
 
+def _case_query(query):
+    """Remove search/display instructions only, keeping parties, dates and the issue."""
+    if not re.search(r'传票|判决书|裁定书|起诉状', query):
+        return query
+    clean = re.sub(r'^(?:请)?(?:帮我)?(?:查询|检索|查找|查看)?(?:已上传的)?', '', query)
+    clean = re.sub(r'哪份(?:案件)?材料涉及|哪一份涉及|(?:裁定|判决)结果是什么', ' ', clean)
+    clean = re.sub(r'[，。；？,?](?:请)?(?:不列|不要|不提供|不显示)(?:当事人|个人)(?:身份)?信息[。？?]?$','',clean)
+    return re.sub(r'[，？,?\s]+', ' ', clean).strip() or query
+
+
 def _case_bonus(query, title, text):
     """Reward matching document type and the requested acts in the same passage."""
     kinds = [word for word in ('传票', '判决书', '裁定书', '起诉状', '调解书') if word in query]
@@ -192,6 +202,8 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
         raise ValueError("SEARCH_INPUT_INVALID")
     if any(value is not None and type(value) is not date for value in (start, end)) or (start and end and start > end):
         raise ValueError("SEARCH_INPUT_INVALID")
+    if kind == 'CASE' and not exact_subject:
+        query = _case_query(query)
     parts = [query.strip()[offset:offset + 800] for offset in range(0, len(query.strip()), 800)]
     update_current(source=kind or 'GENERAL', storage='CyberChunk', method='database_and_application_similarity',
                    limit=limit, scan_limit=MAX_CHUNKS, start=str(start) if start else None,
@@ -251,6 +263,12 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     withdrawal = any(term in query for term in ('退场', '退出', '交接', '移交'))
     if withdrawal:
         focus = list(focus_terms())
+    # Match the revenue and the duty to disclose within a single article.
+    disclosure = (kind == 'LAW' and not (requested_articles or law_names or exact_subject or withdrawal)
+                  and re.search(r'公共收益|共有收益|公共收入|共有部分.{0,10}收益', query)
+                  and re.search(r'公开|公示|查阅|知情权', query))
+    if disclosure:
+        focus = ('共有部分的经营与收益', '共有部分经营', '公共收益', '共有收益', '共有部分产生的收入')
     minimum_cosine, minimum_coverage = retrieval_thresholds()
     update_current(minimum_cosine=minimum_cosine, minimum_coverage=minimum_coverage)
     fingerprint = providers.fingerprint()
@@ -334,6 +352,8 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
                 if not requested_articles and not focus_count:
                     continue
                 if not requested_articles and withdrawal and not any(term in text for term in ('退场', '退出', '交接', '移交')):
+                    continue
+                if disclosure and not re.search(r'公开|公布|公示|查阅|查询', text):
                     continue
                 row = entries[0][0]
                 cosine = max(score for chunk, score in entries if chunk.pk in ids)

@@ -751,7 +751,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                 validate_sources(question.user,item['provenance_sources'])
                 from .prompts import expert as expert_prompt,identity
                 from .evidence import packet
-                from .expert_contract import generate, audit_result, verbatim_lookup
+                from .expert_contract import GAP_GUIDANCE, audience_lookup, generate, audit_result, verbatim_lookup
                 # The packet is the authoritative shared contract; legacy summaries are explicitly excerpts.
                 payload={'question':action.query or question.question,'query':task_context['query'],
                     'time':task_context['time'],'entities':task_context['entities'],
@@ -776,6 +776,9 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                                       '保留前提、例外与缺口，限350字。answer首字段只写"$claims"，'
                                       '程序按顺序拼接claims[].text。只有无法进行任何条件分析才请求补查。'
                                       '缺少现时状态时写明未知，不推断；fact_requests的source_ids必须是同一gap的source_ids子集。')
+                    system_prompt += GAP_GUIDANCE
+                    system_prompt += ('尽可能分别引用公告、案件和法规的q编号。只依据已给证据作条件判断，'
+                                      '不得把诉请当裁判、把历史状态当现状；材料不足时写明限制。')
                 if concise:
                     system_prompt += ('answer首字段填固定字符串"$claims"，只在claims[].text内写答复，由程序拼接，'
                                       '逐项引用，限四条、共250字以内。')
@@ -841,8 +844,10 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                 reserve_token=providers.current_reserve.set(3)
                 fast_token=providers.fast_response.set(fast or concise or evidence_law)
                 try:
-                    extracted = None
-                    if (fast and action.domain in ('public_info', 'GENERAL') and not spec.depends_on
+                    extracted = audience_lookup(question.question, item['evidence_packet']) if lookup else None
+                    if extracted:
+                        audit.decision('expert', 'verbatim_lookup', task_id=spec.id)
+                    elif (fast and action.domain in ('public_info', 'GENERAL') and not spec.depends_on
                             and not action.time and not item['materials'][0].get('images')
                             and not requires_legal_review(question.question + item['materials'][0]['text'])):
                         extracted = verbatim_lookup(question.question, item['evidence_packet'],

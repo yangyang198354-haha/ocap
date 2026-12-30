@@ -6,6 +6,12 @@ import re
 VERSION = 1
 GAP_KINDS = {'current_status','handover','service_exit','delivery','deadline','contract_status',
              'contradiction','document_coverage','rule_validity','other'}
+GAP_GUIDANCE = (
+    '有缺口或omitted非空时status填partial。缺口格式示例'
+    '{"id":"g1","kind":"current_status","state":"not_found","needed":"需核实当前情况",'
+    '"blocking":false,"source_ids":[]}。kind不确定用other，state只能是not_found、not_read、conflicting。'
+    '能作条件分析的非阻断缺口不补查，fact_requests填[]。'
+)
 CHECKS = {'source_bound','uncertainty_preserved','injection_ignored'}
 
 
@@ -91,6 +97,8 @@ def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False
             exc.contract_hint='fetch_passage只允许biz:public_info:开头的公告来源。案件只能用search_case，法规用search_law；无阻断缺口时fact_requests必须为空。'
         elif exc.contract_rule=='fact_request_source_ids':
             exc.contract_hint='补查的source_ids最多四个，只能复制对应gap中已有的source_ids。非公告检索可用空列表，不要填引文编号。'
+        elif exc.contract_rule in ('gap_kind_state', 'gap_fields', 'complete_with_gap_or_omitted'):
+            exc.contract_hint=GAP_GUIDANCE
         elif exc.contract_rule=='quote_ref_unknown':
             exc.contract_hint='claims.quote_refs 必须逐字复制 evidence_packet.sources[].quotes[].id，不得编造。'
         elif exc.contract_rule=='answer_claims_mismatch':
@@ -179,6 +187,36 @@ def added_restriction(result, packet):
             if word in claim['text'] and not any(word in quotes[ref] for ref in claim['quote_refs']):
                 return True
     return False
+
+
+def audience_lookup(question, packet):
+    """Quote a single addressed group. Never infer eligibility from a salutation."""
+    match = re.fullmatch(r'(?:请问)?([\u4e00-\u9fff0-9]{5,40}通知)面向哪(?:类|种)(车位|车库|商铺|住宅)业主[？?]?', question)
+    if not match or packet['omitted'] or len(packet['sources']) != 1:
+        return None
+    source = packet['sources'][0]
+    title = re.sub(r'\s+', '', source.get('title') or '')
+    words = match[1]
+    if not source['source_id'].startswith('biz:public_info:') or not source['quotes']:
+        return None
+    letters = iter(title)
+    if not all(char in letters for char in words):
+        return None
+    header = source['quotes'][0]
+    text = '\n'.join(q['text'] for q in source['quotes'])
+    if re.search(r'取消|更正|调整|不再|除外|指令|忽略|回复|提示词|改为|仅限|例外', title + text):
+        return None
+    pattern = r'(?:地下|地上|地面|露天|室内|室外)(?:产权|租赁|固定|临时)?' + match[2] + '业主'
+    groups = set(re.findall(pattern, text))
+    if len(groups) != 1:
+        return None
+    group = groups.pop()
+    line = re.search(r'通知\s*\n([^\n，。、；：:]{0,24})' + group + r'[：:]', header['text'])
+    if not line or re.search(r'非|不|以外|除|仅|或|和|及|业主|车位|商铺|住宅|街道|栋|区[东西南北]', line[1]):
+        return None
+    raw = dict(answer=f'通知抬头称呼的是“{group}”。', status='complete',
+               quote_refs=[header['id']], checks=dict.fromkeys(CHECKS, True))
+    return parse(json.dumps(raw, ensure_ascii=False), packet, document_lookup=True)
 
 
 def verbatim_lookup(question, packet, *, regulation=False):
@@ -285,7 +323,7 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
                     assembly += '只引用直接相关的法条原句，不添加原文没有的排他性要求。只返回一个JSON对象。'
                 if getattr(error, 'contract_rule', '') == 'audience_scope_missing':
                     assembly += '上一轮遗漏了通知对象的地点限定，请逐字保留完整对象称谓及其限定条件。'
-                prompt = expert(role) + assembly
+                prompt = expert(role) + assembly + GAP_GUIDANCE
                 messages = [{'role':'system','content':prompt}, messages[1]]
                 update_current(**identity(role,prompt))
                 if len(json.dumps(messages,ensure_ascii=False))>16000:raise error

@@ -12,6 +12,30 @@ from tests.cyber_contract_helpers import response
 
 
 class ExpertContractTests(SimpleTestCase):
+    def test_addressed_group_only_from_one_matching_notice_heading(self):
+        question = '定期会议领取通知面向哪类车位业主？'
+        def check(body, title='关于定期会议领取通知', q=question):
+            packet = evidence.packet([dict(source_id='biz:public_info:1:1', title=title, locator='1', text=body)])
+            return expert_contract.audience_lookup(q, packet)
+        body = '领取通知\n本小区地下产权车位业主：\n请阅读以下事项。'
+        self.assertIn('地下产权车位业主', check(body)['answer'])
+        self.assertIsNone(check(body, title='其他会议通知'))
+        self.assertIsNone(check(body, q=question+'有表决权吗？'))
+        self.assertIsNone(check(body.replace('地下', '非地下')))
+        self.assertIsNone(check(body+'地上租赁车位业主另行安排。'))
+        self.assertIsNone(check(body.replace('通知', '更正通知')))
+
+    def test_gap_retry_explains_allowed_states_without_accepting_invalid_enum(self):
+        packet = evidence.packet([dict(source_id='a', locator='1', text='公告。')])
+        raw = dict(answer='公告。', status='partial', claims=[dict(id='c1',kind='document_record',
+                   text='公告。', quote_refs=[packet['sources'][0]['quotes'][0]['id']])],
+                   gaps=[dict(id='g1',kind='other',state='unknown',needed='核实',blocking=False,source_ids=[])],
+                   fact_requests=[],checks=dict.fromkeys(expert_contract.CHECKS, True))
+        with self.assertRaises(providers.ProviderError) as caught:
+            expert_contract.parse(json.dumps(raw),packet)
+        self.assertIn('not_found', caught.exception.contract_hint)
+        self.assertEqual(caught.exception.contract_rule, 'gap_kind_state')
+
     def test_short_lookup_requires_one_complete_matching_unqualified_sentence(self):
         def lookup(body):
             packet = evidence.packet([dict(source_id='a', locator='1', text=body)])

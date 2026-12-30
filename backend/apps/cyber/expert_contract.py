@@ -6,6 +6,11 @@ import re
 VERSION = 1
 GAP_KINDS = {'current_status','handover','service_exit','delivery','deadline','contract_status',
              'contradiction','document_coverage','rule_validity','other'}
+# Reserve enough room up front to retry the identical, source-validated packet.
+CONDITIONAL_RETRY = ('上一轮结构、日期或引用未通过。只依原证据重新输出四字段JSON，'
+                     'answer固定为"$conditional"，现状缺口写在unverified字符串内。'
+                     '最多四条claims，分别绑定quotes[].id原值。保留法律前提，不推算送达日期。')
+CONDITIONAL_LIMIT = 16000 - len(json.dumps([{'role':'user','content':CONDITIONAL_RETRY}], ensure_ascii=False))
 GAP_GUIDANCE = (
     '有缺口或omitted非空时status填partial。缺口格式示例'
     '{"id":"g1","kind":"current_status","state":"not_found","needed":"需核实当前情况",'
@@ -353,8 +358,10 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
             if getattr(error,'contract_rule',None) in ('answer_claims_mismatch', 'envelope_fields'):
                 hint=assembly
             if conditional:
-                hint = ('严格使用系统指定的四字段条件分析格式，answer填"$conditional"，'
-                        '未核实的现状只写在unverified字符串内。每项claims必须逐字复制已有的q编号。')
+                messages = [*messages, {'role':'user', 'content':CONDITIONAL_RETRY}]
+                if len(json.dumps(messages,ensure_ascii=False)) > 16000:
+                    raise error
+                continue
             messages=[*messages,{'role':'user','content':
                 '上一轮'+('日期与evidence_dates冲突' if code=='DATE_EVIDENCE_CONFLICT' else '结构或引用校验失败')+
                 ('；'+hint if hint else '')+

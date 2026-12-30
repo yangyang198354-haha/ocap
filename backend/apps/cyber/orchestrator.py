@@ -751,7 +751,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                 validate_sources(question.user,item['provenance_sources'])
                 from .prompts import expert as expert_prompt,identity
                 from .evidence import packet
-                from .expert_contract import GAP_GUIDANCE, audience_lookup, generate, audit_result, verbatim_lookup
+                from .expert_contract import CONDITIONAL_LIMIT, GAP_GUIDANCE, audience_lookup, generate, audit_result, verbatim_lookup
                 # The packet is the authoritative shared contract; legacy summaries are explicitly excerpts.
                 payload={'question':action.query or question.question,'query':task_context['query'],
                     'time':task_context['time'],'entities':task_context['entities'],
@@ -824,16 +824,20 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
                 # 材料被裁剪时只向模型说明覆盖范围，由模型自行组织自然语言说明，不使用固定提示句。
                 if item.get('partial'):
                     payload['coverage']={'provided':len(item['materials']),'truncated':True}
-                    system_prompt+='coverage.truncated=true 表示程序只提供了部分检索材料；请在answer末尾用一到两句自然口语说明本次依据的材料不完整、可能未覆盖全部，不要使用固定模板句。'
+                    if conditional:
+                        system_prompt += '在unverified中说明提供的材料可能不完整。answer保持固定标记。'
+                    else:
+                        system_prompt+='coverage.truncated=true 表示程序只提供了部分检索材料；请在answer末尾用一到两句自然口语说明本次依据的材料不完整、可能未覆盖全部，不要使用固定模板句。'
                 messages=[{'role':'system','content':system_prompt},
                           {'role':'user','content':alias(json.dumps(payload,ensure_ascii=False),entity_map)}]
                 maximum=12000
-                while len(json.dumps(messages,ensure_ascii=False))>16000 and maximum>2500:
+                message_limit = CONDITIONAL_LIMIT if conditional else 16000
+                while len(json.dumps(messages,ensure_ascii=False))>message_limit and maximum>2500:
                     maximum-=500
                     payload['evidence_packet'] = (packet(ordered, maximum=maximum) if conditional else
                                                   packet(item['materials'], dependencies, maximum=maximum))
                     messages[1]['content']=alias(json.dumps(payload,ensure_ascii=False),entity_map)
-                if len(json.dumps(messages,ensure_ascii=False))>16000:
+                if len(json.dumps(messages,ensure_ascii=False))>message_limit:
                     raise providers.ProviderError('EVIDENCE_MESSAGE_BUDGET')
                 item['evidence_packet']=payload['evidence_packet']
                 item['statute_lookup'] = (fast and named_clause and expert.id == 'legal'

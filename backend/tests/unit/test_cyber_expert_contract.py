@@ -57,6 +57,17 @@ class ExpertContractTests(SimpleTestCase):
             with self.assertRaises(providers.ProviderError):
                 expert_contract.parse(json.dumps(bad),packet,conditional=True)
 
+    def test_long_conditional_packet_can_retry_with_exactly_the_same_evidence(self):
+        packet,messages,raw=self.fixture()
+        size = len(json.dumps(messages, ensure_ascii=False))
+        messages[-1]['content'] += '文' * (expert_contract.CONDITIONAL_LIMIT - size)
+        with patch.object(providers,'chat_stream',side_effect=[['{}'], [json.dumps(raw)]]) as stream:
+            expert_contract.generate(messages,packet,budget=Budget(time.monotonic()+60),conditional=True)
+        retry = stream.call_args_list[1].args[0]
+        self.assertEqual(retry[:-1], messages)
+        self.assertEqual(retry[-1]['content'], expert_contract.CONDITIONAL_RETRY)
+        self.assertEqual(len(json.dumps(retry, ensure_ascii=False)),16000)
+
     def test_bounded_legal_packet_keeps_first_evidence_from_each_domain(self):
         def docs(kind):
             return [dict(source_id=kind+str(i),kind=kind,locator='1',text='公告内容'*75) for i in range(6)]

@@ -1,3 +1,5 @@
+import { committeeTopicTitle } from '../../shared/portal-titles.mjs'
+
 const home = '/pages/index/index'
 const sections = ['info', 'resolutions', 'polls']
 
@@ -29,11 +31,11 @@ export function shareTarget(section, row) {
     // 对齐后端 resolutions.services.is_publicly_visible
     if (!['APPROVED', 'REJECTED'].includes(row.status) &&
         !(row.status === 'PENDING' && row.approval_mode === 'HALF_MAJORITY')) return null
-    title = '公开决议'
+    title = committeeTopicTitle(row)
   }
   if (section === 'polls') {
     if (!['SURVEY', 'REP_VOTE'].includes(row.kind)) return null
-    if (row.status === 'CLOSED' && row.kind === 'REP_VOTE') title = '业主代表决议'
+    if (row.status === 'CLOSED' && row.kind === 'REP_VOTE') title = '业主代表表决结果'
     else if (row.status === 'OPEN') title = row.kind === 'REP_VOTE' ? '业主代表表决' : '意见收集'
     else return null
   }

@@ -26,7 +26,7 @@
         <label>生日（选填）<input type="date" v-model="profile.birthday"></label>
         <label>个性签名<el-input v-model="profile.signature" type="textarea" :rows="3" maxlength="100" show-word-limit placeholder="写一句个性签名吧" /></label>
         <div class="community-line">实名展示<el-switch v-model="profile.real_name_visible" aria-label="实名展示" :disabled="!canShowRealName" /></div>
-        <small>{{ !canShowRealName?'仅已验证产权业主可设置':profile.real_name_visible?'主页将展示实名 '+(profile.real_name || ''):'主页仅展示昵称' }}。手机号、邮箱和生日不会公开。</small>
+        <small>{{ !canShowRealName?'仅已验证产权业主可设置':profile.real_name_visible?'主页将展示实名 '+(profile.real_name || ''):'主页仅展示昵称' }}。手机号、邮箱和生日不会显示在公开名片上。</small>
         <el-button type="primary" native-type="submit" :disabled="avatarUploading" :loading="saving">保存修改</el-button>
       </form>
     </div>

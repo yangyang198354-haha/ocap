@@ -76,7 +76,7 @@ describe('REQ-NFUNC-041：9 处用户可见产品名位置残留旧名为 0', ()
     const cfg = JSON.parse(read('miniprogram/pages.json'))
     expect(cfg.tabBar.list.map((t) => t.text)).toEqual(['首页', '信息公开', '财务公开', '我的'])
     const titleOf = (p) => cfg.pages.find((x) => x.path === p).style.navigationBarTitleText
-    expect(titleOf('pages/resolutions/index')).toBe('公开决议')
+    expect(titleOf('pages/resolutions/index')).toBe('议事记录')
     expect(titleOf('pages/reports/index')).toBe('财务公开')
     expect(titleOf('pages/polls/index')).toBe('意见收集')
     expect(titleOf('pages/info/index')).toBe('信息公开')

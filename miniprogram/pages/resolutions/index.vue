@@ -4,14 +4,14 @@
       <ResolutionForm v-if="creating" :origin="origin" :rule="meta.rule" @cancel="finish()" @saved="finish(true)" />
       <template v-else>
         <view v-if="auth.isCommittee || meta.has_mine" class="wb-tabs res-tabs">
-          <button :class="{active:scope==='public'}" @click="selectScope('public')">公开决议</button>
+          <button :class="{active:scope==='public'}" @click="selectScope('public')">议事记录</button>
           <button v-if="auth.isCommittee" :class="{active:scope==='todo'}" @click="selectScope('todo')">待我处理{{ meta.todo_count ? ' '+meta.todo_count : '' }}</button>
           <button v-if="auth.isChairOrVice || meta.has_mine" :class="{active:scope==='mine'}" @click="selectScope('mine')">我发起的</button>
         </view>
         <button v-if="auth.isChairOrVice && scope==='mine'" class="wb-button main res-new" @click="start()">＋ 发起决议</button>
         <view class="res-search">
           <view class="res-lens" />
-          <input v-model="input" confirm-type="search" maxlength="80" placeholder="搜索决议标题、正文" @confirm="search" />
+          <input v-model="input" confirm-type="search" maxlength="80" placeholder="搜索议题标题、正文" @confirm="search" />
           <text v-if="input || q" class="res-clear" @click="input='';search()">×</text>
           <text class="wb-link" role="button" @click="search">搜索</text>
         </view>
@@ -30,12 +30,12 @@
         </view>
         <view v-for="section in groups" :key="section.name">
           <view v-if="section.name" class="wb-pair res-section">
-            <view>{{ section.name }} <text class="wb-note">{{ section.total }}</text></view><text v-if="section.name==='历史决议'" class="wb-note">按结束时间倒序</text>
+            <view>{{ section.name }} <text class="wb-note">{{ section.total }}</text></view><text v-if="section.name==='历史记录'" class="wb-note">按结束时间倒序</text>
           </view>
           <view v-for="row in section.rows" :key="row.key" class="wb-card res-card" :class="{running:pending(row)}">
             <view role="button" @click="open(row)">
               <view class="wb-pair">
-                <view class="res-source"><view :class="representative(row)?'res-group-icon':'res-bank-icon'" />{{ representative(row)?'业主代表决议':'业委会决议' }}</view>
+                <view class="res-source"><view :class="representative(row)?'res-group-icon':'res-bank-icon'" />{{ representative(row)?'业主代表表决':'业委会议题' }}</view>
                 <text class="wb-tag" :class="row.status">{{ state(row, now) }}</text>
               </view>
               <view class="res-title">{{ row.title }}</view>
@@ -55,16 +55,16 @@
           </view>
         </view>
         <view v-if="error" class="wb-empty" @click="load(!!items.length)">{{ error }} · 重试</view>
-        <view v-else-if="loading" class="wb-empty">正在加载决议…</view>
+        <view v-else-if="loading" class="wb-empty">正在加载议事记录…</view>
         <view v-else-if="!items.length" class="wb-empty">
-          {{ filtered?'没有符合条件的决议':scope==='todo'?'暂无待处理决议':'暂无决议' }}
+          {{ filtered?'没有符合条件的议事记录':scope==='todo'?'暂无待处理议题':'暂无议事记录' }}
           <view v-if="filtered" class="wb-link" @click="reset">清除筛选</view>
         </view>
         <button v-else-if="hasMore" class="wb-button" @click="load(true)">加载更多 · {{ items.length }} / {{ total }}</button>
         <view v-else class="wb-empty">已显示全部，共 {{ total }} 条</view>
       </template>
-      <UiSheet v-if="filtering" title="筛选决议" @close="filtering=false">
-          <text>决议状态</text>
+      <UiSheet v-if="filtering" title="筛选议事记录" @close="filtering=false">
+          <text>议题状态</text>
           <view class="wb-chips">
             <button v-for="key in available" :key="key" class="wb-chip" :class="{active:filters.status===key}" @click="filters.status=key">{{ statuses[key] }}</button>
           </view>
@@ -72,7 +72,7 @@
           <view class="wb-chips">
             <button v-for="y in years" :key="y" class="wb-chip" :class="{active:filters.year===y}" @click="filters.year=y">{{ y || '全部年份' }}</button>
           </view>
-          <view class="wb-note">进行中按发起时间，历史决议按结束时间筛选。</view>
+          <view class="wb-note">进行中按发起时间，历史记录按结束时间筛选。</view>
           <view class="wb-grid">
             <button class="wb-button" @click="filters={status:'',year:''}">重置</button>
             <button class="wb-button main" @click="apply">确定</button>
@@ -96,7 +96,7 @@ import Participants from './Participants.vue'
 import { pending, collective, representative, state, deadline, closed } from './presentation'
 
 const auth = useAuthStore()
-const sources = { all:'全部', COMMITTEE:'业委会决议', REPRESENTATIVE:'业主代表决议' }
+const sources = { all:'全部', COMMITTEE:'业委会议题', REPRESENTATIVE:'业主代表表决' }
 const statuses = { '':'全部状态', PENDING:'进行中', APPROVED:'已通过', REJECTED:'未通过', WITHDRAWN:'已撤回', CLOSED:'已结束' }
 const scope = ref('public'), source = ref('all'), status = ref(''), year = ref('')
 const q = ref(''), input = ref(''), filters = ref({}), filtering = ref(false)
@@ -108,7 +108,7 @@ const filtered = computed(() => q.value || status.value || year.value || source.
 const hasMore = computed(() => items.value.length < total.value)
 const groups = computed(() => scope.value==='public' ? [
   { name:'进行中', total:meta.value.running_count, rows:items.value.filter(pending) },
-  { name:'历史决议', total:meta.value.running_count==null?'':total.value-meta.value.running_count, rows:items.value.filter(r=>!pending(r)) }
+  { name:'历史记录', total:meta.value.running_count==null?'':total.value-meta.value.running_count, rows:items.value.filter(r=>!pending(r)) }
 ].filter(g=>g.rows.length) : [{ name:'', rows:items.value }])
 
 function actionLabel(row) {
@@ -172,7 +172,7 @@ function start(row=null) {
 function finish(saved=false) {
   creating.value=false
   origin.value=null
-  uni.setNavigationBarTitle({title:'公开决议'})
+  uni.setNavigationBarTitle({title:'议事记录'})
   if (saved) return selectScope('mine')
 }
 let initial={}

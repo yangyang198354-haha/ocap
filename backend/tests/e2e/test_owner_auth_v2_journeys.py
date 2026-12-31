@@ -341,7 +341,7 @@ class SeatJourney(OwnerAuthJourneyBase):
         body = self.assert_error(self.api("post", "/admin/committee/seats",
                                           {"user_id": user.id, "position": "MEMBER", "term_start": "2020-01-01"},
                                           token=self.admin_token), 400, "INVALID_VALUE")
-        self.assertEqual(body["message"], "按配置任期，该席位已于 2021-01-01 结束，不能授予")
+        self.assertEqual(body["message"], "按配置任期，该席位已于 2021-01-01 结束，无法登记平台角色")
         self.assertFalse(Seat.objects.filter(user=user).exists())
         self.assert_error(self.api("post", "/admin/committee/seats", {"user_id": user.id, "position": "MEMBER"},
                                    token=token), 403)

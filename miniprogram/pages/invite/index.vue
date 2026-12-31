@@ -6,7 +6,6 @@
         <view class="heading">{{ info?.unit_id?'您收到一份同住邀请':'欢迎加入赛博红枫' }}</view>
         <view class="card stack">
           <template v-if="!logged">
-            <view>登录后查看邀请，认证产权或申请成为同住人。</view>
             <button class="btn" @click="login">微信登录或注册</button>
           </template>
           <template v-else-if="error">
@@ -23,8 +22,8 @@
             <view class="muted">提交后，需等待产权业主确认</view>
           </template>
           <template v-else-if="info?.kind==='owner'">
-            <view>认证名下房屋后，即可查看公共收支、参与社区事务。</view>
-            <button class="btn" @click="goHousing('auth')">开始业主认证</button>
+            <view>登录后可查阅开放资料。关联房屋后，可按身份参与相关事项。</view>
+            <button class="btn" @click="goHousing('auth')">开始业主身份核验</button>
           </template>
           <view v-else>正在查看邀请…</view>
         </view>
@@ -46,7 +45,7 @@
             <button class="btn btn--secondary" @click="save">保存邀请海报</button>
             <button class="btn btn--secondary" @click="copy">复制链接</button>
           </view>
-          <view class="muted">{{ resident?'请单独发送，申请后仍需产权业主确认':'每位业主均需独立完成产权认证' }}</view>
+          <view class="muted">{{ resident?'请单独发送，申请后仍需产权业主确认':'每位业主均需独立完成业主身份核验' }}</view>
           <view v-if="resident" class="link" @click="revoke">撤销邀请</view>
         </view>
         <view v-else class="card stack">

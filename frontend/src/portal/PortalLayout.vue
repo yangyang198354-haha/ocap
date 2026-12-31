@@ -125,7 +125,7 @@ const unitTitle = computed(() => {
   if (tab === 'review' || route.hash === '#review') return '待处理申请'
   if (tab === 'records' || tab === 'mine') return '认证记录'
   if (route.path === '/units/appeal') return '提交证明材料'
-  if (route.path === '/units/pick') return ({ owner:'业主认证', resident:'同住申请' })[guide] || '身份认证'
+  if (route.path === '/units/pick') return ({ owner:'业主身份核验', resident:'同住申请' })[guide] || '身份认证'
   if (route.path === '/units/applications') return tab === 'form' ? '同住申请' : '同住管理'
   return unit ? '房屋详情' : '我的房屋'
 })
@@ -136,11 +136,11 @@ const phoneTitles = {
   '/me/cancel':'账号注销', '/me/privacy':'隐私保护', '/me/style':'主题外观', '/me/settings':'系统设置',
   '/units':'我的房屋', '/me/identity':'我的房屋', '/units/pick':'身份认证', '/units/appeal':'产权核验',
   '/units/applications':'同住管理', '/reports':'财务公开', '/income':'收入管理', '/claims':'报销与备用金',
-  '/polls':'意见收集', '/resolutions':'公开决议', '/resolutions/todo':'待我处理', '/resolutions/mine':'我发起的'
+  '/polls':'意见收集', '/resolutions':'议事记录', '/resolutions/todo':'待我处理', '/resolutions/mine':'我发起的'
 }
 const detailParents = { info:'/info', polls:'/polls', resolutions:'/resolutions', users:'/me', units:'/me', me:'/me' }
 const phoneTitle = computed(() => (mobileParticipation.value && route.path.startsWith('/polls') && (pollKind.value || route.query.kind)==='REP_VOTE' ? '业主代表表决' : '') || accountTitle.value || unitTitle.value || workTitle.value || phoneTitles[route.path] ||
-  ({ info:'信息公开详情', polls:'意见收集详情', resolutions:'决议详情', users:'个人主页' })[route.path.split('/')[1]] || '社区服务')
+  ({ info:'信息公开详情', polls:'意见收集详情', resolutions:'议题详情', users:'个人主页' })[route.path.split('/')[1]] || '社区服务')
 function back() {
   const previous = window.history.state?.back
   if (mobileFinance.value && route.query.report_id && !previous?.startsWith('/reports')) {

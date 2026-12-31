@@ -88,7 +88,7 @@ import { useAuthStore } from '@/store/auth'
 import { useThemeStore } from '@/store/theme'
 const theme = useThemeStore()
 const auth = useAuthStore()
-const titles = { list:'我的房屋', detail:'房屋详情', auth:'身份认证', proof:'提交证明材料', owner:'业主认证', apply:'同住申请',
+const titles = { list:'我的房屋', detail:'房屋详情', auth:'身份认证', proof:'提交证明材料', owner:'业主身份核验', apply:'同住申请',
   manage:'同住管理', review:'待处理申请', mine:'我的申请记录', records:'认证记录' }
 const view = ref('list')
 const requested = ref('')

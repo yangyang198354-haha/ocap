@@ -1,13 +1,13 @@
 <template>
   <div class="activity-mobile">
-    <nav v-if="auth.isCommittee || meta.has_mine" class="act-segments" aria-label="决议分区">
-      <router-link to="/resolutions" :aria-pressed="scope==='public'">公开决议</router-link>
+    <nav v-if="auth.isCommittee || meta.has_mine" class="act-segments" aria-label="议事分区">
+      <router-link to="/resolutions" :aria-pressed="scope==='public'">议事记录</router-link>
       <router-link v-if="auth.isCommittee" to="/resolutions/todo" :aria-pressed="scope==='todo'">待我处理{{ meta.todo_count?' '+meta.todo_count:'' }}</router-link>
       <router-link v-if="auth.isChairOrVice || meta.has_mine" to="/resolutions/mine" :aria-pressed="scope==='mine'">我发起的</router-link>
     </nav>
     <button v-if="auth.isChairOrVice && scope==='mine'" class="act-primary" @click="$emit('create')">＋ 发起决议</button>
     <form class="act-line" @submit.prevent="update({q:input.trim()})">
-      <el-input v-model="input" type="search" clearable maxlength="80" placeholder="搜索决议标题、正文" @clear="update({q:''})" />
+      <el-input v-model="input" type="search" clearable maxlength="80" placeholder="搜索议题标题、正文" @clear="update({q:''})" />
       <button class="act-link">搜索</button>
     </form>
     <div class="act-line sources">
@@ -24,9 +24,9 @@
       <button @click="reset">清空</button>
     </div>
     <template v-for="group in groups" :key="group.name">
-      <div v-if="group.name" class="act-line"><strong>{{ group.name }} {{ group.count }}</strong><small v-if="group.name==='历史决议'">按结束时间倒序</small></div>
+      <div v-if="group.name" class="act-line"><strong>{{ group.name }} {{ group.count }}</strong><small v-if="group.name==='历史记录'">按结束时间倒序</small></div>
       <article v-for="r in group.rows" :key="(r.source||'COMMITTEE')+r.id" class="act-card">
-        <div class="act-line"><small>{{ rep(r)?'业主代表决议':'业委会决议' }}</small><b class="act-tag">{{ state(r) }}</b></div>
+        <div class="act-line"><small>{{ rep(r)?'业主代表表决':'业委会议题' }}</small><b class="act-tag">{{ state(r) }}</b></div>
         <h2><router-link class="decision-title" :to="rep(r)?'/polls/'+r.id+'?kind=REP_VOTE':'/resolutions/'+r.id">{{ r.title }}</router-link></h2>
         <small v-if="rep(r)">{{ r.response_count }} 份有效表决记录</small>
         <small v-else-if="!collective(r)">指定负责人审批</small>
@@ -41,19 +41,19 @@
       </article>
     </template>
     <button v-if="error" class="act-link" @click="load(!!rows.length)">{{ error }} · 重试</button>
-    <p v-else-if="loading" role="status">正在加载决议…</p>
+    <p v-else-if="loading" role="status">正在加载议事记录…</p>
     <div v-else-if="!rows.length" class="act-end">
-      <template v-if="source || q || status || year">没有符合条件的决议 <button class="act-link" @click="reset">清除筛选</button></template>
-      <template v-else>{{ scope==='todo'?'暂无待处理决议':'暂无决议' }}</template>
+      <template v-if="source || q || status || year">没有符合条件的议事记录 <button class="act-link" @click="reset">清除筛选</button></template>
+      <template v-else>{{ scope==='todo'?'暂无待处理议题':'暂无议事记录' }}</template>
     </div>
     <button v-else-if="rows.length<total" class="act-link" @click="load(true)">加载更多 · {{ rows.length }} / {{ total }}</button>
     <small v-else class="act-end">已显示全部，共 {{ total }} 条</small>
-    <InfoSheet v-if="filtering" title="筛选决议" @dismiss="filtering=false">
-      <p>决议状态</p>
+    <InfoSheet v-if="filtering" title="筛选议事记录" @dismiss="filtering=false">
+      <p>议题状态</p>
       <div class="chips"><button v-for="key in available" :key="key" :aria-pressed="filters.status===key" @click="filters.status=key">{{ statuses[key] }}</button></div>
       <p>年份</p>
       <div class="chips"><button v-for="y in years" :key="y" :aria-pressed="filters.year===y" @click="filters.year=y">{{ y || '全部年份' }}</button></div>
-      <p class="muted">进行中按发起时间，历史决议按结束时间筛选。</p>
+      <p class="muted">进行中按发起时间，历史记录按结束时间筛选。</p>
       <div class="act-line"><button class="act-link" @click="filters={status:'',year:''}">重置</button>
         <button class="act-primary" @click="filtering=false;update(filters)">确定</button></div>
     </InfoSheet>
@@ -73,7 +73,7 @@ import './mobileActivity.css'
 const props = defineProps({scope:String})
 defineEmits(['create'])
 const route = useRoute(), router = useRouter(), auth = useAuthStore()
-const sources = { '':'全部', COMMITTEE:'业委会决议', REPRESENTATIVE:'业主代表决议' }
+const sources = { '':'全部', COMMITTEE:'业委会议题', REPRESENTATIVE:'业主代表表决' }
 const statuses = { '':'全部状态', PENDING:'进行中', APPROVED:'已通过', REJECTED:'未通过', WITHDRAWN:'已撤回', CLOSED:'已结束' }
 const available = computed(() => props.scope==='todo'?['','PENDING']:['','PENDING','APPROVED','REJECTED',props.scope==='mine'?'WITHDRAWN':'CLOSED'])
 const status = computed(() => available.value.includes(route.query.status)?route.query.status:'')
@@ -99,7 +99,7 @@ const expired = r => collective(r) && pending(r) && (r.deadline_passed || !(Date
 const state = r => expired(r)?'结果统计中':pending(r)?(collective(r)?'表决中':'审批中'):statuses[r.status] || '—'
 const groups = computed(() => props.scope==='public' ? [
   {name:'进行中',count:meta.value.running_count,rows:rows.value.filter(pending)},
-  {name:'历史决议',count:meta.value.running_count==null?'':total.value-meta.value.running_count,rows:rows.value.filter(r=>!pending(r))}
+  {name:'历史记录',count:meta.value.running_count==null?'':total.value-meta.value.running_count,rows:rows.value.filter(r=>!pending(r))}
 ].filter(g=>g.rows.length) : [{name:'',rows:rows.value}])
 defineExpose({refresh:load})
 </script>

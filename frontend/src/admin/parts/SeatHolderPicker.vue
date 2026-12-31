@@ -8,7 +8,7 @@
         {{ o.name }}
         <span class="muted">{{ o.phone || '无手机号' }}</span>
         <el-tag v-if="o.registered" size="small" type="info">已注册</el-tag>
-        <el-tag v-if="o.seated" size="small" type="warning">已有有效席位</el-tag>
+        <el-tag v-if="o.seated" size="small" type="warning">已有有效的平台角色</el-tag>
       </el-radio>
     </el-radio-group>
 
@@ -25,7 +25,7 @@
         <span class="muted">{{ o.phone || '无手机号' }}</span>
         <span class="muted">{{ o.unit_text }}</span>
         <el-tag v-if="o.registered" size="small" type="info">已注册</el-tag>
-        <el-tag v-if="o.seated" size="small" type="warning">已有有效席位</el-tag>
+        <el-tag v-if="o.seated" size="small" type="warning">已有有效的平台角色</el-tag>
       </el-radio>
     </el-radio-group>
   </div>

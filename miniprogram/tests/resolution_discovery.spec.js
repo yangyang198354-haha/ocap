@@ -25,7 +25,7 @@ const click = async (target) => {
 }
 const query = { id: '1' }
 
-describe('公开决议 · 目录、名片与表决', () => {
+describe('议事记录 · 目录、名片与表决', () => {
   it.each(['bento', 'neon', 'terminal'])('普通用户从参与进度展开头像，点开公开名片，关闭后仍保留名单 · %s', async theme => {
     uni.setStorageSync('ocap_theme', theme)
     respondWith(routes)
@@ -76,7 +76,7 @@ describe('公开决议 · 目录、名片与表决', () => {
     respondWith(routes)
     const { wrapper } = await mountPage(List)
     const tap = name => click(byText(wrapper, 'button', name))
-    await tap('业委会决议')
+    await tap('业委会议题')
     await wrapper.get('input').setValue(' 车库 ')
     await click(wrapper.get('.res-search .wb-link'))
     await tap('筛选')

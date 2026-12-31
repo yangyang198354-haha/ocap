@@ -1,19 +1,19 @@
 <!-- MOD-137：认证产权（只做产权认证；同住人申请已迁至 UnitsApplications，ADR-134） -->
 <template>
   <div>
-    <PageHead title="认证产权" />
+    <PageHead title="核验业主身份" />
     <RegistryMatchPanel />
     <div class="card">
-      <p class="muted">逐级选择你的专有部分，输入您本人的姓名后点击"认证产权"。</p>
+      <p class="muted">请选择专有部分并填写本人姓名。核验仅用于确定站内身份和权限，不确认房屋产权归属。</p>
       <UnitCascader v-model="pickedUnitId" />
       <div class="row" style="margin-top: 10px">
         <span>您本人的姓名</span>
         <el-input v-model="certifyName" maxlength="64" placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）" style="width: 360px" aria-label="您本人的姓名" />
       </div>
       <div class="row" style="margin-top: 10px">
-        <el-button type="primary" :disabled="!pickedUnitId" @click="certify">认证产权</el-button>
+        <el-button type="primary" :disabled="!pickedUnitId" @click="certify">核验业主身份</el-button>
       </div>
-      <p class="muted">本人姓名和当前手机号与清册中同一位业主一致时，可立即认证为产权业主。信息不一致或未绑定手机号时，可前往<router-link to="/units/appeal">「身份核验」</router-link>，填写产权人姓名并上传证明，提交认证申请。</p>
+      <p class="muted">本人姓名和当前手机号与清册中同一位业主一致时，可立即获得平台内的产权业主身份。信息不一致或未绑定手机号时，可前往<router-link to="/units/appeal">「身份核验」</router-link>，填写产权人姓名并上传证明，提交认证申请。</p>
       <p class="muted">如需申请成为同住人，请前往<router-link to="/units/applications">「同住信息」</router-link>。</p>
     </div>
   </div>

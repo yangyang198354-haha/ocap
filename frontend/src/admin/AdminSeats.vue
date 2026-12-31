@@ -2,8 +2,8 @@
      口径（GR-B-001-F02）：status=ACTIVE 但未到任期开始的席位保留在主表并显示"待生效"标签 -->
 <template>
   <div class="page">
-    <PageHead title="业委会席位/业主代表">
-      <el-button type="primary" @click="showCreate = true">赋予席位</el-button>
+    <PageHead title="业委会与业主代表角色登记">
+      <el-button type="primary" @click="showCreate = true">登记任职信息</el-button>
     </PageHead>
     <div class="card">
       <p class="muted">
@@ -178,13 +178,13 @@
       </el-collapse>
     </div>
 
-    <el-dialog v-model="showCreate" title="赋予席位" width="480px">
+    <el-dialog v-model="showCreate" title="登记任职信息" width="480px">
       <SeatHolderPicker v-model="form.registry_owner_id" />
       <el-select v-model="form.position" style="width: 100%; margin-top: 8px">
         <el-option v-for="p in positions" :key="p.value" :label="p.label" :value="p.value" />
       </el-select>
       <el-date-picker v-model="form.term_start" type="date" value-format="YYYY-MM-DD" placeholder="任期开始（默认今天）" style="margin-top: 8px; width: 100%" />
-      <p class="muted">任期结束日按“人数与任期”配置的任期月数推算，须晚于今天；开始日在将来的席位到开始日才生效。</p>
+      <p class="muted">仅登记平台角色，实际任职以有效文件为准。任期结束日按“人数与任期”配置的任期月数推算，须晚于今天；开始日在将来的平台角色到开始日才生效。</p>
       <template #footer>
         <el-button @click="showCreate = false">取消</el-button>
         <el-button type="primary" @click="create">保存</el-button>
@@ -370,7 +370,7 @@ async function create() {
     await admin.createSeat(body)
     showCreate.value = false
     form.registry_owner_id = null
-    ElMessage.success('已赋予')
+    ElMessage.success('已登记平台角色')
     load()
     if (endedLoaded) loadEnded()
   } catch (e) {
@@ -395,7 +395,7 @@ async function revoke(row) {
   if (!(await confirmDanger('revokeSeat', { name }))) return
   try {
     await admin.deleteSeat(row.id)
-    ElMessage.success('已撤销')
+    ElMessage.success('已撤销平台角色')
     load()
     if (endedLoaded) loadEnded()
   } catch (e) {

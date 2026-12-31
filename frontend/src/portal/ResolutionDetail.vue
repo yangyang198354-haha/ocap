@@ -1,14 +1,14 @@
 <template>
   <div :class="mobile ? 'page activity-reader' : resolutionId ? 'case-reader' : 'page'">
     <div v-if="resolutionId" class="community-line activity-banner">
-      <h2>{{ item?.title || '决议详情' }}</h2>
+      <h2>{{ item?.title || '议题详情' }}</h2>
       <router-link :to="`/resolutions/${resolutionId}`">独立查看 ›</router-link>
     </div>
-    <PageHead v-else-if="!mobile" class="activity-banner" :title="item ? item.title : '决议详情'" />
+    <PageHead v-else-if="!mobile" class="activity-banner" :title="item ? item.title : '议题详情'" />
     <div v-if="loading" class="card" role="status">加载中…</div>
     <div class="card" v-else-if="item">
       <header v-if="mobile">
-        <div class="community-line"><strong>业委会决议 · {{ resNo(item.id) }}</strong>
+        <div class="community-line"><strong>业委会议题 · {{ resNo(item.id) }}</strong>
           <b v-if="expired">结果统计中</b><b v-else-if="item.status==='PENDING'">{{ item.approval_mode==='HALF_MAJORITY'?'表决中':'审批中' }}</b><StatusTag v-else :status="item.status" />
         </div>
         <h1>{{ item.title }}</h1>
@@ -21,7 +21,7 @@
       </header>
       <template v-else>
       <div class="community-line">
-        <span>业委会决议 · {{ resNo(item.id) }} {{ item.origin_id ? "· 重新发起" : "" }} · 发起人：<router-link v-if="item.initiator?.id" :to="`/users/${item.initiator.id}/profile`">{{ item.initiator.display_name }}</router-link></span>
+        <span>业委会议题 · {{ resNo(item.id) }} {{ item.origin_id ? "· 重新发起" : "" }} · 发起人：<router-link v-if="item.initiator?.id" :to="`/users/${item.initiator.id}/profile`">{{ item.initiator.display_name }}</router-link></span>
         <router-link :to="{path:'/cyber',state:{articleTitle:item.title}}">请赛博解读 ›</router-link>
       </div>
       <p class="muted">

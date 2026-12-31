@@ -3,9 +3,9 @@
     <view class="wb resolutions wb-form">
       <ResolutionForm v-if="editing" :withdrawn="item" @cancel="endEdit" @saved="resubmitted" />
       <view v-else-if="error" class="wb-empty" @click="load">{{ error }} · 点击重试</view>
-      <view v-else-if="!item" class="wb-empty">正在加载决议…</view>
+      <view v-else-if="!item" class="wb-empty">正在加载议事记录…</view>
       <template v-else>
-        <ActivityHeader source="业委会决议" :status="item.status" :label="state(item,now)"
+        <ActivityHeader source="业委会议题" :status="item.status" :label="state(item,now)"
           :number="recordNo(item.id)+(item.origin_id?' · 重新发起':'')" :title="item.title"
           :creator="item.initiator?.display_name" :start="item.submitted_at || item.created_at" :deadline="item.vote_deadline" />
         <button v-if="isInitiator && pending(item) && !expired" class="res-toggle" :disabled="busy" @click="withdraw">撤回决议</button>
@@ -42,7 +42,7 @@
         </view>
         <view v-else class="wb-card wb-pair"><text class="wb-title">指定负责人审批</text><text class="wb-note">{{ state(item,now) }}</text></view>
         <view class="wb-card">
-          <view class="res-subtitle">决议过程</view>
+          <view class="res-subtitle">议事过程</view>
           <view class="wb-step APPROVED">
             {{ item.revision > 1 ? '重新提交 · 第 '+item.revision+' 轮' : '发起决议' }}
             <view class="wb-note">{{ formatDateTime(item.submitted_at || item.created_at) }} · {{ item.initiator?.display_name }}</view>
@@ -151,7 +151,7 @@ function edit() {
   uni.setNavigationBarTitle({title:'重新提交决议'})
   uni.pageScrollTo?.({scrollTop:0,duration:0})
 }
-function endEdit() { editing.value=false;uni.setNavigationBarTitle({title:'决议详情'}) }
+function endEdit() { editing.value=false;uni.setNavigationBarTitle({title:'议题详情'}) }
 function resubmitted() { endEdit();return load() }
 function reissue() { uni.navigateTo({url:'/pages/resolutions/index?origin='+id}) }
 function withdraw() {

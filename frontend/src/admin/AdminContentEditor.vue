@@ -46,8 +46,8 @@
         <details class="side-panel" open>
           <summary>文章设置</summary>
           <div class="side-content">
-            <label class="control-label" for="post-author">作者</label>
-            <el-input id="post-author" v-model="publication.author" maxlength="64" placeholder="留空使用创建者姓名"
+            <label class="control-label" for="post-author">署名</label>
+            <el-input id="post-author" v-model="publication.author" maxlength="64" placeholder="留空显示创建者账号名，转载时请注明原署名和出处"
                       :disabled="!ready || saving || publishing" />
             <label class="control-label">文章分类</label>
             <el-select v-model="publication.category" clearable placeholder="未分类" :disabled="!ready || saving || publishing">

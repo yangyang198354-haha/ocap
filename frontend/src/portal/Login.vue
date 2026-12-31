@@ -2,7 +2,6 @@
   <AuthShell surface="portal" :wide="wide">
     <div v-if="!wide" class="login-gate">
       <el-button type="primary" @click="openSheet('code')">手机验证码登录</el-button>
-      <p>使用绑定的手机号接收验证码</p>
       <LoginOptions v-model:agreed="agreed" v-model:remember="form.remember" @privacy="openPrivacy" />
       <div class="login-alternatives">
         <button type="button" @click="openSheet('password')">密码登录</button>

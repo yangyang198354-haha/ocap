@@ -36,7 +36,7 @@
           <DeadlineFields v-model:date="date" v-model:time="time" />
         </template>
       </template>
-      <view v-if="selected" class="res-rule">{{ needDeadline ? ruleText(rule || fallbackRule)+'截止后按结算时的基数统计。' : '提交后由指定负责人审批，审批结束后公开。' }}</view>
+      <view v-if="selected" class="res-rule">{{ needDeadline ? ruleText(rule || fallbackRule)+'截止后按结算时的基数统计。' : '提交后由指定负责人审批，审批结束后所有已登录用户可查看。' }}</view>
     </view>
     <view class="wb-dock">
       <button class="wb-button" :disabled="saving || uploading" @click="cancel">{{ preview?'返回修改':'取消' }}</button>
@@ -91,7 +91,7 @@ function review() {
 }
 function confirm() {
   if(!validate() || saving.value || uploading.value)return
-  uni.showModal({title:'确认提交决议',content:title.value.trim()+'\n'+(needDeadline.value?'提交后公开，表决截止于 '+date.value+' '+time.value:'由指定负责人审批，结束后公开。'),
+  uni.showModal({title:'确认提交决议',content:title.value.trim()+'\n'+(needDeadline.value?'提交后所有已登录用户可查看，表决截止于 '+date.value+' '+time.value:'由指定负责人审批，结束后所有已登录用户可查看。'),
     confirmText:'确认提交', success:r=>{if(r.confirm)submit()}})
 }
 async function submit() {

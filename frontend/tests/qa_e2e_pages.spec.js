@@ -22,7 +22,7 @@ vi.setConfig({ testTimeout: 120000 })
 
 let accountTheme = null
 const PORTAL = ['/register', '/login/wechat', '/login', '/', '/cyber', '/me', '/units', '/resolutions', '/resolutions/1', '/tasks', '/claims', '/income', '/polls', '/polls/1', '/reports']
-const PORTAL_TITLES = { '/claims': '报销与备用金', '/income': '收入管理', '/resolutions': '公开决议', '/polls': '意见收集' }
+const PORTAL_TITLES = { '/claims': '报销与备用金', '/income': '收入管理', '/resolutions': '议事记录', '/polls': '意见收集' }
 const ADMIN = ['/admin/login', '/admin/home', '/admin/registry', '/admin/appeals', '/admin/memberships', '/admin/seats', '/admin/flows', '/admin/finance', '/admin/users', '/admin/audit']
 
 beforeEach(() => {

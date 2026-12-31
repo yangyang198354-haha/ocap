@@ -12,7 +12,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   if (!global.ResizeObserver) global.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
 })
-describe('手机公开决议、意见收集与代表表决', () => {
+describe('手机议事记录、意见收集与代表表决', () => {
   it('同编号的两种来源独立展示，已截止的集体表决不可再投', async () => {
     http.get.mockImplementation(routeTable({
       '/resolutions': { count:2, running_count:1, results:[

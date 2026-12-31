@@ -1,4 +1,4 @@
-// REQ-FUNC-276~288：身份全称放大、公开决议分区、每页条数、房屋关系专有部分过滤。
+// REQ-FUNC-276~288：身份全称放大、公开议事分区、每页条数、房屋关系专有部分过滤。
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
@@ -43,14 +43,14 @@ describe('US-282 我的房屋信息', () => {
   })
 })
 
-describe('US-283/US-284 公开决议分区', () => {
+describe('US-283/US-284 议事记录分区', () => {
   const rows = [
     { id: 1, title: '进行中甲', status: 'PENDING', approval_mode: 'HALF_MAJORITY', vote_deadline: null, participation: null },
     { id: 2, title: '已结束乙', status: 'APPROVED', approval_mode: 'DESIGNATED' },
     { id: 3, title: '已结束丙', status: 'REJECTED', approval_mode: 'DESIGNATED' }
   ]
 
-  it('公开决议分“进行中（n）/已结束（n）”两区，进行中在前', async () => {
+  it('议事记录分“进行中（n）/已结束（n）”两区，进行中在前', async () => {
     http.get.mockImplementation(routeTable({
       '/me': ME,
       '/resolutions': { count: 3, results: rows }
@@ -68,7 +68,7 @@ describe('US-283/US-284 公开决议分区', () => {
     }))
     const { wrapper } = await mountPage(Resolutions, { props: { section: 'mine' } })
     expect(wrapper.findAll('.res-section-title')).toHaveLength(0)
-    expect(wrapper.text()).toContain('暂无决议')
+    expect(wrapper.text()).toContain('暂无议事记录')
   })
 })
 

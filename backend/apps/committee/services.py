@@ -116,7 +116,7 @@ class CommitteeCommands:
                 raise ApiError("NOT_FOUND", "清册业主不存在", 404)
             holder_name = normalize_owner_name(owner.name)
             if not holder_name:
-                raise ApiError("OWNER_NAME_REQUIRED", "该业主姓名为空，不能授予席位", 422)
+                raise ApiError("OWNER_NAME_REQUIRED", "该业主姓名为空，无法登记平台角色", 422)
             holder = {"owner_id": owner.id, "unit_text": owner.unit.specific_part, "name": holder_name}
         config = CommitteeConfig.load()
         term_months = getattr(config, TERM_FIELDS[position])
@@ -133,17 +133,17 @@ class CommitteeCommands:
         if term_end <= timezone.localdate():  # IFC-312：结束日须严格晚于今天（AC-205-02/03）
             from apps.core.errors import ApiError
 
-            raise ApiError("INVALID_VALUE", f"按配置任期，该席位已于 {term_end:%Y-%m-%d} 结束，不能授予")
+            raise ApiError("INVALID_VALUE", f"按配置任期，该席位已于 {term_end:%Y-%m-%d} 结束，无法登记平台角色")
         bound_user_id = user_id
         if owner is not None:
             from .binding import SeatBinding
 
             if Seat.objects.filter(holder_owner_id=owner.id, status="ACTIVE").exists():
-                raise ApiError("ALREADY_SEATED", "该业主已有有效席位", 409)
+                raise ApiError("ALREADY_SEATED", "该业主已有有效的平台角色", 409)
             bound_user_id = SeatBinding.certified_user_of(owner)  # AC-256-05：已认证则直接对应注册用户
         # 注意：下面两项计数有意含"未生效"席位（Q-OA-28=A），不使用 effective_q
         if bound_user_id is not None and Seat.objects.filter(user_id=bound_user_id, status="ACTIVE").exists():
-            raise ApiError("ALREADY_SEATED", "该用户已有有效席位", 409)
+            raise ApiError("ALREADY_SEATED", "该用户已有有效的平台角色", 409)
         extra: dict = {}
         if holder is not None:
             extra = {"holder_owner_id": holder.get("owner_id"), "holder_unit_text": holder.get("unit_text") or "",
@@ -161,7 +161,7 @@ class CommitteeCommands:
                     active_slot=1, **extra,
                 )
         except IntegrityError as exc:  # 并发下唯一约束兜底（每人/每清册业主至多一个有效席位）
-            raise ApiError("ALREADY_SEATED", "该业主或用户已有有效席位", 409) from exc
+            raise ApiError("ALREADY_SEATED", "该业主或用户已有有效的平台角色", 409) from exc
         detail: dict = {"user_id": bound_user_id, "position": position}
         if owner is not None:  # 用户 ID 授予路径的审计内容保持不变（TC-INT-708）；本字段不含手机号
             detail["holder"] = {"owner_id": owner.id, "unit": holder["unit_text"], "owner_name": holder["name"]}

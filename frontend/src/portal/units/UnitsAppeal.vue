@@ -2,7 +2,7 @@
 <template>
   <div id="appeal">
     <h2 class="title">认证申请</h2>
-    <p class="muted">姓名与手机号未能通过清册核对时，可选择房屋、填写产权人姓名并添加 1–5 份产权证明（JPG、PNG 或 PDF，单份不超过 10 MB）。点击“提交申请”后，材料将一并提交给管理员审核。</p>
+    <p class="muted">姓名与手机号未能通过清册核对时，可选择房屋、填写产权人姓名并添加 1–5 份产权证明（JPG、PNG 或 PDF，单份不超过 10 MB）。点击“提交申请”后，材料将提交给平台管理员审核，仅用于核验站内业主身份。</p>
     <UnitCascader v-if="!guidedUnit" :key="cascaderKey" v-model="appealUnitId" />
     <div v-if="!guidedUnit" class="row" style="margin-top: 10px">
       <el-input v-model="appeal.ownerName" maxlength="64" placeholder="产权人名字" style="width: 220px" />

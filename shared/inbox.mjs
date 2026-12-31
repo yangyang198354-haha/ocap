@@ -58,7 +58,7 @@ export function buildInbox({ committee, representative, tasks = [], resolutions 
       if (r.approval_mode !== 'HALF_MAJORITY') continue
       ballots.add(String(r.id))
       if (r.can_handle !== true || r.status !== 'PENDING' || !(Date.parse(r.vote_deadline) > now)) continue
-      add('resolution', r.id, r.title, '业委会决议', '/resolutions/' + r.id,
+      add('resolution', r.id, r.title, '业委会议题', '/resolutions/' + r.id,
         '/pages/resolutions/detail?id=' + r.id, { deadline: r.vote_deadline })
     }
     for (const [index, t] of tasks.entries()) {

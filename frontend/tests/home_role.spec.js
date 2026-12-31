@@ -56,11 +56,11 @@ describe('角色化首页（Web）', () => {
     // D-RH-03：游客看合计 + 报表入口，不看逐账户明细
     expect(text).toContain('¥100.00')
     expect(text).not.toContain('公共账户')
-    expect(text).toContain('业委会决议')
+    expect(text).toContain('业委会议题 · 已通过')
     expect(http.get.mock.calls.some((c) => c[0] === '/me/housing')).toBe(false)
     expect(http.get.mock.calls.some((c) => c[0] === '/approval/tasks')).toBe(false)
     // AC-354-01：公开决议在投票之前
-    expect(sectionIndex(wrapper, '公开决议')).toBeLessThan(sectionIndex(wrapper, '意见收集'))
+    expect(sectionIndex(wrapper, '议事记录')).toBeLessThan(sectionIndex(wrapper, '意见收集'))
   })
 
   it('TC-WEB-602 业主代表：待我表决只含业主达标投票，展示参与状态、无参与率，详情请求有上界', async () => {
@@ -92,7 +92,7 @@ describe('角色化首页（Web）', () => {
     expect(http.get.mock.calls.some(([url]) => /^\/polls\//.test(url))).toBe(false)
     // AC-357-03 / AC-354-02：已截止代表投票进入公开决议并带来源标签
     expect(text).toContain('已截止代表表决')
-    expect(text).toContain('业主代表决议')
+    expect(text).toContain('业主代表表决结果')
   })
 
   it('TC-WEB-603 委员兼户主：房屋不重复展示申请，审批和确认统一展示', async () => {
@@ -144,7 +144,7 @@ describe('角色化首页（Web）', () => {
     expect(wrapper.get('.home-housing h3').text()).toMatch(/共\s*1\s*套/)
     expect(text).not.toContain('待我确认的同住人申请')
     // 信息与决议同卡，接着为收支、意见收集和房屋。
-    expect(sectionIndex(wrapper, '公开决议')).toBe(sectionIndex(wrapper, '信息公开'))
+    expect(sectionIndex(wrapper, '议事记录')).toBe(sectionIndex(wrapper, '信息公开'))
     expect(sectionIndex(wrapper, '信息公开')).toBeLessThan(sectionIndex(wrapper, '财务公开'))
     expect(sectionIndex(wrapper, '财务公开')).toBeLessThan(sectionIndex(wrapper, '意见收集'))
     expect(sectionIndex(wrapper, '意见收集')).toBeLessThan(sectionIndex(wrapper, '我的房屋'))
@@ -152,7 +152,7 @@ describe('角色化首页（Web）', () => {
     expect(http.get.mock.calls.some((c) => c[0] === '/approval/tasks')).toBe(false)
     // 同住人不是游客：保留逐账户明细；AC-355-03：公开决议含业主代表来源
     expect(text).toContain('账户A')
-    expect(text).toContain('业主代表决议')
+    expect(text).toContain('业主代表表决结果')
   })
 
   it('TC-WEB-605 内容类空态保留、任务类 0 隐藏', async () => {
@@ -168,8 +168,8 @@ describe('角色化首页（Web）', () => {
     const text = wrapper.text()
     expect(text).toContain('意见收集 · 0')
     expect(text).toContain('暂无进行中的投票')
-    expect(text).toContain('公开决议 · 0')
-    expect(text).toContain('暂无公开决议')
+    expect(text).toContain('议事记录 · 0')
+    expect(text).toContain('暂无议事记录')
     expect(text).toContain('暂无公告')
     expect(text).not.toContain('待我确认的同住人申请')
   })
@@ -212,8 +212,8 @@ describe('角色化首页（Web）', () => {
     expect(text).toContain('我的房屋')
     expect(sectionIndex(wrapper, '我的待办')).toBeLessThan(sectionIndex(wrapper, '我的房屋'))
     expect(wrapper.get('.inbox-panel').text()).toContain('同住人申请')
-    expect(sectionIndex(wrapper, '公开决议')).toBeLessThan(sectionIndex(wrapper, '财务公开'))
-    expect(sectionIndex(wrapper, '公开决议')).toBe(sectionIndex(wrapper, '信息公开'))
+    expect(sectionIndex(wrapper, '议事记录')).toBeLessThan(sectionIndex(wrapper, '财务公开'))
+    expect(sectionIndex(wrapper, '议事记录')).toBe(sectionIndex(wrapper, '信息公开'))
     expect(wrapper.get('.home-property').text()).not.toContain('同住人申请')
     expect(text).not.toContain('待办审批')
     expect(text).not.toContain('管理快捷')

@@ -40,14 +40,14 @@
     {
       "path": "pages/resolutions/index",
       "style": {
-        "navigationBarTitleText": "公开决议",
+        "navigationBarTitleText": "议事记录",
         "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/resolutions/detail",
       "style": {
-        "navigationBarTitleText": "决议详情"
+        "navigationBarTitleText": "议题详情"
       }
     },
     {

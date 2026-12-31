@@ -125,7 +125,7 @@ it('封面按保存的选区展示在列表，文章详情只保留作者等信�
   await flushPromises()
   expect(detail.find('img[src="/cover.jpg"]').exists()).toBe(false)
   expect(detail.get('img[src="/body.jpg"]').exists()).toBe(true)
-  expect(detail.text()).toContain('作者：业委会')
+  expect(detail.text()).toContain('署名：业委会')
   expect(detail.get('.page > .page-head h1').text()).toBe('公告')
   expect(detail.get('article + .pager-panel .pager-total').text()).toBe('共 2 页')
   await detail.get('.pager-panel .btn-next').trigger('click')

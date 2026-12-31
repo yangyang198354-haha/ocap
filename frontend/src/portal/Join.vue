@@ -5,7 +5,6 @@
       <h1>{{ info?.unit_id?'您收到一份同住邀请':'欢迎加入赛博红枫' }}</h1>
       <div class="join-panel">
         <template v-if="!logged">
-          <p>登录后查看邀请，认证产权或申请成为同住人。</p>
           <el-button type="primary" @click="router.push({path:'/login',query:{redirect:route.fullPath}})">登录或注册</el-button>
         </template>
         <template v-else-if="error">
@@ -23,8 +22,8 @@
           <small>提交后，需等待产权业主确认</small>
         </form>
         <template v-else-if="info?.kind==='owner'">
-          <p>认证名下房屋后，即可查看公共收支、参与社区事务。</p>
-          <el-button type="primary" @click="certify">开始业主认证</el-button>
+          <p>登录后可查阅开放资料。关联房屋后，可按身份参与相关事项。</p>
+          <el-button type="primary" @click="certify">开始业主身份核验</el-button>
         </template>
         <p v-else>正在查看邀请…</p>
       </div>

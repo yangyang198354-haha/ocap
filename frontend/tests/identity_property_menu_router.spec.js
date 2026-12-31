@@ -34,12 +34,12 @@ describe('菜单配置与高亮（unit）', () => {
     }
   })
 
-  it('TC-UNIT-931 / AC-236-01、AC-233-01、REQ-NFUNC-045：菜单文案残留数为 0——无“选择房屋”“待我确认的同住人申请”“认证产权”项，无恰为“我的身份”的项', () => {
+  it('TC-UNIT-931 / AC-236-01、AC-233-01、REQ-NFUNC-045：菜单文案残留数为 0——无“选择房屋”“待我确认的同住人申请”“核验业主身份”项，无恰为“我的身份”的项', () => {
     const labels = [...PORTAL_MENU.flatMap((n) => [n.label, ...(n.children || []).map((c) => c.label)]), ...PORTAL_USER_MENU.map((i) => i.label)]
     expect(labels.filter((l) => l === '选择房屋')).toEqual([])
     expect(labels.filter((l) => l === '我的身份')).toEqual([])
     expect(labels.filter((l) => l === '待我确认的同住人申请')).toEqual([])
-    expect(labels.filter((l) => l === '认证产权')).toEqual([])
+    expect(labels.filter((l) => l === '核验业主身份')).toEqual([])
     expect(labels.filter((l) => l === '房屋信息')).toHaveLength(1) // 仅右上角菜单
     expect(PORTAL_USER_MENU.map((i) => i.to)).toEqual(expect.arrayContaining(['/units', '/units/appeal', '/units/applications']))
   })
@@ -107,7 +107,7 @@ describe('路由（integration）', () => {
     expect(router.currentRoute.value.hash).toBe('#review')
   })
 
-  it('TC-INT-973 / AC-236-03：旧书签 /units/pick 仍到达"认证产权"分区；其余 /units/* 兼容路径可解析', () => {
+  it('TC-INT-973 / AC-236-03：旧书签 /units/pick 仍到达"核验业主身份"分区；其余 /units/* 兼容路径可解析', () => {
     expect(recordOf('/units/pick').last.props.default.section).toBe('pick')
     for (const s of ['appeal', 'applications']) expect(recordOf(`/units/${s}`).last.props.default.section).toBe(s)
     // /units/appeals 改为重定向到 /units/appeal?tab=mine（ADR-170）

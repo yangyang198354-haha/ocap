@@ -81,13 +81,17 @@ class CyberV2IntegrationTests(journey_helpers.CyberJourneyTests):
         """US-422/423 AC-446-01 AC-447-02."""
         with patch('apps.cyber.providers.embed',side_effect=AssertionError('no vector allowed')):
             q=self.ask('什么是赛博'); events=self.process_and_stream(q)
-        self.assertIn('我是赛博',''.join(e['data'].get('text','') for e in events))
+        intro = ''.join(e['data'].get('text','') for e in events)
+        self.assertIn('我是赛博宇宙', intro)
+        self.assertNotRegex(intro, '不代表|仅供参考|AI 助手')
         self.assertEqual(events[-1]['type'],'done')
     def test_tc_int_460_greeting_direct_channel_skips_retrieval(self):
         """问候直出跳过意图模型与检索，审核后发布正文。"""
         def greeting(messages,*,budget):
             budget.consume('llm')
-            yield '你好，我是赛博，可以帮你查小区公告、财务公开和业委会决议。'
+            self.assertIn('你是“赛博宇宙”', messages[0]['content'])
+            self.assertNotIn('不代表业委会', messages[0]['content'])
+            yield '你好，我是赛博宇宙，可以帮你查小区公告、财务公开和业委会决议。'
         with patch('apps.cyber.providers.chat_stream',side_effect=greeting),patch('apps.cyber.providers.chat',side_effect=AssertionError('greeting must not call classifier')),patch('apps.cyber.providers.embed',side_effect=AssertionError('greeting must not retrieve')):
             q=self.ask('你好');events=self.process_and_stream(q)
         q.refresh_from_db()

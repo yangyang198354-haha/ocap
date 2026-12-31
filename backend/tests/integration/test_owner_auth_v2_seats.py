@@ -63,13 +63,13 @@ class GrantBackfillTests(SeatBase):
         self.assertNotIn("不得早于今天", resp.content.decode())
 
     def test_tc_int_691_term_already_ended_rejected_with_end_date_message(self):
-        """AC-205-02：开始日 2020-01-01（36 个月，结束日 2023-01-01）→ 400，提示「按配置任期，该席位已于 2023-01-01 结束，不能授予」，不产生席位。"""
+        """AC-205-02：开始日 2020-01-01（36 个月，结束日 2023-01-01）→ 400，提示「按配置任期，该席位已于 2023-01-01 结束，无法登记平台角色」，不产生席位。"""
         from datetime import date
 
         user, _, _ = self.make_owner()
         resp = self.grant(user, "MEMBER", date(2020, 1, 1))
         body = self.assert_error(resp, 400, "INVALID_VALUE")
-        self.assertEqual(body["message"], "按配置任期，该席位已于 2023-01-01 结束，不能授予")
+        self.assertEqual(body["message"], "按配置任期，该席位已于 2023-01-01 结束，无法登记平台角色")
         self.assertFalse(Seat.objects.filter(user=user).exists())
 
     def test_tc_int_692_end_date_equal_today_rejected_tomorrow_accepted(self):
@@ -81,7 +81,7 @@ class GrantBackfillTests(SeatBase):
                   if add_months(today() - timedelta(days=d), 12) == today() + timedelta(days=1))
         user, _, _ = self.make_owner()
         body = self.assert_error(self.grant(user, "MEMBER", eq), 400, "INVALID_VALUE")
-        self.assertIn(f"已于 {today():%Y-%m-%d} 结束，不能授予", body["message"])
+        self.assertIn(f"已于 {today():%Y-%m-%d} 结束，无法登记平台角色", body["message"])
         self.assertFalse(Seat.objects.filter(user=user).exists())
         self.assert_ok(self.grant(user, "MEMBER", gt), 201)
         self.assertEqual(Seat.objects.get(user=user).term_end, today() + timedelta(days=1))

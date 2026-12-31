@@ -30,7 +30,7 @@ it('opens the Cyber Universe with a community question instead of an assistant i
   expect(wrapper.get('.chat-welcome p').text()).toContain('小区档案')
   expect(wrapper.get('textarea').attributes('placeholder')).toBe('此刻，你想探寻什么？')
   expect(wrapper.get('[data-testid=send]').text()).toContain('发送')
-  expect(wrapper.get('.composer-note').text()).toContain('请结合原始资料核实主脑回应')
+  expect(wrapper.get('.composer-note').text()).toContain('AI 回答不代表任何组织的意见，请核对原始资料')
   expect(wrapper.text()).not.toMatch(/助手|你好，我是/)
 })
 it('tells unverified residents how to unlock meditation', async () => {

@@ -11,7 +11,7 @@ const labels = (menu) => menu.map((n) => n.label)
 describe('用户端菜单配置（US-210/211/217/229）', () => {
   it('TC-UNIT-801 / AC-210-01、REQ-FUNC-405/406：业委会成员 5 个一级项按序，财务公开含 3 个二级项', () => {
     expect(labels(visibleMenu(PORTAL_MENU, { isCommittee: true }))).toEqual(
-      ['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博宇宙']
+      ['主页', '财务公开', '信息公开', '议事表决', '意见收集', '赛博宇宙']
     )
     const finance = PORTAL_MENU.find((n) => n.key === 'portal.finance')
     expect(finance.children.map((c) => c.label)).toEqual(['财务报表', '报销与备用金', '收入表维护'])
@@ -19,7 +19,7 @@ describe('用户端菜单配置（US-210/211/217/229）', () => {
 
   it('TC-UNIT-802 / AC-211-01、REQ-NFUNC-089：非业委会成员一级项相同，但财务公开只保留财务报表子项', () => {
     expect(labels(visibleMenu(PORTAL_MENU, { isCommittee: false }))).toEqual(
-      ['主页', '财务公开', '信息公开', '决议公开', '意见收集', '赛博宇宙']
+      ['主页', '财务公开', '信息公开', '议事表决', '意见收集', '赛博宇宙']
     )
     const finance = visibleMenu(PORTAL_MENU, { isCommittee: false }).find((n) => n.key === 'portal.finance')
     expect(finance.children.map((c) => c.label)).toEqual(['财务报表'])
@@ -38,10 +38,10 @@ describe('用户端菜单配置（US-210/211/217/229）', () => {
     expect(visibleMenu(null, { isCommittee: true })).toEqual([])
   })
 
-  it('TC-UNIT-804 / REQ-FUNC-406/407/410：财务公开 3 个二级项、决议公开 3 个二级项；其余一级项无 children', () => {
+  it('TC-UNIT-804 / REQ-FUNC-406/407/410：财务公开 3 个二级项、议事表决 3 个二级项；其余一级项无 children', () => {
     const byKey = Object.fromEntries(PORTAL_MENU.map((n) => [n.key, n]))
     expect(byKey['portal.finance'].children.map((c) => c.label)).toEqual(['财务报表', '报销与备用金', '收入表维护'])
-    expect(byKey.resolutions.children.map((c) => c.label)).toEqual(['公开决议', '我发起的', '待我表决'])
+    expect(byKey.resolutions.children.map((c) => c.label)).toEqual(['议事记录', '我发起的', '待我表决'])
     const leaves = PORTAL_MENU.filter((n) => !n.children).map((n) => n.label)
     expect(leaves).toEqual(['主页', '信息公开', '意见收集', '赛博宇宙'])
     for (const n of PORTAL_MENU) expect(Boolean(n.to) !== Boolean(n.children), n.key).toBe(true) // to 与 children 二选一
@@ -70,10 +70,10 @@ describe('用户端菜单配置（US-210/211/217/229）', () => {
 
 describe('管理端菜单配置（US-224/225）', () => {
   it('TC-UNIT-808 / AC-224-01：11 个一级项按序', () => {
-    expect(labels(ADMIN_MENU)).toEqual(['管理主页', '业主清册', '申诉', '房屋关系', '业委会席位', '审批流程', '财务', '账号', '内容管理', '审计/配置', '赛博'])
+    expect(labels(ADMIN_MENU)).toEqual(['管理主页', '业主清册', '申诉', '房屋关系', '业委会角色', '审批流程', '财务', '账号', '内容管理', '审计/配置', '赛博'])
   })
 
-  it('TC-UNIT-809 / AC-224-03：业主清册、申诉、房屋关系、业委会席位、审批流程 5 项直达且指向原路径', () => {
+  it('TC-UNIT-809 / AC-224-03：业主清册、申诉、房屋关系、业委会角色、审批流程 5 项直达且指向原路径', () => {
     const direct = ADMIN_MENU.slice(1, 6)
     expect(direct.map((n) => n.to)).toEqual(
       ['/admin/registry', '/admin/appeals', '/admin/memberships', '/admin/seats', '/admin/flows']
@@ -120,9 +120,9 @@ describe('isPathMatch / resolveActive / nextOpenKey', () => {
     expect(isPathMatch('/x', null)).toBe(false)
   })
 
-  it('TC-UNIT-813 / REQ-FUNC-405、REQ-FUNC-406：/resolutions/12 仅"决议公开"一级高亮；财务子路径高亮财务公开', () => {
+  it('TC-UNIT-813 / REQ-FUNC-405、REQ-FUNC-406：/resolutions/12 仅"议事表决"一级高亮；财务子路径高亮财务公开', () => {
     const r = resolveActive(PORTAL_MENU, '/resolutions/12')
-    expect(r.node.label).toBe('决议公开')
+    expect(r.node.label).toBe('议事表决')
     expect(r.leaf).toBeNull()
     const i = resolveActive(PORTAL_MENU, '/info/5')
     expect(i.node.label).toBe('信息公开')

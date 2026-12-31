@@ -2,7 +2,7 @@
   <view>
     <view v-if="subTab === 'appeal'" class="card">
       <view class="title">认证申请</view>
-      <view class="muted">姓名与手机号未能通过清册核对时，可选择房屋、填写产权人姓名并添加 1–5 份产权证明（JPG、PNG 或 PDF，单份不超过 10 MB）。点击“提交申请”后，材料将一并提交给管理员审核。</view>
+      <view class="muted">姓名与手机号未能通过清册核对时，可选择房屋、填写产权人姓名并添加 1–5 份产权证明（JPG、PNG 或 PDF，单份不超过 10 MB）。点击“提交申请”后，材料将提交给平台管理员审核，仅用于核验站内业主身份。</view>
       <view v-if="prefillUnitId && !previousId">
         <button class="btn btn--secondary mt-16" :disabled="saving" @click="emit('back')">返回核对</button>
       </view>

@@ -13,13 +13,13 @@
       <UnitPicker v-model="pickedUnitId" @change="onUnitPicked" />
     </view>
     <view v-if="stage === 'check'" id="certify" class="card">
-      <view class="muted">产权认证</view>
+      <view class="muted">业主身份核验</view>
       <view class="title">{{ pickedUnitLabel }}</view>
       <view class="link ui-row ui-section" @click="reselect">重新选择 ›</view>
       <view class="mt-16">本人姓名</view>
       <input v-model="certifyName" :disabled="busy" class="field mt-16" maxlength="64" placeholder="请输入本人姓名" />
       <view class="muted mt-16">绑定手机 · {{ phone }}</view>
-      <view class="muted mt-16">请填写业主清册登记的姓名。信息不一致或未绑定手机号时，可直接提交产权证明。</view>
+      <view class="muted mt-16">核验仅用于确定站内身份和权限，不确认房屋产权归属。请填写业主清册登记的姓名。信息不一致或未绑定手机号时，可直接提交产权证明。</view>
       <button class="btn btn--secondary mt-16" :disabled="busy" @click="goAppeal">提交证明材料</button>
     </view>
     <AppealPane v-if="stage === 'proof'" :prefill-name="certifyName.trim()" :prefill-unit-id="pickedUnitId"
@@ -33,7 +33,7 @@
       <button v-if="stage === 'done'" class="btn" @click="finish">{{ certified ? '查看我的房屋' : '查看认证记录' }}</button>
       <button v-else class="btn" :disabled="busy" @click="next">{{ stage === 'select' ? '下一步' : '提交核验' }}</button>
     </view>
-    <PortalDialog v-if="certifyPrompt" :open="true" label="认证产权提示" @close="certifyPrompt = null">
+    <PortalDialog v-if="certifyPrompt" :open="true" label="核验业主身份提示" @close="certifyPrompt = null">
       <view class="card">
         <template v-if="certifyPrompt === 'bind'">
           <view class="title">绑定手机号，可能可免资料快速认证</view>

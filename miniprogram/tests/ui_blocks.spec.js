@@ -13,7 +13,7 @@ const ME = {
 }
 
 describe('首页语义区块', () => {
-  it('Hero / 待办 / 业委会工作台 / 投票 / 公开决议 均渲染，数据来自现有接口；不再有统计卡与快捷宫格', async () => {
+  it('Hero / 待办 / 委员协作工作台 / 投票 / 议事记录 均渲染，数据来自现有接口；不再有统计卡与快捷宫格', async () => {
     respondWith({
       'GET /me': ME,
       'GET /approval/tasks': { results: [{ instance_id: 3, scope: 'EXPENSE', subject_title: '报销#1' }] },
@@ -28,9 +28,9 @@ describe('首页语义区块', () => {
     expect(wrapper.findAll('.home-q')).toHaveLength(0)
     expect(wrapper.find('.home-poll').text()).toContain('快递柜选址')
     expect(wrapper.find('.home-poll').text()).not.toContain('旧调查')
-    expect(wrapper.text()).toContain('业委会工作台')
+    expect(wrapper.text()).toContain('委员协作工作台')
     await wrapper.findAll('.feed-tab')[1].trigger('click')
-    expect(wrapper.get('.home-latest').text()).toContain('业委会决议')
+    expect(wrapper.get('.home-latest').text()).toContain('业委会议题')
   })
 
   it('投票 / 待办取不到时保留空态或不渲染，不编造', async () => {

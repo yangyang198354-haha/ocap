@@ -25,19 +25,20 @@
           </div>
           <h1 id="info-detail-title">{{ title }}</h1>
           <div class="info-publication info-detail-meta">
-            <span v-if="publication.author">{{ publication.author }}</span>
+            <span v-if="publication.author">署名：{{ publication.author }}</span>
             <time v-if="publishedAt" :datetime="publishedAt">{{ formatDateTime(publishedAt) }}</time>
             <span v-if="publication.location && !['未知','未填写'].includes(publication.location)">{{ publication.location }}</span>
           </div>
         </header>
         <div v-else class="info-publication info-detail-meta">
-          <span>作者：{{ publication.author || '未署名' }}</span>
+          <span>署名：{{ publication.author || '未署名' }}</span>
           <span>发布地点：{{ publication.location || '未填写' }}</span>
           <time :datetime="publishedAt">发布时间：{{ formatDateTime(publishedAt) }}</time>
         </div>
         <div v-if="!phone && publication.tags?.length" class="info-tags info-detail-tags">
           <span v-for="tag in publication.tags" :key="tag" class="info-tag">{{ tag }}</span>
         </div>
+        <p class="muted">如为转载或整理内容，请以原发布方的原文为准。</p>
         <div class="info-reading-body" v-html="pageHtml" />
       </template>
     </article>

@@ -39,7 +39,7 @@
       </view>
 
       <view v-if="!meError && auth.isCommittee" class="card home-management">
-        <view class="title">业委会工作台</view>
+        <view class="title">委员协作工作台</view>
         <view class="desk-grid">
           <view v-for="tool in tools" :key="tool.key" class="desk-item" role="button" @click="go(tool.url)">
             <view class="desk-tile" :class="'desk-' + tool.key">
@@ -66,7 +66,7 @@
         <view class="card-head">
           <image class="section-icon" :src="icon('doc')" aria-hidden="true" />
           <view class="feed-tab" :class="{ selected: !showResolutions }" role="button" @click="showResolutions = false">信息公开</view>
-          <view class="feed-tab" :class="{ selected: showResolutions }" role="button" @click="showResolutions = true">公开决议</view>
+          <view class="feed-tab" :class="{ selected: showResolutions }" role="button" @click="showResolutions = true">议事记录</view>
           <text class="link" @click="go(showResolutions ? '/pages/resolutions/index' : '/pages/info/index')">查看全部 ›</text>
         </view>
         <view v-if="!showResolutions" class="home-info">
@@ -84,12 +84,12 @@
           </view>
         </view>
         <view v-else class="home-latest">
-          <view v-if="resolutionError" class="home-empty muted" @click="go('/pages/resolutions/index')">加载失败，进入公开决议重试 ›</view>
-          <view v-else-if="!publicFeed.length" class="home-empty muted">{{ resolutionsLoaded ? '暂无公开决议' : '正在加载…' }}</view>
+          <view v-if="resolutionError" class="home-empty muted" @click="go('/pages/resolutions/index')">加载失败，进入议事记录重试 ›</view>
+          <view v-else-if="!publicFeed.length" class="home-empty muted">{{ resolutionsLoaded ? '暂无议事记录' : '正在加载…' }}</view>
           <view v-for="item in publicFeed" :key="item.key" class="story" @click="go(item.to)">
             <view class="story-body">
               <view class="story-title">{{ item.title }}</view>
-              <view class="story-meta"><text class="story-author">{{ item.source === 'REPRESENTATIVE' ? '业主代表决议' : '业委会决议' }}</text>{{ formatDateTime(item.sortAt) }}</view>
+              <view class="story-meta"><text class="story-author">{{ item.label }}</text>{{ formatDateTime(item.sortAt) }}</view>
             </view>
             <text class="muted">›</text>
           </view>
@@ -203,7 +203,7 @@ import { onShareAppMessage, onShareTimeline, onHide, onReady, onShow, onPullDown
 import { homeModule, invalidate } from '@/utils/sessionCache'
 import { newsWindow } from '@/utils/contentCache'
 import { usePageShare } from '@/utils/usePageShare'
-import { POLLS_TITLE } from '../../../shared/portal-titles.mjs'
+import { POLLS_TITLE, committeeTopicTitle } from '../../../shared/portal-titles.mjs'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import PortalDialog from '@/components/PortalDialog.vue'
 import { usePortalMotion } from '@/utils/portalMotion'
@@ -287,7 +287,7 @@ const rows = data => Array.isArray(data) ? data : data?.results || []
 
 const publicFeed = computed(() => resolutions.value.map(r => ({
   key: (r.source || 'COMMITTEE') + r.id,
-  source: r.source,
+  label: r.source === 'REPRESENTATIVE' ? '业主代表表决结果' : committeeTopicTitle(r, now.value),
   sortAt: r.sort_at || r.decided_at || r.created_at,
   title: r.title,
   to: (r.source === 'REPRESENTATIVE' ? '/pages/polls/detail?id=' : '/pages/resolutions/detail?id=') + r.id

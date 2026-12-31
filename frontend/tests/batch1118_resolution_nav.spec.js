@@ -156,7 +156,7 @@ describe('Resolutions 卡片：发起人、规则、截止、状态、进度条�
     expect(c4.text()).toContain('由指定负责人审批')
   })
 
-  it('TC-UNIT-1314 / AC-249-05、AC-252-01：公开决议、我发起的、待我表决三个路由使用同一页面组件；卡片标题是指向 /resolutions/{id} 的链接，CSS 把它拉伸为整卡点击区', async () => {
+  it('TC-UNIT-1314 / AC-249-05、AC-252-01：议事记录、我发起的、待我表决三个路由使用同一页面组件；卡片标题是指向 /resolutions/{id} 的链接，CSS 把它拉伸为整卡点击区', async () => {
     const router = read('frontend/src/router/index.js')
     expect(router).toMatch(/path: 'resolutions', component: ResolutionsPage, props: \{ section: 'public' \}/)
     expect(router).toMatch(/path: 'resolutions\/mine', component: ResolutionsPage, props: \{ section: 'mine' \}/)
@@ -318,13 +318,13 @@ describe('SideNav：二级菜单展开/收起过渡与降级（US-253）', () =>
   const defineHeight = (h) => Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => h })
   const resetHeight = () => { delete HTMLElement.prototype.scrollHeight }
 
-  it('TC-UNIT-1340 / AC-253-01：点击一级项"决议公开"→ 立即展开二级项（aria-expanded=true）；二级 ul 带高度过渡（0 → 实际高度，内联 height 过渡 280ms，≤400ms），结束后清理内联样式；再次点击收起同样有过渡', async () => {
+  it('TC-UNIT-1340 / AC-253-01：点击一级项"议事表决"→ 立即展开二级项（aria-expanded=true）；二级 ul 带高度过渡（0 → 实际高度，内联 height 过渡 280ms，≤400ms），结束后清理内联样式；再次点击收起同样有过渡', async () => {
     vi.useFakeTimers()
     defineHeight(120)
     try {
       const { w } = await mountNav()
-      await toggleOf(w, '决议公开').trigger('click')
-      expect(toggleOf(w, '决议公开').attributes('aria-expanded')).toBe('true')
+      await toggleOf(w, '议事表决').trigger('click')
+      expect(toggleOf(w, '议事表决').attributes('aria-expanded')).toBe('true')
       const ul = w.find('#side-sub-resolutions')
       expect(ul.exists()).toBe(true)
       expect(ul.attributes('style')).toContain('height: 120px')
@@ -333,8 +333,8 @@ describe('SideNav：二级菜单展开/收起过渡与降级（US-253）', () =>
       await vi.advanceTimersByTimeAsync(300)
       expect(ul.element.style.height).toBe('')
       // 收起：先过渡到 0，结束后移除
-      await toggleOf(w, '决议公开').trigger('click')
-      expect(toggleOf(w, '决议公开').attributes('aria-expanded')).toBe('false')
+      await toggleOf(w, '议事表决').trigger('click')
+      expect(toggleOf(w, '议事表决').attributes('aria-expanded')).toBe('false')
       const leaving = w.find('#side-sub-resolutions')
       if (leaving.exists()) expect(leaving.element.style.height).toBe('0px')
       await vi.advanceTimersByTimeAsync(300)
@@ -350,13 +350,13 @@ describe('SideNav：二级菜单展开/收起过渡与降级（US-253）', () =>
     globalThis.matchMedia = vi.fn(() => ({ matches: true }))
     try {
       const { w } = await mountNav()
-      await toggleOf(w, '决议公开').trigger('click')
+      await toggleOf(w, '议事表决').trigger('click')
       const ul = w.find('#side-sub-resolutions')
       expect(ul.exists()).toBe(true)
       expect(ul.element.style.transition).toBe('')
       expect(ul.element.style.height).toBe('')
       expect(globalThis.matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)')
-      await toggleOf(w, '决议公开').trigger('click')
+      await toggleOf(w, '议事表决').trigger('click')
       await flushPromises()
       expect(w.find('#side-sub-resolutions').exists()).toBe(false)
     } finally {
@@ -366,10 +366,10 @@ describe('SideNav：二级菜单展开/收起过渡与降级（US-253）', () =>
 
   it('TC-UNIT-1342 / AC-253-02、AC-253-05：同时至多展开一个；选中二级项仅 1 个带 is-active 且 aria-current；二级项带错峰序号 --i；Esc 收起并把焦点还给一级按钮（既有行为不变）', async () => {
     const { w, router } = await mountNav()
-    await toggleOf(w, '决议公开').trigger('click')
+    await toggleOf(w, '议事表决').trigger('click')
     await toggleOf(w, '财务公开').trigger('click')
     expect(w.findAll('.side-sub')).toHaveLength(1)
-    expect(toggleOf(w, '决议公开').attributes('aria-expanded')).toBe('false')
+    expect(toggleOf(w, '议事表决').attributes('aria-expanded')).toBe('false')
     await router.push('/resolutions/mine')
     await flushPromises()
     const active = w.findAll('.side-sub-item.is-active')

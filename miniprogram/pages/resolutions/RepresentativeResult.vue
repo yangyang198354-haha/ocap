@@ -35,7 +35,7 @@
       <Participants :row="row" poll detail />
     </view>
     <view v-if="poll.kind==='REP_VOTE'" class="wb-card">
-      <view class="res-subtitle">决议过程</view>
+      <view class="res-subtitle">议事过程</view>
       <view class="wb-step APPROVED">发起业主代表表决<view class="wb-note">{{ formatDateTime(poll.created_at) }}</view></view>
       <view class="wb-step APPROVED">表决结束<view class="wb-note">{{ formatDateTime(poll.deadline) }}</view></view>
     </view>

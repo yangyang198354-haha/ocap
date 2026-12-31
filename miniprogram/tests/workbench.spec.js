@@ -30,7 +30,7 @@ async function claims() {
   return (await mountPage(Claims)).wrapper
 }
 
-describe('业委会工作台', () => {
+describe('委员协作工作台', () => {
   it.each([
     ['wallet', Claims, {}],
     ['upload', Finance, {kind:'history'}],

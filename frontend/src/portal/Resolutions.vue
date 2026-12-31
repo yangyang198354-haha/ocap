@@ -2,13 +2,13 @@
   <div class="page">
     <MobileResolutions v-if="mobile" ref="phoneList" :scope="scope" @create="startNew" />
     <template v-else>
-    <PageHead :title="PORTAL_TITLES.resolutions" description="公开决议与表决结果">
+    <PageHead :title="PORTAL_TITLES.resolutions" description="业委会议题及平台审批、表决结果">
       <el-button v-if="auth.isChairOrVice" type="primary" @click="startNew">发起决议</el-button>
     </PageHead>
     <form class="community-line" @submit.prevent="search">
       <div><strong class="section-title">{{ sectionTitle }}</strong> · {{ total }}</div>
       <div class="row">
-        <el-input style="width:min(58vw,300px)" v-model="query" clearable maxlength="80" placeholder="搜索决议标题、正文" @clear="search" />
+        <el-input style="width:min(58vw,300px)" v-model="query" clearable maxlength="80" placeholder="搜索议题标题、正文" @clear="search" />
         <el-button native-type="submit">搜索</el-button>
       </div>
     </form>
@@ -16,8 +16,8 @@
       <div class="case-list">
 
     <div v-if="!items.length" class="card">
-      <p v-if="loading" class="muted" role="status">正在加载决议</p>
-      <el-empty v-else description="暂无决议" />
+      <p v-if="loading" class="muted" role="status">正在加载议事记录</p>
+      <el-empty v-else description="暂无议事记录" />
     </div>
     <template v-else>
       <section v-for="group in displayGroups" :key="group.key" class="res-section">
@@ -129,7 +129,7 @@ import { participationShare } from '@/shared/voteShare'
 
 // 分区由路由 props 决定（MOD-124 / IFC-324）：public 公开决议 / mine 我发起的 / todo 待我表决
 const props = defineProps({ section: { type: String, default: 'public' } })
-const SECTION_TITLES = { public: '公开决议', mine: '我发起的', todo: '待我表决' }
+const SECTION_TITLES = { public: '议事记录', mine: '我发起的', todo: '待我表决' }
 const route = useRoute()
 const auth = useAuthStore()
 const mobile = inject('mobileParticipation', ref(false))
@@ -253,7 +253,7 @@ async function create() {
   } finally { creating.value = false }
 }
 
-// 从失败决议详情跳转而来：带 origin 参数预填并直接打开发起框（REQ-FUNC-271/273）
+// 从失败议题详情跳转而来：带 origin 参数预填并直接打开发起框（REQ-FUNC-271/273）
 async function prefillFromOrigin() {
   const id = Number(route.query.origin)
   if (!id || (mobile.value && !auth.isChairOrVice)) return

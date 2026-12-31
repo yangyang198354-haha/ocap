@@ -106,7 +106,7 @@
           </el-table-column>
         </el-table>
       </div>
-      <p class="muted">撤销产权业主认证时按接任规则处理户主：最早认证的其他产权业主接任，无则暂无户主。</p>
+      <p class="muted">撤销平台户主的业主身份后，由其他业主中最早通过核验的用户接任平台户主。没有符合条件的用户时，户主暂时空缺。</p>
       <PagerBar :total="total" :page="page" :page-size="pageSize" sizable
                 @change="gotoPage" @update:page-size="changePageSize" />
     </div>
@@ -235,7 +235,7 @@ async function revoke(row) {
   if (!(await confirmDanger('revokeMembership', { name: `${row.user?.nickname || row.user?.account_no} · ${row.specific_part}` }))) return
   try {
     const result = await admin.revokeMembership(row.user.id, row.unit_id)
-    ElMessage.success(result.was_head && result.new_head_id ? '已撤销，户主已由最早认证的产权业主接任' : '已撤销')
+    ElMessage.success(result.was_head && result.new_head_id ? '已撤销，平台户主已由最早通过核验的其他产权业主接任' : '已撤销')
     load()
   } catch (e) {
     ElMessage.error(errorText(e))

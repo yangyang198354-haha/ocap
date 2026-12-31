@@ -12,7 +12,7 @@
       <div class="login-brand">
         <CyberMaple class="leaf" :theme="key" />
         <img class="wordmark" :src="marks[key]" alt="赛博红枫 CYBER MAPLE" />
-        <span v-if="wide" class="login-tag">{{ admin ? '社区事务，有序共建。' : '科技驱动社区发展' }}</span>
+        <span v-if="wide" class="login-tag">{{ admin ? '赛博红枫 · 平台管理' : '科技驱动社区发展' }}</span>
         <strong v-else-if="!admin">{{ terminal ? '> 欢迎接入_' : '欢迎回家' }}</strong>
       </div>
     </div>
@@ -23,7 +23,7 @@
           <small>{{ admin ? 'ADMINISTRATOR ACCESS' : terminal ? 'IDENTITY VERIFICATION' : 'WELCOME TO CYBER MAPLE' }}</small>
           <h1 v-if="admin" id="admin-login-heading">管理后台登录</h1>
           <h2 v-else>{{ terminal ? '欢迎接入' : '欢迎回家' }}</h2>
-          <p>{{ admin ? '使用管理员账号进入社区管理平台。' : terminal ? '验证身份，连接你的社区空间。' : '登录你的社区，连接每一份关心。' }}</p>
+          <p v-if="admin">使用管理员账号登录赛博红枫管理后台。</p>
         </header>
         <slot />
         <router-link v-if="admin" to="/" class="portal-link">← 返回用户登录</router-link>

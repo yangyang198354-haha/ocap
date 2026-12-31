@@ -14,7 +14,7 @@
       </view>
       <view v-if="hasPhone" class="ui-track"><view class="ui-fill" :style="{width:second?'100%':'50%'}" /></view>
       <view v-if="!hasPhone">
-        <view class="ui-help">绑定后可用于业主认证和账号注销。已注册的手机号会合并账号，保留该手机号原账号。</view>
+        <view class="ui-help">绑定后可用于业主身份核验和账号注销。已注册的手机号会合并账号，保留该手机号原账号。</view>
         <view class="ui-label">手机号码</view>
         <input :value="phone" @input="phone=numericInput($event);code=''" placeholder="手机号" type="number" maxlength="11" class="wb-field" />
         <view class="ui-row">

@@ -140,7 +140,7 @@
                   </div>
                 </form>
               </Teleport>
-              <div v-if="capability.eligible" id="note" class="composer-note"><span>请结合原始资料核实主脑回应</span><span>Enter 发送　Shift + Enter 换行</span></div>
+              <div v-if="capability.eligible" id="note" class="composer-note"><span>AI 回答不代表任何组织的意见，请核对原始资料</span><span>Enter 发送　Shift + Enter 换行</span></div>
               <span class="sr-only" role="status">{{ busy ? pendingStatus(session.messages.at(-1)) : state }}</span>
             </div>
           </div>

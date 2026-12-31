@@ -45,7 +45,7 @@ describe('pages.json 标题（US-208）', () => {
     const titleOf = (p) => pages.find((x) => x.path === p).style.navigationBarTitleText
     for (const tab of pagesJson.tabBar.list) expect(titleOf(tab.pagePath)).toBe(tab.text)
     expect(titleOf('pages/login/index')).toBe('登录')
-    expect(titleOf('pages/resolutions/index')).toBe('公开决议')
+    expect(titleOf('pages/resolutions/index')).toBe('议事记录')
     expect(titleOf('pages/polls/index')).toBe('意见收集')
     expect(titleOf('pages/polls/detail')).toBe('意见收集详情')
     expect(titleOf('pages/claims/index')).toBe('报销与备用金')
@@ -58,10 +58,12 @@ describe('pages.json 标题（US-208）', () => {
     expect(branded).toEqual([])
   })
 
-  it('TC-UNIT-883 / REQ-NFUNC-041、AC-223-02：小程序源码用户可见处无旧产品名"业主委员会 · 登录"/"业主委员会"标题（manifest 描述不在本批范围，保持原样）', () => {
+  it('TC-UNIT-883 / REQ-NFUNC-041、AC-223-02：小程序源码用户可见处无旧产品名"业主委员会 · 登录"/"业主委员会"标题，项目描述明确个人备案', () => {
     expect(JSON.stringify(pagesJson)).not.toMatch(/业主委员会/)
     expect(read('miniprogram/pages/login/index.vue')).not.toContain('业主委员会')
-    expect(read('miniprogram/manifest.json')).toContain('"description": "业主委员会小程序"')
+    const { description } = JSON.parse(read('miniprogram/manifest.json'))
+    expect(description).toContain('个人备案')
+    expect(description).not.toContain('业主委员会')
   })
 })
 

@@ -16,7 +16,7 @@
         </router-link>
       </section>
       <section class="card">
-        <h2>产权认证</h2><small>由管理员审核</small>
+        <h2>业主身份核验</h2><small>由平台管理员审核</small>
         <UnitsMyAppeals preloaded @resubmit="resubmit($event,true)" />
       </section>
       <section class="card">

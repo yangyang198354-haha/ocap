@@ -30,7 +30,7 @@ class ObservabilityUnitTests(SimpleTestCase):
         """US446 AC472-01: deterministic identity words not personal names."""
         profile=load_profile();text=self_introduction(profile)
         terms=identity_terms(profile,action='selfintro',candidate=text)
-        with patch('apps.cyber.privacy.discover',return_value={'赛博':'相关主体1','赛博红枫':'相关主体2'}),patch('apps.cyber.privacy.chat',return_value='{"safe":true}'):
+        with patch('apps.cyber.privacy.discover',return_value={'赛博':'相关主体1','赛博红枫':'相关主体2','赛博宇宙':'相关主体3'}),patch('apps.cyber.privacy.chat',return_value='{"safe":true}'):
             self.assertEqual(protect(text,{},[],source_text='你是谁',identity_terms=terms),text)
     def test_tc_unit_483_identity_does_not_allow_person_or_phone(self):
         """US446 NFUNC104 AC472-02/481-01."""

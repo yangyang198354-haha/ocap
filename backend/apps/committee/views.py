@@ -262,9 +262,9 @@ class AdminSeatDetailView(APIView):
     def patch(self, request, seat_id: int):
         seat = Seat.objects.select_related("user").filter(id=seat_id).first()
         if seat is None:
-            raise ApiError("NOT_FOUND", "席位不存在", 404)
+            raise ApiError("NOT_FOUND", "平台角色记录不存在", 404)
         if seat.status != "ACTIVE":
-            raise ApiError("ALREADY_ENDED", "席位已结束", 409)
+            raise ApiError("ALREADY_ENDED", "平台角色已失效", 409)
         position = (request.data or {}).get("position")
         if position not in {"CHAIR", "VICE_CHAIR", "MEMBER", "REPRESENTATIVE"}:
             raise ApiError("INVALID_VALUE", "position 不合法")
@@ -274,9 +274,9 @@ class AdminSeatDetailView(APIView):
     def delete(self, request, seat_id: int):
         seat = Seat.objects.select_related("user").filter(id=seat_id).first()
         if seat is None:
-            raise ApiError("NOT_FOUND", "席位不存在", 404)
+            raise ApiError("NOT_FOUND", "平台角色记录不存在", 404)
         if seat.status != "ACTIVE":
-            raise ApiError("ALREADY_ENDED", "席位已结束", 409)
+            raise ApiError("ALREADY_ENDED", "平台角色已失效", 409)
         CommitteeCommands.revoke(seat, admin_id=request.user.id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

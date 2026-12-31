@@ -138,7 +138,7 @@ def render_approval_pdf(document: dict):
     pages = None
     try:
         pages = _Pages(stream, font)
-        pages.text("签字审批单", heading=True)
+        pages.text("赛博红枫 · 平台签字审批记录", heading=True)
         pages.text(document["title"], heading=True)
         statuses = {"PENDING": "审批中", "APPROVED": "已通过", "REJECTED": "已拒绝", "WITHDRAWN": "已撤回"}
         for line in [f"审批单编号：{document['instance_id']}    单据编号：{document['subject_id']}",
@@ -148,7 +148,7 @@ def render_approval_pdf(document: dict):
                      f"提交时间：{_time(document['submitted_at'])}"]:
             pages.text(line)
         pages.text("单据内容", heading=True)
-        pages.text("业务内容为本轮首次签字时的快照；审批状态及动作记录为导出时的当前记录。")
+        pages.text("业务内容为本轮首次签字时的快照；审批状态及操作记录以导出时的平台数据为准。")
         for key, value in document.get("fields", []):
             pages.text(f"{key}：{value}")
         if document.get("details"):

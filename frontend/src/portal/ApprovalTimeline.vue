@@ -47,7 +47,7 @@
           <p v-else-if="action.signature_status === 'LEGACY_UNSIGNED'" class="muted">历史记录未采集签字</p>
         </div>
       </div>
-      <p v-if="!timeline.steps.length" class="muted">该审批为半数以上参与者同意模式，请在决议详情查看投票结果。</p>
+      <p v-if="!timeline.steps.length" class="muted">该审批为半数以上参与者同意模式，请在议题详情查看投票结果。</p>
     </template>
   </div>
 </template>

@@ -112,7 +112,7 @@ describe('旅程：申诉一次提交（US-244/245/246）', () => {
 })
 
 describe('旅程：决议卡片进入详情并看到参与人（US-249/250/251/252）', () => {
-  it('TC-E2E-1612 / US-249、US-250、US-251、US-252：公开决议列表（进行中半数同意 + 已结束）→ 点击卡片链接进入 /resolutions/{id} → 详情显示"已参与 N 人"与参与人（无选项）→ 返回列表', async () => {
+  it('TC-E2E-1612 / US-249、US-250、US-251、US-252：议事记录列表（进行中半数同意 + 已结束）→ 点击卡片链接进入 /resolutions/{id} → 详情显示"已参与 N 人"与参与人（无选项）→ 返回列表', async () => {
     const rows = [
       { id: 31, title: '车库照明改造', status: 'PENDING', approval_mode: 'HALF_MAJORITY', vote_deadline: '2026-12-01T18:00:00+08:00', initiator: { id: 2, labels: ['主任'], display_name: '发起人甲' },
         vote_counts: { agree: 3, disagree: 1, abstain: 0 }, participation: { voted: 4, expected: 7 }, content: '正文', attachments: [] },
@@ -154,7 +154,7 @@ describe('旅程：决议卡片进入详情并看到参与人（US-249/250/251/2
 })
 
 describe('旅程：左侧导航二级菜单（US-253）', () => {
-  it('TC-E2E-1613 / US-253、AC-299-02：点击"财务公开"展开 → 点击"报销与备用金"导航并仅该项选中 → 点击"决议公开"时前一个收起 → 在二级项上按 Esc 收起并还焦点', async () => {
+  it('TC-E2E-1613 / US-253、AC-299-02：点击"财务公开"展开 → 点击"报销与备用金"导航并仅该项选中 → 点击"议事表决"时前一个收起 → 在二级项上按 Esc 收起并还焦点', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', component: { template: '<i />' } }] })
     router.push('/')
     await router.isReady()
@@ -167,13 +167,13 @@ describe('旅程：左侧导航二级菜单（US-253）', () => {
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/claims')
     expect(w.findAll('.side-sub-item.is-active').map((a) => a.text())).toEqual(['报销与备用金'])
-    await toggle('决议公开').trigger('click')
+    await toggle('议事表决').trigger('click')
     expect(toggle('财务公开').attributes('aria-expanded')).toBe('false')
-    expect(toggle('决议公开').attributes('aria-expanded')).toBe('true')
+    expect(toggle('议事表决').attributes('aria-expanded')).toBe('true')
     await w.find('.side-sub-item').trigger('keydown', { key: 'Escape' })
     await flushPromises()
     expect(w.find('.side-sub').exists()).toBe(false)
-    expect(document.activeElement).toBe(toggle('决议公开').element)
+    expect(document.activeElement).toBe(toggle('议事表决').element)
   })
 })
 

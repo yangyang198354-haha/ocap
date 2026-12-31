@@ -260,14 +260,14 @@ describe('注册 / 绑定手机号后的跳转（US-239、US-241）', () => {
   })
 })
 
-describe('认证产权页与同住人申请页（US-236、US-238、US-243）', () => {
+describe('核验业主身份页与同住人申请页（US-236、US-238、US-243）', () => {
   const pickTable = (over = {}) => panelTable([], { '/units/options': { level: 'building', skipped: [], has_empty: false, options: [{ value: '1' }] }, ...over })
 
-  it('TC-WEB-940 / AC-236-02、AC-238-01、AC-238-02：认证产权页——标题"认证产权"、姓名标签/占位为本人姓名、无"申请成为同住人"按钮、无"户主"、含指向 /units/applications 的提示链接', async () => {
+  it('TC-WEB-940 / AC-236-02、AC-238-01、AC-238-02：核验业主身份页——标题"核验业主身份"、姓名标签/占位为本人姓名、无"申请成为同住人"按钮、无"户主"、含指向 /units/applications 的提示链接', async () => {
     http.get.mockImplementation(pickTable())
     const { wrapper } = await mountPage(UnitsPick)
     await flush()
-    expect(wrapper.find('h1').text()).toBe('认证产权')
+    expect(wrapper.find('h1').text()).toBe('核验业主身份')
     expect(wrapper.text()).toContain('您本人的姓名')
     expect(wrapper.find('input[placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）"]').exists()).toBe(true)
     expect(wrapper.find('input[placeholder="请输入姓名"]').exists()).toBe(false)
@@ -287,13 +287,13 @@ describe('认证产权页与同住人申请页（US-236、US-238、US-243）', (
     wrapper.findComponent({ name: 'UnitCascader' }).vm.$emit('update:modelValue', 7)
     const input = wrapper.find('input[placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）"]')
     await input.setValue('   ')
-    await buttonOf(wrapper, '认证产权').trigger('click')
+    await buttonOf(wrapper, '核验业主身份').trigger('click')
     await flush()
     expect(warn).toHaveBeenCalledWith('请输入姓名')
     expect(http.post.mock.calls.filter((c) => c[0] === '/certifications')).toHaveLength(0)
     await input.setValue('合成姓名')
     http.post.mockRejectedValue({ code: 'OWNER_NOT_MATCHED', message: '服务端文案', status: 422 })
-    await buttonOf(wrapper, '认证产权').trigger('click')
+    await buttonOf(wrapper, '核验业主身份').trigger('click')
     await flush()
     expect(warn).toHaveBeenCalledWith('姓名与手机号未能通过核对，请上传产权证明并提交认证申请')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units/appeal'))

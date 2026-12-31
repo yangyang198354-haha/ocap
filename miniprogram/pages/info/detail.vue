@@ -11,10 +11,11 @@
           </view>
           <view class="article-heading">{{ title }}</view>
           <view class="article-meta">
-            <text v-if="publication.author">{{ publication.author }}</text>
+            <text v-if="publication.author">署名：{{ publication.author }}</text>
             <text v-if="publishedAt">{{ formatDateTime(publishedAt) }}</text>
             <text v-if="publication.location && publication.location !== '未知'">{{ publication.location }}</text>
           </view>
+          <view class="muted">如为转载或整理内容，请以原发布方的原文为准。</view>
           <rich-blocks :blocks="pages[index]?.blocks || []" :theme="theme" :api-base="apiBase" />
         </view>
         <PagerBar v-if="pages.length > 1" :total="pages.length" :page="index + 1" :page-size="1" :sizable="false" @page="index = $event - 1" />

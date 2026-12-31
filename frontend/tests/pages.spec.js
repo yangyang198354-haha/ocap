@@ -60,7 +60,7 @@ describe('首页身份显示（CR-012）', () => {
     expect(text).toContain('当前身份：委员') // REQ-FUNC-149：汇总身份取最高一项
     expect(text).not.toContain('手机号')
     expect(text).toContain('加装电梯决议')
-    expect(text).toContain('业委会决议')
+    expect(text).toContain('业委会议题')
     expect(text).not.toContain('收入表维护')
     expect(http.get).toHaveBeenCalledWith('/resolutions', { params: { scope: 'public', page_size: 5 } })
   })
@@ -70,7 +70,7 @@ describe('首页身份显示（CR-012）', () => {
     const { wrapper } = await mountPage(Home)
     expect(wrapper.text()).toContain('当前身份：游客')
     expect(wrapper.text()).not.toContain('收入表维护')
-    expect(wrapper.text()).toContain('暂无公开决议')
+    expect(wrapper.text()).toContain('暂无议事记录')
   })
 })
 

@@ -32,13 +32,13 @@
         <router-link v-if="mobile" :to="records">认证记录 ›</router-link>
         <RegistryMatchPanel v-if="!resident && step===1" @resolved="resolved" />
         <section class="personal-panel personal-stack">
-          <h2 v-if="mobile">{{ step===1 ? (resident?'① 选择房屋':'选择房屋') : resident?'② 确认同住申请':'产权认证' }}</h2>
-          <h2 v-else>{{ ['请选择你与房屋的关系','选择需要关联的房屋',resident?'填写同住申请':'核验产权资料','核对申请信息'][step] }}</h2>
+          <h2 v-if="mobile">{{ step===1 ? (resident?'① 选择房屋':'选择房屋') : resident?'② 确认同住申请':'业主身份核验' }}</h2>
+          <h2 v-else>{{ ['请选择你与房屋的关系','选择需要关联的房屋',resident?'填写同住申请':'核验业主身份','核对申请信息'][step] }}</h2>
           <div class="personal-options personal-enter" v-if="step===0">
             <button v-for="(label,i) in roles" :key="label" :aria-pressed="resident===!!i" @click="choose(!!i)">
               <PersonalIcon :name="i?'people':'verify'" />
               <strong>我是{{ label }}</strong>
-              <small>{{ i?'提交同住申请，等待产权业主确认。':'核验产权信息，关联自己的房屋。' }}</small>
+              <small>{{ i?'提交同住申请，等待产权业主确认。':'核验业主身份，关联自己的房屋。' }}</small>
             </button>
           </div>
           <div v-if="step>=1" v-show="step===1" class="personal-enter">
@@ -53,8 +53,8 @@
                 <button :disabled="busy" :aria-pressed="manual" @click="manual=true">{{ mobile ? '提交证明材料' : '上传产权证明' }}</button>
               </div>
               <UnitsAppeal v-if="manual && unitId" ref="appeal" :guided-unit="unitId" :guided-name="name" @submitted="complete='申请已提交，等待管理员审核'" />
-              <div v-else class="personal-hint"><template v-if="mobile">绑定手机 · {{ auth.me?.profile?.phone?.replace(/^(\d{3})\d{4}/,'$1****') || '未绑定' }}<br>请填写业主清册登记的姓名。信息不一致或未绑定手机号时，可直接提交产权证明。</template>
-                <template v-else>使用已绑定手机号和本人姓名自动识别身份标识。</template>
+              <div v-else class="personal-hint"><template v-if="mobile">绑定手机 · {{ auth.me?.profile?.phone?.replace(/^(\d{3})\d{4}/,'$1****') || '未绑定' }}<br>核验仅用于确定站内身份和权限，不确认房屋产权归属。请填写业主清册登记的姓名。信息不一致或未绑定手机号时，可直接提交产权证明。</template>
+                <template v-else>平台将用绑定的手机号和本人姓名核验站内身份，不确认房屋产权归属。</template>
                 <router-link v-if="!auth.me?.profile?.phone" to="/me/phone">绑定手机号 ›</router-link>
               </div>
             </template>

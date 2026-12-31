@@ -3,8 +3,8 @@ import { h } from 'vue'
 import { ElMessageBox } from 'element-plus'
 
 export const CONFIRM_TEXTS = {
-  revokeMembership: { title: '撤销产权认证', consequences: ['该用户将失去该房屋的身份', '撤销户主认证会触发户主接任，其业委会席位可能随之失效'] },
-  revokeSeat: { title: '撤销业委会席位', consequences: ['该用户将不再是业委会成员，无法再发起或审批相关事项'] },
+  revokeMembership: { title: '撤销平台业主身份', consequences: ['该用户将失去该房屋对应的平台权限', '撤销户主身份将触发平台户主接任，相关平台角色权限可能随之失效'] },
+  revokeSeat: { title: '撤销平台角色', consequences: ['该角色在平台内的权限将失效，不影响实际任职'] },
   deleteUnit: { title: '删除专有部分', consequences: ['该专有部分及其业主、手机号登记将被删除', '已认证该房屋的用户将失去相应身份'] },
   deleteFlow: { title: '删除审批流程', consequences: ['流程配置将被永久删除', '已被审批记录使用的流程不能删除，只能停用'] },
   voidIncome: { title: '作废收入表', consequences: ['已生效的收入将从台账中作废', '季报、年报和后续结余将自动更新', '此操作不可撤销'] },
@@ -17,7 +17,7 @@ export const CONFIRM_TEXTS = {
   leaveUnit: { title: '退出同住人身份', consequences: ['你在本房屋将不再是同住人', '若无其他身份将回到游客'] },
   cancelAccount: {
     title: '注销账号',
-    consequences: ['户主身份将由他人接任', '业委会席位失效', '待处理的同住人申请和认证申请将关闭', '账号不可恢复']
+    consequences: ['平台户主身份将按接任规则处理', '该账号的业委会或业主代表角色权限将失效', '待处理的同住人申请和认证申请将关闭', '账号不可恢复']
   }
 }
 

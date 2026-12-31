@@ -87,7 +87,7 @@ describe('我的房屋页：房屋明细与待审批卡片（US-232、US-234、U
   })
 })
 
-describe('认证产权卡片与同住人申请（US-236、US-238、US-242、US-243）', () => {
+describe('核验业主身份卡片与同住人申请（US-236、US-238、US-242、US-243）', () => {
   it('TC-MP-904 仅业主选房后要求本人姓名', async () => {
     respondWith(base())
     const {wrapper} = await mountPage(Units,{query:{view:'owner'}})

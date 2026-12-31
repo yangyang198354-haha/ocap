@@ -20,7 +20,7 @@
 
       <template v-if="layoutReady || meError">
         <section v-if="!desktop && !meError && auth.isCommittee" class="panel phone-desk">
-          <router-link to="/workbench" class="desk-heading">业委会工作台<span>›</span></router-link>
+          <router-link to="/workbench" class="desk-heading">委员协作工作台<span>›</span></router-link>
           <div class="desk-links">
             <router-link v-for="tool in tools" :key="tool.icon" :to="tool.to">
               <span><BusinessArt :name="'desk-' + tool.icon" />
@@ -35,7 +35,7 @@
           <div class="panel-heading">
             <UiIcon name="doc" />
             <button type="button" :aria-pressed="!showResolutions" @click="showResolutions = false">信息公开</button>
-            <button type="button" :aria-pressed="showResolutions" @click="showResolutions = true">公开决议 · {{ publicFeed.length }}</button>
+            <button type="button" :aria-pressed="showResolutions" @click="showResolutions = true">议事记录 · {{ publicFeed.length }}</button>
             <router-link class="card-link" :to="showResolutions ? '/resolutions' : '/info'">查看全部 ›</router-link>
           </div>
           <div v-show="!showResolutions" class="home-info">
@@ -53,10 +53,10 @@
           </div>
           <div v-show="showResolutions" class="home-latest">
             <p v-if="resolutionError" role="status">决议加载失败，<button class="retry" @click="loadResolutions">重试</button></p>
-            <p v-else-if="!publicFeed.length" class="empty-note">暂无公开决议</p>
+            <p v-else-if="!publicFeed.length" class="empty-note">暂无议事记录</p>
             <router-link v-for="item in publicFeed" :key="item.source + item.id" :to="item.to" class="story home-action">
               <div><strong>{{ item.title }}</strong>
-                <small><span>{{ item.source === 'REPRESENTATIVE' ? '业主代表决议' : '业委会决议' }}</span>{{ formatDateTime(item.sortAt) }}</small>
+                <small><span>{{ item.label }}</span>{{ formatDateTime(item.sortAt) }}</small>
               </div>
               <span aria-hidden="true">›</span>
             </router-link>
@@ -148,6 +148,7 @@ import PageHead from '@/shared/PageHead.vue'
 import { PORTAL_TITLES } from '@/layout/menus'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { infoApi, pollApi, resolutionApi } from '@/shared/api'
+import { committeeTopicTitle } from '../../../shared/portal-titles.mjs'
 import { remaining } from '@/shared/voteShare'
 import { formatDateTime } from '@/shared/format'
 import Inbox from './Inbox.vue'
@@ -208,6 +209,7 @@ const publicFeed = computed(() => {
     id: r.id,
     title: r.title,
     source: 'COMMITTEE',
+    label: committeeTopicTitle(r, now.value),
     to: `/resolutions/${r.id}`,
     sortAt: r.decided_at || r.created_at || ''
   }))
@@ -217,6 +219,7 @@ const publicFeed = computed(() => {
       id: p.id,
       title: p.title,
       source: 'REPRESENTATIVE',
+      label: '业主代表表决结果',
       to: `/polls/${p.id}`,
       sortAt: p.deadline || p.created_at || ''
     }))

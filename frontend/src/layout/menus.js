@@ -6,7 +6,7 @@ import { POLLS_TITLE } from '../../../shared/portal-titles.mjs'
 export const PORTAL_TITLES = {
   claims: '报销与备用金',
   income: '收入表维护',
-  resolutions: '决议公开',
+  resolutions: '议事表决',
   polls: POLLS_TITLE,
   cyber: '赛博宇宙'
 }
@@ -26,7 +26,7 @@ export const PORTAL_MENU = [
   {
     key: 'resolutions', label: PORTAL_TITLES.resolutions, audience: 'all', match: ['/resolutions'],
     children: [
-      { key: 'resolutions.public', label: '公开决议', to: '/resolutions' },
+      { key: 'resolutions.public', label: '议事记录', to: '/resolutions' },
       { key: 'resolutions.mine', label: '我发起的', to: '/resolutions/mine' },
       { key: 'resolutions.todo', label: '待我表决', to: '/resolutions/todo' }
     ]
@@ -60,7 +60,7 @@ export const ADMIN_MENU = [
   { key: 'registry', label: '业主清册', audience: 'all', match: ['/admin/registry'], to: '/admin/registry' },
   { key: 'appeals', label: '申诉', audience: 'all', match: ['/admin/appeals'], to: '/admin/appeals' },
   { key: 'memberships', label: '房屋关系', audience: 'all', match: ['/admin/memberships'], to: '/admin/memberships' },
-  { key: 'seats', label: '业委会席位', audience: 'all', match: ['/admin/seats'], to: '/admin/seats' },
+  { key: 'seats', label: '业委会角色', audience: 'all', match: ['/admin/seats'], to: '/admin/seats' },
   { key: 'flows', label: '审批流程', audience: 'all', match: ['/admin/flows'], to: '/admin/flows' },
   {
     key: 'finance', label: '财务', audience: 'all', match: ['/admin/finance'],

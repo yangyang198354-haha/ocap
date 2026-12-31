@@ -25,7 +25,7 @@ const ME = (labels, phone = '138****0000', position = null, summary = { code: 'G
 const MEMBER_ME = ME(['户主', '业委会委员'], undefined, 'MEMBER', { code: 'MEMBER', label: '委员' })
 
 describe('首页身份显示（CR-012）', () => {
-  it('TC-MP-014 显示昵称与汇总身份 identities.summary；加载待办与公开决议', async () => {
+  it('TC-MP-014 显示昵称与汇总身份 identities.summary；加载待办与议事记录', async () => {
     respondWith({
       'GET /me': MEMBER_ME,
       'GET /approval/tasks': { results: [{ instance_id: 3, scope: 'EXPENSE', subject_title: '报销#1' }] },
@@ -64,7 +64,7 @@ describe('首页身份显示（CR-012）', () => {
     })
     const { wrapper } = await mountPage(Index)
     expect(wrapper.find('.home-todo').exists()).toBe(false)
-    expect(wrapper.text()).toContain('业委会工作台')
+    expect(wrapper.text()).toContain('委员协作工作台')
   })
 
   it('TC-MP-016 与窄屏 Web 一样进入待办列表处理，不在首页直接审批', async () => {

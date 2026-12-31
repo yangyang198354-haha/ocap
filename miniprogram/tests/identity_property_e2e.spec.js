@@ -77,7 +77,7 @@ describe('TC-E2E-920 微信用户绑定手机号 → 引导 → 确认', () => {
 })
 
 describe('TC-E2E-921 选择"不是"后不再弹出', () => {
-  it('引导卡片点"不是"→ 无绑定且提醒仍在；再次进入"我的房屋"页（新实例）不再出现引导卡片，认证产权入口仍可用', async () => {
+  it('引导卡片点"不是"→ 无绑定且提醒仍在；再次进入"我的房屋"页（新实例）不再出现引导卡片，核验业主身份入口仍可用', async () => {
     const S = server({ matches: POOL(1) })
     const first = await mountPage(Units)
     expect(first.wrapper.text()).toContain('我们发现您的手机号登记在 车库B-1（车位）名下，您是该专有部分的业主吗？')

@@ -2,7 +2,7 @@
   <el-drawer v-if="record" :model-value="true" title="申请进度" size="min(94vw,460px)" append-to-body @close="$emit('close')">
     <div class="personal-stack">
       <h2>{{ record.unit?.specific_part }}</h2>
-      <strong>{{ appeal ? '产权认证申请' : '同住申请' }}</strong>
+      <strong>{{ appeal ? '业主身份核验申请' : '同住申请' }}</strong>
       <el-timeline>
         <el-timeline-item :timestamp="formatDateTime(appeal ? record.submitted_at : record.created_at)" type="success">已提交</el-timeline-item>
         <el-timeline-item :timestamp="finished ? formatDateTime(finished) : ''">

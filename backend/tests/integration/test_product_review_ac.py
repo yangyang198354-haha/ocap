@@ -841,7 +841,7 @@ class RuleLimitTests(PRBase):
         too_old = self.api("post", "/admin/committee/seats",
                            {"user_id": other.id, "position": "REPRESENTATIVE",
                             "term_start": str(date.today() - timedelta(days=36500))}, token=self.admin_token)
-        self.assertIn("不能授予", self.assert_error(too_old, 400, "INVALID_VALUE")["message"])
+        self.assertIn("无法登记平台角色", self.assert_error(too_old, 400, "INVALID_VALUE")["message"])
 
     def test_tc_int_473_ac_174_02_174_03_date_rules(self):
         """TC-INT-473 / AC-174-02、AC-174-03：发生日期晚于今日被拒、今日成功；备用金核销日期 ≤ 今日被拒、明日成功。"""

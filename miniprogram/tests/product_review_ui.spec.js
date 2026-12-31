@@ -133,7 +133,7 @@ describe('小程序 首页 / 我的 / 决议', () => {
     ;({ wrapper } = await mountPage(Index))
     expect(wrapper.find('.home-todo').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('暂无审批待办')
-    expect(wrapper.text()).toContain('业委会工作台')
+    expect(wrapper.text()).toContain('委员协作工作台')
     expect(wrapper.get('.home-management').text()).toContain('报销与备用金')
     expect(requests().some((r) => r.path === '/approval/tasks')).toBe(true)
   })

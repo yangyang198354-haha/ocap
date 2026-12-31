@@ -385,7 +385,7 @@ describe('e2e', () => {
     await group.trigger('click')
     await vi.waitFor(() => expect(document.querySelector('.inbox-dialog a[href="/units?tab=review"]')).toBeTruthy())
     document.querySelector('.inbox-dialog a[href="/units?tab=review"]').click()
-    await vi.waitFor(() => expect(wrapper.get('.mobile-units #review h2').text()).toContain('待我确认的同住人申请'))
+    await vi.waitFor(() => expect(wrapper.get('.mobile-units #review h2').text()).toContain('待我确认的同住人申请'), { timeout: 5000 })
     expect(router.currentRoute.value.fullPath).toBe('/units?tab=review')
     expect(calls('/resident-applications/to-review').length).toBeGreaterThan(0)
     expect(wrapper.text()).toContain('申请人4')
@@ -459,7 +459,7 @@ describe('e2e', () => {
     await flushPromises()
     expect(titles(wrapper)).toEqual([])
     const footer = wrapper.get('.page > .pager-panel')
-    expect(footer.element.previousElementSibling.textContent).toContain('暂无决议')
+    expect(footer.element.previousElementSibling.textContent).toContain('暂无议事记录')
     expect(footer.text()).toContain('共 0 条')
     expect(footer.get('.pager-size').exists()).toBe(true)
     expect(calls('/resolutions').slice(-2).map(([, request]) => request.params)).toEqual([

@@ -249,13 +249,13 @@ describe('TC-INT-105 布局：导航高亮与底部 4 标签（AC-084-01、AC-08
     await flushPromises()
     return { wrapper, r }
   }
-  it('决议列表与详情页：左侧导航一级项仅“决议公开”高亮；切到投票后高亮项变为“投票”，任一时刻数量 = 1', async () => {
+  it('决议列表与详情页：左侧导航一级项仅“议事表决”高亮；切到投票后高亮项变为“投票”，任一时刻数量 = 1', async () => {
     const { wrapper, r } = await layoutAt('/resolutions')
     const active = () => wrapper.findAll('.side-nav .side-item.is-active .side-label').map((a) => a.text())
-    expect(active()).toEqual(['决议公开'])
+    expect(active()).toEqual(['议事表决'])
     await r.push('/resolutions/7')
     await flushPromises()
-    expect(active()).toEqual(['决议公开'])
+    expect(active()).toEqual(['议事表决'])
     await r.push('/polls')
     await flushPromises()
     expect(active()).toEqual(['意见收集'])

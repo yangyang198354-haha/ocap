@@ -126,7 +126,7 @@ async function load() {
     }
     submitted.value=false
     if (data.status==='CLOSED') {
-      if (rep.value) uni.setNavigationBarTitle?.({title:'决议详情'})
+      if (rep.value) uni.setNavigationBarTitle?.({title:'业主代表表决结果'})
       result.value=data.results
       if (!result.value) await loadResult()
     } else if (rep.value) uni.setNavigationBarTitle?.({title:'业主代表表决'})

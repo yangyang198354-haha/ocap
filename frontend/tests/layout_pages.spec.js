@@ -140,7 +140,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     expect(wrapper.find('aside.side .side-brand').text()).toBe('赛博红枫')
     expect(wrapper.find('aside.side .side-brand').attributes('href')).toBe('/')
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
-      ['主页', '财务公开', '信息公开', '决议公开', '意见收集']
+      ['主页', '财务公开', '信息公开', '议事表决', '意见收集']
     )
     expect(wrapper.get('.cyber-link').attributes('href')).toBe('/cyber')
     expect(wrapper.get('.cyber-link').text()).toContain('赛博冥想')
@@ -156,7 +156,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     const { wrapper } = await mountLayout('/', { me: ME(null, [HEAD_UNIT]) })
     await flush()
     expect(wrapper.findAll('aside.side .side-nav .side-item .side-label').map((e) => e.text())).toEqual(
-      ['主页', '财务公开', '信息公开', '决议公开', '意见收集']
+      ['主页', '财务公开', '信息公开', '议事表决', '意见收集']
     )
     expect(wrapper.findAll('nav.tabbar a').map((a) => a.text())).toEqual(['首页', '信息公开', '赛博宇宙', '我的'])
     const sideIcon = wrapper.get('aside.side a[href="/cyber"] canvas.cyber-orb')
@@ -301,7 +301,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
 // ------------------------------------------------------------------ 我的房屋分区（MOD-123）
 describe('我的房屋分区宿主 Units.vue（US-214）', () => {
   const TITLES = {
-    identity: '房屋信息', pick: '认证产权', appeal: '身份核验', applications: '同住信息', appeals: '身份核验'
+    identity: '房屋信息', pick: '核验业主身份', appeal: '身份核验', applications: '同住信息', appeals: '身份核验'
   } // 改写：旧 6 个分区 → 本批 4 个分区；旧 appeals 路由复用申诉中心（默认“我的申请”Tab）
 
   it('TC-INT-890 / AC-300-01、AC-300-03、AC-291-01：各分区各只显示自己的卡片；身份页以页内 Tab 呈现（游客无“待我审批”Tab）；缺省与未知分区回退身份页', async () => {
@@ -374,7 +374,7 @@ describe('我的房屋分区宿主 Units.vue（US-214）', () => {
 describe('决议、报销二级分区（US-215）', () => {
   it('TC-INT-893 / AC-215-01：决议页按 section 请求 scope（public/mine/todo），页面没有 el-radio-group 切换条；分区标题随之变化', async () => {
     http.get.mockImplementation(fakeGet({ '/me': ME() }))
-    for (const [section, title] of [['public', '公开决议'], ['mine', '我发起的'], ['todo', '待我表决']]) {
+    for (const [section, title] of [['public', '议事记录'], ['mine', '我发起的'], ['todo', '待我表决']]) {
       document.body.innerHTML = ''
       http.get.mockClear()
       const { wrapper } = await mountPage(Resolutions, { props: { section } })
@@ -712,7 +712,7 @@ describe('AdminLayout（US-224、231）', () => {
     expect(wrapper.find('aside.admin-side .admin-brand-label').text()).toBe('管理后台')
     expect(wrapper.find('aside.admin-side .side-brand').attributes('href')).toBe('/admin')
     expect(wrapper.findAll('aside.admin-side .side-nav > .side-item .side-label').map((e) => e.text())).toEqual(
-      ['管理主页', '业主清册', '申诉', '房屋关系', '业委会席位', '审批流程', '财务', '账号', '内容管理', '审计/配置', '赛博']
+      ['管理主页', '业主清册', '申诉', '房屋关系', '业委会角色', '审批流程', '财务', '账号', '内容管理', '审计/配置', '赛博']
     )
     expect(wrapper.find('header.admin-bar nav').exists()).toBe(false)
     expect(wrapper.find('header.admin-bar').text()).not.toContain('退出')

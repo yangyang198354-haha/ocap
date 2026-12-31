@@ -41,7 +41,7 @@ describe('新版主页', () => {
     wrapper.unmount()
   })
 
-  it('公告封面优先使用缩略图，切换公开决议后查看全部和明细分别指向对应页面', async () => {
+  it('公告封面优先使用缩略图，切换议事记录后查看全部和明细分别指向对应页面', async () => {
     localStorage.setItem('ocap_token', 'guest')
     http.get.mockImplementation(routeTable({
       '/me': { profile: { nickname: '小枫' }, identities: { units: [], is_guest: true } },

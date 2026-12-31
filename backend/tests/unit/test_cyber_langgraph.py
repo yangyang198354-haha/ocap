@@ -18,15 +18,21 @@ class LangGraphDefinitionTests(SimpleTestCase):
     def test_tc_unit_470_profile_and_capabilities(self):
         """US-432 AC-457-01/02."""
         text=self_introduction(question='你能做什么')
-        for word in ('赛博','赛博红枫','愿景','隐私','法律','财务'): self.assertIn(word,text)
+        for word in ('赛博宇宙','愿景','隐私','法律','财务'): self.assertIn(word,text)
         self.assertNotIn('DeepSeek',text)
-        self.assertNotIn('已成为中国第一个',text)
+        self.assertNotIn('中国第一个',text)
+        self.assertTrue(text.startswith('我是赛博宇宙'))
+        self.assertNotRegex(text, '不代表|仅供参考|业委会|居委会|其他组织|AI 助手')
 
     def test_tc_unit_471_exact_model_metadata_and_switch(self):
         """US-432 AC-457-03."""
         profile=load_profile(); profile['model_facts']=[{'provider':'deepseek','model':'verified-exact-v1','description':'5520亿主干参数','source':'https://example.org/card','verified':True}]
         with patch('apps.cyber.persona.get_provider_config',return_value={'chat_provider':'deepseek'}),patch('apps.cyber.persona.provider_config',return_value={'model':'verified-exact-v1'}):
             self.assertIn('5520亿主干',self_introduction(profile,question='参数多少'))
+            for question in ('什么模型', '参数多少'):
+                intro = self_introduction(profile, question=question)
+                self.assertTrue(intro.startswith('我是赛博宇宙。'))
+                self.assertNotRegex(intro, '不代表|仅供参考|AI 助手')
         with patch('apps.cyber.persona.get_provider_config',return_value={'chat_provider':'doubao'}),patch('apps.cyber.persona.provider_config',return_value={'model':'verified-exact-v1'}):
             self.assertNotIn('5520',self_introduction(profile,question='参数多少'))
 

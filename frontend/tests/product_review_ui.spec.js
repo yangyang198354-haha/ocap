@@ -84,14 +84,14 @@ describe('我的房屋 Units.vue（分区宿主 + units/*）', () => {
 
   it('TC-UNIT-522 / AC-150-01：页面没有任何"专有部分 ID"或内部编号输入框；逐级选择组件存在', async () => {
     http.get.mockImplementation(table())
-    const { wrapper } = await mountPage(Units, { props: { section: 'pick' } }) // 原：整页；现：认证产权分区（旧名"选择房屋"）
+    const { wrapper } = await mountPage(Units, { props: { section: 'pick' } }) // 原：整页；现：核验业主身份分区（旧名"选择房屋"）
     const placeholders = wrapper.findAll('input').map((i) => i.attributes('placeholder') || '')
     expect(placeholders.join('|')).not.toMatch(/ID|编号|专有部分/)
     expect(wrapper.text()).not.toContain('专有部分 ID')
     expect(wrapper.findComponent({ name: 'UnitCascader' }).exists()).toBe(true)
   })
 
-  it('TC-UNIT-523 / AC-243-01、AC-236-02、AC-297-01（旧 AC-150-01）：选定房屋并填写实名后点"申请成为同住人"提交 {unit_id, applicant_name}，并提示"申请已提交，等待产权业主审批"；该按钮已从"认证产权"页迁至"我的同住人申请"页', async () => {
+  it('TC-UNIT-523 / AC-243-01、AC-236-02、AC-297-01（旧 AC-150-01）：选定房屋并填写实名后点"申请成为同住人"提交 {unit_id, applicant_name}，并提示"申请已提交，等待产权业主审批"；该按钮已从"核验业主身份"页迁至"我的同住人申请"页', async () => {
     // 改写：旧在 UnitsPick 上点"申请成为同住人" → 新在 UnitsApplications 上点；UnitsPick 不再有该按钮
     http.get.mockImplementation(table())
     http.post.mockResolvedValue({ id: 5, status: 'PENDING' })
@@ -120,7 +120,7 @@ describe('我的房屋 Units.vue（分区宿主 + units/*）', () => {
     await flush()
     for (const [role, label] of [['HEAD', '户主'], ['OWNER', '产权业主'], ['RESIDENT', '同住人']]) {
       http.post.mockResolvedValueOnce({ unit_id: 7, role })
-      await buttonOf(wrapper, '认证产权').trigger('click')
+      await buttonOf(wrapper, '核验业主身份').trigger('click')
       await flush()
       expect(success).toHaveBeenCalledWith(`认证成功，身份：${label}`)
     }
@@ -232,7 +232,7 @@ describe('个人中心 me/* 各页（原 Me.vue）', () => {
     expect(property.get('.housing-role').text()).toBe('户主')
     expect(wrapper.text()).not.toMatch(/HEAD|OWNER|RESIDENT/)
     expect(wrapper.findAll('input,select')).toHaveLength(0)
-    expect(summary.findAll('button').map((b) => b.text())).toEqual(['认证产权'])
+    expect(summary.findAll('button').map((b) => b.text())).toEqual(['核验业主身份'])
   })
 
   it('头像提示自动优化尺寸，类型先校验，5MB 限制作用于处理后的文件', async () => {
@@ -285,7 +285,7 @@ describe('个人中心 me/* 各页（原 Me.vue）', () => {
     await buttonOf(wrapper, '确认注销').trigger('click')
     await flush()
     expect(http.post.mock.calls.some((c) => c[0] === '/me/cancel')).toBe(true)
-    expect(vnodeText(messageBox.confirm.mock.calls.at(-1)[0])).toMatch(/接任[\s\S]*席位失效[\s\S]*关闭[\s\S]*不可恢复/)
+    expect(vnodeText(messageBox.confirm.mock.calls.at(-1)[0])).toMatch(/接任[\s\S]*业委会或业主代表角色权限将失效[\s\S]*关闭[\s\S]*不可恢复/)
   })
 })
 
@@ -311,7 +311,7 @@ describe('登录页、导航与内容详情', () => {
       return wrapper.find('nav.side-nav').text()
     }
     const plain = await nav(null)
-    for (const t of ['决议公开', '意见收集', '财务公开']) expect(plain).toContain(t)
+    for (const t of ['议事表决', '意见收集', '财务公开']) expect(plain).toContain(t)
     expect(plain).not.toContain('个人中心')
     for (const t of ['我的房屋', '待办']) expect(plain).not.toContain(t)
     const member = await nav('MEMBER')
@@ -394,7 +394,7 @@ describe('管理端页面', () => {
     await buttonOf(wrapper, '撤销认证').trigger('click')
     await flush()
     expect(adminHttp.post).toHaveBeenCalledWith('/admin/memberships/revoke', { user_id: 7, unit_id: 3 })
-    expect(vnodeText(messageBox.confirm.mock.calls[0][0])).toMatch(/失去该房屋的身份[\s\S]*户主接任/)
+    expect(vnodeText(messageBox.confirm.mock.calls[0][0])).toMatch(/失去该房屋对应的平台权限[\s\S]*户主接任/)
   })
 
   it('REQ-FUNC-293：同住人行显示"移除同住人"，确认后调用 /admin/memberships/revoke', async () => {
@@ -410,7 +410,7 @@ describe('管理端页面', () => {
     expect(vnodeText(messageBox.confirm.mock.calls[0][0])).toMatch(/不再是同住人/)
   })
 
-  it('TC-UNIT-541 / AC-159-02、AC-256-01/02、REQ-FUNC-292：赋予席位对话框没有"用户 ID"输入框；新：逐级选专有部分(UnitCascader，管理端选项接口)→选清册业主(姓名+完整手机号)→提交 registry_owner_id 且不含 user_id', async () => {
+  it('TC-UNIT-541 / AC-159-02、AC-256-01/02、REQ-FUNC-292：登记任职信息对话框没有"用户 ID"输入框；新：逐级选专有部分(UnitCascader，管理端选项接口)→选清册业主(姓名+完整手机号)→提交 registry_owner_id 且不含 user_id', async () => {
     const wrapper = await mountAdmin(AdminSeats, {
       '/admin/committee/seats': { count: 0, results: [] }, '/admin/committee/config': { cap_member: 5 },
       '/admin/registry/unit-options': { level: 'building', skipped: [], has_empty: false, options: [{ value: '1' }] },
@@ -418,7 +418,7 @@ describe('管理端页面', () => {
         { owner_id: 11, name: '业主甲', phone: '13800000001', seated: false, registered: false },
         { owner_id: 12, name: '业主乙', phone: '13900000002', seated: true, registered: true }] }
     })
-    await buttonOf(wrapper, '赋予席位').trigger('click')
+    await buttonOf(wrapper, '登记任职信息').trigger('click')
     await flush()
     const dialog = document.body
     const placeholders = [...dialog.querySelectorAll('input')].map((i) => i.getAttribute('placeholder') || '')
@@ -430,7 +430,7 @@ describe('管理端页面', () => {
     expect(adminHttp.get).toHaveBeenCalledWith('/admin/committee/owner-candidates', { params: { unit_id: 5 } })
     expect(dialog.textContent).toContain('业主甲')
     expect(dialog.textContent).toContain('13800000001')
-    expect(dialog.textContent).toContain('已有有效席位')
+    expect(dialog.textContent).toContain('已有有效的平台角色')
     const radios = [...dialog.querySelectorAll('.seat-holder-owners input[type=radio]')]
     expect(radios).toHaveLength(2)
     expect(radios[1].disabled).toBe(true)

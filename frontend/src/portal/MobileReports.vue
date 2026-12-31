@@ -124,7 +124,7 @@
         </template>
         <template v-else-if="sheet==='统计说明'">
           <p>余额和收支只统计启用账户。色条表示余额占比，本月按自然月统计。净额为所选范围内的收入减支出。</p>
-          <p>季报和年报在周期结束后生成。全部账户报表包含历史账户，期末结余为期初结余加收入、减支出。旧口径和待更新报表请单独核对。</p>
+          <p>报表由平台汇总，具体金额请核对原始凭证。季报和年报在周期结束后生成。全部账户报表包含历史账户，期末结余为期初结余加收入、减支出。旧口径和待更新报表请单独核对。</p>
         </template>
         <FinanceManage v-else-if="auth.isCommittee" :current="current" @generated="sheet='';refresh()" />
       </InfoSheet>

@@ -315,7 +315,7 @@ describe('列表、财务及决议流程', () => {
     expect(byText(wrapper, 'button', '撤回')).toBeUndefined()
   })
 
-  it('公开决议分组，待我处理使用 todo，发起限定主任和副主任', async () => {
+  it('议事记录分组，待我处理使用 todo，发起限定主任和副主任', async () => {
     respondWith({
       'GET /me': user('MEMBER'),
       'GET /resolutions': ({ scope }) => scope === 'public' ? { count: 2, results: [
@@ -324,7 +324,7 @@ describe('列表、财务及决议流程', () => {
     })
     const { wrapper } = await mountPage(Resolutions)
     expect(wrapper.text()).toContain('进行中')
-    expect(wrapper.text()).toContain('历史决议')
+    expect(wrapper.text()).toContain('历史记录')
     expect(byText(wrapper, 'button', '发起决议')).toBeUndefined()
     await click(wrapper, '待我处理')
     expect(requests().filter(row => row.path === '/resolutions').map(row => row.data.scope)).toEqual(['public', 'todo'])

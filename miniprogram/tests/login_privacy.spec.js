@@ -121,6 +121,8 @@ describe('小程序登录同意与记住我', () => {
     wrapper.unmount()
     const { wrapper: policy } = await mountPage(Privacy, { token: '' })
     expect(policy.text()).toContain(PRIVACY_VERSION)
+    expect(policy.text()).toContain('平台不代表业委会、居委会')
+    expect(policy.text()).toContain('55086934@qq.com')
     expect(policy.text()).toContain('查看、更正与注销')
     expect(requests()).toHaveLength(0)
     await byText(policy, 'button', '返回').trigger('click')

@@ -65,13 +65,13 @@ describe('Units 分区页 姓名核对与申诉（UnitsPick / UnitsAppeal）', (
   }
   const certifyPosts = () => http.post.mock.calls.filter((c) => c[0] === '/certifications')
 
-  it('TC-UNIT-667 / AC-200-02：姓名为空或纯空格点"认证产权"——提示"请输入姓名"，不发起认证请求', async () => {
+  it('TC-UNIT-667 / AC-200-02：姓名为空或纯空格点"核验业主身份"——提示"请输入姓名"，不发起认证请求', async () => {
     const warn = vi.spyOn(ElMessage, 'warning').mockImplementation(() => {})
     const { wrapper } = await mountWithUnit(UnitsPick)
-    await buttonOf(wrapper, '认证产权').trigger('click')
+    await buttonOf(wrapper, '核验业主身份').trigger('click')
     await flush()
     await wrapper.find('input[placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）"]').setValue('   ')
-    await buttonOf(wrapper, '认证产权').trigger('click')
+    await buttonOf(wrapper, '核验业主身份').trigger('click')
     await flush()
     expect(warn).toHaveBeenCalledWith('请输入姓名')
     expect(warn).toHaveBeenCalledTimes(2)
@@ -83,7 +83,7 @@ describe('Units 分区页 姓名核对与申诉（UnitsPick / UnitsAppeal）', (
     const { wrapper } = await mountWithUnit(UnitsPick, 7)
     http.post.mockResolvedValue({ unit_id: 7, role: 'HEAD' })
     await wrapper.find('input[placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）"]').setValue('  张三 ')
-    await buttonOf(wrapper, '认证产权').trigger('click')
+    await buttonOf(wrapper, '核验业主身份').trigger('click')
     await flush()
     expect(http.post).toHaveBeenCalledWith('/certifications', { unit_id: 7, name: '张三' })
   })
@@ -94,7 +94,7 @@ describe('Units 分区页 姓名核对与申诉（UnitsPick / UnitsAppeal）', (
     const { wrapper, router, pinia } = await mountWithUnit(UnitsPick, 7)
     http.post.mockRejectedValue({ code: 'OWNER_NOT_MATCHED', message: '清册该户业主为李某某 138****0001', details: { appeal_available: true } })
     await wrapper.find('input[placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）"]').setValue('张三')
-    await buttonOf(wrapper, '认证产权').trigger('click')
+    await buttonOf(wrapper, '核验业主身份').trigger('click')
     await flush()
     expect(warn).toHaveBeenCalledWith('姓名与手机号未能通过核对，请上传产权证明并提交认证申请')
     expect(error).not.toHaveBeenCalled()
@@ -478,7 +478,7 @@ describe('AdminSeats.vue 待生效', () => {
 
   it('TC-UNIT-688 / AC-205-01：赋予对话框不再要求开始日不早于今天——日期选择器无 disabledDate，提示"结束日须晚于今天"', async () => {
     const wrapper = await mountSeats([])
-    await buttonOf(wrapper, '赋予席位').trigger('click')
+    await buttonOf(wrapper, '登记任职信息').trigger('click')
     await flush()
     expect(document.body.textContent).toContain('须晚于今天')
     expect(document.body.textContent).not.toContain('不得早于今天')

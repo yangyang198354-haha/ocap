@@ -97,7 +97,7 @@
       </template>
       <view v-if="sheet==='info'" class="ui-help">
         余额和收支仅统计启用账户，色条表示各账户余额占比。本月按自然月计算。净额为所选范围内的收入减支出。
-        季报和年报在周期结束后生成，全部账户报表保留历史账户。期末结余为期初结余加收入、减支出。旧口径及待更新报表请单独核对。
+        报表由平台汇总，具体金额请核对原始凭证。季报和年报在周期结束后生成，全部账户报表保留历史账户。期末结余为期初结余加收入、减支出。旧口径及待更新报表请单独核对。
       </view>
       <template v-if="auth.isCommittee && sheet==='manage'">
         <button class="wb-button" @click="sheet='period'">重新生成报表</button>

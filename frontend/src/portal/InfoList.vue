@@ -2,10 +2,10 @@
   <div class="page" :class="{ split: wide }">
     <PageHead v-if="desktop" title="信息公开" description="公告、公示与小区动态">
       <template v-if="wide">
-        <input v-model.trim="search" type="search" aria-label="搜索已加载的公告" placeholder="搜索已加载的标题、摘要或作者" />
+        <input v-model.trim="search" type="search" aria-label="搜索已加载的公告" placeholder="搜索已加载的标题、摘要或署名" />
         <button v-for="name in modes" :key="name" class="filter" :aria-pressed="mode === name" @click="mode = name">{{ name }}</button>
         <button class="filter" @click="reverse = !reverse">{{ reverse ? '最早优先 ↑' : '最新优先 ↓' }}</button>
-        <router-link to="/resolutions">公开决议 ↗</router-link>
+        <router-link to="/resolutions">议事记录 ↗</router-link>
       </template>
       <el-button :disabled="feed.loading" @click="reset">刷新</el-button>
     </PageHead>
@@ -41,7 +41,7 @@
             <div class="info-record-body">
               <h2 class="info-record-title"><router-link :to="`/info/${item.id}`">{{ item.title }}</router-link></h2>
               <div class="info-publication">
-                <span>作者：{{ item.publication?.author || '未署名' }}</span>
+                <span>署名：{{ item.publication?.author || '未署名' }}</span>
                 <span>发布地点：{{ item.publication?.location || '未填写' }}</span>
                 <time :datetime="item.published_at">发布时间：{{ formatDateTime(item.published_at) }}</time>
               </div>

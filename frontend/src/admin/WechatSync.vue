@@ -7,7 +7,7 @@
     </div>
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="ready">
-      <p class="muted">首次启用会匹配历史文章，缺失的图文将直接发布。之后仅同步新增和变化的文章。公众号正文优先，本地更改可能被覆盖。未发布修订稿将保留并提示处理。</p>
+      <p class="muted">启用前请核实图文转载权限和原始署名。首次启用会匹配历史文章，缺失的图文将直接发布。之后仅同步新增和变化的文章。公众号正文优先，本地更改可能被覆盖。未发布修订稿将保留并提示处理。</p>
       <el-alert v-if="offlineTimer" type="warning" :closable="false"
                 title="未收到近期调度信号，请检查服务器的 ocap-wechat-sync.timer" />
       <div class="controls">

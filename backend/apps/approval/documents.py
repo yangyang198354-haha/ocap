@@ -14,7 +14,7 @@ def capture_subject_document(instance) -> dict:
         from apps.resolutions.models import Resolution
         row = Resolution.objects.filter(id=subject_id).first()
         if row is not None:
-            title, label = row.title, "业委会决议"
+            title, label = row.title, "业委会议题"
             fields = [("正文", row.content), ("审批模式", row.get_approval_mode_display())]
     elif kind == "claim":
         from apps.claims.models import Claim

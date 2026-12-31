@@ -119,7 +119,7 @@ beforeEach(async () => {
 afterEach(() => { delete window.matchMedia })
 
 describe('TC-E2E-910 手机号注册 → 引导 → 确认 → 房屋信息', () => {
-  it('注册（匹配 12 套）→ 自动进入认证产权页并显示引导 → 展开更多、取消 2 套 → 确认 10 套 → 两个地址显示同一页（10 行含类型与面积）→ 引导消失、无"自动认证"提示', async () => {
+  it('注册（匹配 12 套）→ 自动进入核验业主身份页并显示引导 → 展开更多、取消 2 套 → 确认 10 套 → 两个地址显示同一页（10 行含类型与面积）→ 引导消失、无"自动认证"提示', async () => {
     const pool = POOL(12)
     install({ matches: pool })
     const success = vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
@@ -134,7 +134,7 @@ describe('TC-E2E-910 手机号注册 → 引导 → 确认 → 房屋信息', ()
     expect(success).toHaveBeenCalledWith('注册成功')
     expect(success.mock.calls.flat().join('|')).not.toContain('自动认证')
     // 引导页：认证产权、折叠 10 + 展开更多 + 已选 12
-    expect(mainTitles(wrapper)).toEqual(['认证产权', '发现您名下的专有部分'])
+    expect(mainTitles(wrapper)).toEqual(['核验业主身份', '发现您名下的专有部分'])
     expect(wrapper.find('main').text()).toContain('展开更多（还有 2 套）')
     expect(wrapper.find('main').text()).toContain('已选 12 套')
     expect(S.owned).toHaveLength(0) // 未确认前无任何绑定
@@ -173,7 +173,7 @@ describe('TC-E2E-910 手机号注册 → 引导 → 确认 → 房屋信息', ()
 })
 
 describe('TC-E2E-911 选择"不是"后不再强制弹出，仍可手动认证入口', () => {
-  it('注册 → 引导 → "不是"→ 无绑定、房屋信息页显示提醒 → 再次进入认证产权页不再出现引导 → 主页空状态"去认证产权"', async () => {
+  it('注册 → 引导 → "不是"→ 无绑定、房屋信息页显示提醒 → 再次进入核验业主身份页不再出现引导 → 主页空状态"去核验业主身份"', async () => {
     install({ matches: POOL(1) })
     vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     const wrapper = await mountApp()
@@ -191,13 +191,13 @@ describe('TC-E2E-911 选择"不是"后不再强制弹出，仍可手动认证入
     expect(S.owned).toHaveLength(0)
     expect(wrapper.find('.registry-match').exists()).toBe(false)
     await go('/units')
-    expect(wrapper.find('main').text()).toContain('您还没有认证任何专有部分，请先认证产权')
+    expect(wrapper.find('main').text()).toContain('您还没有关联房屋，请先核验业主身份')
     expect(wrapper.find('main').findAll('.housing-property')).toHaveLength(0)
     expect(mainTitles(wrapper)).toEqual(['房屋信息', '暂无已认证房屋'])
     expect(tabLabels(wrapper)).toEqual(['房屋信息']) // 无待审批 Tab
     await go('/units/pick') // 再次进入不再弹出
     expect(wrapper.find('.registry-match').exists()).toBe(false)
-    expect(mainTitles(wrapper)).toEqual(['认证产权'])
+    expect(mainTitles(wrapper)).toEqual(['核验业主身份'])
     await go('/')
     const homeLink = wrapper.findAll('main a').find((a) => a.text() === '去认证')
     expect(homeLink.attributes('href')).toBe('/units/pick')
@@ -205,18 +205,18 @@ describe('TC-E2E-911 选择"不是"后不再强制弹出，仍可手动认证入
   })
 })
 
-describe('TC-E2E-912 游客：提醒、认证产权入口与同住人申请迁移', () => {
-  it('游客在身份页点提醒内"认证产权"→ 认证产权页无同住人按钮 → 经提示链接进入同住人申请页 → 选房申请（无姓名）→ 列表出现待审批', async () => {
+describe('TC-E2E-912 游客：提醒、核验业主身份入口与同住人申请迁移', () => {
+  it('游客在身份页点提醒内"核验业主身份"→ 核验业主身份页无同住人按钮 → 经提示链接进入同住人申请页 → 选房申请（无姓名）→ 列表出现待审批', async () => {
     install()
     vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     localStorage.setItem('ocap_token', 'TOK')
     const wrapper = await mountApp()
     await go('/me/identity')
-    expect(wrapper.find('main').text()).toContain('您还没有认证任何专有部分，请先认证产权')
-    await wrapper.find('main').findAll('button').find((b) => b.text() === '认证产权').trigger('click')
+    expect(wrapper.find('main').text()).toContain('您还没有关联房屋，请先核验业主身份')
+    await wrapper.find('main').findAll('button').find((b) => b.text() === '核验业主身份').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units/pick'))
     await settle()
-    expect(mainTitles(wrapper)).toEqual(['认证产权'])
+    expect(mainTitles(wrapper)).toEqual(['核验业主身份'])
     expect(wrapper.find('input[placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）"]').exists()).toBe(true) // AC-238-01
     expect(wrapper.text()).toContain('您本人的姓名')
     expect(buttonOf(wrapper, '申请成为同住人')).toBeUndefined()

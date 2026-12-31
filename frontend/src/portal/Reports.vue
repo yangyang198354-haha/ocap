@@ -1,6 +1,6 @@
 <template>
   <div class="page reports-page business-page">
-    <PageHead title="财务报表" description="社区财务看板">
+    <PageHead title="财务报表" description="平台收支汇总，具体金额请核对原始凭证">
       <select v-if="accounts.length" class="community-select" aria-label="看板年份" v-model="year">
         <option v-for="n in current - 1999" :key="n" :value="current - n + 1">{{ current - n + 1 }} 年</option>
       </select>

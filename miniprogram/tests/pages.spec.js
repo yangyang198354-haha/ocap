@@ -248,21 +248,18 @@ describe('投票提交（CR-014）', () => {
     expect(wrapper.get('.res-business').text()).toContain('张林')
   })
 
-  it('意见收集按楼栋筛选，不渲染个人资料或答卷', async () => {
+  it.each(['OPEN','CLOSED'])('意见收集 %s 展示参与头像，点击跳转主页', async status => {
     respondWith({
-      'GET /polls/5': { ...POLL, kind:'SURVEY', status:'CLOSED',results:{responses:2,questions:[]} },
+      'GET /polls/5': { ...POLL, kind:'SURVEY', status, results:{responses:1,questions:[]} },
       'GET /polls/5/participants': {results:[
-        {building:'1',specific_part:'1栋101',display_name:'隐私姓名',answers:'秘密回答'},
-        {building:'2',specific_part:'2栋202'}]}
+        {user_id:8, display_name:'听竹', specific_part:'1栋101', answers:'秘密回答'}]}
     })
     const { wrapper } = await mountPage(PollDetail, { query: {id:'5'} })
-    await wrapper.find('[role="button"][aria-expanded]').trigger('click')
+    await wrapper.get('.res-toggle').trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('1栋101')
-    expect(wrapper.text()).not.toMatch(/隐私姓名|秘密回答/)
-    await wrapper.findAll('button').find(b=>b.text()==='2栋').trigger('click')
-    expect(wrapper.text()).toContain('2栋202')
-    expect(wrapper.text()).not.toContain('1栋101')
+    expect(wrapper.text()).not.toMatch(/1栋101|秘密回答/)
+    await wrapper.get('.res-person').trigger('click')
+    expect(uni.navigateTo).toHaveBeenCalledWith({url:'/pages/account/user?id=8'})
   })
 
   it('多户可查看本户答案，另一户独立提交并携带专有部分编号', async () => {

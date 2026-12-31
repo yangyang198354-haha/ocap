@@ -2,7 +2,8 @@
   <view class="res-part" @click.stop>
     <view class="wb-pair">
       <button class="res-toggle" :aria-expanded="expanded" @click="toggle">
-        已参与 {{ count }} / {{ expected ?? '—' }}
+        <text v-if="poll && !row.participation">{{ roster.count == null ? '查看参与情况' : '已参与 ' + roster.count + ' 人' }}</text>
+        <text v-else>已参与 {{ count }} / {{ expected ?? '—' }}</text>
         <view v-if="!expanded" class="res-pile">
           <view v-for="(p,i) in preview" :key="i" class="res-mini"><Portrait :person="p" /></view>
         </view>
@@ -14,7 +15,7 @@
     <view v-if="!detail && expected" class="res-track"><view class="res-progress" :style="{width: Math.min(100,percent)+'%'}" /></view>
     <view v-if="expanded" class="res-roster">
       <view v-if="roster.rows.length" class="res-people">
-        <button v-for="p in roster.rows" :key="p.user_id" class="res-person" :aria-label="'查看'+p.display_name+'的名片'" @click="open(p)">
+        <button v-for="p in roster.rows" :key="p.user_id" class="res-person" :aria-label="'查看'+p.display_name+(row.kind==='SURVEY'?'的个人主页':'的名片')" @click="open(p)">
           <view class="res-face"><Portrait :person="p" /></view>
         </button>
       </view>
@@ -67,6 +68,7 @@ const preview = computed(() => (roster.rows.length ? roster.rows : props.row.par
 let request = 0
 function toggle() {
   expanded.value = !expanded.value
+  if (expanded.value && props.poll && props.row.status === 'OPEN') reset()
   if (expanded.value && roster.count === null) load()
 }
 function close() {
@@ -75,6 +77,10 @@ function close() {
 }
 async function open(person) {
   if (!person.user_id) return
+  if (props.row.kind === 'SURVEY') {
+    uni.navigateTo({ url: '/pages/account/user?id=' + person.user_id })
+    return
+  }
   const current = ++request
   selected.value = person
   profile.value = null

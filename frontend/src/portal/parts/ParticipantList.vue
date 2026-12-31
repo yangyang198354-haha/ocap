@@ -8,8 +8,8 @@
         <li v-for="(p, index) in items" :key="p.user_id ?? index" class="participant-item">
           <component :is="p.user_id ? RouterLink : 'span'" class="participant-person"
             :to="p.user_id ? '/users/' + p.user_id + '/profile' : undefined"
-            :aria-label="p.user_id ? '查看' + p.display_name + '的名片' : p.display_name"
-            @click.capture.exact.prevent="p.user_id && showCard(p)">
+            :aria-label="p.user_id ? '查看' + p.display_name + (direct ? '的个人主页' : '的名片') : p.display_name"
+            @click.capture.exact="handleClick($event, p)">
             <AuthImage v-if="p.avatar_url" :src="p.avatar_url" alt="" :size="34" class="participant-avatar" />
             <span v-else class="participant-avatar participant-avatar-default" aria-hidden="true">{{ initial(p.display_name) }}</span>
           </component>
@@ -37,7 +37,8 @@ import { meApi } from '@/shared/api'
 import { RouterLink } from 'vue-router'
 import AuthImage from './AuthImage.vue'
 
-defineProps({
+const props = defineProps({
+  direct: Boolean,
   count: Number,
   hideCount: Boolean,
   items: { type: Array, default: () => [] },
@@ -46,6 +47,11 @@ defineProps({
 
 const open=ref(false), selected=ref(null), profile=ref(null), failed=ref(false)
 const publicName = computed(() => profile.value?.real_name === selected.value?.real_name ? profile.value?.real_name : null)
+function handleClick(event, person) {
+  if (props.direct || !person.user_id) return
+  event.preventDefault()
+  showCard(person)
+}
 async function showCard(person) {
   open.value=true
   selected.value=person

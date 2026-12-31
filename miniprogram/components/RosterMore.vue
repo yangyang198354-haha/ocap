@@ -33,6 +33,6 @@ function observe() {
   }
 }
 onMounted(observe)
-watch(() => [props.roster.loading, props.roster.rows.length, props.roster.selected], observe, { flush: 'post' })
+watch(() => [props.roster.loading, props.roster.rows.length], observe, { flush: 'post' })
 onUnmounted(disconnect)
 </script>

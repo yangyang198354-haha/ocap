@@ -7,9 +7,13 @@
         :title="poll.title" :creator="poll.creator_name" :start="poll.created_at" :deadline="poll.deadline" />
       <ActivityContent :title="rep?'表决事项':'征集说明'" :text="matter" :files="poll.attachments" />
       <RepresentativeResult v-if="poll.status==='CLOSED'" :poll="poll" :result="result" @retry="loadResult" />
+      <view v-else class="wb-card resolutions">
+        <view class="res-subtitle">参与人员名单</view>
+        <Participants :key="String(submitted)" :row="poll" poll detail />
+      </view>
       <view v-if="poll.status==='OPEN'" class="wb-card">
         <view class="wb-note">{{ scopeLabel(poll) }} · {{ poll.questions.length }} 道题</view>
-        <view v-if="unit" class="ui-help">每个专有部分限交一份，提交人和答案对本专有部分的产权业主可见。</view>
+        <view v-if="unit" class="ui-help">每个专有部分限交一份。参与名单展示头像，仅本人可查看自己的答案。</view>
         <view v-else-if="submitted || poll.my_response" class="ui-label">你已提交，本次回答无法修改。截止后可查看汇总结果。</view>
         <view v-else-if="!poll.can_respond" class="ui-help">你不在本次参与范围内，截止后可查看汇总结果。</view>
         <view v-else class="ui-help">每人仅可提交一次，截止前不展示汇总结果。</view>
@@ -28,7 +32,7 @@
             <view style="white-space:pre-wrap;overflow-wrap:anywhere">{{ answerText(q,answers[q.id]) }}</view>
           </view>
         </template>
-        <view v-else-if="unit.responded" class="ui-help">仅提交人和本专有部分的产权业主可查看答案。</view>
+        <view v-else-if="unit.responded" class="ui-help">仅提交人本人可查看答案。</view>
       </view>
       <Questions v-if="poll.status==='OPEN' && !unit?.responded" :questions="poll.questions" :answers="answers" :readonly="!canAnswer" :invalid="invalid" @change="choose" />
       <view v-if="canAnswer" class="wb-dock">
@@ -62,6 +66,7 @@ import ActivityContent from '@/components/ActivityContent.vue'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import UiSheet from '@/components/UiSheet.vue'
 import UiState from '@/components/UiState.vue'
+import Participants from '../resolutions/Participants.vue'
 import RepresentativeResult from '../resolutions/RepresentativeResult.vue'
 import Questions from './Questions.vue'
 import { scopeLabel, answerText } from './pollPresentation'

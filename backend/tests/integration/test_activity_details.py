@@ -33,17 +33,25 @@ class ActivityDetailsTests(ApiTestBase):
         url = f"/polls/{data['id']}"
         self.assert_ok(self.api("post", url + "/responses", {"answers": [
             {"question_id": data["questions"][0]["id"], "value": "私人意见"}]}, token=token), 201)
-        self.assert_error(self.api("get", url + "/participants", token=self.token), 409, "NOT_CLOSED")
+        live = self.assert_ok(self.api("get", url + "/participants", token=self.token)).json()
+        self.assertEqual(live["count"], 1)
+        self.assertEqual(set(live["results"][0]), {"user_id", "display_name", "avatar_url", "voted_at"})
+        self.assert_error(self.api("get", url + "/result", token=self.token), 409, "NOT_CLOSED")
         Poll.objects.filter(pk=data["id"]).update(deadline=timezone.now()-timedelta(seconds=1))
         self.assertEqual(self.api("get", url + "/participants").status_code, 401)
         return url + "/participants"
 
-    def test_survey_roster_only_unit_fields(self):
-        _, token = self.make_resident(self.unit)
+    def test_survey_roster_first_participation_only(self):
+        resident, token = self.make_resident(self.unit)
         url = self.answer_and_close("SURVEY", token)
+        poll = Poll.objects.get(kind="SURVEY")
+        for user, unit in [(self.rep, self.rep_unit), (resident, self.make_unit())]:
+            PollResponse.objects.create(poll=poll, user=user, unit=unit, account_slot=None)
         data = self.api("get", url, token=self.guest).json()
-        self.assertEqual(data, {"kind": "SURVEY", "count": 1, "results": [
-            {"building": self.unit.building, "specific_part": self.unit.specific_part}]})
+        self.assertEqual(data["count"], 2)
+        self.assertEqual([r["user_id"] for r in data["results"]], [resident.pk, self.rep.pk])
+        for row in data["results"]:
+            self.assertEqual(set(row), {"user_id", "display_name", "avatar_url", "voted_at"})
 
     def test_both_rosters_respect_profile_visibility(self):
         self.make_seat(self.make_owner()[0], "REPRESENTATIVE")
@@ -80,11 +88,10 @@ class ActivityDetailsTests(ApiTestBase):
                 data = self.api("get", url, {"page": page, "page_size": 1}, token=self.guest).json()
                 self.assertEqual((data["count"], data["page"], data["page_size"]), (2, page, 1))
                 self.assertEqual(data["results"], all_rows[page-1:page])
-                if url == survey_url and page == 1:
-                    self.assertEqual(data["buildings"], [{"value": "1", "count": 1}, {"value": "10", "count": 1}])
-        filtered = self.api("get", survey_url, {"page_size": 1, "building": "10"}, token=self.guest).json()
-        self.assertEqual(filtered["count"], 1)
-        self.assertEqual(filtered["results"], [{"building": "10", "specific_part": self.rep_unit.specific_part}])
+                self.assertNotIn("buildings", data)
+        unfiltered = self.api("get", survey_url, {"page_size": 1, "building": "10"}, token=self.guest).json()
+        self.assertEqual(unfiltered["count"], 2)
+        self.assertEqual(unfiltered["results"][0]["user_id"], self.chair.pk)
 
     def test_materials_and_ownership(self):
         with tempfile.TemporaryDirectory() as folder, self.settings(MEDIA_ROOT=folder):

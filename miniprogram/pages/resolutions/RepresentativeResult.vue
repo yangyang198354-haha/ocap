@@ -30,11 +30,10 @@
       </view>
     </template>
     <view v-else class="wb-empty" @click="$emit('retry')">重新加载结果 ›</view>
-    <view v-if="poll.status==='CLOSED' && poll.kind==='REP_VOTE'" class="wb-card">
+    <view v-if="poll.status==='CLOSED'" class="wb-card">
       <view class="res-subtitle">参与人员名单</view>
       <Participants :row="row" poll detail />
     </view>
-    <SurveyUnits v-else-if="poll.status==='CLOSED' && poll.kind==='SURVEY'" :key="poll.id" :poll-id="poll.id" :count="result?.responses" />
     <view v-if="poll.kind==='REP_VOTE'" class="wb-card">
       <view class="res-subtitle">决议过程</view>
       <view class="wb-step APPROVED">发起业主代表表决<view class="wb-note">{{ formatDateTime(poll.created_at) }}</view></view>
@@ -48,12 +47,11 @@ import { formatDateTime } from '@/utils/labels'
 import { voteShare } from '@/utils/voteShare'
 import { computed } from 'vue'
 import Participants from './Participants.vue'
-import SurveyUnits from '../polls/SurveyUnits.vue'
 const props=defineProps({ poll: Object, result: Object })
 const questions=computed(()=>(props.result?.questions || []).map(q=>q.counts ? {
   ...q, requiredVotes:Math.floor(q.denominator/2)+1,
   share:voteShare({agree:q.counts.AGREE,disagree:q.counts.DISAGREE,abstain:q.counts.ABSTAIN})
 } : q))
-const row=computed(()=>({id:props.poll.id, participation:{voted:props.result?.responses,expected:props.result?.participants}}))
+const row=computed(()=>({id:props.poll.id, kind:props.poll.kind, participation:props.poll.kind==='REP_VOTE' ? {voted:props.result?.responses,expected:props.result?.participants} : null}))
 defineEmits(['retry'])
 </script>

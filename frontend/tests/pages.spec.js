@@ -1,5 +1,6 @@
 // TC-WEB-017~：关键页面挂载渲染与提交（真实页面 + 真实 api.js + 真实 store，仅 mock HTTP 层）
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 
 const mocked = await vi.hoisted(async () => {
@@ -246,59 +247,48 @@ describe('投票提交（CR-014）', () => {
     wrapper.unmount()
   })
 
-  it('意见收集从完整楼栋列表筛选，忽略切换前迟到的下一页', async () => {
-    let finish
-    const requests = []
+  it.each([true, false])('意见收集进行中按顺序展示头像并直达主页 mobile=%s', async mobile => {
+    const people = [8, 3].map(user_id => ({ user_id, display_name:'住户' + user_id,
+      specific_part:'1栋101', answers:'秘密回答' }))
     http.get.mockImplementation(routeTable({
-      '/polls/5': { ...POLL, kind:'SURVEY', status:'CLOSED', results:{responses:33, questions:[]} },
-      '/polls/5/participants': ({ params }) => {
-        requests.push(params)
-        if (params.building === '2') return { page_size:32, count:1, results:[{building:'2', specific_part:'2栋202'}] }
-        if (params.page === 2) return new Promise(resolve => { finish = resolve })
-        return {
-          page_size:32, count:33, buildings:[{value:'1',count:32},{value:'2',count:1}],
-          results:Array.from({length:32}, (_, i) => ({building:'1',specific_part:'1栋'+(101+i)}))
-        }
-      }
+      '/polls/5': { ...POLL, deadline:'2099-12-01T00:00:00Z' },
+      '/polls/5/participants': { results:people }
     }))
-    const { wrapper } = await mountPage(PollDetail, { path:'/polls/5' })
+    const { wrapper, router } = await mountPage(PollDetail, {
+      path:'/polls/5', provide:{mobileParticipation:ref(mobile)}
+    })
     await wrapper.get('button.toggle').trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('共 33 个专有部分')
-    expect(wrapper.text()).not.toContain('部分历史反馈')
-    await wrapper.get('.roster-more').trigger('click')
-    await wrapper.findAll('.buildings button').find(b => b.text()==='2栋').trigger('click')
+    expect(wrapper.findAll('.participant-person').map(a=>a.attributes('href')))
+      .toEqual(['/users/8/profile','/users/3/profile'])
+    expect(wrapper.text()).not.toMatch(/1栋101|秘密回答/)
+    expect(wrapper.find('.buildings').exists()).toBe(false)
+    await wrapper.get('.participant-person').trigger('click')
     await flushPromises()
-    expect(requests[2]).toEqual({page:1, page_size:32, building:'2'})
-    finish({page_size:32, count:33, results:[{building:'2', specific_part:'2栋202'}]})
-    await flushPromises()
-    expect(wrapper.get('.units').text()).toBe('2栋202')
-    expect(wrapper.text()).toContain('共 1 个专有部分')
+    expect(router.currentRoute.value.path).toBe('/users/8/profile')
+    wrapper.unmount()
   })
 
-  it('意见收集按楼栋筛选，不渲染个人资料或答卷', async () => {
+  it('代表表决进行中可以查看名单，重新展开刷新参与情况', async () => {
+    let count = 0
     http.get.mockImplementation(routeTable({
-      '/polls/5': { ...POLL, kind:'SURVEY', status:'CLOSED',results:{responses:2,questions:[]} },
-      '/polls/5/participants': {results:[
-        {building:'1',specific_part:'1栋101',display_name:'隐私姓名',answers:'秘密回答'},
-        {building:'2',specific_part:'2栋202'}]}
+      '/polls/5': { ...POLL, kind:'REP_VOTE', deadline:'2099-12-01T00:00:00Z' },
+      '/polls/5/participants': () => ({results:Array.from({length:++count}, (_,i)=>({user_id:i+1}))})
     }))
-    const { wrapper } = await mountPage(PollDetail, { path: '/polls/5' })
-    await wrapper.find('button.toggle').trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).toContain('1栋101')
-    expect(wrapper.text()).not.toMatch(/隐私姓名|秘密回答/)
-    await wrapper.findAll('button').find(b=>b.text()==='2栋').trigger('click')
-    expect(wrapper.text()).toContain('2栋202')
-    expect(wrapper.text()).not.toContain('1栋101')
+    const { wrapper } = await mountPage(PollDetail, {path:'/polls/5'})
+    for (const n of [1,2]) {
+      await wrapper.get('button.toggle').trigger('click')
+      await flushPromises()
+      expect(wrapper.findAll('.participant-person')).toHaveLength(n)
+      await wrapper.get('button.toggle').trigger('click')
+    }
+    wrapper.unmount()
   })
 
-  it('切换专有部分隔离答案，提交冲突后显示本户实际提交人和答案', async () => {
+  it('切换专有部分隔离答案，提交冲突后不显示他人的答案', async () => {
     const units = [11, 12].map(unit_id => ({ unit_id, specific_part: '房屋' + unit_id, responded: false }))
-    const response = { submitted_by: '住户甲', submitted_at: '2026-12-01T10:00:00Z',
-      answers: [{ question_id: 1, value: '乙' }, { question_id: 2, value: 'DISAGREE' }] }
     http.get.mockResolvedValueOnce({ ...POLL, units }).mockResolvedValueOnce({
-      ...POLL, units: [units[0], { ...units[1], responded: true, response }]
+      ...POLL, units: [units[0], { ...units[1], responded: true }]
     })
     http.post.mockRejectedValueOnce({ code: 'ALREADY_VOTED', message: '本户已提交' })
     const { wrapper } = await mountPage(PollDetail, { path: '/polls/5' })
@@ -313,8 +303,8 @@ describe('投票提交（CR-014）', () => {
     await button(wrapper, '确认提交').trigger('click')
     await flushPromises()
     expect(http.post).toHaveBeenCalledWith('/polls/5/responses', expect.objectContaining({ unit_id: 12 }))
-    expect(wrapper.text()).toContain('住户甲')
-    expect(wrapper.text()).toContain('反对')
+    expect(wrapper.text()).toContain('仅提交人本人可查看答案')
+    expect(wrapper.text()).not.toContain('住户甲')
     expect(button(wrapper, '一键提交')).toBeUndefined()
     wrapper.vm.unitId = 11
     await flushPromises()

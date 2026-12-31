@@ -45,7 +45,7 @@
         <el-option label="仅产权业主" value="OWNERS_ONLY" />
         <el-option label="产权业主和同住人" value="OWNERS_AND_RESIDENTS" />
       </el-select>
-      <p v-if="form.kind === 'SURVEY'" class="muted">每个专有部分限交一份，提交人和答案对本专有部分的产权业主可见。</p>
+      <p v-if="form.kind === 'SURVEY'" class="muted">每个专有部分限交一份。参与名单展示头像，仅本人可查看自己的答案。</p>
       <el-input v-model="form.title" placeholder="标题" maxlength="200" style="margin-top: 10px" />
       <el-input v-model="form.description" type="textarea" :rows="2" :placeholder="form.kind==='REP_VOTE' ? '表决事项（选填）' : '征集说明（选填）'" style="margin-top: 10px" />
       <ActivityUpload v-model="files" v-model:busy="uploading" purpose="POLL" />

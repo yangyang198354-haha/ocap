@@ -42,7 +42,8 @@ class SurveyUnitTests(ApiTestBase):
         self.assertFalse(self.detail(self.other)["can_respond"])
         for status in ("OPEN", "CLOSED"):
             Poll.objects.filter(pk=self.poll.pk).update(status=status)
-            response = self.detail(self.other)["units"][0]["response"]
+            self.assertNotIn("response", self.detail(self.other)["units"][0])
+            response = self.detail(self.token)["units"][0]["response"]
             self.assertEqual(response["answers"], self.answers)
             self.assertEqual(response["submitted_by"], self.head.maple_id)
         self.owner.memberships.update(ended_at=timezone.now())
@@ -69,7 +70,8 @@ class SurveyUnitTests(ApiTestBase):
             self.assertNotIn("小林", str(page))
         self.assertNotIn("response", self.detail(roommate)["units"][0])
         self.assertNotIn("my_response", self.detail(roommate))
-        response = self.detail(self.token)["units"][0]["response"]
+        self.assertNotIn("response", self.detail(self.token)["units"][0])
+        response = self.detail(self.live)["units"][0]["response"]
         self.assertIn("小林", response["submitted_by"])
         self.assertEqual(response["answers"], self.answers)
         with self.assertRaises(IntegrityError), transaction.atomic():
@@ -83,7 +85,7 @@ class SurveyUnitTests(ApiTestBase):
         self.assert_ok(self.post(self.neighbor), 201)
         units = {u["unit_id"]: u for u in self.detail(self.live)["units"]}
         self.assertNotIn("response", units[self.unit.pk])
-        self.assertIn("response", units[self.foreign.pk])
+        self.assertNotIn("response", units[self.foreign.pk])
 
     def test_multi_unit_access_pending_and_counts(self):
         second = self.make_unit()

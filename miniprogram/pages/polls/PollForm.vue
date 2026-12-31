@@ -26,7 +26,7 @@
           <view class="wb-field">{{ scopes[scopeIndex] }} ⌄</view>
         </picker>
         <view v-else class="wb-note">仅受邀业主代表</view>
-        <view v-if="kind==='SURVEY'" class="ui-help">每个专有部分限交一份，提交人和答案对本专有部分的产权业主可见。</view>
+        <view v-if="kind==='SURVEY'" class="ui-help">每个专有部分限交一份。参与名单展示头像，仅本人可查看自己的答案。</view>
         <view class="ui-label">截止时间</view>
         <view v-if="minutes" class="ui-help">距离截止至少 {{ minutes }} 分钟</view>
         <DeadlineFields v-model:date="date" v-model:time="time" />

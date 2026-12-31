@@ -1,5 +1,4 @@
 """投票视图（IFC-120/121/122）。"""
-from collections import Counter
 from datetime import timedelta
 
 from django.db import transaction
@@ -18,8 +17,6 @@ from apps.core.errors import ApiError
 from apps.core.limits import POLL_OPTIONS_MAX, POLL_OPTIONS_MIN
 from apps.core.permissions import IsChairOrVice, IsMember
 from apps.core.serializers import page_response, participant_page
-from apps.registry.models import RegistryUnit
-from apps.registry.ordering import unit_sort_key
 from apps.residency.housing import public_participants
 from apps.residency.models import Membership
 
@@ -250,10 +247,10 @@ def _survey_units(poll, viewer):
         response = responses.get(m.unit_id)
         item = {"unit_id": m.unit_id, "specific_part": m.unit.specific_part,
                 "responded": response is not None}
-        if response and (m.role in ("HEAD", "OWNER") or response.user_id == viewer.pk):
+        if response and response.user_id == viewer.pk:
             author = response.user
             item["response"] = {
-                "mine": author.pk == viewer.pk,
+                "mine": True,
                 "submitted_by": f"{author.nickname}（{author.maple_id}）" if author.nickname else author.maple_id,
                 "submitted_at": response.submitted_at, "answers": _answers(response),
             }
@@ -381,7 +378,7 @@ class PollResponseView(APIView):
 
 
 class PollParticipantsView(APIView):
-    """截止后按活动类型返回实际提交者或专有部分。专有部分不按提交先后排序。"""
+    """按首次提交顺序展示参与人，名单不含房屋、选项或答案。"""
     permission_classes = [IsMember]
 
     def get(self, request, poll_id):
@@ -389,24 +386,13 @@ class PollParticipantsView(APIView):
         poll = Poll.objects.filter(pk=poll_id).first()
         if poll is None:
             raise ApiError("NOT_FOUND", "投票不存在", 404)
-        if poll.status != "CLOSED":
-            raise ApiError("NOT_CLOSED", "截止后才可查看参与名单", 409)
-        if poll.kind == "REP_VOTE":
-            rows = poll.responses.select_related("user").order_by("submitted_at", "pk")
-            rows, pagination = participant_page(rows, request.query_params)
-            results = public_participants((r.user, r.submitted_at) for r in rows)
-        else:
-            units = RegistryUnit.objects.filter(pk__in=poll.responses.values("unit_id"))
-            building = request.query_params.get("building")
-            if building:
-                units = units.filter(building=building)
-            ordered = sorted(units.order_by(), key=lambda u: unit_sort_key(
-                u.building, u.unit_no, u.floor, u.room, u.pk))
-            rows, pagination = participant_page(ordered, request.query_params)
-            if pagination and not building and pagination["page"] == 1:
-                counts = Counter(unit.building for unit in ordered)
-                pagination["buildings"] = [{"value": key, "count": n} for key, n in counts.items()]
-            results = [{"building": u.building, "specific_part": u.specific_part} for u in rows]
+        rows = poll.responses.order_by("submitted_at", "pk")
+        if poll.kind == "SURVEY":
+            # 同一人可代表多户提交，分页前只保留首次参与记录。
+            first = rows.filter(user_id=OuterRef("user_id")).values("pk")[:1]
+            rows = rows.filter(pk=first)
+        rows, pagination = participant_page(rows.select_related("user"), request.query_params)
+        results = public_participants((r.user, r.submitted_at) for r in rows)
         return Response({"kind": poll.kind, "count": len(results), "results": results, **pagination},
                         headers={"Cache-Control": "private, no-store"})
 

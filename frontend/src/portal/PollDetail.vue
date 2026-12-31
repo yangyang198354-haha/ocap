@@ -29,7 +29,7 @@
       </div>
       <div v-if="unit" class="card">
         <strong>本户反馈</strong>
-        <p class="muted">每个专有部分限交一份，提交人和答案对本专有部分的产权业主可见。</p>
+        <p class="muted">每个专有部分限交一份。参与名单展示头像，仅本人可查看自己的答案。</p>
         <el-select v-if="poll.units.length > 1" v-model="unitId" aria-label="选择专有部分"
           :disabled="review || sending">
           <el-option v-for="u in poll.units" :key="u.unit_id" :value="u.unit_id"
@@ -37,7 +37,7 @@
         </el-select>
         <strong v-else>{{ unit.specific_part }}</strong>
         <p v-if="unit.response">提交人 {{ unit.response.submitted_by }} · {{ formatDateTime(unit.response.submitted_at) }}</p>
-        <p v-else-if="unit.responded">本专有部分已提交，仅提交人和本专有部分的产权业主可查看答案。</p>
+        <p v-else-if="unit.responded">本专有部分已提交，仅提交人本人可查看答案。</p>
       </div>
       <div v-for="(q,i) in visibleQuestions" :key="q.id" class="card survey-question" :class="{invalid:mobile && invalid===q.id && !answered(q)}" :id="'question-'+q.id">
         <span class="muted">{{ i+1 }} / {{ poll.questions.length }}　</span>
@@ -77,7 +77,7 @@
           <div v-else class="muted">共 {{ row.count }} 条文本回答</div>
         </div>
       </div>
-      <PollParticipants v-if="poll.status==='CLOSED'" :key="poll.id" :poll="poll" :count="result?.responses" />
+      <PollParticipants :key="poll.id" :poll="poll" />
       <div v-if="poll.status==='CLOSED'" class="community-line">
         <el-button v-if="!result" @click="loadResult">查看结果</el-button>
         <span v-if="poll.my_response" class="muted">你已提交</span>

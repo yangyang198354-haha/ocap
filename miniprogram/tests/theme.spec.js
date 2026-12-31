@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { mountPage, respondWith, requests } from './helpers.js'
+import { registeredPages } from './registeredPages'
 import { THEMES } from '@/theme/generated/registry'
 import { useThemeStore } from '@/store/theme'
 import ThemeRoot from '../components/ThemeRoot.vue'
@@ -32,7 +33,7 @@ describe('页面不含颜色字面量（ADR-029）', () => {
   })
   it('所有注册页面根节点均套 ThemeRoot', () => {
     const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'pages.json'), 'utf8'))
-    const pages = config.pages.map(page => path.join(ROOT, `${page.path}.vue`))
+    const pages = registeredPages(config).map(page => path.join(ROOT, `${page.path}.vue`))
     expect(pages).toHaveLength(27)
     for (const file of pages) expect(fs.readFileSync(file, 'utf8'), file).toMatch(/<ThemeRoot(?:\s[^>]*)?>/)
   })

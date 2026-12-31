@@ -1,5 +1,6 @@
 // 手动预览导出开关：OCAP_VISUAL_EXPORT=1；实际页面由测试中的 uni 替身提供示例数据。
 import fs from 'node:fs'
+import { registeredPages } from './registeredPages'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -7,7 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const out = path.join(root, 'output/miniprogram_theme_refresh/previews')
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8')
 const styles = source => [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n')
-const pages = JSON.parse(read('miniprogram/pages.json')).pages
+const pages = registeredPages(JSON.parse(read('miniprogram/pages.json')))
 const scale = text => text.replace(/([\d.]+)rpx/g, (_, n) => `${Number(n) / 7.5}vw`)
 
 export function exportVisual(page, key, html, variant = '') {

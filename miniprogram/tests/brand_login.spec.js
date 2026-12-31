@@ -11,6 +11,7 @@ import Login from '../pages/login/index.vue'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
+import { registeredPages } from './registeredPages'
 const pagesJson = JSON.parse(read('miniprogram/pages.json'))
 const KEYS = ['neon', 'bento', 'terminal']
 
@@ -40,7 +41,8 @@ describe('pages.json 标题（US-208）', () => {
 
   it('TC-UNIT-882 / AC-208-02：tabBar 文案与功能页标题同步', () => {
     expect(pagesJson.tabBar.list.map((t) => t.text)).toEqual(['首页', '信息公开', '财务公开', '我的'])
-    const titleOf = (p) => pagesJson.pages.find((x) => x.path === p).style.navigationBarTitleText
+    const pages = registeredPages(pagesJson)
+    const titleOf = (p) => pages.find((x) => x.path === p).style.navigationBarTitleText
     for (const tab of pagesJson.tabBar.list) expect(titleOf(tab.pagePath)).toBe(tab.text)
     expect(titleOf('pages/login/index')).toBe('登录')
     expect(titleOf('pages/resolutions/index')).toBe('公开决议')
@@ -51,8 +53,8 @@ describe('pages.json 标题（US-208）', () => {
     expect(titleOf('pages/privacy/index')).toBe('隐私保护')
     expect(titleOf('pages/me/index')).toBe('我的')
     expect(titleOf('pages/invite/index')).toBe('邀请加入')
-    expect(pagesJson.pages).toHaveLength(27)
-    const branded = pagesJson.pages.filter((p) => p.style.navigationBarTitleText.includes('赛博红枫'))
+    expect(pages).toHaveLength(27)
+    const branded = pages.filter((p) => p.style.navigationBarTitleText.includes('赛博红枫'))
     expect(branded).toEqual([])
   })
 

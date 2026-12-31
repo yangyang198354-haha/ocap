@@ -13,6 +13,7 @@ import StatusTag from '../components/StatusTag.vue'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
+import { registeredPages } from './registeredPages'
 const pagesJson = () => JSON.parse(read('pages.json'))
 const bento = () => JSON.parse(fs.readFileSync(path.join(ROOT, '../themes/bento.theme.json'), 'utf8'))
 
@@ -48,7 +49,10 @@ describe('TC-UNIT-202 底部标签栏（AC-083-02、AC-077-01）', () => {
     expect([tb.color, tb.selectedColor, tb.backgroundColor, tb.borderStyle]).toEqual([n.color, n.selectedColor, n.backgroundColor, n.borderStyle])
   })
   it('页面清单为 27 页（含邀请加入、个人资料、系统设置、报表明细、邮箱验证与账号注销）', () => {
-    expect(pagesJson().pages).toHaveLength(27)
+    const config = pagesJson()
+    expect(registeredPages(config)).toHaveLength(27)
+    expect(config.pages.map(page => page.path)).not.toContain('pages/invite/index')
+    expect(config.subPackages.find(pkg => pkg.root === 'pages/invite').pages[0].path).toBe('index')
   })
 })
 

@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "frontend/src/assets/invite"
-MINI = ROOT / "miniprogram/static/invite"
+MINI = ROOT / "miniprogram/pages/invite/static"
 SERVER = ROOT / "backend/apps/residency/covers"
 
 RENDER = """async ([theme, kind, layout]) => {

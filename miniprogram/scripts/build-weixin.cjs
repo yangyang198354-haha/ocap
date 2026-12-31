@@ -39,6 +39,24 @@ function checkPersonalRelease(dir) {
   }
 }
 
+// 增量发布不会自动移除分包迁移前的主包图片，只清除已确认相同的副本。
+function checkInvitePackage(dir, app, cleanLegacy = false) {
+  const pkg = (app.subPackages || app.subpackages || []).find(p => p.root.replace(/\/$/, '') === 'pages/invite')
+  if (!pkg?.pages.includes('index') || app.pages.includes('pages/invite/index')) {
+    throw new Error('邀请页未正确分包')
+  }
+  for (const theme of ['bento', 'terminal', 'neon']) {
+    for (const kind of ['owner', 'resident', 'welcome']) {
+      const name = `${theme}-${kind}.jpg`
+      const image = fs.readFileSync(path.join(dir, pkg.root, 'static', name))
+      const old = path.join(dir, 'static', 'invite', name)
+      if (!fs.existsSync(old)) continue
+      if (!cleanLegacy || !fs.readFileSync(old).equals(image)) throw new Error('主包仍含邀请图片：' + old)
+      fs.unlinkSync(old)
+    }
+  }
+}
+
 function build() {
   fs.mkdirSync(buildDir, { recursive: true })
   const stage = fs.mkdtempSync(path.join(buildDir, '.mp-weixin-'))
@@ -56,9 +74,11 @@ function build() {
     checkComponentStyles(stage)
     checkComponentScripts(stage)
     checkPersonalRelease(stage)
+    checkInvitePackage(stage, app)
     publishFiles(stage, output, [appConfig, 'project.private.config.json'])
     publish(path.join(stage, appConfig), path.join(output, appConfig))
     checkPersonalRelease(output)
+    checkInvitePackage(output, app, true)
     console.log(`已更新微信开发者工具项目目录 ${output}`)
     return 0
   } finally {

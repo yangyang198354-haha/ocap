@@ -2,7 +2,7 @@
   <ThemeRoot :hide-tabs="true">
     <view class="invitation">
       <template v-if="token">
-        <image class="letter" :src="'/static/invite/'+theme.current+'-welcome.jpg'" mode="widthFix"/>
+        <image class="letter" :src="'/pages/invite/static/'+theme.current+'-welcome.jpg'" mode="widthFix"/>
         <view class="heading">{{ info?.unit_id?'您收到一份同住邀请':'欢迎加入赛博红枫' }}</view>
         <view class="card stack">
           <template v-if="!logged">
@@ -121,7 +121,7 @@ onShareAppMessage(()=>{
   if(!card.value)return {title:'赛博红枫',path:'/pages/index/index',imageUrl:'/static/app-icon.png'}
   return {title:resident.value?'赛博红枫 · 您收到一份同住邀请':'欢迎加入赛博红枫',
     path:'/pages/invite/index?invite='+card.value.token,
-    imageUrl:'/static/invite/'+card.value.coverTheme+(resident.value?'-resident.jpg':'-owner.jpg')}
+    imageUrl:'/pages/invite/static/'+card.value.coverTheme+(resident.value?'-resident.jpg':'-owner.jpg')}
 })
 function copy(){uni.setClipboardData({data:card.value.url})}
 function revoke(){

@@ -17,7 +17,7 @@ for (const theme of ['bento', 'terminal', 'neon']) {
     })
     expect(wrapper.get('.ticket image').attributes('src')).toBe('data:image/jpeg;base64,abc')
     const [share] = await triggerPageHook('message')
-    expect(share.imageUrl).toBe(`/static/invite/${theme}-${kind}.jpg`)
+    expect(share.imageUrl).toBe(`/pages/invite/static/${theme}-${kind}.jpg`)
     expect(share.path).toBe('/pages/invite/index?invite=abc')
     wrapper.unmount()
   })
@@ -25,7 +25,7 @@ for (const theme of ['bento', 'terminal', 'neon']) {
     uni.setStorageSync('ocap_theme', theme)
     uni.hideShareMenu = vi.fn()
     const { wrapper } = await mountPage(Invite, { query: { invite: 'abc' }, token: '' })
-    expect(wrapper.get('.letter').attributes('src')).toBe(`/static/invite/${theme}-welcome.jpg`)
+    expect(wrapper.get('.letter').attributes('src')).toBe(`/pages/invite/static/${theme}-welcome.jpg`)
     wrapper.unmount()
   })
 }

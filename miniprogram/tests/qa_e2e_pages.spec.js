@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountPage } from './helpers.js'
 import { exportVisual } from './visual-export.js'
+import { registeredPages } from './registeredPages'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const pagesJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'pages.json'), 'utf8'))
@@ -121,7 +122,7 @@ describe('TC-E2E-202 小程序注册页面 × 三套风格逐页走查（AC-083-
     wrapper.unmount()
   })
 
-  const pages = pagesJson.pages.map(p => p.path)
+  const pages = registeredPages(pagesJson).map(p => p.path)
   it('pages.json 注册了含邀请页在内的 27 个页面', () => {
     expect(pages).toHaveLength(27)
     expect(pages).toContain('pages/invite/index')

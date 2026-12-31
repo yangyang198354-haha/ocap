@@ -50,7 +50,7 @@ describe('注册用户目录展示', () => {
             {
               id: 2, account_no: '1000000002', phone: null, nickname: '乙',
               status: 'ACTIVE', identity_label: '游客', certified_units: 0,
-              real_names: [], last_login_at: null, login_count: 2, login_history_partial: true
+              real_names: [], last_login_at: null, login_count: 0
             }
           ]
         }
@@ -74,7 +74,8 @@ describe('注册用户目录展示', () => {
     expect(text).toContain('暂无记录')
     expect(text).not.toContain('从未登录')
     expect(text).toContain('累计登录 7 次')
-    expect(text).toContain('约 2 次')
+    expect(text).toContain('累计登录 0 次')
+    expect(text).not.toMatch(/约\s*\d+\s*次|会话估算|次数可能不完整/)
     expect(text).toContain('小程序 · 微信')
     expect(text).toContain('2026-09-01 10:00')
     expect(text).toContain('2026-11-10 11:06')

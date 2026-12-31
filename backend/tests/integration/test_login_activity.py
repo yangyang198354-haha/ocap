@@ -4,7 +4,9 @@ from unittest.mock import patch
 from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed
 
+from apps.accounts.models import AuthToken, LoginEvent
 from apps.accounts.services import AccountService, create_login_ticket
+from apps.identity.services import IdentityService
 from apps.integrations.fakes import FakeWeChatClient
 from tests.support import ApiTestBase, next_phone
 
@@ -17,7 +19,9 @@ class LoginActivityTests(ApiTestBase):
         user.refresh_from_db()
         self.assertEqual((user.login_count, user.last_login_client, user.last_login_method),
                          (count, client, method))
-        self.assertFalse(user.login_history_partial)
+        self.assertEqual(user.login_events.count(), count)
+        event = user.login_events.latest("pk")
+        self.assertEqual((event.occurred_at, event.client, event.method), (user.last_login_at, client, method))
         self.assertGreaterEqual(user.last_login_at, user.created_at)
         self.assertEqual(user.last_login_at, user.last_active_at)
 
@@ -39,6 +43,40 @@ class LoginActivityTests(ApiTestBase):
             self.assert_error(self.api("post", "/auth/login/password", {**data, "password": "bad"}), 400)
             user.refresh_from_db()
             self.assertEqual((user.created_at, user.last_login_at, user.login_count), (created, last, 3))
+            self.assertEqual(user.login_events.count(), 3)
+
+    def test_existing_total_survives_login_and_logout_without_fabricated_events(self):
+        user, _ = self.make_user()
+        user.login_count = 77
+        user.save(update_fields=["login_count"])
+        for client, method in [("web", "password"), ("miniapp", "wechat")]:
+            key = AccountService.login_session(user, session_kind="IDLE", client=client, method=method)
+            AccountService.revoke_current(key)
+        user.refresh_from_db()
+        self.assertEqual(user.login_count, 79)
+        self.assertEqual(list(user.login_events.order_by("pk").values_list("client", "method")),
+                         [("web", "password"), ("miniapp", "wechat")])
+
+    def test_merge_keeps_login_history_with_original_account(self):
+        primary, _ = self.make_user()
+        secondary, _ = self.make_user()
+        AccountService.login_session(secondary, session_kind="IDLE", client="miniapp", method="wechat")
+        IdentityService.merge_accounts(primary, secondary)
+        AccountService.issue_token(primary)
+        for user, count in [(primary, 0), (secondary, 1)]:
+            user.refresh_from_db()
+            self.assertEqual((user.login_count, user.login_events.count()), (count, count))
+
+    def test_failed_event_write_cannot_issue_an_uncounted_session(self):
+        user, _ = self.make_user()
+        before = AuthToken.objects.filter(user=user).count()
+        with patch.object(LoginEvent.objects, "create", side_effect=RuntimeError("write failed")):
+            with self.assertRaises(RuntimeError):
+                AccountService.login_session(user, session_kind="IDLE", client="web", method="sms")
+        user.refresh_from_db()
+        self.assertEqual(AuthToken.objects.filter(user=user).count(), before)
+        self.assertEqual(user.login_count, 0)
+        self.assertFalse(user.login_events.exists())
 
     def test_phone_code_login(self):
         for options in ({}, MINI):
@@ -77,6 +115,7 @@ class LoginActivityTests(ApiTestBase):
         user.refresh_from_db()
         self.assertEqual((user.login_count, user.last_login_at, user.last_active_at),
                          (1, login, login + timedelta(minutes=15)))
+        self.assertEqual(user.login_events.count(), 1)
 
     def test_admin_filter_and_member_visibility(self):
         _, admin_token = self.make_admin()
@@ -89,6 +128,7 @@ class LoginActivityTests(ApiTestBase):
         for status, target in (("ACTIVE", user), ("CANCELLED", other)):
             rows = self.assert_ok(self.api("get", "/admin/users", {"status": status}, token=admin_token)).data["results"]
             self.assertEqual([r["id"] for r in rows], [target.id])
+            self.assertNotIn("login_history_partial", rows[0])
             if status == "ACTIVE":
                 self.assertEqual(rows[0]["login_count"], 1)
                 for field in ("created_at", "last_login_at", "last_active_at"):

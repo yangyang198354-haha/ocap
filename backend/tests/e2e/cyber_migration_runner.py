@@ -28,10 +28,11 @@ User=state.apps.get_model('accounts','User'); Question=state.apps.get_model('cyb
 ids=set(User.objects.filter(account_no__in=['1000000000','1000000001']).values_list('maple_id',flat=True))
 assert len(ids)==2 and all(v.startswith('hf_') and len(v)==9 for v in ids)
 migrated=User.objects.get(pk=legacy.pk)
-assert migrated.login_history_partial and migrated.login_count==2
+assert migrated.login_count==2 and not hasattr(migrated, 'login_history_partial')
 assert migrated.last_login_at==session.created_at and migrated.last_active_at==last_activity
 empty=User.objects.get(account_no='1000000001')
-assert empty.login_history_partial and empty.login_count==0 and empty.last_login_at is None
+assert empty.login_count==0 and empty.last_login_at is None
+assert not state.apps.get_model('accounts','LoginEvent').objects.exists()
 u=User.objects.create(account_no='migration440',phone='13999994400')
 qs=[Question.objects.create(user_id=u.pk,question='legacy',notice_version='test',client_request_id=uuid.uuid4()) for _ in range(2)]
 executor=MigrationExecutor(connection);executor.migrate([('cyber','0004_orchestration_sessions')])

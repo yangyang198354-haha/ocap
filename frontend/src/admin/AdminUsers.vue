@@ -26,7 +26,6 @@
           <el-option label="已注销" value="CANCELLED" />
           <el-option label="全部账号" value="ALL" />
         </el-select>
-        <span class="history-note">历史账号按保留的会话估算，累计次数可能不完整。</span>
       </div>
       <el-table :data="users" size="small" style="margin-top: 10px">
         <el-table-column prop="id" label="ID" width="60" />
@@ -50,7 +49,7 @@
         <el-table-column label="登录统计" width="250">
           <template #default="{ row }">
             <div class="login-summary">
-              <strong>累计登录 {{ loginTotal(row) }}</strong>
+              <strong>累计登录 {{ row.login_count ?? 0 }} 次</strong>
               <span v-if="row.last_login_client">{{ clients[row.last_login_client] }} · {{ methods[row.last_login_method] }}</span>
             </div>
             <div v-for="(label, key) in dates" :key="key" class="login-time">
@@ -92,11 +91,6 @@ const userStatus = ref('ACTIVE')
 const clients = { web: 'Web', miniapp: '小程序' }
 const methods = { register: '手机注册', password: '密码', sms: '短信验证码', wechat: '微信' }
 const dates = { last_login_at: '最后登录', last_active_at: '最后活跃', created_at: '注册时间' }
-
-function loginTotal(row) {
-  if (row.login_count == null || (row.login_history_partial && !row.login_count)) return '暂无记录'
-  return (row.login_history_partial ? '约 ' : '') + row.login_count + ' 次'
-}
 
 const showCreate = ref(false)
 const createForm = reactive({ username: '', password: '' })
@@ -166,8 +160,7 @@ onMounted(load)
 
 <style scoped>
 .directory-filters, .login-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.history-note, .login-time span, .login-summary span { color: var(--el-text-color-secondary); }
-.history-note { font-size: 13px; }
+.login-time span, .login-summary span { color: var(--el-text-color-secondary); }
 .login-time { font-variant-numeric: tabular-nums; }
 .login-time span { display: inline-block; width: 68px; }
 </style>

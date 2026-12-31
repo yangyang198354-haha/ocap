@@ -20,7 +20,7 @@ from apps.integrations.email import EmailSendError, get_email_gateway
 from apps.integrations.sms import SmsSendError, get_sms_gateway
 from apps.integrations.wechat import WeChatError
 
-from .models import AuthToken, LoginTicket, User, VerificationCode, WeChatIdentity, WeChatLoginState
+from .models import AuthToken, LoginEvent, LoginTicket, User, VerificationCode, WeChatIdentity, WeChatLoginState
 
 THEME_KEY_RE = re.compile(r"^[a-z][a-z0-9_-]{1,31}\Z")
 
@@ -292,6 +292,7 @@ class AccountService:
             raise AuthenticationFailed("账号不可用")
         token = cls.issue_token(member, session_kind=session_kind)
         now = timezone.now()
+        LoginEvent.objects.create(user=member, occurred_at=now, client=client, method=method)
         User.objects.filter(pk=member.pk).update(
             last_login_at=now, last_active_at=now, login_count=F("login_count") + 1,
             last_login_client=client, last_login_method=method,

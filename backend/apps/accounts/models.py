@@ -42,7 +42,6 @@ class User(models.Model):
     last_login_at = models.DateTimeField(null=True, blank=True)
     last_active_at = models.DateTimeField(null=True, blank=True)
     login_count = models.PositiveBigIntegerField(default=0)
-    login_history_partial = models.BooleanField(default=False)
     last_login_client = models.CharField(max_length=12, blank=True)
     last_login_method = models.CharField(max_length=16, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
@@ -65,6 +64,14 @@ class User(models.Model):
         if not self.avatar_attachment_id:
             return None
         return f"/api/v1/attachments/{self.avatar_attachment_id}/download"
+
+
+class LoginEvent(models.Model):
+    """会员成功登录记录，独立于会过期或撤销的登录令牌。"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="login_events")
+    occurred_at = models.DateTimeField()
+    client = models.CharField(max_length=12)
+    method = models.CharField(max_length=16)
 
 
 class AdminAccount(models.Model):

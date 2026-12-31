@@ -121,6 +121,29 @@ describe('小程序“我的”页入口与个人资料/主题外观页（US-305
     expect(MP_HOUSING_TABS.map((t) => t.label)).toEqual(['我的房屋', '身份认证', '同住管理'])
   })
 
+  it.each(['bento', 'neon', 'terminal'])('我的页邀请整行可点，取消后能重开并选择邀请类型 · %s', async theme => {
+    uni.setStorageSync('ocap_theme', theme)
+    const owner = ME(['产权业主'])
+    owner.identities.units = [OWNED]
+    respondWith({ ...meTable, 'GET /me': owner })
+    const { wrapper } = await mountPage(Me)
+    const row = byText(wrapper, '.profile-row', '邀请加入')
+    const sheet = wrapper.get('page-container')
+    for (const target of [row, row.get('.tile'), row.get('.chevron')]) {
+      await target.trigger('click')
+      expect(sheet.attributes('show')).toBe('true')
+      await sheet.get('button').trigger('click')
+      expect(sheet.attributes('show')).toBe('false')
+    }
+    for (const [label, kind] of [['邀请其他业主','owner'], ['邀请同住人','resident']]) {
+      await row.get('text').trigger('click')
+      expect(sheet.attributes('show')).toBe('true')
+      await byText(sheet, '.choice', label).trigger('click')
+      expect(uni.navigateTo).toHaveBeenLastCalledWith({ url: '/pages/invite/index?kind=' + kind })
+      expect(sheet.attributes('show')).toBe('false')
+    }
+  })
+
   it('TC-E2E-1105 我的页房屋直达、设置入口和主题外观', async () => {
     respondWith(meTable)
     const { wrapper } = await mountPage(Me)

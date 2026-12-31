@@ -42,7 +42,7 @@
       <section v-for="group in groups" :key="group.title">
         <h2>{{ group.title }}</h2>
         <div class="me-list">
-          <div v-if="group.house && auth.hasOwnerUnit" class="me-row">
+          <div v-if="group.house && auth.hasOwnerUnit" class="me-row invite-row">
             <PersonalIcon name="people" /><InviteButton />
           </div>
           <component v-for="row in group.rows" :key="row.label" class="me-row"
@@ -178,7 +178,9 @@ async function logoutNow() {
 .me-row small { color:var(--muted); max-width:52%; overflow-wrap:anywhere; text-align:right }
 .me-row small.pending { color:var(--accent-text); background:var(--tint); font-weight:600 }
 .me-row::after { content:''; width:7px; height:7px; transform:rotate(45deg); border:solid var(--muted); border-width:1.5px 1.5px 0 0; margin-right:3px }
-.me-row :deep(.invite-trigger) { flex:1; padding:0; height:50px; text-align:left; font:inherit; color:inherit }
+.invite-row { position:relative }
+.invite-row :deep(.invite-trigger) { flex:1; padding:0; height:50px; text-align:left; font:inherit; color:inherit }
+.invite-row :deep(.invite-trigger)::before { content:''; position:absolute; inset:0; z-index:1 }
 .me-row:active { background:var(--tint) }
 .phone-me .me-logout { min-height:48px; color:var(--danger); margin-bottom:12px }
 </style>

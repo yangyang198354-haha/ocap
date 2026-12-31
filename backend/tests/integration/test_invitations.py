@@ -1,7 +1,10 @@
+import base64
 import io
+from pathlib import Path
 from unittest.mock import patch
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
+from apps.residency import invitations
 from django.test import override_settings
 from django.utils import timezone
 from apps.residency.models import Invitation, Membership, ResidentApplication
@@ -18,6 +21,25 @@ class InvitationTests(ApiTestBase):
 
     def post(self, path, data, token=None):
         return self.api("post", "/invitations" + path, data, token or self.token)
+
+    def test_theme_changes_only_cover(self):
+        for data in ({"kind": "owner"}, self.data):
+            original = self.post("", data).data
+            for theme in ("bento", "terminal", "neon"):
+                with self.subTest(theme=theme, kind=data["kind"]):
+                    card = self.post("", dict(data, theme=theme)).data
+                    self.assertEqual(card["url"], original["url"])
+                    self.assertEqual(card["expires_at"], original["expires_at"])
+                    prefix, payload = card["poster"].split(",")
+                    self.assertEqual(prefix, "data:image/jpeg;base64")
+                    self.assertLess(len(payload), 900000)
+                    folder = Path(invitations.__file__).with_name("covers")
+                    with Image.open(io.BytesIO(base64.b64decode(payload))) as image, \
+                            Image.open(folder / f"{theme}-{data['kind']}.jpg") as expected:
+                        diff = ImageChops.difference(image.crop((0, 0, 1020, 570)), expected)
+                        self.assertLess(max(ImageStat.Stat(diff).mean), 4)
+                        self.assertLess(image.crop((0, 595, image.width, image.height)).convert("L").getextrema()[0], 10)
+        self.assertEqual(self.post("", dict(self.data, theme="../unknown")).status_code, 400)
 
     @override_settings(INVITE_MINIAPP_CODE=True)
     @patch("apps.residency.invitations.get_wechat_client")

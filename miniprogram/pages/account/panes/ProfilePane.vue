@@ -37,9 +37,13 @@
     </view>
     <view class="heading">我的家</view>
     <view class="profile-group">
-      <view v-if="auth.ownerUnits?.length" class="profile-row">
-        <image class="tile" :src="'/static/me/' + theme.current + '-people.svg'" /><InviteEntry /><view class="chevron" />
-      </view>
+      <InviteEntry v-if="auth.ownerUnits?.length">
+        <view class="profile-row invite-row">
+          <image class="tile" :src="'/static/me/' + theme.current + '-people.svg'" />
+          <text>邀请加入</text>
+          <view class="chevron" />
+        </view>
+      </InviteEntry>
       <view v-for="item in housingRows" :key="item.key" class="profile-row shortcut" role="button" hover-class="pressed" @click="navigatePortal(item.url)">
         <image class="tile" :class="item.key" :src="item.src" />
         <text>{{ item.label }}</text>
@@ -277,6 +281,7 @@ watch(() => props.revision, () => {
 .profile-group { margin: 0 var(--ui-gutter) var(--ui-gap); padding: 0 var(--ui-inset); background: var(--profile-card,var(--surface)); border: 1px solid var(--line); border-radius: var(--profile-radius,var(--radius-lg)); }
 .profile-row { min-height: 54px; display: flex; align-items: center; font-size: var(--ui-body); color: var(--text); }
 .profile-row + .profile-row, .choice + .choice { border-top: 1px solid var(--line); }
+.invite-row { border-bottom: 1px solid var(--line); }
 .pressed { opacity: .55; }
 .label { flex: none; }
 .summary { font-family: var(--profile-value-font,inherit); margin-left: auto; padding-left: 24rpx; font-size: 28rpx; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0; }

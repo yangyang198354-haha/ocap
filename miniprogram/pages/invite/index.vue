@@ -2,7 +2,7 @@
   <ThemeRoot :hide-tabs="true">
     <view class="invitation">
       <template v-if="token">
-        <image class="letter" src="/static/invite-mail.svg" mode="aspectFit"/>
+        <image class="letter" :src="'/static/invite/'+theme.current+'-welcome.jpg'" mode="widthFix"/>
         <view class="heading">{{ info?.unit_id?'您收到一份同住邀请':'欢迎加入赛博红枫' }}</view>
         <view class="card stack">
           <template v-if="!logged">
@@ -58,12 +58,14 @@
   </ThemeRoot>
 </template>
 <script setup>
-import { computed,ref } from 'vue'
+import { computed,ref,watch } from 'vue'
+import { useThemeStore } from '@/store/theme'
 import { onLoad,onShow,onShareAppMessage } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import { api,getToken } from '@/utils/api'
 import { goHousing,isOwner } from '@/utils/menu'
 
+const theme=useThemeStore()
 const token=ref(''),logged=ref(false),info=ref(),name=ref(''),busy=ref(false),error=ref('')
 const units=ref([]),index=ref(0),resident=ref(false),card=ref()
 const statuses={LINKED:'您已关联该房屋',PENDING:'申请已提交，等待产权业主确认',APPROVED:'同住申请已通过',REJECTED:'申请未通过',WITHDRAWN:'申请已撤回'}
@@ -83,6 +85,9 @@ onShow(()=>{
   logged.value=!!getToken()
   if(logged.value)resolve()
 })
+watch(()=>theme.current,()=>{
+  if(card.value && !token.value)prepare()
+})
 async function prepare(){
   if(busy.value)return
   busy.value=true
@@ -99,9 +104,14 @@ async function prepare(){
         index.value=i
       }
     }
-    card.value=await api.invite(resident.value?'resident':'owner',units.value[index.value]?.unit_id)
+    const coverTheme=theme.current
+    const data=await api.invite(resident.value?'resident':'owner',units.value[index.value]?.unit_id,coverTheme)
+    card.value={...data,coverTheme}
   }catch(e){error.value=e.message}
-  finally{busy.value=false}
+  finally{
+    busy.value=false
+    if(card.value && card.value.coverTheme!==theme.current)prepare()
+  }
 }
 function pick(e){
   index.value=Number(e.detail.value)
@@ -111,7 +121,7 @@ onShareAppMessage(()=>{
   if(!card.value)return {title:'赛博红枫',path:'/pages/index/index',imageUrl:'/static/app-icon.png'}
   return {title:resident.value?'赛博红枫 · 您收到一份同住邀请':'欢迎加入赛博红枫',
     path:'/pages/invite/index?invite='+card.value.token,
-    imageUrl:resident.value?'/static/invite-resident.png':'/static/invite-owner.png'}
+    imageUrl:'/static/invite/'+card.value.coverTheme+(resident.value?'-resident.jpg':'-owner.jpg')}
 })
 function copy(){uni.setClipboardData({data:card.value.url})}
 function revoke(){
@@ -129,7 +139,7 @@ function revoke(){
 }
 function withPoster(next){
   const fs=uni.getFileSystemManager()
-  const filePath=wx.env.USER_DATA_PATH+'/ocap-invite.png'
+  const filePath=wx.env.USER_DATA_PATH+'/ocap-invite.'+(card.value.poster.startsWith('data:image/jpeg')?'jpg':'png')
   fs.writeFile({filePath,data:card.value.poster.split(',')[1],encoding:'base64',
     success:()=>next(filePath),fail:()=>toast('生成海报失败，请重试')})
 }
@@ -165,7 +175,7 @@ async function apply(){
 .ticket image{display:block;width:100%}.ticket .muted{color:var(--muted);border-top:1px dashed var(--line);margin-top:22rpx;padding-top:20rpx}
 .address,.actions{display:flex;gap:20rpx;align-items:center;justify-content:space-between;text-align:left}
 .actions button{flex:1}.invitation .btn{width:100%;margin:0;border-radius:28rpx}
-.invitation .link{margin:18rpx 0}.letter{width:100%;height:330rpx;margin-top:45rpx}
+.invitation .link{margin:18rpx 0}.letter{width:100%;border-radius:32rpx;margin:45rpx 0 24rpx}
 .heading{font-size:44rpx;font-weight:700;margin-bottom:40rpx}
 label{text-align:left}input{margin-top:16rpx;border-radius:22rpx;border:1px solid var(--line);padding:20rpx}
 </style>

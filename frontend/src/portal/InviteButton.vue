@@ -12,7 +12,7 @@
         <a v-if="card?.poster" :href="card.poster" target="_blank" rel="noopener" aria-label="预览邀请海报">
           <img :src="card.poster" alt="赛博红枫邀请卡"/>
         </a>
-        <img v-else class="placeholder" :src="resident ? residentCover : ownerCover" alt=""/>
+        <img v-else class="placeholder" :src="inviteCover(theme.current, kind)" alt=""/>
         <div>{{ card ? '扫码打开邀请' : busy ? '正在生成邀请…' : failure || '暂未生成邀请' }}</div>
         <small v-if="card">{{ resident ? '仅限一人 · ' + new Date(card.expires_at).toLocaleString('zh-CN',{hour12:false,month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}) + ' 前有效' : '长期有效 · 可分享给多位业主' }}</small>
       </div>
@@ -26,7 +26,7 @@
         <p>{{ resident?'请单独发送给家人或同住人员。房号仅登录后可见，提交后仍需产权业主确认。':'可分享至业主群。每位业主登录后，需自行认证名下房屋。' }}</p>
         <template v-if="card">
           <el-button type="primary" size="large" @click="copy">复制邀请链接</el-button>
-          <a :href="card.poster" download="赛博红枫邀请.png" target="_blank" rel="noopener">保存邀请海报</a>
+          <a :href="card.poster" :download="card.poster.startsWith('data:image/jpeg') ? '赛博红枫邀请.jpg' : '赛博红枫邀请.png'" target="_blank" rel="noopener">保存邀请海报</a>
           <button v-if="resident" class="revoke" :disabled="busy" @click="revoke">撤销邀请</button>
         </template>
         <el-button v-else :loading="busy" @click="generate(kind)">重新生成</el-button>
@@ -37,16 +37,17 @@
 </template>
 <script setup>
 import PersonalIcon from '@/portal/parts/PersonalIcon.vue'
-import { computed,ref } from 'vue'
+import { computed,ref,watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { unitApi } from '@/shared/api'
-import residentCover from '@/assets/invite-resident.png'
-import ownerCover from '@/assets/invite-owner.png'
+import { useThemeStore } from '@/theme/store'
+import { inviteCover } from './inviteCover'
 
 const props=defineProps({unitId:Number,label:{type:String,default:'邀请加入'}})
 const failure=ref('')
 const auth=useAuthStore()
+const theme=useThemeStore()
 const owners=computed(()=>auth.ownerUnits || [])
 const options=[
   {kind:'owner',icon:'home',label:'邀请其他业主',note:'分享给邻居，由对方自行认证房屋'},
@@ -55,6 +56,9 @@ const options=[
 const visible=ref(false), kind=ref(''), selected=ref(), card=ref(), busy=ref(false)
 const resident=computed(()=>kind.value==='resident')
 let version=0
+watch(()=>theme.current,()=>{
+  if(visible.value && kind.value) generate(kind.value)
+})
 function reset(){
   version++
   card.value=null
@@ -73,7 +77,7 @@ async function generate(type){
   kind.value=type
   card.value=null
   try {
-    const data=await unitApi.invite(type,resident.value?selected.value:undefined)
+    const data=await unitApi.invite(type,resident.value?selected.value:undefined,theme.current)
     if(current===version)card.value=data
   } catch(e){if(current===version) failure.value=e.message || '邀请生成失败，请重试'}
   finally{if(current===version)busy.value=false}

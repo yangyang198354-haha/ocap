@@ -20,10 +20,14 @@ from apps.core.ratelimit import RateLimiter
 from .models import Invitation, Membership, ResidentApplication
 
 
-def png(image):
+def encode_poster(image, *, jpeg):
     stream = io.BytesIO()
-    image.save(stream, format="PNG")
-    return "data:image/png;base64," + base64.b64encode(stream.getvalue()).decode()
+    if jpeg:
+        image.save(stream, format="JPEG", quality=94, subsampling=0)
+    else:
+        image.save(stream, format="PNG")
+    mime = "jpeg" if jpeg else "png"
+    return f"data:image/{mime};base64," + base64.b64encode(stream.getvalue()).decode()
 
 
 def invitation_image(link, scene):
@@ -37,14 +41,15 @@ def invitation_image(link, scene):
     return qrcode.make(link, box_size=10, border=4).convert("RGB")
 
 
-def poster(link, resident, scene):
-    cover = "resident.png" if resident else "owner.png"
+def poster(link, resident, scene, theme=None):
+    kind = "resident" if resident else "owner"
+    cover = Path(__file__).with_name("covers") / f"{theme or 'bento'}-{kind}.jpg"
     qr = invitation_image(link, scene)
     canvas = Image.new("RGB", (1020, 620 + qr.height), "white")
-    with Image.open(Path(__file__).with_name(cover)) as header:
+    with Image.open(cover) as header:
         canvas.paste(header, (0, 0))
     canvas.paste(qr, ((canvas.width - qr.width) // 2, 595))
-    return png(canvas)
+    return encode_poster(canvas, jpeg=theme is not None)
 
 
 def active_owners():
@@ -78,6 +83,9 @@ class InvitationView(APIView):
         if kind not in ("owner", "resident"):
             raise ApiError("INVALID_VALUE", "请选择邀请类型")
         resident = kind == "resident"
+        theme = request.data.get("theme")
+        if theme is not None and theme not in ("bento", "terminal", "neon"):
+            raise ApiError("INVALID_VALUE", "请选择有效的邀请主题")
         if resident and type(request.data.get("unit_id")) is not int:
             raise ApiError("INVALID_VALUE", "请选择邀请关联房屋")
         limit = RateLimiter.hit(f"invite:{request.user.id}", limit=30, window_seconds=60)
@@ -100,7 +108,7 @@ class InvitationView(APIView):
         base = settings.INVITE_WEB_BASE_URL or request.build_absolute_uri(prefix.rstrip("/") + "/")
         link = base.rstrip("/") + "/join#" + invite.token.hex
         return Response({"token": invite.token.hex, "url": link, "expires_at": invite.expires_at,
-                         "poster": poster(link, resident, invite.token.hex)})
+                         "poster": poster(link, resident, invite.token.hex, theme)})
 
 
 class InvitationDetailView(APIView):

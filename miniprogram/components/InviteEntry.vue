@@ -1,6 +1,8 @@
 <template>
   <view>
-    <view class="link" role="button" @click="open=true">{{ label }}</view>
+    <view role="button" hover-class="pressed" @click="open=true">
+      <slot><view class="link">{{ label }}</view></slot>
+    </view>
     <page-container :show="open" position="bottom" round @afterleave="open=false" @clickoverlay="open=false">
       <view class="invite-sheet">
         <view class="card-head"><text class="title">邀请加入</text><text @click="open=false">关闭</text></view>

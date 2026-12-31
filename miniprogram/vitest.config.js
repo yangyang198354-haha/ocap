@@ -8,7 +8,7 @@ import vue from '@vitejs/plugin-vue'
 // uni 内置组件标签（view/text/picker 等）按自定义元素处理，仅用于在 jsdom 中挂载。
 const UNI_TAGS = new Set([
   'view', 'text', 'block', 'picker', 'picker-view', 'picker-view-column', 'radio', 'radio-group', 'checkbox', 'checkbox-group',
-  'scroll-view', 'image', 'swiper', 'swiper-item', 'navigator', 'switch', 'slider'
+  'scroll-view', 'image', 'swiper', 'swiper-item', 'navigator', 'switch', 'slider', 'page-container'
 ])
 
 export default defineConfig({

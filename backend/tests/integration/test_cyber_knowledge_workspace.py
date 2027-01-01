@@ -173,6 +173,14 @@ class WorkspaceTests(ApiTestBase):
         self.assertFalse(row.chunks.exists())
         self.assertTrue(Path(second.private_path).exists())
 
+    def test_task_list_matches_numeric_document_id_and_current_revision(self):
+        doc = self.doc
+        current = CyberJob.objects.create(kind='INGEST', object_id=str(doc.pk), revision=doc.revision, state='FAILED')
+        CyberJob.objects.create(kind='INGEST', object_id=str(doc.pk), revision=doc.revision + 1)
+        CyberJob.objects.create(kind='QUESTION', object_id=str(doc.pk))
+        data = self.call('knowledge/tasks?state=FAILED').data
+        self.assertEqual([(r['id'], r['job_id']) for r in data['results']], [(doc.pk, current.pk)])
+
     def test_jobs_cancel_and_retry(self):
         queued = self.create('在途',queued=True)
         task = self.call('knowledge/tasks?state=QUEUED').data['results'][0]

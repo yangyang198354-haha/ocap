@@ -200,10 +200,13 @@ class IngestTasks(AdminView):
     def get(self, request):
         from .views import document_out, page_args
         from django.db.models.functions import Cast
-        from django.db.models import CharField
+        from django.db.models import BigIntegerField
         page, size = page_args(request)
-        latest = CyberJob.objects.filter(kind='INGEST', object_id=Cast(OuterRef('pk'), CharField()),
-                                          revision=OuterRef('revision')).order_by('-pk')
+        # INGEST uses decimal document IDs. Compare numbers so MySQL does not
+        # compare the column collation with the connection's CAST AS CHAR.
+        latest = (CyberJob.objects.filter(kind='INGEST', revision=OuterRef('revision'))
+                  .annotate(doc_pk=Cast('object_id', BigIntegerField()))
+                  .filter(doc_pk=OuterRef('pk')).order_by('-pk'))
         rows = CyberDocument.objects.select_related('folder').exclude(state__in=HIDDEN).annotate(
             job_id=Subquery(latest.values('id')[:1]), job_state=Subquery(latest.values('state')[:1])
         ).filter(job_id__isnull=False).order_by('-job_id')

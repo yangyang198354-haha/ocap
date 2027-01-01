@@ -28,7 +28,7 @@
               </div>
             </div>
             <router-link to="/units/pick?guide=1">关联其他房屋 ›</router-link>
-            <el-button class="housing-certify" type="primary" @click="goPick">核验业主身份</el-button>
+            <el-button class="housing-certify" type="primary" @click="goPick">申请关联房屋</el-button>
           </section>
 
           <section v-if="housing.units.length" aria-labelledby="linked-housing-title">
@@ -59,10 +59,10 @@
             </div>
           </section>
           <div v-else class="card business-panel housing-empty">
-            <h2 class="title">暂无已认证房屋</h2>
+            <h2 class="title">暂无已关联房屋</h2>
             <p class="muted">
-              您还没有关联房屋，请先核验业主身份
-              <el-button type="primary" link @click="goPick">核验业主身份</el-button>
+              请选择本人名下的房屋，申请关联。
+              <el-button type="primary" link @click="goPick">申请关联房屋</el-button>
             </p>
           </div>
         </template>

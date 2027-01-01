@@ -64,7 +64,7 @@ describe('UnitsAppeal：选文件只暂存，提交时一次发送（US-244、US
     return file
   }
   const posts = () => http.post.mock.calls.filter((c) => c[0] === '/appeals')
-  const nameInput = (wrapper) => wrapper.find('input[placeholder="产权人名字"]')
+  const nameInput = (wrapper) => wrapper.find('input[placeholder="请输入产权人姓名"]')
 
   it('TC-UNIT-1201 / AC-244-01：选 2 个合格文件（jpg 与 pdf）→ 页面显示 2 个暂存文件（文件名、类型、大小、"移除"），任何 POST 请求数 = 0，不出现"已上传"', async () => {
     const { wrapper } = await mountAppeal()
@@ -100,7 +100,7 @@ describe('UnitsAppeal：选文件只暂存，提交时一次发送（US-244、US
     expect(http.post).not.toHaveBeenCalled()
   })
 
-  it('TC-UNIT-1204 / AC-245-01/02/03：三项缺一不发请求，逐项提示——未选房屋"请选择到具体户"；名字空或全空格"请输入产权人名字"；名字超 64 字提示超长；无文件"请至少选择 1 份产权证明"；提交按钮始终可点', async () => {
+  it('TC-UNIT-1204 / AC-245-01/02/03：三项缺一不发请求，逐项提示——未选房屋"请选择到具体户"；名字空或全空格"请输入产权人姓名"；名字超 64 字提示超长；无文件"请至少选择 1 份房屋证明材料"；提交按钮始终可点', async () => {
     const warn = vi.spyOn(ElMessage, 'warning').mockImplementation(() => {})
     const { wrapper } = await mountAppeal(null)
     const btn = () => buttonOf(wrapper, '提交申请')
@@ -113,7 +113,7 @@ describe('UnitsAppeal：选文件只暂存，提交时一次发送（US-244、US
     await flush()
     await nameInput(wrapper).setValue('   ')
     await btn().trigger('click')
-    expect(warn).toHaveBeenLastCalledWith('请输入产权人名字')
+    expect(warn).toHaveBeenLastCalledWith('请输入产权人姓名')
     await nameInput(wrapper).setValue('甲'.repeat(65))
     await btn().trigger('click')
     expect(String(warn.mock.calls.at(-1)[0])).toContain('64')
@@ -122,7 +122,7 @@ describe('UnitsAppeal：选文件只暂存，提交时一次发送（US-244、US
     const empty = await mountAppeal()
     await nameInput(empty.wrapper).setValue('业主甲')
     await buttonOf(empty.wrapper, '提交申请').trigger('click')
-    expect(warn).toHaveBeenLastCalledWith('请至少选择 1 份产权证明')
+    expect(warn).toHaveBeenLastCalledWith('请至少选择 1 份房屋证明材料')
     expect(posts()).toHaveLength(0)
   })
 
@@ -165,7 +165,7 @@ describe('UnitsAppeal：选文件只暂存，提交时一次发送（US-244、US
     expect(posts()).toHaveLength(2)
     expect(posts()[1][1].getAll('files').map((f) => f.name)).toEqual(['a.png', 'b.pdf'])
     expect(posts()[1][1].get('owner_name')).toBe('业主甲改')
-    expect(success).toHaveBeenCalledWith('认证申请已提交，等待管理员审核')
+    expect(success).toHaveBeenCalledWith('房屋关联申请已提交，等待管理员审核')
     expect(wrapper.text()).toContain('已选 0 份')
     expect(nameInput(wrapper).element.value).toBe('')
   })
@@ -178,7 +178,7 @@ describe('UnitsAppeal：选文件只暂存，提交时一次发送（US-244、US
     http.post.mockRejectedValueOnce({ code: 'APPEAL_PENDING', message: '该专有部分已有待审申诉' })
     await buttonOf(wrapper, '提交申请').trigger('click')
     await flush()
-    expect(error).toHaveBeenCalledWith('该专有部分已有待审申诉')
+    expect(error).toHaveBeenCalledWith('该房屋已有待审核的关联申请')
     expect(wrapper.text()).toContain('已选 1 份')
     expect(posts()).toHaveLength(1)
   })
@@ -295,7 +295,7 @@ describe('rankOptions / UnitCascader：四级下拉输入检索（US-246）', ()
     expect(buildingBefore.length).toBeGreaterThan(0)
   })
 
-  it('TC-UNIT-1214 / AC-246-04：三页（核验业主身份、认证申请、我的同住人申请）使用同一 UnitCascader 且不传 fetcher；更换上一级后下一级及户号清空（update:modelValue=null）并重新加载', async () => {
+  it('TC-UNIT-1214 / AC-246-04：三页（申请关联房屋、认证申请、我的同住人申请）使用同一 UnitCascader 且不传 fetcher；更换上一级后下一级及户号清空（update:modelValue=null）并重新加载', async () => {
     for (const rel of ['frontend/src/portal/units/UnitsPick.vue', 'frontend/src/portal/units/UnitsAppeal.vue', 'frontend/src/portal/units/UnitsApplicationForm.vue']) {
       const src = read(rel)
       expect(src, rel).toMatch(/<UnitCascader\b/)

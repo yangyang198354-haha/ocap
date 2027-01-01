@@ -113,7 +113,7 @@ const groups = computed(() => {
   return [
     { title:'我的家', house:true, rows:[
       { label:'我的房屋', icon:'home', to:'/units', note:count ? count + ' 套' : '' },
-      { label:'身份认证', icon:'verify', to:'/units/pick?guide=1', note:count ? '已关联 ' + count + ' 套' : '去认证' },
+      { label:'房屋关联申请', icon:'verify', to:'/units/pick?guide=1', note:count ? '已关联 ' + count + ' 套' : '去关联房屋' },
       { label:'同住管理', icon:'people', pending, note:pending ? pending + ' 条待处理' : '',
         to:pending ? '/units/applications?tab=review' : count ? '/units/applications?tab=linked' : '/units/applications' }
     ] },

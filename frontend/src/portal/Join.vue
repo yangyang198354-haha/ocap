@@ -23,11 +23,11 @@
         </form>
         <template v-else-if="info?.kind==='owner'">
           <p>登录后可查阅开放资料。关联房屋后，可按身份参与相关事项。</p>
-          <el-button type="primary" @click="certify">开始业主身份核验</el-button>
+          <el-button type="primary" @click="certify">申请关联房屋</el-button>
         </template>
         <p v-else>正在查看邀请…</p>
       </div>
-      <button v-if="logged && info?.kind!=='owner'" @click="certify">我是产权业主，去认证 ›</button>
+      <button v-if="logged && info?.kind!=='owner'" @click="certify">我是产权业主，去关联房屋 ›</button>
       <router-link v-if="logged" to="/">进入首页</router-link>
     </section>
   </main>

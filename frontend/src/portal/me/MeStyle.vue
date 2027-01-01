@@ -37,7 +37,7 @@
         </template>
         <template v-if="section===2">
           <h2>隐私保护</h2>
-          <p class="personal-hint">公开名片可展示头像、昵称、身份和签名档。已认证产权业主可以在个人资料中控制实名展示。</p>
+          <p class="personal-hint">公开名片可展示头像、昵称、身份和签名档。已关联房屋的产权业主可以在个人资料中控制实名展示。</p>
           <router-link to="/me/profile?edit=1">管理名片与实名展示 ›</router-link>
           <router-link to="/me/privacy">阅读隐私保护说明 ›</router-link>
         </template>

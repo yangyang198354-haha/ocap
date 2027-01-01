@@ -48,7 +48,7 @@ describe('用户端菜单配置（US-210/211/217/229）', () => {
   })
 
   it('TC-UNIT-805 / AC-302-01、REQ-FUNC-411、REQ-FUNC-418：右上角入口为 6 项，身份三项位于个人资料与系统设置之间，隐私保护紧随系统设置', () => {
-    expect(labels(PORTAL_USER_MENU)).toEqual(['个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护'])
+    expect(labels(PORTAL_USER_MENU)).toEqual(['个人资料', '房屋信息', '房屋关联申请', '同住信息', '系统设置', '隐私保护'])
     expect(PORTAL_USER_MENU.map((i) => i.to)).toEqual(['/me/profile', '/units', '/units/appeal', '/units/applications', '/me/settings', '/me/privacy'])
     expect(new Set(PORTAL_USER_MENU.map((i) => i.to)).size).toBe(6)
     expect(PORTAL_USER_MENU.some((i) => i.label === '退出登录')).toBe(false)

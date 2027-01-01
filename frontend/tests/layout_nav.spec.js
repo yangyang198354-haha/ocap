@@ -70,7 +70,7 @@ describe('SideNav 展开/收起（US-216）', () => {
   it('TC-INT-804 / REQ-FUNC-411：/units/appeal 不在左侧一级菜单中——侧栏无"我的房屋"与对应高亮', async () => {
     const { wrapper } = await mountNav('/units/appeal')
     expect(wrapper.text()).not.toContain('我的房屋')
-    expect(wrapper.text()).not.toContain('身份核验')
+    expect(wrapper.text()).not.toContain('房屋关联申请')
     expect(activeLabels(wrapper)).toEqual([])
     expect(wrapper.findAll('.side-sub-item')).toHaveLength(0)
     wrapper.unmount()
@@ -212,16 +212,16 @@ describe('SubNavBar 窄屏二级切换条（US-230）', () => {
   }
   const units = PORTAL_USER_MENU.filter((i) => i.to === '/units' || i.to.startsWith('/units/'))
 
-  it('TC-INT-816 / AC-299-04、AC-304-01：/units/appeal 切换条含 3 项（房屋信息/身份核验/同住信息）且“身份核验”高亮（aria-current=page）', async () => {
+  it('TC-INT-816 / AC-299-04、AC-304-01：/units/appeal 切换条含 3 项（房屋信息/房屋关联申请/同住信息）且“房屋关联申请”高亮（aria-current=page）', async () => {
     const { wrapper } = await mountBar('/units/appeal', units, {})
     expect(wrapper.attributes('aria-label')).toBe('分区切换')
     expect(wrapper.findAll('a.sub-nav-item').map((a) => a.text())).toEqual(
-      ['房屋信息', '身份核验', '同住信息']
+      ['房屋信息', '房屋关联申请', '同住信息']
     )
     expect(wrapper.text()).not.toContain('选择房屋')
     const active = wrapper.findAll('.sub-nav-item.is-active')
     expect(active).toHaveLength(1)
-    expect(active[0].text()).toBe('身份核验')
+    expect(active[0].text()).toBe('房屋关联申请')
     expect(active[0].attributes('aria-current')).toBe('page')
     wrapper.unmount()
   })

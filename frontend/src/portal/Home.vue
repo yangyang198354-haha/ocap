@@ -13,7 +13,7 @@
           当前身份：{{ identityText }}
           <InviteButton label="邀请邻居" />
           <el-button v-if="meError" link size="small" @click="retryMe">重试</el-button>
-          <router-link v-else-if="auth.isGuest" :to="desktop ? '/units/pick' : '/units/pick?guide=1'" class="link home-action">去认证</router-link>
+          <router-link v-else-if="auth.isGuest" :to="desktop ? '/units/pick' : '/units/pick?guide=1'" class="link home-action">去关联房屋</router-link>
         </template>
         <span v-else class="sk-line hero-sk-meta" />
       </CityBanner>

@@ -46,18 +46,18 @@ describe('我的房屋页：房屋明细与待审批卡片（US-232、US-234、U
     expect(byText(resident.wrapper,'button','退出')).toBeTruthy()
     expect(rows.length).toBeGreaterThanOrEqual(2)
     expect(text).not.toContain('户主')
-    expect(text).not.toContain('暂无已认证房屋')
+    expect(text).not.toContain('暂无已关联房屋')
   })
 
   it('TC-MP-902 无房屋直接选择身份，已有房屋可关联其他房屋', async () => {
     respondWith(base())
     const guest = await mountPage(Units)
-    expect(guest.wrapper.text()).toContain('暂无已认证房屋')
+    expect(guest.wrapper.text()).toContain('暂无已关联房屋')
     expect(guest.wrapper.text()).toContain('我是业主')
     expect(guest.wrapper.text()).toContain('我是同住人')
     respondWith(base({ 'GET /me/housing': housing([RESIDENT]) }))
     const resident = await mountPage(Units)
-    expect(resident.wrapper.text()).not.toContain('暂无已认证房屋')
+    expect(resident.wrapper.text()).not.toContain('暂无已关联房屋')
     await resident.wrapper.find('.add').trigger('click')
     expect(uni.navigateTo).toHaveBeenCalledWith({url:'/pages/units/index?view=auth'})
   })
@@ -87,7 +87,7 @@ describe('我的房屋页：房屋明细与待审批卡片（US-232、US-234、U
   })
 })
 
-describe('核验业主身份卡片与同住人申请（US-236、US-238、US-242、US-243）', () => {
+describe('申请关联房屋卡片与同住人申请（US-236、US-238、US-242、US-243）', () => {
   it('TC-MP-904 仅业主选房后要求本人姓名', async () => {
     respondWith(base())
     const {wrapper} = await mountPage(Units,{query:{view:'owner'}})
@@ -126,13 +126,13 @@ describe('核验业主身份卡片与同住人申请（US-236、US-238、US-242�
 })
 
 describe('首页（US-232 小程序部分）', () => {
-  it('TC-MP-906 / AC-354-01、AC-368：游客不显示“我的房屋”但有“去认证”；产权业主“待我确认的同住人申请 2”进入我的房屋待审批区', async () => {
+  it('TC-MP-906 / AC-354-01、AC-368：游客不显示“我的房屋”但有“去关联房屋”；产权业主“待我确认的同住人申请 2”进入我的房屋待审批区', async () => {
     const table = (units, pending) => ({ 'GET /me': ME(units), 'GET /me/housing': housing(units, pending), 'GET /approval/tasks': { results: [] }, 'GET /resolutions': { results: [] }, 'GET /polls': { results: [] } })
     respondWith(table([], 0))
     const guest = await mountPage(Index)
     expect(guest.wrapper.text()).not.toContain('共 0 套')
     expect(guest.wrapper.text()).not.toContain('我的房屋')
-    expect(guest.wrapper.text()).toContain('去认证')
+    expect(guest.wrapper.text()).toContain('去关联房屋')
     expect(guest.wrapper.text()).not.toContain('待我确认的同住人申请')
     guest.wrapper.unmount()
     respondWith(table([OWNED], 2))
@@ -182,8 +182,8 @@ describe('引导卡片 RegistryMatchCard（US-239、US-240、US-242）', () => {
   it('TC-MP-909 / AC-242-04、AC-242-05、AC-239-07：1 套——询问文案、两个按钮、已选 1 套；不渲染接口多给的姓名/手机号；无需输入姓名', async () => {
     const { wrapper } = await mountCard([{ unit_id: 1, specific_part: '1栋1单元9层902号', unit_type_label: '住宅', owner_name: '测试清册业主甲', phone: '13900000001' }])
     const text = wrapper.text()
-    expect(text).toContain('我们发现您的手机号登记在 1栋1单元9层902号（住宅）名下，您是该专有部分的业主吗？')
-    expect(byText(wrapper, 'button', '是，确认认证')).toBeTruthy()
+    expect(text).toContain('请确认您是否为 1栋1单元9层902号（住宅）的业主。')
+    expect(byText(wrapper, 'button', '是，确认关联')).toBeTruthy()
     expect(byText(wrapper, 'button', '不是')).toBeTruthy()
     expect(text).not.toContain('测试清册业主甲')
     expect(text).not.toContain('13900000001')
@@ -220,10 +220,10 @@ describe('引导卡片 RegistryMatchCard（US-239、US-240、US-242）', () => {
     await wrapper.findAll('.list-item')[2].trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('已选 2 套')
-    await byText(wrapper, 'button', '是，确认认证').trigger('click')
+    await byText(wrapper, 'button', '是，确认关联').trigger('click')
     await flushPromises()
     expect(requests().find((r) => r.path === '/me/registry-matches/confirm').data).toEqual({ unit_ids: [3000, 3001] })
-    expect(toasts()).toContain('认证成功，共认证 2 套')
+    expect(toasts()).toContain('房屋关联成功，共关联 2 套')
     expect(wrapper.emitted('resolved')).toHaveLength(1)
     expect(wrapper.find('#registry-match').exists()).toBe(false)
     wrapper.unmount()
@@ -231,22 +231,33 @@ describe('引导卡片 RegistryMatchCard（US-239、US-240、US-242）', () => {
     const again = await mountCard(mk(2))
     for (const item of again.wrapper.findAll('.list-item')) await item.trigger('click')
     await flushPromises()
-    const confirm = byText(again.wrapper, 'button', '是，确认认证')
+    const confirm = byText(again.wrapper, 'button', '是，确认关联')
     expect(confirm.attributes('disabled')).toBeDefined()
     await confirm.trigger('click')
     expect(requests().filter((r) => r.path === '/me/registry-matches/confirm')).toHaveLength(0)
   })
 
-  it('TC-MP-913 / AC-240-01、AC-240-04：单套确认成功提示"认证成功，身份：产权业主"；部分失败提示"成功 1 套，未成功 1 套"', async () => {
+  it('TC-MP-913 / AC-240-01、AC-240-04：单套确认成功提示"房屋关联成功，身份：产权业主"；部分失败提示"成功 1 套，未成功 1 套"', async () => {
     const one = await mountCard(mk(1), { 'POST /me/registry-matches/confirm': { succeeded: 1, failed: 0, results: [] } })
-    await byText(one.wrapper, 'button', '是，确认认证').trigger('click')
+    await byText(one.wrapper, 'button', '是，确认关联').trigger('click')
     await flushPromises()
-    expect(toasts()).toContain('认证成功，身份：产权业主')
+    expect(toasts()).toContain('房屋关联成功，身份：产权业主')
     one.wrapper.unmount()
     const two = await mountCard(mk(2), { 'POST /me/registry-matches/confirm': { succeeded: 1, failed: 1, results: [] } })
-    await byText(two.wrapper, 'button', '是，确认认证').trigger('click')
+    await byText(two.wrapper, 'button', '是，确认关联').trigger('click')
     await flushPromises()
     expect(toasts()).toContain('成功 1 套，未成功 1 套')
+  })
+
+  it('关联失败时显示操作指引，不直接展示服务端的清册提示', async () => {
+    const { wrapper } = await mountCard(mk(1))
+    uni.request.mockImplementationOnce(({ success }) => success({
+      statusCode: 422, data: { code: 'OWNER_NOT_MATCHED', message: '未能通过清册核对' }
+    }))
+    await byText(wrapper, 'button', '是，确认关联').trigger('click')
+    await flushPromises()
+    expect(toasts()).toContain('当前信息暂无法自动关联该房屋，请检查填写的信息或提交证明材料。')
+    expect(wrapper.text()).not.toMatch(/清册|手机号登记/)
   })
 
   it('TC-MP-914 / AC-239-06：点"不是"——只调用 dismiss，不发 confirm，卡片关闭并 emit resolved', async () => {
@@ -288,6 +299,6 @@ describe('认证流程与绑定手机号闭环', () => {
     await flushPromises()
     const post = requests().find((r) => r.method === 'POST' && r.path === '/certifications')
     expect(post.data).toEqual({ unit_id: 7, name: '杨扬' })
-    expect(toasts()).toContain('认证成功，身份：户主')
+    expect(toasts()).toContain('房屋关联成功，身份：户主')
   })
 })

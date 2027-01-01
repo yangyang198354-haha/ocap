@@ -86,28 +86,28 @@ describe('房屋信息页：房屋明细（US-232）', () => {
     expect(row.text()).not.toMatch(/null|undefined|\b0\b/)
   })
 
-  it('TC-WEB-903 / AC-232-03、AC-237-02：无有效关系——"暂无已认证房屋"、行数 0，并显示提醒与"核验业主身份"入口，点击进入核验业主身份页', async () => {
+  it('TC-WEB-903 / AC-232-03、AC-237-02：无有效关系——"暂无已关联房屋"、行数 0，并显示提醒与"申请关联房屋"入口，点击进入申请关联房屋页', async () => {
     http.get.mockImplementation(table())
     const { wrapper, router } = await mountPage(Units, { props: { section: 'identity' } })
     await flush()
     expect(wrapper.findAll('.housing-property')).toHaveLength(0)
-    expect(wrapper.text()).toContain('暂无已认证房屋')
-    expect(wrapper.text()).toContain('您还没有关联房屋，请先核验业主身份')
-    const entry = wrapper.findAll('button').filter((b) => b.text() === '核验业主身份')
+    expect(wrapper.text()).toContain('暂无已关联房屋')
+    expect(wrapper.text()).toContain('请选择本人名下的房屋，申请关联。')
+    const entry = wrapper.findAll('button').filter((b) => b.text() === '申请关联房屋')
     expect(entry.length).toBeGreaterThanOrEqual(2) // 提醒内入口 + 页面常驻按钮
     await entry[0].trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units/pick'))
   })
 
-  it('TC-WEB-904 / AC-232-05：房屋接口失败——"加载失败，请重试"+重试，不显示"暂无已认证房屋"/提醒/游客；重试成功后恢复明细', async () => {
+  it('TC-WEB-904 / AC-232-05：房屋接口失败——"加载失败，请重试"+重试，不显示"暂无已关联房屋"/提醒/游客；重试成功后恢复明细', async () => {
     vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
     let fail = true
     http.get.mockImplementation(table({ '/me/housing': () => (fail ? Promise.reject(new Error('network')) : housing([OWNED])) }))
     const { wrapper } = await mountPage(Units, { props: { section: 'identity' } })
     await flush()
     expect(wrapper.text()).toContain('加载失败，请重试')
-    expect(wrapper.text()).not.toContain('暂无已认证房屋')
-    expect(wrapper.text()).not.toContain('请先核验业主身份')
+    expect(wrapper.text()).not.toContain('暂无已关联房屋')
+    expect(wrapper.text()).not.toContain('请选择本人名下的房屋，申请关联。')
     expect(wrapper.text()).not.toContain('游客')
     fail = false
     await buttonOf(wrapper, '重试').trigger('click')
@@ -116,13 +116,13 @@ describe('房屋信息页：房屋明细（US-232）', () => {
     expect(wrapper.findAll('.housing-property')).toHaveLength(1)
   })
 
-  it('TC-WEB-905 / AC-237-01、AC-237-03：已有房屋时不显示提醒，"核验业主身份"按钮仍显示且进入核验业主身份页', async () => {
+  it('TC-WEB-905 / AC-237-01、AC-237-03：已有房屋时不显示提醒，"申请关联房屋"按钮仍显示且进入申请关联房屋页', async () => {
     http.get.mockImplementation(table({ '/me/housing': housing([RESIDENT]) }))
     const { wrapper, router } = await mountPage(Units, { props: { section: 'identity' } })
     await flush()
     expect(wrapper.text()).not.toContain('您还没有认证任何专有部分')
-    expect(wrapper.text()).not.toContain('暂无已认证房屋')
-    const btn = buttonOf(wrapper, '核验业主身份')
+    expect(wrapper.text()).not.toContain('暂无已关联房屋')
+    const btn = buttonOf(wrapper, '申请关联房屋')
     expect(btn).toBeTruthy()
     await btn.trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units/pick'))
@@ -132,7 +132,7 @@ describe('房屋信息页：房屋明细（US-232）', () => {
     http.get.mockImplementation(table({ '/resident-applications/mine': [{ id: 1, unit: { unit_id: 5, specific_part: '3栋1单元1层101号' }, status: 'PENDING', created_at: '2026-11-13T20:30:00+08:00', decided_at: null }] }))
     const { wrapper } = await mountPage(Units, { props: { section: 'identity' } })
     await flush()
-    expect(wrapper.text()).toContain('您还没有关联房屋，请先核验业主身份')
+    expect(wrapper.text()).toContain('请选择本人名下的房屋，申请关联。')
   })
 
   it('TC-WEB-907 / AC-232-04、AC-356-01、AC-378-01：主页房屋显示总数和摘要且可进入明细', async () => {

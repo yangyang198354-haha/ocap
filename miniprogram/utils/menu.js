@@ -4,7 +4,7 @@ import { beginPortalLeave } from './portalMotion'
 
 export const MP_USER_TITLES = {
   housing: '我的房屋',
-  verification: '身份认证',
+  verification: '房屋关联申请',
   residents: '同住管理',
   privacy: '隐私保护'
 }

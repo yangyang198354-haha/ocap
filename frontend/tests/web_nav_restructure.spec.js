@@ -85,7 +85,7 @@ describe('导航配置（unit）', () => {
     expect(resolveActive(PORTAL_MENU, '/claims').leaf.label).toBe('报销与备用金')
     expect(resolveActive(PORTAL_MENU, '/claims/todo').node.label).toBe('财务公开')
     expect(PORTAL_USER_MENU.map((i) => i.label)).toEqual([
-      '个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护'
+      '个人资料', '房屋信息', '房屋关联申请', '同住信息', '系统设置', '隐私保护'
     ])
     const unitItem = PORTAL_USER_MENU.find((i) => i.to === '/units')
     expect(unitItem.badge).toBe('pendingReview')

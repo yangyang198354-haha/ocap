@@ -1,17 +1,17 @@
 <!-- MOD-138 / implements IFC-344：手机号匹配清册后的引导确认卡片（仅 PENDING 时显示；请求不含手机号与姓名） -->
 <template>
   <view v-if="matches.length" class="card" id="registry-match">
-    <view class="title">发现您名下的专有部分</view>
-    <view v-if="matches.length === 1">我们发现您的手机号登记在 {{ matches[0].specific_part }}（{{ matches[0].unit_type_label }}）名下，您是该专有部分的业主吗？</view>
+    <view class="title">待确认的房屋</view>
+    <view v-if="matches.length === 1">请确认您是否为 {{ matches[0].specific_part }}（{{ matches[0].unit_type_label }}）的业主。</view>
     <view v-else>
-      <view>我们发现您的手机号登记在以下 {{ matches.length }} 个专有部分名下，您是这些专有部分的业主吗？可取消勾选不是您的专有部分。</view>
+      <view>以下 {{ matches.length }} 套房屋待确认，请仅勾选您名下的房屋。</view>
       <view v-for="match in shownMatches" :key="match.unit_id" class="list-item" @click="toggle(match.unit_id)">
         <text>{{ selected.includes(match.unit_id) ? '[已选]' : '[未选]' }} {{ match.specific_part }}（{{ match.unit_type_label }}）</text>
       </view>
       <view v-if="hiddenCount > 0" class="link" @click="expanded = true">展开更多（还有 {{ hiddenCount }} 套）</view>
     </view>
     <view class="muted">已选 {{ selected.length }} 套</view>
-    <button class="btn" style="margin-top: 16rpx" :disabled="!selected.length || busy" @click="confirm">是，确认认证</button>
+    <button class="btn" style="margin-top: 16rpx" :disabled="!selected.length || busy" @click="confirm">是，确认关联</button>
     <button style="margin-top: 16rpx" :disabled="busy" @click="dismiss">不是</button>
   </view>
 </template>
@@ -55,7 +55,7 @@ async function confirm() {
   try {
     const data = await api.confirmRegistryMatches([...selected.value])
     if (!data.failed) {
-      toast(data.succeeded === 1 ? '认证成功，身份：产权业主' : `认证成功，共认证 ${data.succeeded} 套`)
+      toast(data.succeeded === 1 ? '房屋关联成功，身份：产权业主' : `房屋关联成功，共关联 ${data.succeeded} 套`)
     } else {
       toast(`成功 ${data.succeeded} 套，未成功 ${data.failed} 套`)
     }

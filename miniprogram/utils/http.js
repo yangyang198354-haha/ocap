@@ -65,9 +65,17 @@ export function redirectToLogin() {
   }
 }
 
+const housingErrors = {
+  OWNER_NOT_MATCHED: '当前信息暂无法自动关联该房屋，请检查填写的信息或提交证明材料。',
+  MATCH_NOT_PENDING: '暂无待确认的房屋，请刷新后查看。',
+  PROOF_REQUIRED: '请提交房屋证明材料',
+  APPEAL_PENDING: '该房屋已有待审核的关联申请',
+  INVALID_PREVIOUS_RECORD: '原申请记录不可用于重新提交'
+}
+
 function handleFailure(resp, reject, requestToken, path) {
   const body = resp.data || {}
-  const err = new Error(body.message || '请求失败')
+  const err = new Error(Object.prototype.hasOwnProperty.call(housingErrors, body.code) ? housingErrors[body.code] : body.message || '请求失败')
   err.code = body.code || 'HTTP_ERROR'
   err.details = body.details || {}
   err.status = resp.statusCode

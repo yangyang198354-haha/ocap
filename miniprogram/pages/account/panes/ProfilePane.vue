@@ -148,7 +148,7 @@ const housingRows = computed(() => {
   const people = owned.reduce((total, u) => total + (u.residents?.length || 0), 0)
   const values = [
     units.length ? units.length + ' 套' : '去关联',
-    owned.length ? '已认证 ' + owned.length + ' 套' : units.length ? '已关联' : '去认证',
+    owned.length ? '已关联 ' + owned.length + ' 套' : units.length ? '已关联' : '去关联房屋',
     pending ? pending + ' 条待处理' : !housing.value ? '查看' : owned.length ? people + ' 位同住人' : units.length ? '我的同住关系' : '申请加入'
   ]
   return MP_HOUSING_ENTRIES.map((item, i) => ({

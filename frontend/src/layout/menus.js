@@ -37,7 +37,7 @@ export const PORTAL_MENU = [
 
 export const PORTAL_USER_TITLES = {
   housing: '房屋信息',
-  verification: '身份核验',
+  verification: '房屋关联申请',
   residents: '同住信息',
   privacy: '隐私保护'
 }

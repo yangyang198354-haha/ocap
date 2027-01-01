@@ -1,10 +1,10 @@
-<!-- MOD-170 / IFC-392a：身份核验下的“认证申请”和“我的申请”页签。 -->
+<!-- MOD-170 / IFC-392a：房屋关联申请下的“申请关联房屋”和“我的申请”页签。 -->
 <template>
   <div>
     <PageHead :title="PORTAL_USER_TITLES.verification" />
     <div class="card">
     <el-tabs v-model="tab">
-      <el-tab-pane label="认证申请" name="appeal">
+      <el-tab-pane label="申请关联房屋" name="appeal">
         <UnitsAppeal ref="appealRef" :prefill="prefill" @submitted="onSubmitted" />
       </el-tab-pane>
       <el-tab-pane label="我的申请" name="mine">

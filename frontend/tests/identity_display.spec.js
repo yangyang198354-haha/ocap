@@ -65,7 +65,7 @@ describe('主页我的房屋卡（US-146 → US-232 → US-355/356）', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units'))
   })
 
-  it('TC-WEB-502 游客：不显示“我的房屋”，欢迎卡提供“去认证”链接（AC-354-01）', async () => {
+  it('TC-WEB-502 游客：不显示“我的房屋”，欢迎卡提供“去关联房屋”链接（AC-354-01）', async () => {
     http.get.mockImplementation(routeTable({
       '/me': ME(['游客']), '/resolutions': others, '/approval/tasks': others, '/polls': others
     }))
@@ -73,7 +73,7 @@ describe('主页我的房屋卡（US-146 → US-232 → US-355/356）', () => {
     const text = wrapper.text()
     expect(text).toContain('当前身份：游客')
     expect(housingCardOf(wrapper)).toBeUndefined()
-    const link = wrapper.findAll('a').find((a) => a.text() === '去认证')
+    const link = wrapper.findAll('a').find((a) => a.text() === '去关联房屋')
     expect(link).toBeTruthy()
     expect(link.attributes('href')).toBe('/units/pick?guide=1')
     expect(text).not.toContain('共 0 套')
@@ -81,7 +81,7 @@ describe('主页我的房屋卡（US-146 → US-232 → US-355/356）', () => {
 })
 
 describe('主页加载态（US-147）', () => {
-  it('TC-WEB-503 /me 未返回时显示加载中，不显示游客；不渲染“我的房屋”与“去认证”（REQ-FUNC-366）', async () => {
+  it('TC-WEB-503 /me 未返回时显示加载中，不显示游客；不渲染“我的房屋”与“去关联房屋”（REQ-FUNC-366）', async () => {
     http.get.mockImplementation(routeTable({
       '/me': () => new Promise(() => {}),
       '/resolutions': others,
@@ -95,7 +95,7 @@ describe('主页加载态（US-147）', () => {
     expect(text).not.toContain('当前身份：游客')
     expect(text).not.toContain('你好，')
     expect(housingCardOf(wrapper)).toBeUndefined()
-    expect(text).not.toContain('去认证')
+    expect(text).not.toContain('去关联房屋')
   })
 
   it('TC-WEB-504 /me 失败时显示加载失败与重试', async () => {

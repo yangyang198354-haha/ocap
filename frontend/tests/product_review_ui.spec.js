@@ -84,14 +84,14 @@ describe('我的房屋 Units.vue（分区宿主 + units/*）', () => {
 
   it('TC-UNIT-522 / AC-150-01：页面没有任何"专有部分 ID"或内部编号输入框；逐级选择组件存在', async () => {
     http.get.mockImplementation(table())
-    const { wrapper } = await mountPage(Units, { props: { section: 'pick' } }) // 原：整页；现：核验业主身份分区（旧名"选择房屋"）
+    const { wrapper } = await mountPage(Units, { props: { section: 'pick' } }) // 原：整页；现：申请关联房屋分区（旧名"选择房屋"）
     const placeholders = wrapper.findAll('input').map((i) => i.attributes('placeholder') || '')
     expect(placeholders.join('|')).not.toMatch(/ID|编号|专有部分/)
     expect(wrapper.text()).not.toContain('专有部分 ID')
     expect(wrapper.findComponent({ name: 'UnitCascader' }).exists()).toBe(true)
   })
 
-  it('TC-UNIT-523 / AC-243-01、AC-236-02、AC-297-01（旧 AC-150-01）：选定房屋并填写实名后点"申请成为同住人"提交 {unit_id, applicant_name}，并提示"申请已提交，等待产权业主审批"；该按钮已从"核验业主身份"页迁至"我的同住人申请"页', async () => {
+  it('TC-UNIT-523 / AC-243-01、AC-236-02、AC-297-01（旧 AC-150-01）：选定房屋并填写实名后点"申请成为同住人"提交 {unit_id, applicant_name}，并提示"申请已提交，等待产权业主审批"；该按钮已从"申请关联房屋"页迁至"我的同住人申请"页', async () => {
     // 改写：旧在 UnitsPick 上点"申请成为同住人" → 新在 UnitsApplications 上点；UnitsPick 不再有该按钮
     http.get.mockImplementation(table())
     http.post.mockResolvedValue({ id: 5, status: 'PENDING' })
@@ -115,14 +115,14 @@ describe('我的房屋 Units.vue（分区宿主 + units/*）', () => {
     const success = vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     const { wrapper } = await mountPage(UnitsPick)
     wrapper.findComponent({ name: 'UnitCascader' }).vm.$emit('update:modelValue', 7)
-    // 改写（AC-238-01）：旧占位"请输入姓名" → 新占位"请输入您本人的姓名（须与业主清册登记的姓名一致）"
-    await wrapper.find('input[placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）"]').setValue('张三') // ocap_owner_auth_v2：认证须输入姓名
+    // 改写（AC-238-01）：旧占位"请输入姓名" → 新占位"请输入本人姓名"
+    await wrapper.find('input[placeholder="请输入本人姓名"]').setValue('张三') // ocap_owner_auth_v2：认证须输入姓名
     await flush()
     for (const [role, label] of [['HEAD', '户主'], ['OWNER', '产权业主'], ['RESIDENT', '同住人']]) {
       http.post.mockResolvedValueOnce({ unit_id: 7, role })
-      await buttonOf(wrapper, '核验业主身份').trigger('click')
+      await buttonOf(wrapper, '确认关联').trigger('click')
       await flush()
-      expect(success).toHaveBeenCalledWith(`认证成功，身份：${label}`)
+      expect(success).toHaveBeenCalledWith(`房屋关联成功，身份：${label}`)
     }
     expect(success.mock.calls.flat().join('|')).not.toMatch(/HEAD|OWNER|RESIDENT/)
   })
@@ -181,14 +181,14 @@ describe('我的房屋 Units.vue（分区宿主 + units/*）', () => {
     http.get.mockImplementation(table())
     const empty = `${(await mountPage(UnitsApplications)).wrapper.text()}\n${(await mountPage(UnitsMyAppeals)).wrapper.text()}`
     expect(empty).toContain('暂无同住人申请')
-    expect(empty).toContain('暂无认证申请')
+    expect(empty).toContain('暂无房屋关联申请')
   })
 
-  it('TC-UNIT-528 / AC-157-03：游客显示"游客"与"暂无已认证房屋"，不显示同住人名单', async () => {
+  it('TC-UNIT-528 / AC-157-03：游客显示"游客"与"暂无已关联房屋"，不显示同住人名单', async () => {
     http.get.mockImplementation(table({ '/me/housing': { summary: { code: 'GUEST', label: '游客' }, units: [], pending_review_count: 0 } }))
     const text = (await mountPage(Units)).wrapper.text()
     expect(text).toContain('汇总身份：游客')
-    expect(text).toContain('暂无已认证房屋')
+    expect(text).toContain('暂无已关联房屋')
   })
 
   it('TC-UNIT-529 / AC-151-01：待审批列表显示申请人昵称、房屋名与提交时间，不含手机号明文', async () => {
@@ -232,7 +232,7 @@ describe('个人中心 me/* 各页（原 Me.vue）', () => {
     expect(property.get('.housing-role').text()).toBe('户主')
     expect(wrapper.text()).not.toMatch(/HEAD|OWNER|RESIDENT/)
     expect(wrapper.findAll('input,select')).toHaveLength(0)
-    expect(summary.findAll('button').map((b) => b.text())).toEqual(['核验业主身份'])
+    expect(summary.findAll('button').map((b) => b.text())).toEqual(['申请关联房屋'])
   })
 
   it('头像提示自动优化尺寸，类型先校验，5MB 限制作用于处理后的文件', async () => {

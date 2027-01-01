@@ -122,7 +122,7 @@
             <div class="row">
               <el-switch v-model="profile.real_name_visible" :disabled="!canShowRealName" @change="saveRealNameVisible" />
               <span v-if="canShowRealName" class="muted">
-                {{ profile.real_name_visible ? `主页将展示实名：${profile.real_name || '（未取到清册姓名）'}` : '主页仅展示昵称' }}
+                {{ profile.real_name_visible ? `主页将展示实名：${profile.real_name || '（暂未获取到姓名）'}` : '主页仅展示昵称' }}
               </span>
               <span v-else class="muted">仅已验证产权业主可设置</span>
             </div>

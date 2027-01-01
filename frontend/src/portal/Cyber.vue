@@ -71,7 +71,7 @@
                   </div>
                 </section>
                 <div v-else-if="!loading && !error" id="gate">
-                  <p class="access-hint">绑定手机号并完成有效业主或同住人认证后，即可在赛博宇宙冥想。</p>
+                  <p class="access-hint">绑定手机号并以业主或同住人身份关联房屋后，即可在赛博宇宙冥想。</p>
                   <button class="primary" @click="$router.push(gate.path)">{{ gate.label }}</button>
                 </div>
               </div>
@@ -243,9 +243,9 @@ const logos = import.meta.glob('../../../miniprogram/static/login/*-maple.png', 
 const logo = computed(() => logos['../../../miniprogram/static/login/'+theme.current+'-maple.png'])
 const gate = computed(() => ({
   PHONE: { label:'绑定手机号', path:'/me/phone' },
-  OWNER_PENDING: { label:'查看认证申请', path:'/units/appeals' },
+  OWNER_PENDING: { label:'查看房屋关联申请', path:'/units/appeals' },
   RESIDENT_PENDING: { label:'查看同住申请', path:'/units/applications' }
-}[capability.value.gate] || { label:'去认证', path:'/units/pick?guide=1' }))
+}[capability.value.gate] || { label:'去关联房屋', path:'/units/pick?guide=1' }))
 const saving = ref(false)
 const modal = ref(''), dialog = ref(), welcomeOrb = ref(), homeInput = ref()
 const width = ref(window.innerWidth), phone = computed(() => width.value < 768)

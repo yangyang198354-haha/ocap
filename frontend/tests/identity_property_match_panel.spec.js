@@ -44,14 +44,14 @@ beforeEach(() => {
 })
 
 describe('引导面板展示（US-239）', () => {
-  it('TC-WEB-920 / AC-239-01、AC-239-07：1 套——询问文案含坐落与类型；两个按钮"是，确认认证""不是"；不渲染接口多给的姓名/手机号', async () => {
+  it('TC-WEB-920 / AC-239-01、AC-239-07：1 套——询问文案含坐落与类型；两个按钮"是，确认关联""不是"；不渲染接口多给的姓名/手机号', async () => {
     const unit = { unit_id: 1, specific_part: '1栋1单元9层902号', unit_type_label: '住宅', owner_name: '测试清册业主甲', phone: '13900000001' }
     http.get.mockImplementation(panelTable([unit]))
     const { wrapper } = await mountPage(RegistryMatchPanel)
     await flush()
     const text = wrapper.text()
-    expect(text).toContain('我们发现您的手机号登记在 1栋1单元9层902号（住宅）名下，您是该专有部分的业主吗？')
-    expect(buttonOf(wrapper, '是，确认认证')).toBeTruthy()
+    expect(text).toContain('请确认您是否为 1栋1单元9层902号（住宅）的业主。')
+    expect(buttonOf(wrapper, '是，确认关联')).toBeTruthy()
     expect(buttonOf(wrapper, '不是')).toBeTruthy()
     expect(text).not.toContain('测试清册业主甲')
     expect(text).not.toContain('13900000001')
@@ -106,7 +106,7 @@ describe('引导面板展示（US-239）', () => {
     const single = await mountPage(RegistryMatchPanel)
     await flush()
     expect(rows(single.wrapper)).toHaveLength(0)
-    expect(single.wrapper.text()).toContain('您是该专有部分的业主吗')
+    expect(single.wrapper.text()).toContain('请确认您是否为')
   })
 })
 
@@ -122,18 +122,18 @@ describe('引导面板操作（US-240）', () => {
     await wrapper.findAll('.registry-match input[type=checkbox]')[2].setValue(false)
     await flush()
     expect(wrapper.text()).toContain('已选 2 套')
-    await buttonOf(wrapper, '是，确认认证').trigger('click')
+    await buttonOf(wrapper, '是，确认关联').trigger('click')
     await flush()
     expect(confirmPosts()).toEqual([['/me/registry-matches/confirm', { unit_ids: [1000, 1001] }]])
   })
 
-  it('TC-WEB-925 / AC-240-03：取消勾选全部——"是，确认认证"禁用，点击不发请求', async () => {
+  it('TC-WEB-925 / AC-240-03：取消勾选全部——"是，确认关联"禁用，点击不发请求', async () => {
     http.get.mockImplementation(panelTable(mk(2)))
     const { wrapper } = await mountPage(RegistryMatchPanel)
     await flush()
     for (const box of wrapper.findAll('.registry-match input[type=checkbox]')) await box.setValue(false)
     await flush()
-    const btn = buttonOf(wrapper, '是，确认认证')
+    const btn = buttonOf(wrapper, '是，确认关联')
     expect(btn.attributes('disabled')).toBeDefined()
     expect(wrapper.text()).toContain('已选 0 套')
     await btn.trigger('click')
@@ -141,23 +141,23 @@ describe('引导面板操作（US-240）', () => {
     expect(confirmPosts()).toHaveLength(0)
   })
 
-  it('TC-WEB-926 / AC-240-01、AC-241-02：单套确认成功——提示"认证成功，身份：产权业主"，刷新 /me 与房屋数据，面板消失并 emit resolved', async () => {
+  it('TC-WEB-926 / AC-240-01、AC-241-02：单套确认成功——提示"房屋关联成功，身份：产权业主"，刷新 /me 与房屋数据，面板消失并 emit resolved', async () => {
     const success = vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     http.get.mockImplementation(panelTable(mk(1, '住宅')))
     http.post.mockResolvedValue({ succeeded: 1, failed: 0, results: [{ unit_id: 1000, specific_part: '车库B-1', ok: true, role: 'HEAD', code: null }] })
     const { wrapper } = await mountPage(RegistryMatchPanel)
     await flush()
     http.get.mockClear()
-    await buttonOf(wrapper, '是，确认认证').trigger('click')
+    await buttonOf(wrapper, '是，确认关联').trigger('click')
     await flush()
-    expect(success).toHaveBeenCalledWith('认证成功，身份：产权业主')
+    expect(success).toHaveBeenCalledWith('房屋关联成功，身份：产权业主')
     expect(http.get.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['/me', '/me/housing']))
     expect(wrapper.find('.registry-match').exists()).toBe(false)
     expect(wrapper.emitted('resolved')).toHaveLength(1)
     expect(wrapper.text()).not.toContain('户主')
   })
 
-  it('TC-WEB-927 / AC-240-04：部分成功——警告"成功 1 套，未成功 1 套"，不弹错误；多套全成功提示"认证成功，共认证 N 套"', async () => {
+  it('TC-WEB-927 / AC-240-04：部分成功——警告"成功 1 套，未成功 1 套"，不弹错误；多套全成功提示"房屋关联成功，共关联 N 套"', async () => {
     const warn = vi.spyOn(ElMessage, 'warning').mockImplementation(() => {})
     const success = vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
     const error = vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
@@ -165,7 +165,7 @@ describe('引导面板操作（US-240）', () => {
     http.post.mockResolvedValueOnce({ succeeded: 1, failed: 1, results: [] })
     const first = await mountPage(RegistryMatchPanel)
     await flush()
-    await buttonOf(first.wrapper, '是，确认认证').trigger('click')
+    await buttonOf(first.wrapper, '是，确认关联').trigger('click')
     await flush()
     expect(warn).toHaveBeenCalledWith('成功 1 套，未成功 1 套')
     expect(error).not.toHaveBeenCalled()
@@ -174,9 +174,9 @@ describe('引导面板操作（US-240）', () => {
     http.post.mockResolvedValueOnce({ succeeded: 2, failed: 0, results: [] })
     const second = await mountPage(RegistryMatchPanel)
     await flush()
-    await buttonOf(second.wrapper, '是，确认认证').trigger('click')
+    await buttonOf(second.wrapper, '是，确认关联').trigger('click')
     await flush()
-    expect(success).toHaveBeenCalledWith('认证成功，共认证 2 套')
+    expect(success).toHaveBeenCalledWith('房屋关联成功，共关联 2 套')
   })
 
   it('TC-WEB-928 / AC-239-06：点"不是"——只 POST dismiss，不发 confirm，不绑定；面板关闭并 emit resolved', async () => {
@@ -191,17 +191,17 @@ describe('引导面板操作（US-240）', () => {
     expect(wrapper.emitted('resolved')).toHaveLength(1)
   })
 
-  it('TC-WEB-929 / AC-240-06：确认被服务端拒绝（422）——提示服务端文案，面板保留可再次操作，按钮恢复可点', async () => {
+  it('TC-WEB-929 / AC-240-06：确认被服务端拒绝（422）时提示关联失败，面板保留可再次操作', async () => {
     const error = vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
     http.get.mockImplementation(panelTable(mk(1)))
     http.post.mockRejectedValue({ code: 'OWNER_NOT_MATCHED', message: '未能通过清册核对', status: 422 })
     const { wrapper } = await mountPage(RegistryMatchPanel)
     await flush()
-    await buttonOf(wrapper, '是，确认认证').trigger('click')
+    await buttonOf(wrapper, '是，确认关联').trigger('click')
     await flush()
-    expect(error).toHaveBeenCalled()
+    expect(error).toHaveBeenCalledWith('当前信息暂无法自动关联该房屋，请检查填写的信息或提交证明材料。')
     expect(wrapper.find('.registry-match').exists()).toBe(true)
-    expect(buttonOf(wrapper, '是，确认认证').attributes('disabled')).toBeUndefined()
+    expect(buttonOf(wrapper, '是，确认关联').attributes('disabled')).toBeUndefined()
   })
 })
 
@@ -260,20 +260,21 @@ describe('注册 / 绑定手机号后的跳转（US-239、US-241）', () => {
   })
 })
 
-describe('核验业主身份页与同住人申请页（US-236、US-238、US-243）', () => {
+describe('申请关联房屋页与同住人申请页（US-236、US-238、US-243）', () => {
   const pickTable = (over = {}) => panelTable([], { '/units/options': { level: 'building', skipped: [], has_empty: false, options: [{ value: '1' }] }, ...over })
 
-  it('TC-WEB-940 / AC-236-02、AC-238-01、AC-238-02：核验业主身份页——标题"核验业主身份"、姓名标签/占位为本人姓名、无"申请成为同住人"按钮、无"户主"、含指向 /units/applications 的提示链接', async () => {
+  it('TC-WEB-940 / AC-236-02、AC-238-01、AC-238-02：申请关联房屋页——标题"申请关联房屋"、姓名标签/占位为本人姓名、无"申请成为同住人"按钮、无"户主"、含指向 /units/applications 的提示链接', async () => {
     http.get.mockImplementation(pickTable())
     const { wrapper } = await mountPage(UnitsPick)
     await flush()
-    expect(wrapper.find('h1').text()).toBe('核验业主身份')
+    expect(wrapper.find('h1').text()).toBe('房屋关联申请')
     expect(wrapper.text()).toContain('您本人的姓名')
-    expect(wrapper.find('input[placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）"]').exists()).toBe(true)
+    expect(wrapper.find('input[placeholder="请输入本人姓名"]').exists()).toBe(true)
     expect(wrapper.find('input[placeholder="请输入姓名"]').exists()).toBe(false)
     expect(buttonOf(wrapper, '申请成为同住人')).toBeUndefined()
     expect(wrapper.text()).not.toContain('户主')
-    expect(wrapper.text()).not.toContain('选择房屋')
+    expect(wrapper.text()).toContain('请选择房屋并填写本人姓名')
+    expect(wrapper.text()).not.toContain('清册')
     const link = wrapper.findAll('a').find((a) => a.text().includes('同住信息'))
     expect(link.attributes('href')).toBe('/units/applications')
     expect(wrapper.text()).toContain('如需申请成为同住人，请前往「同住信息」')
@@ -285,17 +286,17 @@ describe('核验业主身份页与同住人申请页（US-236、US-238、US-243�
     const { wrapper, router } = await mountPage(UnitsPick)
     await flush()
     wrapper.findComponent({ name: 'UnitCascader' }).vm.$emit('update:modelValue', 7)
-    const input = wrapper.find('input[placeholder="请输入您本人的姓名（须与业主清册登记的姓名一致）"]')
+    const input = wrapper.find('input[placeholder="请输入本人姓名"]')
     await input.setValue('   ')
-    await buttonOf(wrapper, '核验业主身份').trigger('click')
+    await buttonOf(wrapper, '确认关联').trigger('click')
     await flush()
     expect(warn).toHaveBeenCalledWith('请输入姓名')
     expect(http.post.mock.calls.filter((c) => c[0] === '/certifications')).toHaveLength(0)
     await input.setValue('合成姓名')
     http.post.mockRejectedValue({ code: 'OWNER_NOT_MATCHED', message: '服务端文案', status: 422 })
-    await buttonOf(wrapper, '核验业主身份').trigger('click')
+    await buttonOf(wrapper, '确认关联').trigger('click')
     await flush()
-    expect(warn).toHaveBeenCalledWith('姓名与手机号未能通过核对，请上传产权证明并提交认证申请')
+    expect(warn).toHaveBeenCalledWith('当前信息暂无法自动关联该房屋。您可以检查填写的信息，或提交相关证明材料申请人工审核。')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/units/appeal'))
   })
 

@@ -3,7 +3,7 @@
     <template v-if="!complete">
       <el-button link :disabled="busy" @click="emit('back')">‹ 返回完善资料</el-button>
       <h1>绑定手机号</h1>
-      <p>匹配业主清册，方便认证房屋。也可以用手机号和验证码登录。</p>
+      <p>绑定手机号后，可更方便地关联房屋。也可以用手机号和验证码登录。</p>
       <form @submit.prevent="bind">
         <el-input v-model="phone" :disabled="busy" @input="code=''; issue=''" type="tel" autocomplete="tel" placeholder="手机号" maxlength="11" aria-label="手机号码">
           <template #prepend>+86</template>
@@ -87,7 +87,7 @@ async function bind() {
       await theme.reconcileAfterLogin()
       done('账号已合并','已保留手机号原账号，可在「我的」中查看。')
     } else {
-      done('手机号已绑定',result.registry_match?.pending?'已匹配到房屋，可在「我的房屋」中确认。':'可在「我的房屋」中申请认证。')
+      done('手机号已绑定',result.registry_match?.pending?'有待确认的房屋，请前往「我的房屋」查看。':'可在「我的房屋」中申请关联。')
     }
     await auth.fetchMe().catch(()=>null)
     if (!result.merged && result.registry_match?.pending && !props.destination.startsWith('/join#')) await loadUnits()
@@ -101,7 +101,7 @@ async function loadUnits() {
     const data=await meApi.registryMatches()
     units.value=data.pending ? data.units || [] : []
     selected.value=units.value.length===1 ? [units.value[0].unit_id] : []
-    if (units.value.length) done('找到 '+units.value.length+' 套房屋','请核对清册信息，仅勾选属于你的房屋。')
+    if (units.value.length) done('找到 '+units.value.length+' 套房屋','请核对房屋信息，仅勾选您名下的房屋。')
     else done('手机号已绑定','暂无待确认房屋，可在「我的房屋」中查看。')
   } catch {
     retry.value=true
@@ -113,10 +113,10 @@ async function confirmUnits() {
   busy.value=true
   const names=units.value.filter(u=>selected.value.includes(u.unit_id)).map(u=>u.specific_part)
   try {
-    if (!await ElMessageBox.confirm('请确认以下房屋属于你 · '+names.join('、'),'确认房屋信息',{confirmButtonText:'确认认证'}).catch(()=>false)) return
+    if (!await ElMessageBox.confirm('请确认以下房屋属于您 · '+names.join('、'),'确认房屋信息',{confirmButtonText:'确认关联'}).catch(()=>false)) return
     const data=await meApi.confirmRegistryMatches(selected.value)
     units.value=[]
-    done(data.failed?'房屋认证结果':'房屋已确认','成功 '+data.succeeded+' 套'+(data.failed?'，未成功 '+data.failed+' 套':'')+'。可在「我的房屋」中查看。')
+    done(data.failed?'房屋关联结果':'房屋关联成功','成功 '+data.succeeded+' 套'+(data.failed?'，未成功 '+data.failed+' 套':'')+'。可在「我的房屋」中查看。')
     await auth.fetchMe().catch(()=>null)
   } catch(e) { issue.value=errorText(e) }
   finally { busy.value=false }

@@ -33,7 +33,7 @@
             当前身份：{{ identityText }}
             <InviteEntry v-if="auth.ownerUnits?.length" label="邀请邻居" />
             <text v-if="meError" class="link" @click="load">重试</text>
-            <text v-else-if="auth.isGuest" class="link" @click="go('/pages/units/index')">去认证</text>
+            <text v-else-if="auth.isGuest" class="link" @click="go('/pages/units/index')">去关联房屋</text>
           </view>
         </HomeWeather>
       </view>

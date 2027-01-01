@@ -55,7 +55,7 @@ it('多套房屋逐套勾选，二次确认后只提交选中项',async()=>{
   await wrapper.get('button.el-button--primary').trigger('click')
   await flushPromises()
   expect(submit).toHaveBeenCalledWith([2])
-  expect(wrapper.text()).toContain('房屋已确认')
+  expect(wrapper.text()).toContain('房屋关联成功')
 })
 
 it('手机注册传递登录偏好，成功后保留邀请而非跳转清册',async()=>{

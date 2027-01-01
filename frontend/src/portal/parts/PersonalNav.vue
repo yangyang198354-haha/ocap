@@ -17,7 +17,7 @@ const route = useRoute()
 const housing = useHousingStore()
 const links = [
   { key:'home', name:'我的家', icon:'home', path:'/units' },
-  { key:'verify', name:'身份核验', icon:'verify', path:'/units/pick?guide=1' },
+  { key:'verify', name:'房屋关联申请', icon:'verify', path:'/units/pick?guide=1' },
   { key:'residents', name:'同住管理', icon:'people', path:'/units/applications?tab=linked' },
   { key:'profile', name:'个人资料', icon:'user', path:'/me/profile?edit=1' },
   { key:'settings', name:'系统设置', icon:'paint', path:'/me/settings' }

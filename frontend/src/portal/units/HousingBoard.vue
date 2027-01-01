@@ -15,7 +15,7 @@
           <span v-else>已关联 ›</span>
         </span>
       </button>
-      <router-link class="personal-dashed" to="/units/appeal?tab=mine">查看认证申请记录 ›</router-link>
+      <router-link class="personal-dashed" to="/units/appeal?tab=mine">查看房屋关联申请记录 ›</router-link>
       <small class="muted">汇总身份：{{ store.housing.summary.label }}　{{ store.housing.real_names?.join('、') }}</small>
     </aside>
     <div :key="selected.unit_id" class="personal-stack personal-enter">
@@ -23,12 +23,12 @@
         <PropertyScene :parking="selected.unit_type_label==='车位'">
           <small>我的专有部分 · {{ selected.unit_type_label }}</small>
           <h2>{{ selected.specific_part }}</h2>
-          <span>✓ 已认证 · {{ selected.role_label }}</span>
+          <span>✓ 已关联 · {{ selected.role_label }}</span>
         </PropertyScene>
         <div class="property-facts">
           <div>房屋类型<b>{{ selected.unit_type_label }}</b></div>
           <div>建筑面积<b>{{ selected.area_display }}</b></div>
-          <div>认证日期<b>{{ selected.certified_at?.slice(0,10) || '未登记' }}</b></div>
+          <div>关联日期<b>{{ selected.certified_at?.slice(0,10) || '未登记' }}</b></div>
         </div>
         <p v-if="selected.co_owners?.length" class="property-owners">共有产权人：{{ selected.co_owners.join('、') }}</p>
       </section>
@@ -69,7 +69,7 @@
   <section v-else class="personal-panel personal-empty">
     <PropertyScene />
     <h2>还没有关联房屋</h2>
-    <p class="muted">请选择你与房屋的关系，完成首次认证。</p>
+    <p class="muted">请选择你与房屋的关系，申请关联房屋。</p>
     <div class="row">
       <router-link to="/units/pick?guide=owner"><el-button type="primary">我是产权业主</el-button></router-link>
       <router-link to="/units/pick?guide=resident"><el-button>我是同住人</el-button></router-link>

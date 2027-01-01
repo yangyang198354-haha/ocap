@@ -55,14 +55,14 @@ beforeEach(() => {
 
 describe('菜单常量与动效参数（US-302/308/309）', () => {
   it('TC-UNIT-1101 / AC-309-01、AC-302-01、AC-302-02、AC-303-01：右上角为个人资料与系统设置夹住三项房屋入口，业务项下沉为页内 Tab，无“手机号/认证申请”', () => {
-    expect(PORTAL_USER_MENU.map((i) => i.label)).toEqual(['个人资料', '房屋信息', '身份核验', '同住信息', '系统设置', '隐私保护'])
+    expect(PORTAL_USER_MENU.map((i) => i.label)).toEqual(['个人资料', '房屋信息', '房屋关联申请', '同住信息', '系统设置', '隐私保护'])
     expect(PORTAL_USER_MENU.map((i) => i.to)).toEqual(['/me/profile', '/units', '/units/appeal', '/units/applications', '/me/settings', '/me/privacy'])
     const allLabels = [
       ...PORTAL_MENU.flatMap((n) => [n.label, ...(n.children || []).map((c) => c.label)]),
       ...PORTAL_USER_MENU.map((i) => i.label)
     ]
     expect(allLabels).not.toContain('手机号')
-    expect(allLabels).not.toContain('认证申请')
+    expect(allLabels).not.toContain('申请关联房屋')
     // 改写（MOD-178）：这四项不再直接出现在下拉菜单
     for (const label of ['绑定手机', '设置密码', '邮箱验证', '账号注销', '界面风格']) {
       expect(PORTAL_USER_MENU.map((i) => i.label)).not.toContain(label)

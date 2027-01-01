@@ -23,11 +23,11 @@
           </template>
           <template v-else-if="info?.kind==='owner'">
             <view>登录后可查阅开放资料。关联房屋后，可按身份参与相关事项。</view>
-            <button class="btn" @click="goHousing('auth')">开始业主身份核验</button>
+            <button class="btn" @click="goHousing('auth')">申请关联房屋</button>
           </template>
           <view v-else>正在查看邀请…</view>
         </view>
-        <view v-if="logged && info?.kind!=='owner'" class="link" @click="goHousing('auth')">我是产权业主，去认证 ›</view>
+        <view v-if="logged && info?.kind!=='owner'" class="link" @click="goHousing('auth')">我是产权业主，去关联房屋 ›</view>
         <navigator v-if="logged" class="link" open-type="reLaunch" url="/pages/index/index">进入首页</navigator>
       </template>
       <template v-else>
@@ -45,7 +45,7 @@
             <button class="btn btn--secondary" @click="save">保存邀请海报</button>
             <button class="btn btn--secondary" @click="copy">复制链接</button>
           </view>
-          <view class="muted">{{ resident?'请单独发送，申请后仍需产权业主确认':'每位业主均需独立完成业主身份核验' }}</view>
+          <view class="muted">{{ resident?'请单独发送，申请后仍需产权业主确认':'请每位业主自行申请关联房屋' }}</view>
           <view v-if="resident" class="link" @click="revoke">撤销邀请</view>
         </view>
         <view v-else class="card stack">

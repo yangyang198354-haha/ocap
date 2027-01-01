@@ -8,7 +8,7 @@
         <view class="card-head"><text class="title">邀请加入</text><text @click="open=false">关闭</text></view>
         <view class="choice" @click="go('owner')">
           <image class="choice-icon" :src="'/static/me/' + theme.current + '-home.svg'"/>
-          <view class="copy"><view class="title">邀请其他业主</view><view class="muted">分享给邻居，由对方自行认证房屋</view></view>›
+          <view class="copy"><view class="title">邀请其他业主</view><view class="muted">分享给邻居，由对方自行关联房屋</view></view>›
         </view>
         <view class="choice" @click="go('resident')">
           <image class="choice-icon" :src="'/static/me/' + theme.current + '-people.svg'"/>

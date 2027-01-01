@@ -6,7 +6,7 @@
     <section v-else-if="view==='proof' || view==='apply'" class="card">
       <p v-if="prefill">原申请房屋：{{ prefill.address }}。如需更换，请重新选择。</p>
       <component :is="view==='proof' ? UnitsAppeal : UnitsApplicationForm" :prefill="prefill" @submitted="showRecords" />
-      <router-link class="line" :to="records">认证记录 <span>›</span></router-link>
+      <router-link class="line" :to="records">申请记录 <span>›</span></router-link>
     </section>
     <template v-else-if="view==='records'">
       <section v-if="units.length" class="card">
@@ -16,7 +16,7 @@
         </router-link>
       </section>
       <section class="card">
-        <h2>业主身份核验</h2><small>由平台管理员审核</small>
+        <h2>房屋关联申请</h2><small>由平台管理员审核</small>
         <UnitsMyAppeals preloaded @resubmit="resubmit($event,true)" />
       </section>
       <section class="card">
@@ -32,7 +32,7 @@
     <template v-else-if="view==='list' || view==='auth'">
       <RegistryMatchPanel @resolved="confirmed=!!$event?.succeeded" />
       <section v-if="confirmed" class="card">
-        <h2>认证成功，欢迎加入赛博红枫</h2>
+        <h2>房屋关联成功，欢迎加入赛博红枫</h2>
         <InviteButton label="邀请邻居或家人加入 ›" />
       </section>
       <template v-if="view==='list' && units.length">
@@ -54,16 +54,16 @@
       </template>
       <template v-else>
         <section class="card">
-          <h2>{{ units.length ? '已关联 '+units.length+' 套房屋' : '暂无已认证房屋' }}</h2>
+          <h2>{{ units.length ? '已关联 '+units.length+' 套房屋' : '暂无已关联房屋' }}</h2>
           <small>请选择您与房屋的关系</small>
         </section>
         <router-link class="card line choice" to="/units/pick?guide=owner">
-          <PersonalIcon name="home" /><div>我是业主<small>核验本人名下的房屋或提交产权证明</small></div>›
+          <PersonalIcon name="home" /><div>我是业主<small>关联本人名下的房屋，或提交证明材料</small></div>›
         </router-link>
         <router-link class="card line choice" to="/units/pick?guide=resident">
           <PersonalIcon name="people" /><div>我是同住人<small>提交申请，由产权业主确认</small></div>›
         </router-link>
-        <router-link class="card line" :to="records">认证记录 <span>›</span></router-link>
+        <router-link class="card line" :to="records">申请记录 <span>›</span></router-link>
       </template>
     </template>
     <template v-else>

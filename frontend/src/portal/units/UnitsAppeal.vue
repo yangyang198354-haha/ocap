@@ -1,12 +1,14 @@
-<!-- MOD-123 / MOD-146：认证申请提交时一并上传产权证明。 -->
+<!-- MOD-123 / MOD-146：房屋关联申请提交时一并上传房屋证明材料。 -->
 <template>
   <div id="appeal">
-    <h2 class="title">认证申请</h2>
-    <p class="muted">姓名与手机号未能通过清册核对时，可选择房屋、填写产权人姓名并添加 1–5 份产权证明（JPG、PNG 或 PDF，单份不超过 10 MB）。点击“提交申请”后，材料将提交给平台管理员审核，仅用于核验站内业主身份。</p>
+    <h2 class="title">申请关联房屋</h2>
+    <p class="muted">如您是该房屋的业主，可填写相关信息并提交房屋证明材料，申请关联该房屋。提交的材料仅用于确认您在本平台内的身份及相关功能权限。</p>
     <UnitCascader v-if="!guidedUnit" :key="cascaderKey" v-model="appealUnitId" />
     <div v-if="!guidedUnit" class="row" style="margin-top: 10px">
-      <el-input v-model="appeal.ownerName" maxlength="64" placeholder="产权人名字" style="width: 220px" />
+      <el-input v-model="appeal.ownerName" maxlength="64" placeholder="请输入产权人姓名" style="width: 220px" />
     </div>
+    <p class="muted">请提供能体现产权人姓名及房屋信息的材料，建议遮挡与本次申请无关的个人敏感信息。</p>
+    <p class="muted">支持 1–5 份 JPG、PNG 或 PDF 文件，每份不超过 10 MB。</p>
     <div class="row" style="margin-top: 10px">
       <el-upload
         ref="uploadRef"
@@ -16,7 +18,7 @@
         multiple
         accept=".jpg,.jpeg,.png,.pdf"
       >
-        <el-button>选择产权证明</el-button>
+        <el-button>选择房屋证明材料</el-button>
       </el-upload>
       <span class="muted">已选 {{ staged.length }} 份（最多 {{ MAX_FILES }} 份，提交前不会上传）</span>
     </div>
@@ -100,9 +102,9 @@ async function submitAppeal() {
   const ownerName = (props.guidedName ?? appeal.ownerName).trim()
   if (props.guidedUnit) appealUnitId.value = props.guidedUnit
   if (!appealUnitId.value) return ElMessage.warning('请选择到具体户')
-  if (!ownerName) return ElMessage.warning('请输入产权人名字')
-  if (ownerName.length > OWNER_NAME_MAX) return ElMessage.warning(`产权人名字不超过 ${OWNER_NAME_MAX} 字`)
-  if (!staged.value.length) return ElMessage.warning('请至少选择 1 份产权证明')
+  if (!ownerName) return ElMessage.warning('请输入产权人姓名')
+  if (ownerName.length > OWNER_NAME_MAX) return ElMessage.warning(`产权人姓名不超过 ${OWNER_NAME_MAX} 字`)
+  if (!staged.value.length) return ElMessage.warning('请至少选择 1 份房屋证明材料')
   const form = new FormData()
   form.append('unit_id', String(appealUnitId.value))
   form.append('owner_name', ownerName)
@@ -111,7 +113,7 @@ async function submitAppeal() {
   submitting.value = true
   try {
     await unitApi.submitAppeal(form)
-    ElMessage.success('认证申请已提交，等待管理员审核')
+    ElMessage.success('房屋关联申请已提交，等待管理员审核')
     staged.value = []
     appeal.ownerName = ''
     appealUnitId.value = null
@@ -127,7 +129,7 @@ async function submitAppeal() {
   }
 }
 
-// 认证页失败转来时，姓名由仓库带入（只带姓名，房屋需重新选择）
+// 自动关联未完成转来时，姓名由仓库带入（只带姓名，房屋需重新选择）
 onMounted(() => {
   if (props.guidedUnit) return
   const name = store.consumePrefillOwnerName()

@@ -9,7 +9,7 @@
     <view v-else class="housing">
       <RegistryMatchCard v-if="view === 'list' || view === 'auth'" @resolved="resolved" />
       <view v-if="confirmed && auth.ownerUnits?.length" class="card">
-        <view class="title">认证成功，欢迎加入赛博红枫</view>
+        <view class="title">房屋关联成功，欢迎加入赛博红枫</view>
         <InviteEntry label="邀请邻居或家人加入 ›"/>
       </view>
       <view v-if="view === 'list' && units.length">
@@ -30,18 +30,18 @@
       </view>
       <view v-else-if="view === 'auth' || view === 'list'" id="certify">
         <view class="card">
-          <view class="title">{{ units.length ? '已关联 ' + units.length + ' 套房屋' : '暂无已认证房屋' }}</view>
+          <view class="title">{{ units.length ? '已关联 ' + units.length + ' 套房屋' : '暂无已关联房屋' }}</view>
           <view class="muted">请选择您与房屋的关系</view>
         </view>
         <view class="card choice" @click="goHousing('owner')">
           <image :src="'/static/me/' + theme.current + '-home.svg'" />
-          <view><view class="title">我是业主</view><view class="muted">核验本人名下的房屋或提交产权证明</view></view><text>›</text>
+          <view><view class="title">我是业主</view><view class="muted">关联本人名下的房屋，或提交证明材料</view></view><text>›</text>
         </view>
         <view class="card choice" @click="goHousing('apply')">
           <image :src="'/static/me/' + theme.current + '-people.svg'" />
           <view><view class="title">我是同住人</view><view class="muted">提交申请，由产权业主确认</view></view><text>›</text>
         </view>
-        <view class="card card-head" @click="goHousing('records')">认证记录 <text>›</text></view>
+        <view class="card card-head" @click="goHousing('records')">申请记录 <text>›</text></view>
       </view>
       <view v-else-if="view === 'detail' && selected">
         <view class="card">
@@ -88,8 +88,8 @@ import { useAuthStore } from '@/store/auth'
 import { useThemeStore } from '@/store/theme'
 const theme = useThemeStore()
 const auth = useAuthStore()
-const titles = { list:'我的房屋', detail:'房屋详情', auth:'身份认证', proof:'提交证明材料', owner:'业主身份核验', apply:'同住申请',
-  manage:'同住管理', review:'待处理申请', mine:'我的申请记录', records:'认证记录' }
+const titles = { list:'我的房屋', detail:'房屋详情', auth:'房屋关联申请', proof:'提交证明材料', owner:'房屋关联申请', apply:'同住申请',
+  manage:'同住管理', review:'待处理申请', mine:'我的申请记录', records:'申请记录' }
 const view = ref('list')
 const requested = ref('')
 const housing = ref(null)

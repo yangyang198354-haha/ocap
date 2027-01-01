@@ -52,8 +52,8 @@ describe('TC-E2E-920 微信用户绑定手机号 → 引导 → 确认', () => {
 
     const { wrapper } = await mountPage(Units)
     expect(wrapper.find('#registry-match').exists()).toBe(true)
-    expect(wrapper.findAll('.title')[0].text()).toBe('发现您名下的专有部分') // 置顶
-    expect(wrapper.text()).toContain('暂无已认证房屋')
+    expect(wrapper.findAll('.title')[0].text()).toBe('待确认的房屋') // 置顶
+    expect(wrapper.text()).toContain('暂无已关联房屋')
     expect(wrapper.find('#registry-match').findAll('.list-item')).toHaveLength(10)
     expect(wrapper.find('#registry-match').text()).toContain('展开更多（还有 2 套）')
     await wrapper.find('#registry-match').findAll('.link').find((e) => e.text().includes('展开更多')).trigger('click')
@@ -64,7 +64,7 @@ describe('TC-E2E-920 微信用户绑定手机号 → 引导 → 确认', () => {
     await items[11].trigger('click')
     await flushPromises()
     expect(wrapper.find('#registry-match').text()).toContain('已选 10 套')
-    await byText(wrapper.find('#registry-match'), 'button', '是，确认认证').trigger('click')
+    await byText(wrapper.find('#registry-match'), 'button', '是，确认关联').trigger('click')
     await flushPromises()
     expect(S.confirms).toEqual([{ unit_ids: POOL(12).slice(0, 10).map((u) => u.unit_id) }])
     expect(wrapper.find('#registry-match').exists()).toBe(false)
@@ -77,16 +77,16 @@ describe('TC-E2E-920 微信用户绑定手机号 → 引导 → 确认', () => {
 })
 
 describe('TC-E2E-921 选择"不是"后不再弹出', () => {
-  it('引导卡片点"不是"→ 无绑定且提醒仍在；再次进入"我的房屋"页（新实例）不再出现引导卡片，核验业主身份入口仍可用', async () => {
+  it('引导卡片点"不是"→ 无绑定且提醒仍在；再次进入"我的房屋"页（新实例）不再出现引导卡片，申请关联房屋入口仍可用', async () => {
     const S = server({ matches: POOL(1) })
     const first = await mountPage(Units)
-    expect(first.wrapper.text()).toContain('我们发现您的手机号登记在 车库B-1（车位）名下，您是该专有部分的业主吗？')
+    expect(first.wrapper.text()).toContain('请确认您是否为 车库B-1（车位）的业主。')
     await byText(first.wrapper.find('#registry-match'), 'button', '不是').trigger('click')
     await flushPromises()
     expect(S.dismissed).toBe(1)
     expect(S.owned).toHaveLength(0)
     expect(first.wrapper.find('#registry-match').exists()).toBe(false)
-    expect(first.wrapper.text()).toContain('暂无已认证房屋')
+    expect(first.wrapper.text()).toContain('暂无已关联房屋')
     first.wrapper.unmount()
     const again = await mountPage(Units)
     expect(again.wrapper.find('#registry-match').exists()).toBe(false)

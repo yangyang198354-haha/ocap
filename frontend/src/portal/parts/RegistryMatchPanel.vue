@@ -1,12 +1,12 @@
 <!-- MOD-137 / implements IFC-342：手机号匹配清册后的引导确认面板（仅 PENDING 时显示；请求不含手机号与姓名） -->
 <template>
   <div v-if="matches.length" class="card registry-match" id="registry-match">
-    <h2 class="title">发现您名下的专有部分</h2>
+    <h2 class="title">待确认的房屋</h2>
     <p v-if="matches.length === 1">
-      我们发现您的手机号登记在 {{ matches[0].specific_part }}（{{ matches[0].unit_type_label }}）名下，您是该专有部分的业主吗？
+      请确认您是否为 {{ matches[0].specific_part }}（{{ matches[0].unit_type_label }}）的业主。
     </p>
     <template v-else>
-      <p>我们发现您的手机号登记在以下 {{ matches.length }} 个专有部分名下，您是这些专有部分的业主吗？可取消勾选不是您的专有部分。</p>
+      <p>以下 {{ matches.length }} 套房屋待确认，请仅勾选您名下的房屋。</p>
       <div v-for="match in shownMatches" :key="match.unit_id" class="row">
         <el-checkbox :model-value="selected.has(match.unit_id)" @change="toggle(match.unit_id)">
           {{ match.specific_part }}（{{ match.unit_type_label }}）
@@ -15,7 +15,7 @@
       <el-button v-if="hiddenCount > 0" link type="primary" @click="expanded = true">展开更多（还有 {{ hiddenCount }} 套）</el-button>
     </template>
     <div class="row" style="margin-top: 10px">
-      <el-button type="primary" :disabled="!selected.size || busy" @click="confirm">是，确认认证</el-button>
+      <el-button type="primary" :disabled="!selected.size || busy" @click="confirm">是，确认关联</el-button>
       <span class="muted">已选 {{ selected.size }} 套</span>
       <el-button :disabled="busy" @click="dismiss">不是</el-button>
     </div>
@@ -65,7 +65,7 @@ async function confirm() {
   try {
     const data = await meApi.confirmRegistryMatches([...selected.value])
     if (!data.failed) {
-      ElMessage.success(data.succeeded === 1 ? '认证成功，身份：产权业主' : `认证成功，共认证 ${data.succeeded} 套`)
+      ElMessage.success(data.succeeded === 1 ? '房屋关联成功，身份：产权业主' : `房屋关联成功，共关联 ${data.succeeded} 套`)
     } else {
       ElMessage.warning(`成功 ${data.succeeded} 套，未成功 ${data.failed} 套`)
     }

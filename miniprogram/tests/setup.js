@@ -11,6 +11,8 @@ globalThis.uni = {
   request: vi.fn(),
   uploadFile: vi.fn(),
   chooseImage: vi.fn(),
+  chooseMedia: vi.fn(),
+  previewImage: vi.fn(),
   reLaunch: vi.fn(),
   navigateTo: vi.fn(),
   switchTab: vi.fn(),

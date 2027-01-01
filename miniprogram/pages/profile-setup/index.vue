@@ -33,7 +33,7 @@
           <button class="previous" aria-label="返回完善资料" :disabled="saving" @click="move(1)">‹ 返回</button>
           <view class="portrait"><view class="mobile">✓</view></view>
           <view class="heading">绑定手机号</view>
-          <view class="summary">匹配业主清册，方便认证房屋。<view>也可以用手机号和验证码登录。</view></view>
+          <view class="summary">绑定手机号后，可更方便地关联房屋。<view>也可以用手机号和验证码登录。</view></view>
           <view class="caption">手机号码</view>
           <view class="entry">
             <text>+86</text>
@@ -186,10 +186,10 @@ async function bind(confirmMerge) {
       complete('账号已合并', '已保留手机号原账号，可在「我的」中查看。')
       await theme.reconcileAfterLogin()
     } else if (result.registry_match?.pending) {
-      complete('手机号已绑定', '正在读取匹配的房屋…')
+      complete('手机号已绑定', '正在加载待确认的房屋…')
       await loadUnits()
     } else {
-      complete('手机号已绑定', '暂未匹配到房屋，你可以稍后在「我的房屋」中申请认证。')
+      complete('手机号已绑定', '暂无待确认房屋，您可以稍后在「我的房屋」中申请关联。')
     }
     await auth.fetchMe().catch(() => {})
   } catch (e) {
@@ -210,7 +210,7 @@ async function loadUnits() {
     selected.value = units.value.length === 1 ? [units.value[0].unit_id] : []
     retryMatch.value = false
     heading.value = units.value.length ? '找到 ' + units.value.length + ' 套房屋' : '手机号已绑定'
-    summary.value = units.value.length ? '请核对清册信息，仅勾选属于你的房屋。' : '暂无待确认房屋，可在「我的房屋」中查看。'
+    summary.value = units.value.length ? '请核对房屋信息，仅勾选您名下的房屋。' : '暂无待确认房屋，可在「我的房屋」中查看。'
   } catch {
     retryMatch.value = true
     summary.value = '暂时无法读取房屋，可重试或稍后前往「我的房屋」。'
@@ -225,8 +225,8 @@ function confirmUnits() {
   const names = units.value.filter(u => ids.includes(u.unit_id)).map(u => u.specific_part)
   uni.showModal({
     title: '确认房屋信息',
-    content: '请确认以下房屋属于你：' + names.join('、'),
-    confirmText: '确认认证',
+    content: '请确认以下房屋属于您：' + names.join('、'),
+    confirmText: '确认关联',
     success: async res => {
       if (!res.confirm || saving.value) return
       saving.value = true
@@ -234,10 +234,10 @@ function confirmUnits() {
       try {
         const data = await api.confirmRegistryMatches(ids)
         units.value = []
-        heading.value = data.failed ? '房屋认证结果' : '房屋已确认'
+        heading.value = data.failed ? '房屋关联结果' : '房屋关联成功'
         summary.value = '成功 ' + data.succeeded + ' 套' + (data.failed ? '，未成功 ' + data.failed + ' 套' : '') + '。可在「我的房屋」中查看。'
         await auth.fetchMe().catch(() => {})
-      } catch (e) { issue.value = e.message || '认证未完成，请重试' }
+      } catch (e) { issue.value = e.message || '房屋关联未完成，请重试' }
       finally { saving.value = false }
     }
   })

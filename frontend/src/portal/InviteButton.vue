@@ -23,7 +23,7 @@
           </el-select>
         </label>
         <strong>{{ resident?'把邀请发给同住人':'邀请邻居加入赛博红枫' }}</strong>
-        <p>{{ resident?'请单独发送给家人或同住人员。房号仅登录后可见，提交后仍需产权业主确认。':'可分享至业主群。每位业主登录后，需自行认证名下房屋。' }}</p>
+        <p>{{ resident?'请单独发送给家人或同住人员。房号仅登录后可见，提交后仍需产权业主确认。':'可分享至业主群。每位业主登录后，需自行关联名下房屋。' }}</p>
         <template v-if="card">
           <el-button type="primary" size="large" @click="copy">复制邀请链接</el-button>
           <a :href="card.poster" :download="card.poster.startsWith('data:image/jpeg') ? '赛博红枫邀请.jpg' : '赛博红枫邀请.png'" target="_blank" rel="noopener">保存邀请海报</a>
@@ -50,7 +50,7 @@ const auth=useAuthStore()
 const theme=useThemeStore()
 const owners=computed(()=>auth.ownerUnits || [])
 const options=[
-  {kind:'owner',icon:'home',label:'邀请其他业主',note:'分享给邻居，由对方自行认证房屋'},
+  {kind:'owner',icon:'home',label:'邀请其他业主',note:'分享给邻居，由对方自行关联房屋'},
   {kind:'resident',icon:'people',label:'邀请同住人',note:'邀请家人或同住人员，申请后由您确认'}
 ]
 const visible=ref(false), kind=ref(''), selected=ref(), card=ref(), busy=ref(false)

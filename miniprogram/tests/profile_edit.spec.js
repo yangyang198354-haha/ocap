@@ -107,7 +107,7 @@ describe('个人资料逐项编辑', () => {
     identity('业委会委员', [{ role: 'OWNER' }, { role: 'HEAD' }, { role: 'RESIDENT' }])
     const { wrapper } = await mountPage(ProfilePane)
     expect(wrapper.get('.badge').text()).toBe('业委会委员')
-    expect(wrapper.findAll('.shortcut')[1].text()).toContain('已认证 2 套')
+    expect(wrapper.findAll('.shortcut')[1].text()).toContain('已关联 2 套')
     identity('同住人', [{ role: 'RESIDENT' }])
     await wrapper.setProps({ revision: 2 })
     await flushPromises()

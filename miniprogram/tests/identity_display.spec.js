@@ -37,7 +37,7 @@ describe('小程序认证房屋（US-146 / US-148）', () => {
     expect(uni.navigateTo).toHaveBeenCalledWith({ url: '/pages/units/index' })
   })
 
-  it('TC-MP-502 游客：不显示“我的房屋”，欢迎区提供“去认证”（AC-354-01）', async () => {
+  it('TC-MP-502 游客：不显示“我的房屋”，欢迎区提供“去关联房屋”（AC-354-01）', async () => {
     respondWith({
       'GET /me': ME(['游客']),
       'GET /approval/tasks': { results: [] },
@@ -49,7 +49,7 @@ describe('小程序认证房屋（US-146 / US-148）', () => {
     expect(text).toContain('身份：游客')
     expect(text).not.toContain('共 0 套')
     expect(text).not.toContain('我的房屋')
-    expect(text).toContain('去认证')
+    expect(text).toContain('去关联房屋')
   })
 
   it('TC-MP-503 用户主页显示单一身份，不出现“户主”', async () => {

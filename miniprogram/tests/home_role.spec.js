@@ -24,7 +24,7 @@ describe('小程序角色化首页', () => {
     const { wrapper } = await mountPage(Index)
     const text = wrapper.text()
     expect(text).toContain('身份：游客')
-    expect(text).toContain('去认证')
+    expect(text).toContain('去关联房屋')
     expect(text).not.toContain('我的房屋')
     expect(text).not.toContain('待我处理')
     expect(text).not.toContain('审批中心')

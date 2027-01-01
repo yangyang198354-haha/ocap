@@ -7,6 +7,11 @@ import Units from '../pages/units/index.vue'
 import UnitPicker from '../components/UnitPicker.vue'
 
 const toasts = () => uni.showToast.mock.calls.map((c) => c[0].title)
+const photo = (name, size = 1024) => ({ tempFiles: [{ tempFilePath: '/tmp/' + name + '.jpg', size, fileType: 'image' }] })
+async function tap(wrapper, label) {
+  await byText(wrapper, 'button', label).trigger('click')
+  await flushPromises()
+}
 const HOUSING = { summary: { code: 'GUEST', label: '游客' }, pending_review_count: 0, units: [] }
 const ME = { profile: { id: 1, nickname: '张三', phone: '138****0000' }, identities: { is_guest: true, units: [], labels: [], summary: { code: 'GUEST', label: '游客' }, committee: null } }
 
@@ -30,7 +35,7 @@ const NAME_PLACEHOLDER = '请输入本人姓名'
 const certifyButton = wrapper => wrapper.get('.dock button')
 const inputs = (wrapper) => ({
   name: wrapper.findAll('input').find((i) => i.attributes('placeholder') === NAME_PLACEHOLDER),
-  owner: wrapper.findAll('input').find((i) => i.attributes('placeholder') === '产权人名字')
+  owner: wrapper.findAll('input').find((i) => i.attributes('placeholder') === '请输入产权人姓名')
 })
 const certifyPosts = () => requests().filter((r) => r.method === 'POST' && r.path === '/certifications')
 const pickUnit = async (wrapper, id = 7, index = 0, label = '1栋1单元902号') => {
@@ -64,7 +69,7 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
     await certifyButton(wrapper).trigger('click')
     await flushPromises()
     expect(certifyPosts()[0].data).toEqual({ unit_id: 7, name: '张三' })
-    expect(toasts()).toContain('认证成功，身份：户主')
+    expect(toasts()).toContain('房屋关联成功，身份：户主')
   })
 
   it('TC-MP-506 / AC-201-01/02、AC-199-04：OWNER_NOT_MATCHED → 显示核对未通过面板，不显示服务端文案里的清册信息；选择上传资料并带入姓名与房屋', async () => {
@@ -74,14 +79,19 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
     await inputs(wrapper).name.setValue('张三')
     await certifyButton(wrapper).trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('未能通过业主清册核对')
+    expect(wrapper.text()).toContain('暂未完成房屋关联')
+    expect(wrapper.text()).toContain('当前信息暂无法自动关联该房屋')
+    expect(wrapper.text()).not.toContain('清册')
+    expect(byText(wrapper, 'button', '返回修改')).toBeTruthy()
     expect(byText(wrapper, 'button', '更换手机号')).toBeTruthy()
     expect(toasts().join('|')).not.toMatch(/李某某|138/)
     expect(wrapper.text()).not.toContain('李某某')
-    await byText(wrapper, 'button', '上传产权证明申请认证').trigger('click')
+    await byText(wrapper, 'button', '提交证明材料').trigger('click')
     await flushPromises()
     expect(inputs(wrapper).owner.element.value).toBe('张三')
-    expect(wrapper.text()).toContain('已带入房屋：1栋1单元902号')
+    expect(wrapper.text()).toContain('建议遮挡与本次申请无关的个人敏感信息')
+    expect(wrapper.text()).not.toMatch(/清册|产权认定|权属证明/)
+    expect(wrapper.text()).toContain('已选择房屋：1栋1单元902号')
   })
 
   it('TC-MP-512：未绑定手机号点认证——不发认证请求，显示绑定/上传资料两个选择；去绑定手机号携带房屋与姓名参数', async () => {
@@ -93,8 +103,8 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
     await certifyButton(wrapper).trigger('click')
     await flushPromises()
     expect(certifyPosts()).toHaveLength(0)
-    expect(wrapper.text()).toContain('绑定手机号，可能可免资料快速认证')
-    expect(byText(wrapper, 'button', '上传产权证明申请认证')).toBeTruthy()
+    expect(wrapper.text()).toContain('绑定手机号后可尝试自动关联')
+    expect(byText(wrapper, 'button', '提交证明材料')).toBeTruthy()
     await byText(wrapper, 'button', '去绑定手机号').trigger('click')
     await flushPromises()
     const call = uni.navigateTo.mock.calls.map((c) => c[0].url).find((url) => url.startsWith('/pages/phone/index'))
@@ -104,7 +114,7 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
     expect(call).toContain(`unit=${encodeURIComponent('1栋1单元902号')}`)
   })
 
-  it('TC-MP-513：未绑定手机号选择上传产权证明——切到认证申请页，姓名与房屋预填', async () => {
+  it('TC-MP-513：未绑定手机号选择上传房屋证明材料——切到认证申请页，姓名与房屋预填', async () => {
     const unbound = { ...ME, profile: { ...ME.profile, phone: null } }
     respond(base({ 'GET /me': unbound }))
     const { wrapper } = await mountPage(Units, { query: { view: 'owner' } })
@@ -112,62 +122,146 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
     await inputs(wrapper).name.setValue('杨扬')
     await certifyButton(wrapper).trigger('click')
     await flushPromises()
-    await byText(wrapper, 'button', '上传产权证明申请认证').trigger('click')
+    await byText(wrapper, 'button', '提交证明材料').trigger('click')
     await flushPromises()
     expect(inputs(wrapper).owner.element.value).toBe('杨扬')
-    expect(wrapper.text()).toContain('已带入房屋：1栋1单元902号')
+    expect(wrapper.text()).toContain('已选择房屋：1栋1单元902号')
   })
 
-  it('TC-MP-507 / AC-199-02、AC-201-04：申诉——产权人名字为空提示"请输入产权人名字"；有名字无资料提示"请先选择产权证明"；都不发 POST /appeals', async () => {
+  it('TC-MP-507 / AC-199-02、AC-201-04：未填写产权人名字或未添加图片时提示并阻止提交', async () => {
     respond(base())
     const { wrapper } = await mountPage(Units, { query: { tab: 'appeal' } })
     await pickUnit(wrapper, 7)
     await byText(wrapper, 'button', '提交申请').trigger('click')
     await flushPromises()
-    expect(toasts()).toContain('请输入产权人名字')
+    expect(toasts()).toContain('请输入产权人姓名')
     await inputs(wrapper).owner.setValue('王五')
     await byText(wrapper, 'button', '提交申请').trigger('click')
     await flushPromises()
-    expect(toasts()).toContain('请先选择产权证明')
+    expect(toasts()).toContain('请先拍摄或选择房屋证明材料')
     expect(requests().filter((r) => r.path === '/appeals')).toHaveLength(0)
   })
 
-  it('TC-MP-508 / AC-199-01、OQ-06：多图上传——chooseImage 剩余张数递减（5→3），逐张 uploadFile(APPEAL_PROOF)，提交 {unit_id, owner_name, proof_ids}；满 5 张后不再弹选择', async () => {
+  it('TC-MP-508 / AC-199-01：最多拍 5 张，可预览、删除、补拍，提交时按顺序上传', async () => {
     respond(base({ 'POST /appeals': { id: 3, status: 'PENDING' } }))
     let n = 0
     uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: JSON.stringify({ id: `att-${++n}` }) }))
     const { wrapper } = await mountPage(Units, { query: { tab: 'appeal' } })
     await pickUnit(wrapper, 7)
-    uni.chooseImage.mockImplementation(({ success, count }) => success({ tempFiles: Array.from({ length: Math.min(count, 2) }, (_, i) => ({ path: '/tmp/' + uni.chooseImage.mock.calls.length + '-' + i + '.png' })) }))
-    await byText(wrapper, 'button', '选择产权证明').trigger('click')
-    await flushPromises()
-    expect(uni.chooseImage.mock.calls[0][0].count).toBe(5)
+    uni.chooseMedia.mockImplementation(async () => photo(uni.chooseMedia.mock.calls.length))
+    for (let i = 0; i < 5; i++) await tap(wrapper, '拍照上传')
+    expect(byText(wrapper, 'button', '拍照上传')).toBeUndefined()
+    expect(wrapper.text()).toContain('已添加 5 张')
+    await wrapper.findAll('.proof-preview')[1].trigger('click')
+    expect(uni.previewImage).toHaveBeenCalledWith(expect.objectContaining({
+      current: '/tmp/2.jpg', urls: [1,2,3,4,5].map(i => '/tmp/' + i + '.jpg')
+    }))
+    await tap(wrapper, '删除')
+    await tap(wrapper, '拍照上传')
     expect(uni.uploadFile).not.toHaveBeenCalled()
-    await byText(wrapper, 'button', '选择产权证明').trigger('click')
-    await flushPromises()
-    expect(uni.chooseImage.mock.calls[1][0].count).toBe(3)
-    await byText(wrapper, 'button', '选择产权证明').trigger('click')
-    await flushPromises()
-    expect(uni.chooseImage.mock.calls[2][0].count).toBe(1)
-    expect(n).toBe(0)
-    uni.chooseImage.mockClear()
-    await byText(wrapper, 'button', '选择产权证明').trigger('click')
-    await flushPromises()
-    expect(uni.chooseImage).not.toHaveBeenCalled()
-    expect(toasts()).toContain('最多选择 5 份产权证明')
     await inputs(wrapper).owner.setValue(' 王五 ')
     await byText(wrapper, 'button', '提交申请').trigger('click')
     await flushPromises()
     const post = requests().find((r) => r.method === 'POST' && r.path === '/appeals')
     expect(post.data).toEqual({ unit_id: 7, owner_name: '王五', proof_ids: ['att-1', 'att-2', 'att-3', 'att-4', 'att-5'] })
-    expect(toasts()).toContain('认证申请已提交')
+    expect(uni.uploadFile.mock.calls.map(([o]) => o.filePath)).toEqual([2,3,4,5,6].map(i => '/tmp/' + i + '.jpg'))
+    expect(toasts()).toContain('房屋关联申请已提交')
+  })
+
+  it('拍照和相册多选共用 5 张上限，删除后可补选，提交时按顺序上传', async () => {
+    respond(base({ 'POST /appeals': { id: 3, status: 'PENDING' } }))
+    let id = 0
+    uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: JSON.stringify({ id: ++id }) }))
+    const { wrapper } = await mountPage(Units, { query: { tab: 'appeal' } })
+    await pickUnit(wrapper)
+    await inputs(wrapper).owner.setValue('王五')
+    uni.chooseMedia.mockResolvedValueOnce(photo('camera'))
+      .mockResolvedValueOnce({ tempFiles: ['a.jpg', 'b.PNG', 'c.jpeg', 'd.jpg', 'extra.jpg'].map(name => ({
+        tempFilePath: '/tmp/' + name, fileType: 'image', size: 1024
+      })) })
+      .mockResolvedValueOnce(photo('last'))
+    await tap(wrapper, '拍照上传')
+    await tap(wrapper, '从相册选择')
+    expect(uni.chooseMedia).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      count: 4, sourceType: ['album'], mediaType: ['image']
+    }))
+    expect(wrapper.findAll('.proof-thumb')).toHaveLength(5)
+    expect(wrapper.find('.proof-actions').exists()).toBe(false)
+    await tap(wrapper, '删除')
+    await tap(wrapper, '从相册选择')
+    expect(uni.chooseMedia).toHaveBeenLastCalledWith(expect.objectContaining({ count: 1, sourceType: ['album'] }))
+    expect(uni.uploadFile).not.toHaveBeenCalled()
+    await tap(wrapper, '提交申请')
+    expect(uni.uploadFile.mock.calls.map(([o]) => o.filePath)).toEqual([
+      '/tmp/a.jpg', '/tmp/b.PNG', '/tmp/c.jpeg', '/tmp/d.jpg', '/tmp/last.jpg'
+    ])
+  })
+
+  it('相册取消或无权限可重试，多选时保留有效图片并提示跳过项', async () => {
+    respond(base())
+    const { wrapper } = await mountPage(Units, { query: { tab: 'appeal' } })
+    uni.chooseMedia.mockRejectedValueOnce({ errMsg: 'chooseMedia:fail cancel' })
+      .mockRejectedValueOnce({ errMsg: 'chooseMedia:fail permission denied' })
+      .mockResolvedValueOnce({ tempFiles: [photo('ok').tempFiles[0], photo('large', 10485761).tempFiles[0]] })
+      .mockResolvedValueOnce(photo('ok'))
+      .mockResolvedValueOnce({ tempFiles: [{ tempFilePath: '/tmp/unsupported.gif', fileType: 'image' }] })
+    await tap(wrapper, '从相册选择')
+    expect(toasts()).toEqual([])
+    await tap(wrapper, '从相册选择')
+    expect(uni.showModal).toHaveBeenCalledWith(expect.objectContaining({ title: '无法访问相册' }))
+    for (let i = 0; i < 3; i++) await tap(wrapper, '从相册选择')
+    expect(toasts()).toEqual(['已跳过超过 10 MB 的图片', '已跳过重复图片', '仅支持 JPG 或 PNG 图片'])
+    expect(wrapper.findAll('.proof-thumb')).toHaveLength(1)
+    expect(wrapper.get('.proof-thumb').attributes('src')).toBe('/tmp/ok.jpg')
+    expect(uni.uploadFile).not.toHaveBeenCalled()
+  })
+
+  it('取消、超限、拒绝授权或拍照失败时保留原照片，允许重试', async () => {
+    respond(base())
+    const { wrapper } = await mountPage(Units, { query: { tab: 'appeal' } })
+    uni.chooseMedia.mockResolvedValueOnce(photo('original', 10 * 1024 * 1024))
+      .mockRejectedValueOnce({ errMsg: 'chooseMedia:fail cancel' })
+      .mockResolvedValueOnce(photo('large', 10 * 1024 * 1024 + 1))
+      .mockRejectedValueOnce({ errno: 112 })
+      .mockRejectedValueOnce({ errMsg: 'chooseMedia:fail privacy permission is not authorized' })
+      .mockRejectedValueOnce({ errMsg: 'chooseMedia:fail auth deny' })
+      .mockRejectedValueOnce({ errMsg: 'chooseMedia:fail internal error' })
+      .mockResolvedValueOnce({ tempFiles: [] })
+    await tap(wrapper, '拍照上传')
+    await tap(wrapper, '重拍')
+    expect(toasts()).toEqual([])
+    for (let i = 0; i < 6; i++) await tap(wrapper, '重拍')
+    expect(toasts()).toEqual(['照片超过 10 MB，请重拍', '图片隐私声明未生效，请联系管理员',
+      '请同意微信隐私保护指引后再试', '拍照失败，请稍后重试', '未获取到照片，请重拍'])
+    expect(uni.showModal).toHaveBeenCalledWith(expect.objectContaining({ title: '无法使用相机' }))
+    expect(wrapper.get('.proof-thumb').attributes('src')).toBe('/tmp/original.jpg')
+    expect(uni.uploadFile).not.toHaveBeenCalled()
+  })
+
+  it('提交失败后重拍，只重新上传更换的照片，不复用旧编号', async () => {
+    respond(base({ 'POST /appeals': [500, { message: '重试' }] }))
+    let id = 0
+    uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: JSON.stringify({ id: ++id }) }))
+    const { wrapper } = await mountPage(Units, { query: { tab: 'appeal' } })
+    await pickUnit(wrapper)
+    await inputs(wrapper).owner.setValue('王五')
+    uni.chooseMedia.mockResolvedValueOnce(photo('old')).mockResolvedValueOnce(photo('keep')).mockResolvedValueOnce(photo('new'))
+    await tap(wrapper, '拍照上传')
+    await tap(wrapper, '拍照上传')
+    await tap(wrapper, '提交申请')
+    await tap(wrapper, '重拍')
+    expect(id).toBe(2)
+    respond(base({ 'POST /appeals': { id: 3, status: 'PENDING' } }))
+    await tap(wrapper, '提交申请')
+    expect(uni.uploadFile.mock.calls.map(([o]) => o.filePath)).toEqual(['/tmp/old.jpg', '/tmp/keep.jpg', '/tmp/new.jpg'])
+    expect(requests().filter(r => r.path === '/appeals').at(-1).data.proof_ids).toEqual([3, 2])
   })
 
   it('TC-MP-509 / IFC-314：提示文案不再要求先绑定手机号；无手机号也可输入产权人名字申诉', async () => {
     respond(base())
     const { wrapper } = await mountPage(Units, { query: { view: 'owner' } })
     await pickUnit(wrapper)
-    expect(wrapper.text()).toContain('未绑定手机号时，可直接提交产权证明')
+    expect(wrapper.text()).toContain('未绑定手机号时，可直接提交证明材料')
     expect(wrapper.text()).not.toMatch(/请先绑定手机号/)
   })
 })

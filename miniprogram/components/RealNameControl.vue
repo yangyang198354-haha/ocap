@@ -25,7 +25,7 @@ const shown = ref(false)
 watch(() => props.profile.real_name_visible, value => { shown.value = Boolean(value) }, { immediate: true })
 const hint = computed(() => {
   if (!props.profile.can_show_real_name) return '仅已验证产权业主可设置'
-  return shown.value ? '主页将展示实名：' + (props.profile.real_name || '（未取到清册姓名）') : '主页仅展示昵称'
+  return shown.value ? '主页将展示实名：' + (props.profile.real_name || '（暂未获取到姓名）') : '主页仅展示昵称'
 })
 async function toggle(value) {
   if (saving.value || props.disabled || !props.profile.can_show_real_name) return

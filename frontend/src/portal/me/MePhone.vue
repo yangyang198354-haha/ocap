@@ -9,7 +9,7 @@
       <el-button @click="finished=false">继续管理</el-button>
     </div>
     <div v-else-if="!profile.phone" class="card">
-      <p class="muted">仅微信登录的账号需要先绑定手机号才能做业主身份核验、注销等操作。若该手机号已注册，两个账号将合并（以该手机号原账号为主）。</p>
+      <p class="muted">绑定手机号后可尝试自动关联房屋，也可用于账号注销。若该手机号已注册，两个账号将合并（以该手机号原账号为主）。</p>
       <div class="row">
         <el-input v-model="bind.phone" @input="bind.code=''" placeholder="手机号" inputmode="tel" maxlength="11" style="max-width: 180px" />
         <el-button @click="sendBindCode">发送验证码</el-button>

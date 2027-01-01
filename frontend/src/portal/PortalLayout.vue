@@ -123,9 +123,9 @@ const unitTitle = computed(() => {
   if (!mobileUnits.value) return ''
   const { guide, tab, unit } = route.query
   if (tab === 'review' || route.hash === '#review') return '待处理申请'
-  if (tab === 'records' || tab === 'mine') return '认证记录'
+  if (tab === 'records' || tab === 'mine') return '申请记录'
   if (route.path === '/units/appeal') return '提交证明材料'
-  if (route.path === '/units/pick') return ({ owner:'业主身份核验', resident:'同住申请' })[guide] || '身份认证'
+  if (route.path === '/units/pick') return ({ owner:'房屋关联申请', resident:'同住申请' })[guide] || '房屋关联申请'
   if (route.path === '/units/applications') return tab === 'form' ? '同住申请' : '同住管理'
   return unit ? '房屋详情' : '我的房屋'
 })
@@ -134,7 +134,7 @@ const secondary = computed(() => !desktop.value && !['/', '/info', '/cyber', '/m
 const phoneTitles = {
   '/me/profile':'个人资料', '/me/phone':'绑定手机', '/me/email':'邮箱验证', '/me/password':'设置密码',
   '/me/cancel':'账号注销', '/me/privacy':'隐私保护', '/me/style':'主题外观', '/me/settings':'系统设置',
-  '/units':'我的房屋', '/me/identity':'我的房屋', '/units/pick':'身份认证', '/units/appeal':'产权核验',
+  '/units':'我的房屋', '/me/identity':'我的房屋', '/units/pick':'房屋关联申请', '/units/appeal':'房屋关联申请',
   '/units/applications':'同住管理', '/reports':'财务公开', '/income':'收入管理', '/claims':'报销与备用金',
   '/polls':'意见收集', '/resolutions':'议事记录', '/resolutions/todo':'待我处理', '/resolutions/mine':'我发起的'
 }

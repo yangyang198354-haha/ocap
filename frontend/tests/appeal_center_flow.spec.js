@@ -109,16 +109,16 @@ describe('申诉中心 Tab 与重新提交（US-291/294）', () => {
     await flush()
     expect(wrapper.find('.el-tabs__item.is-active').text()).toBe('我的申请')
     const formEl = wrapper.findComponent(UnitsAppeal).element
-    await wrapper.findAll('.el-tabs__item').find((t) => t.text() === '认证申请').trigger('click')
+    await wrapper.findAll('.el-tabs__item').find((t) => t.text() === '申请关联房屋').trigger('click')
     await flush()
-    expect(wrapper.find('.el-tabs__item.is-active').text()).toBe('认证申请')
+    expect(wrapper.find('.el-tabs__item.is-active').text()).toBe('申请关联房屋')
     // AC-291-02：Tab 切换不重建表单节点（DOM 节点保持不变 → 已选房屋/姓名/证明保留）
     expect(wrapper.findComponent(UnitsAppeal).element).toBe(formEl)
     wrapper.findComponent(UnitsMyAppeals).vm.$emit('resubmit', {
       id: 15, unit: { unit_id: 8, specific_part: '8栋808' }, status: 'WITHDRAWN'
     })
     await flush()
-    expect(wrapper.find('.el-tabs__item.is-active').text()).toBe('认证申请')
+    expect(wrapper.find('.el-tabs__item.is-active').text()).toBe('申请关联房屋')
     const prefill = wrapper.findComponent(UnitsAppeal).props('prefill')
     expect(prefill.unitId).toBe(8)
     expect(prefill.previousAppealId).toBe(15)

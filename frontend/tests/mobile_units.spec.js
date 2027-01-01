@@ -25,7 +25,7 @@ beforeEach(() => {
   localStorage.clear()
   if (!global.ResizeObserver) global.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
 })
-describe('手机房屋与身份认证', () => {
+describe('手机房屋与房屋关联申请', () => {
   it('房屋列表隐藏成员，详情仅为业主开放邀请，失效房屋不回退到第一套', async () => {
     const {wrapper,router,pinia} = await page('/units')
     useAuthStore(pinia).me = { identities:{units:[owner,resident]} }
@@ -47,7 +47,7 @@ describe('手机房屋与身份认证', () => {
   it('未关联直接选择身份，支持进入两种认证和查看记录', async () => {
     const {wrapper} = await page('/units','identity',{'/me/housing':{units:[]}})
     expect(wrapper.findAll('.choice').map(a=>a.attributes('href'))).toEqual(['/units/pick?guide=owner','/units/pick?guide=resident'])
-    expect(wrapper.text()).toContain('认证记录')
+    expect(wrapper.text()).toContain('申请记录')
     wrapper.unmount()
   })
   it('默认优先待处理，明确选择房屋时只显示该房成员', async () => {
@@ -63,7 +63,7 @@ describe('手机房屋与身份认证', () => {
     expect(wrapper.text()).toContain('我的同住关系')
     wrapper.unmount()
   })
-  it('认证记录合并申请，不请求业主审批列表，失败可重试', async () => {
+  it('申请记录合并申请，不请求业主审批列表，失败可重试', async () => {
     let count=0
     const {wrapper} = await page('/units/applications?tab=records','applications',{
       '/appeals/mine':()=>{ if (!count++) throw Error('offline'); return [{id:8,status:'PENDING',unit:owner}] },

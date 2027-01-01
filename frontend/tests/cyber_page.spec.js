@@ -36,7 +36,7 @@ it('opens the Cyber Universe with a community question instead of an assistant i
 it('tells unverified residents how to unlock meditation', async () => {
   api.capabilities.mockResolvedValue({ enabled: true, eligible: false })
   wrapper = mount(Cyber); await flushPromises()
-  expect(wrapper.get('.access-hint').text()).toBe('绑定手机号并完成有效业主或同住人认证后，即可在赛博宇宙冥想。')
+  expect(wrapper.get('.access-hint').text()).toBe('绑定手机号并以业主或同住人身份关联房屋后，即可在赛博宇宙冥想。')
 })
 it('shows only the charging universe when the feature is disabled', async () => {
   api.capabilities.mockResolvedValue({ enabled:false, eligible:false, gate:'DISABLED' })

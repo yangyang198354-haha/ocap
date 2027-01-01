@@ -288,7 +288,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
     for (const p of ['/', '/polls', '/info', '/tasks']) expect((await barItems(p)).items, p).toEqual([])
   }, 30000) // 同一用例内挂载布局 9 次，全量并发运行时需放宽默认 5s
 
-  it('TC-INT-889：首页保留信息公开和去认证入口，不加载同住人申请明细', () => {
+  it('TC-INT-889：首页保留信息公开和去关联房屋入口，不加载同住人申请明细', () => {
     const home = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/portal/Home.vue'), 'utf8')
     expect(home).toContain('信息公开')
     expect(home).toContain("showResolutions ? '/resolutions' : '/info'")
@@ -301,7 +301,7 @@ describe('PortalLayout 组合（US-210/211/212/214/220/230）', () => {
 // ------------------------------------------------------------------ 我的房屋分区（MOD-123）
 describe('我的房屋分区宿主 Units.vue（US-214）', () => {
   const TITLES = {
-    identity: '房屋信息', pick: '核验业主身份', appeal: '身份核验', applications: '同住信息', appeals: '身份核验'
+    identity: '房屋信息', pick: '房屋关联申请', appeal: '房屋关联申请', applications: '同住信息', appeals: '房屋关联申请'
   } // 改写：旧 6 个分区 → 本批 4 个分区；旧 appeals 路由复用申诉中心（默认“我的申请”Tab）
 
   it('TC-INT-890 / AC-300-01、AC-300-03、AC-291-01：各分区各只显示自己的卡片；身份页以页内 Tab 呈现（游客无“待我审批”Tab）；缺省与未知分区回退身份页', async () => {
@@ -341,10 +341,10 @@ describe('我的房屋分区宿主 Units.vue（US-214）', () => {
     expect(wrapper.find('h1').text()).toBe('同住信息')
     await wrapper.setProps({ section: 'appeals' })
     await flush()
-    expect(wrapper.findAll('h1').map((h) => h.text())).toEqual(['身份核验'])
+    expect(wrapper.findAll('h1').map((h) => h.text())).toEqual(['房屋关联申请'])
     await wrapper.setProps({ section: 'appeal' })
     await flush()
-    expect(wrapper.findAll('h1').map((h) => h.text())).toEqual(['身份核验'])
+    expect(wrapper.findAll('h1').map((h) => h.text())).toEqual(['房屋关联申请'])
   })
 
   it('TC-INT-892 / AC-214-03：审批同住人申请成功后刷新仓库，侧栏角标数据随之变化（2 → 1）', async () => {
@@ -568,7 +568,7 @@ describe('个人中心各页（US-212/213/220）', () => {
     await flush()
     const links = wrapper.findAll('nav.me-overview a')
     expect(wrapper.findAll('nav.me-overview h2').map(node => node.text())).toEqual(['我的家','账号与偏好'])
-    expect(links.map(a => a.get('span').text())).toEqual(['我的房屋','身份认证','同住管理','个人资料','账号安全','手写签名','主题外观','隐私保护'])
+    expect(links.map(a => a.get('span').text())).toEqual(['我的房屋','房屋关联申请','同住管理','个人资料','账号安全','手写签名','主题外观','隐私保护'])
     expect(links.map(a => a.attributes('href'))).toEqual(['/units','/units/pick?guide=1',expect.stringMatching(/^\/units\/applications/),'/me/profile','/me/settings?tab=security','/me/settings?tab=signature','/me/settings','/me/privacy'])
     expect(wrapper.findAll('.section-title')).toHaveLength(0)
     expect(wrapper.find('button.me-logout').text()).toBe('退出登录')

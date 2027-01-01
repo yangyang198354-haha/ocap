@@ -31,7 +31,7 @@
       <UnitsReview v-else-if="tab==='review' && store.ownsAnyUnit" managed />
       <section v-else-if="tab==='records'" class="personal-panel personal-enter">
         <UnitsApplicationRecords @resubmit="onResubmit" />
-        <router-link to="/units/appeal?tab=mine">查看业主身份核验申请 ›</router-link>
+        <router-link to="/units/appeal?tab=mine">查看房屋关联申请记录 ›</router-link>
       </section>
       <section v-else-if="tab==='form'" class="personal-panel"><UnitsApplicationForm :prefill="prefill" @submitted="onSubmitted" /></section>
     </template>

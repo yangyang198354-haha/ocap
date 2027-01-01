@@ -48,7 +48,7 @@ describe('角色化首页（Web）', () => {
     const { wrapper } = await mountPage(Home)
     const text = wrapper.text()
     expect(text).toContain('当前身份：游客')
-    expect(text).toContain('去认证')
+    expect(text).toContain('去关联房屋')
     expect(text).not.toContain('我的房屋')
     expect(text).not.toContain('待我确认的同住人申请')
     expect(text).not.toContain('待办审批')

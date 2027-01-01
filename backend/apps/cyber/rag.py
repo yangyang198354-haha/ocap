@@ -197,7 +197,7 @@ def _hybrid_order(entries, limit):
 
 @audited('knowledge_search', kind='query', actor='tool')
 def search(query: str, kind: str | None = None, limit: int = 5, *,
-           start: date | None = None, end: date | None = None, exact_subject: str | None = None) -> list[Hit]:
+           start: date | None = None, end: date | None = None, exact_subject: str | None = None, document_id: int | None = None) -> list[Hit]:
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 2000 or not 1 <= limit <= 5 or kind not in (None, "GENERAL", "CASE", "LAW"):
         raise ValueError("SEARCH_INPUT_INVALID")
     if any(value is not None and type(value) is not date for value in (start, end)) or (start and end and start > end):
@@ -211,6 +211,8 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     rows = CyberChunk.objects.filter(document__active=True, document__state="READY", revision=F("document__revision"))
     if kind:
         rows = rows.filter(document__kind=kind)
+    if document_id is not None:
+        rows = rows.filter(document_id=document_id)
     if start:
         rows = rows.filter(document__source_date__gte=start)
     if end:
@@ -275,7 +277,7 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     terms = relevance.terms(query)
     groups = relevance.concepts(query) if kind in ('GENERAL', 'CASE') and not exact_subject else ()
     from .subjects import matches
-    corpus = None if law_ids else _corpus(kind, fingerprint, len(vector))
+    corpus = None if law_ids or document_id is not None else _corpus(kind, fingerprint, len(vector))
     scanned = 0
 
     def entries():

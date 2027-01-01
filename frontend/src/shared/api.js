@@ -6,6 +6,14 @@ const get = (url, params) => http.get(url, { params })
 const post = (url, data) => http.post(url, data)
 
 export const cyberApi = {
+  overview: () => adminHttp.get('/admin/cyber/knowledge/overview'),
+  tasks: (params) => adminHttp.get('/admin/cyber/knowledge/tasks', { params }),
+  retrieve: (data) => adminHttp.post('/admin/cyber/knowledge/retrieve', data, { timeout: 65000 }),
+  bulk: (data) => adminHttp.post('/admin/cyber/knowledge/bulk', data, { timeout: 60000 }),
+  document: (id) => adminHttp.get(`/admin/cyber/documents/${id}`),
+  original: (id, revision) => adminHttp.get(`/admin/cyber/documents/${id}/original/content`, { params: { revision }, responseType: 'blob', timeout: 60000 }),
+  docText: (id, revision) => adminHttp.get(`/admin/cyber/documents/${id}/text/content`, { params: { revision } }),
+  chunks: (id, params) => adminHttp.get(`/admin/cyber/documents/${id}/chunks/content`, { params }),
   meditations: (params) => get('/cyber/meditations', params),
   createMeditation: () => post('/cyber/meditations', {}),
   meditation: (id, params) => get(`/cyber/meditations/${id}`, params),

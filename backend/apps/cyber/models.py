@@ -21,6 +21,8 @@ class CyberFolder(models.Model):
     All writes must go through apps.cyber.kb_folders so sibling naming,
     cycle and version checks stay serialized by capacity_lock().
     """
+    # Empty scope preserves pre-existing shared directories.
+    scope = models.CharField(max_length=16, blank=True, default="")
     name = models.CharField(max_length=200)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
     version = models.PositiveIntegerField(default=1)
@@ -34,6 +36,11 @@ class CyberFolder(models.Model):
 
 
 class CyberDocument(models.Model):
+    paused = models.BooleanField(default=False)
+    trash_state = models.CharField(max_length=24, blank=True, default="")
+    trashed_at = models.DateTimeField(null=True, blank=True)
+    edition = models.CharField(max_length=60, blank=True, default="")
+    note = models.CharField(max_length=500, blank=True, default="")
     title = models.CharField(max_length=200)
     kind = models.CharField(max_length=16)
     revision = models.PositiveIntegerField(default=1)

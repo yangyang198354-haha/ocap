@@ -7,7 +7,7 @@ import AuditAdmin from '../src/admin/AdminAudit.vue'
 import { flattenFolders, folderOptions, detailSummary } from '../src/admin/cyberAdmin'
 
 const api = vi.hoisted(() => ({
-  documents: vi.fn(), upload: vi.fn(), update: vi.fn(), remove: vi.fn(),
+  retrieve: vi.fn(), document: vi.fn(), chunks: vi.fn(), tasks: vi.fn(), overview: vi.fn(), bulk: vi.fn(), documents: vi.fn(), upload: vi.fn(), update: vi.fn(), remove: vi.fn(),
   folders: vi.fn(), createFolder: vi.fn(), updateFolder: vi.fn(), deleteFolder: vi.fn(),
   renameDocument: vi.fn(), moveDocument: vi.fn()
 }))
@@ -26,6 +26,8 @@ const documentRow = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  api.overview.mockResolvedValue({ scopes:{}, groups:[{kind:documentRow.kind,folder_id:documentRow.folder_id,total:1,ready:1}] })
+  api.bulk.mockResolvedValue({ids:[3]})
   api.folders.mockResolvedValue({ folders: structuredClone(folderTree), root_document_count: 2 })
   api.documents.mockResolvedValue({ results: [{ ...documentRow }], count: 1 })
   api.upload.mockResolvedValue({}); api.update.mockResolvedValue({}); api.remove.mockResolvedValue({})
@@ -45,6 +47,71 @@ beforeEach(() => {
 })
 afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks(); document.body.innerHTML = '' })
 
+async function openUpload(){
+  await button('上传资料').trigger('click')
+  await flushPromises()
+}
+async function rowAction(label){
+  await wrapper.find('.kb-more').trigger('click')
+  await flushPromises()
+  const item=[...document.querySelectorAll('.el-dropdown-menu__item')].find(el=>el.textContent.trim()===label)
+  expect(item,label).toBeTruthy()
+  item.click()
+  await flushPromises()
+}
+const uploadDialog=()=>wrapper.find('form.kb-stack')
+
+it('scopes retrieval to a document and opens the exact hit in a paginated chunk list', async () => {
+  const hit = { ...documentRow, active: true, chunk_no: 4, text: '管理条款', locator: '正文' }
+  api.retrieve.mockResolvedValue({ results: [hit], elapsed_ms: 15 })
+  api.document.mockResolvedValue(hit)
+  api.chunks.mockResolvedValue({ results: [hit], count: 7 })
+  await ready(Knowledge)
+  await rowAction('检索测试')
+  await wrapper.find('form').trigger('submit')
+  await flushPromises()
+  expect(api.retrieve).toHaveBeenCalledWith({ kind: 'GENERAL', document_id: 3, q: '条例汇编' })
+  await button('定位切片 5').trigger('click')
+  await flushPromises()
+  expect(api.chunks).toHaveBeenCalledWith(3, { revision: 2, page: 2, page_size: 3 })
+  docButton('下一组').click()
+  await flushPromises()
+  expect(api.chunks).toHaveBeenLastCalledWith(3, { revision: 2, page: 3, page_size: 3 })
+})
+
+it('copies across libraries with the source version and a paused copy notice', async () => {
+  await ready(Knowledge)
+  await rowAction('复制到')
+  setInput('select[aria-label="目标知识库"]', 'CASE')
+  document.querySelector('select[aria-label="目标知识库"]').dispatchEvent(new Event('change'))
+  await flushPromises()
+  docButton('确认复制到').click()
+  await flushPromises()
+  expect(api.bulk).toHaveBeenCalledWith({ action: 'copy', kind: 'CASE', folder_id: null, items: [{ id: 3, version: 3 }] })
+  expect(wrapper.text()).toContain('副本已暂停检索')
+})
+
+it('restores a trashed document to the original location', async () => {
+  await ready(Knowledge)
+  api.documents.mockResolvedValue({ results: [{ ...documentRow, state: 'TRASHED' }], count: 1 })
+  await button('回收站').trigger('click')
+  await flushPromises()
+  expect(api.documents).toHaveBeenLastCalledWith(expect.objectContaining({ trash: 1 }))
+  await rowAction('恢复')
+  docButton('确认恢复').click()
+  await flushPromises()
+  expect(api.bulk).toHaveBeenCalledWith({ action: 'restore', items: [{ id: 3, version: 3 }] })
+})
+
+it.each([['QUEUED', '取消处理', 'cancel'], ['FAILED', '重新解析', 'retry']])('manages %s ingestion', async (state, label, action) => {
+  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm')
+  api.tasks.mockResolvedValue({ results: [{ ...documentRow, state, job_state: state }], count: 1 })
+  await ready(Knowledge)
+  await button('处理任务').trigger('click')
+  await flushPromises()
+  await rowAction(label)
+  expect(api.bulk).toHaveBeenCalledWith({ action, items: [{ id: 3, version: 3 }] })
+})
 async function ready(component, props = {}) {
   wrapper = mount(component, { props, global: { plugins: [ElementPlus] }, attachTo: document.body })
   await flushPromises()
@@ -77,7 +144,7 @@ async function clickTreeNode(name) {
       await flushPromises()
     }
   }
-  const node = [...document.querySelectorAll('.el-tree-node__content')].find(item => item.textContent.includes(name))
+  const node = [...document.querySelectorAll('.el-tree-node__content')].find(item => item.textContent.includes(name) && item.querySelector('.kb-node')?.title===name && item.closest('.el-tree-node').parentElement.closest('.el-tree-node'))
   expect(node, name).toBeTruthy()
   node.click()
   await flushPromises()
@@ -86,18 +153,18 @@ async function clickTreeNode(name) {
 it('renders the folder tree, filters documents by folder and keeps empty state', async () => {
   await ready(Knowledge)
   expect(api.folders).toHaveBeenCalledTimes(1)
-  expect(api.documents).toHaveBeenCalledWith({ page: 1, page_size: 20, folder_id: 'root' })
+  expect(api.documents).toHaveBeenCalledWith({ page: 1, page_size: 20, order:'updated' })
   expect(wrapper.text()).toContain('法律法规')
   expect(wrapper.text()).toContain('2026')
   expect(wrapper.text()).toContain('根目录（未分类）')
   expect(wrapper.text()).toContain('全部资料')
   await clickTreeNode('法律法规')
-  expect(api.documents).toHaveBeenLastCalledWith({ page: 1, page_size: 20, folder_id: 5 })
+  expect(api.documents).toHaveBeenLastCalledWith({ page: 1, page_size: 20, order:'updated',kind:'GENERAL',folder_id: 5 })
   expect(wrapper.text()).toContain('重命名文件夹')
   expect(wrapper.text()).toContain('删除文件夹')
   api.documents.mockResolvedValue({ results: [], count: 0 })
   await clickTreeNode('2026')
-  expect(api.documents).toHaveBeenLastCalledWith({ page: 1, page_size: 20, folder_id: 6 })
+  expect(api.documents).toHaveBeenLastCalledWith({ page: 1, page_size: 20, order:'updated',kind:'GENERAL',folder_id: 6 })
   expect(wrapper.text()).toContain('暂无资料')
   expect(wrapper.text()).toContain('2026')
 })
@@ -108,7 +175,7 @@ it('searches titles within the selected folder and shows no-match state', async 
   await wrapper.find('[aria-label="搜索标题"]').setValue('条例')
   await wrapper.find('.cyber-doc-search').trigger('submit')
   await flushPromises()
-  expect(api.documents).toHaveBeenLastCalledWith({ page: 1, page_size: 20, folder_id: 5, q: '条例' })
+  expect(api.documents).toHaveBeenLastCalledWith({ page: 1, page_size: 20, order:'updated', kind:'GENERAL',folder_id: 5, q: '条例',body:1,deep:1 })
   api.documents.mockResolvedValue({ results: [], count: 0 })
   await wrapper.find('[aria-label="搜索标题"]').setValue('不存在')
   await wrapper.find('.cyber-doc-search').trigger('submit')
@@ -117,7 +184,7 @@ it('searches titles within the selected folder and shows no-match state', async 
   expect(wrapper.text()).toContain('法律法规')
   await button('清除搜索').trigger('click')
   await flushPromises()
-  expect(api.documents).toHaveBeenLastCalledWith({ page: 1, page_size: 20, folder_id: 5 })
+  expect(api.documents).toHaveBeenLastCalledWith({ page: 1, page_size: 20, order:'updated',kind:'GENERAL',folder_id: 5 })
 })
 
 it('creates a folder in a selected parent and validates a blank name', async () => {
@@ -133,7 +200,7 @@ it('creates a folder in a selected parent and validates a blank name', async () 
   await flushPromises()
   api.createFolder.mockResolvedValue({ id: 7, name: '2026子目录', parent_id: 5, version: 1 })
   await submitDialog('folder-dialog-submit')
-  expect(api.createFolder).toHaveBeenCalledWith({ name: '2026子目录', parent_id: 5 })
+  expect(api.createFolder).toHaveBeenCalledWith({ name: '2026子目录', parent_id: 5, scope:'' })
   expect(api.folders.mock.calls.length).toBeGreaterThanOrEqual(2)
 })
 
@@ -167,25 +234,26 @@ it('renames, moves and deletes a selected folder with confirmation and error fee
   await flushPromises()
   expect(confirm).toHaveBeenCalledTimes(2)
   expect(api.deleteFolder).toHaveBeenCalledWith(5, { expected_version: 2 })
-  expect(api.documents).toHaveBeenLastCalledWith({ page: 1, page_size: 20, folder_id: 'root' })
+  expect(api.documents).toHaveBeenLastCalledWith({ page: 1, page_size: 20, order:'updated',kind:'GENERAL',folder_id:'root' })
 })
 
 it('uploads and edits documents with the selected folder', async () => {
   await ready(Knowledge)
+  await openUpload()
   await wrapper.find('[aria-label="所属文件夹"]').setValue('5')
   await chooseFile('通知.pdf')
-  await wrapper.find('form').trigger('submit')
+  await uploadDialog().trigger('submit')
   await flushPromises()
   const uploadForm = api.upload.mock.calls[0][0]
   expect(uploadForm.get('folder_id')).toBe('5')
   expect(uploadForm.get('title')).toBe('通知')
 
   expect(api.update).not.toHaveBeenCalled()
-  await button('编辑资料').trigger('click')
+  await rowAction('编辑资料')
   expect(wrapper.find('[aria-label="所属文件夹"]').element.value).toBe('5')
   await wrapper.find('[aria-label="所属文件夹"]').setValue('')
   await wrapper.find('[aria-label="资料标题"]').setValue('条例汇编（改）')
-  await wrapper.find('form').trigger('submit')
+  await uploadDialog().trigger('submit')
   await flushPromises()
   const [id, editForm] = api.update.mock.calls[0]
   expect(id).toBe(3)
@@ -196,7 +264,7 @@ it('uploads and edits documents with the selected folder', async () => {
 
 it('renames and moves documents with expected_version and shows conflicts', async () => {
   await ready(Knowledge)
-  await button('重命名').trigger('click')
+  await rowAction('重命名')
   await flushPromises()
   expect(document.querySelector('[aria-label="资料新标题"]').value).toBe('条例汇编')
   setInput('[aria-label="资料新标题"]', '新标题')
@@ -204,18 +272,19 @@ it('renames and moves documents with expected_version and shows conflicts', asyn
   expect(api.renameDocument).toHaveBeenCalledWith(3, { title: '新标题', expected_version: 3 })
 
   api.renameDocument.mockRejectedValueOnce(new Error('版本已变化，请刷新后重试'))
-  await button('重命名').trigger('click')
+  await rowAction('重命名')
   await flushPromises()
   setInput('[aria-label="资料新标题"]', '过期标题')
   await submitDialog('document-dialog-submit')
   expect(wrapper.find('[role=alert]').text()).toBe('版本已变化，请刷新后重试')
 
-  await button('移动到').trigger('click')
+  await rowAction('移动到')
   await flushPromises()
   setInput('[aria-label="目标位置"]', '6')
   await flushPromises()
-  await submitDialog('document-dialog-submit')
-  expect(api.moveDocument).toHaveBeenCalledWith(3, { folder_id: 6, expected_version: 3 })
+  docButton('确认移动到').click()
+  await flushPromises()
+  expect(api.bulk).toHaveBeenCalledWith({ action:'move',items:[{id:3,version:3}],kind:'GENERAL',folder_id:6 })
 })
 
 it('admin audit page shows the detail column with object names', async () => {

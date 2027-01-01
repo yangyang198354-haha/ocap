@@ -23,6 +23,9 @@ def ingest(document_id, revision, *, job=None):
         raise ValueError("INDEX_CAPACITY")
     rows = []
     for start in range(0, len(pieces), 16):
+        if job is not None and not CyberJob.objects.filter(
+                pk=job.pk, state='RUNNING', attempts=job.attempts, lease_until__gt=timezone.now()).exists():
+            return
         batch = pieces[start:start + 16]
         vectors = providers.embed([text for _, text in batch])
         for offset, ((locator, text), vector) in enumerate(zip(batch, vectors)):
@@ -40,7 +43,7 @@ def ingest(document_id, revision, *, job=None):
             raise ValueError("INDEX_CAPACITY")
         CyberChunk.objects.filter(document_id=document_id).delete()
         CyberChunk.objects.bulk_create(rows, batch_size=100)
-        current.active = True
+        current.active = not current.paused
         current.state = "READY"
         current.error_code = "OCR_PARTIAL" if getattr(pages, "partial", False) else None
         current.save(update_fields=["active", "state", "error_code", "updated_at"])

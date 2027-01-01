@@ -71,6 +71,11 @@ def require_folder(folder_id: int) -> CyberFolder:
     return folder
 
 
+def check_scope(folder, kind):
+    if folder and folder.scope and folder.scope != kind:
+        raise ApiError("INVALID_SCOPE", "目录与目标知识库不匹配")
+
+
 def _sibling_exists(name: str, parent_id: int | None, exclude_id: int | None = None) -> bool:
     rows = CyberFolder.objects.filter(name=name)
     rows = rows.filter(parent_id__isnull=True) if parent_id is None else rows.filter(parent_id=parent_id)
@@ -108,17 +113,22 @@ def folder_payload(folder: CyberFolder) -> dict[str, object]:
     return {"id": folder.pk, "name": folder.name, "parent_id": folder.parent_id, "version": folder.version}
 
 
-def create_folder(name: object, parent_id: object = None, *, admin: "AdminAccount") -> CyberFolder:
+def create_folder(name: object, parent_id: object = None, *, admin: "AdminAccount", scope: str = "") -> CyberFolder:
     clean_name = validate_folder_name(name)
     clean_parent_id = parse_folder_id(parent_id)
     with transaction.atomic():
         from .jobs import capacity_lock
         capacity_lock()
         parent = require_folder(clean_parent_id) if clean_parent_id is not None else None
+        if scope not in ("", "GENERAL", "CASE", "LAW"):
+            raise ApiError("INVALID_SCOPE", "知识库分类不合法")
+        if parent and parent.scope:
+            check_scope(parent, scope or parent.scope)
+            scope = parent.scope
         if _sibling_exists(clean_name, clean_parent_id):
             raise ApiError("FOLDER_NAME_CONFLICT", FOLDER_CONFLICT_MESSAGE, 409)
         try:
-            folder = CyberFolder.objects.create(name=clean_name, parent=parent)
+            folder = CyberFolder.objects.create(name=clean_name, parent=parent, scope=scope)
         except IntegrityError:
             raise ApiError("FOLDER_NAME_CONFLICT", FOLDER_CONFLICT_MESSAGE, 409) from None
         record_kb_audit(admin, "CYBER_FOLDER_CREATED", "cyber_folder", folder.pk,
@@ -149,7 +159,7 @@ def update_folder(folder_id: int, *, expected_version: object, admin: "AdminAcco
         if parent_id is not _UNSET and target_parent_id is not None:
             if target_parent_id == folder.pk:
                 raise ApiError("FOLDER_CYCLE", FOLDER_CYCLE_MESSAGE)
-            require_folder(target_parent_id)
+            check_scope(require_folder(target_parent_id), folder.scope)
             if is_descendant(folder.pk, target_parent_id):
                 raise ApiError("FOLDER_CYCLE", FOLDER_CYCLE_MESSAGE)
         if _sibling_exists(target_name, target_parent_id, exclude_id=folder.pk):
@@ -194,10 +204,10 @@ def folder_tree() -> dict[str, object]:
     folders = list(CyberFolder.objects.order_by("name", "id").values("id", "name", "parent_id", "version"))
     counts = {
         row["folder_id"]: row["total"]
-        for row in CyberDocument.objects.exclude(state="DELETED").filter(folder__isnull=False)
+        for row in CyberDocument.objects.exclude(state__in=("DELETED", "TRASHED")).filter(folder__isnull=False)
         .values("folder_id").annotate(total=Count("pk"))
     }
-    root_count = CyberDocument.objects.exclude(state="DELETED").filter(folder__isnull=True).count()
+    root_count = CyberDocument.objects.exclude(state__in=("DELETED", "TRASHED")).filter(folder__isnull=True).count()
     nodes = {
         row["id"]: {**row, "document_count": counts.get(row["id"], 0), "children": []}
         for row in folders
@@ -242,7 +252,7 @@ def rename_document(document_id: int, title: object, expected_version: object, *
         document = CyberDocument.objects.select_for_update().filter(pk=document_id).first()
         if document is None:
             raise NotFound()
-        if document.state == "DELETED" or document.version != version:
+        if document.state in ("DELETED", "TRASHED", "DELETE_PENDING") or document.version != version:
             raise ApiError("REVISION_CONFLICT", VERSION_CONFLICT_MESSAGE, 409)
         old_title = document.title
         document.title = new_title
@@ -263,10 +273,10 @@ def move_document(document_id: int, folder_id: object, expected_version: object,
         document = CyberDocument.objects.select_for_update().filter(pk=document_id).first()
         if document is None:
             raise NotFound()
-        if document.state == "DELETED" or document.version != version:
+        if document.state in ("DELETED", "TRASHED", "DELETE_PENDING") or document.version != version:
             raise ApiError("REVISION_CONFLICT", VERSION_CONFLICT_MESSAGE, 409)
         if target_folder_id is not None:
-            require_folder(target_folder_id)
+            check_scope(require_folder(target_folder_id), document.kind)
         old_folder_id = document.folder_id
         document.folder_id = target_folder_id
         document.version = document.version + 1

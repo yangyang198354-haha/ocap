@@ -99,13 +99,28 @@ def image_text(data):
         return providers.ocr(target.getvalue(), "image/png")
 
 
-def extract(path):
+def plain_text(data):
+    try:
+        text = data.decode('utf-8-sig')
+    except UnicodeDecodeError as exc:
+        raise ParseError("TEXT_INVALID") from exc
+    if not text.strip() or chr(0) in text or len(text) > 3_500_000:
+        raise ParseError("TEXT_INVALID")
+    return text
+
+
+def extract(path, *, docx_text_only=False):
     source = Path(path)
     if source.stat().st_size > MAX_FILE_BYTES:
         raise ParseError("FILE_LIMIT")
     data = source.read_bytes()
     deadline = time.monotonic() + 280
     pages = ExtractedPages()
+    if source.suffix.lower() == '.txt':
+        pages.append(('text:1', plain_text(data)))
+        return pages
+    if docx_text_only and not data.startswith(b"PK"):
+        raise ParseError("DOCX_INVALID")
     if data.startswith(b"%PDF-"):
         import pypdfium2 as pdfium
         with pdfium.PdfDocument(data) as document:
@@ -136,7 +151,7 @@ def extract(path):
                         text = "\n".join(node.text or "" for node in root.iter() if node.tag.endswith("}t"))
                         if text.strip():
                             pages.append(("body", text))
-                elif row.filename.startswith("word/media/"):
+                elif not docx_text_only and row.filename.startswith("word/media/"):
                     pages.append(("embedded:" + str(len(pages) + 1), image_text(archive.read(row))))
     else:
         pages.append(("image:1", image_text(data)))

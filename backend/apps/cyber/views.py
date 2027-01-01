@@ -17,7 +17,7 @@ from .conf import NOTICE, NOTICE_VERSION, MAX_QUEUED
 from .models import CyberEvent, CyberJob, CyberQuestion, CyberRisk, CyberSession
 from .permissions import require_eligible, member_eligible
 from .feature_config import cyber_enabled, set_cyber_enabled
-from . import kb_folders
+from . import kb_folders, kb_admin
 
 
 def page_args(request):
@@ -31,9 +31,13 @@ def page_args(request):
 
 
 def document_out(row):
+    from pathlib import Path
     data = {key: getattr(row, key) for key in ("id", "revision", "title", "kind", "state", "error_code", "source_date")}
     data.update({
-        "version": row.version,
+        "version": row.version, "active": row.active, "edition": row.edition, "note": row.note,
+        "format": Path(row.private_path).suffix[1:].upper(), "updated_at": row.updated_at,
+        "chunk_count": getattr(row, 'chunk_count', None), "trashed_at": row.trashed_at,
+        "trash_state": row.trash_state,
         "folder_id": row.folder_id,
         "folder_name": row.folder.name if row.folder_id and row.folder else None,
     })
@@ -52,6 +56,14 @@ def save_upload(upload, kind):
     upload.seek(0)
     suffix = Path(upload.name).suffix.lower()
     valid = (suffix == ".pdf" and prefix.startswith(b"%PDF-")) or (suffix == ".docx" and prefix.startswith(b"PK")) or (suffix == ".png" and prefix.startswith(b"\x89PNG\r\n\x1a\n")) or (suffix in (".jpg", ".jpeg") and prefix.startswith(b"\xff\xd8\xff"))
+    if suffix == ".txt" and kind in ("GENERAL", "LAW"):
+        from .parsers import ParseError, plain_text
+        try:
+            plain_text(upload.read(MAX_FILE_BYTES + 1))
+        except ParseError as exc:
+            raise ApiError("FILE_INVALID", "请选择非空 UTF-8 文本，最多 350 万字") from exc
+        upload.seek(0)
+        valid = True
     if not valid or (kind == "CASE" and suffix not in (".pdf", ".docx")):
         raise ApiError("FILE_INVALID", "文件格式不合法；案件仅支持PDF、Word")
     root = Path(os.environ.get("CYBER_PRIVATE_ROOT", str(settings.BASE_DIR / "var" / "cyber-private")))
@@ -85,28 +97,11 @@ class Documents(APIView):
         from .models import CyberDocument
         rows = CyberDocument.objects.select_related("folder").order_by("-pk")
         if document_id:
-            row = rows.filter(pk=document_id).first()
+            row = kb_admin.with_chunk_count(rows.filter(pk=document_id)).first()
             if row is None:
                 raise NotFound()
             return Response(document_out(row))
-        page, size = page_args(request)
-        rows = rows.exclude(state="DELETED")
-        folder_raw = request.query_params.get("folder_id")
-        if folder_raw is not None:
-            if folder_raw == "root":
-                rows = rows.filter(folder__isnull=True)
-            else:
-                folder_id = kb_folders.parse_folder_id(folder_raw)
-                kb_folders.require_folder(folder_id)
-                rows = rows.filter(folder_id=folder_id)
-        keyword_raw = request.query_params.get("q")
-        if keyword_raw is not None:
-            if len(keyword_raw.strip()) > 200:
-                raise ApiError("INVALID_QUERY", "搜索关键字过长")
-            keyword = keyword_raw.strip()
-            if keyword:
-                rows = rows.filter(title__icontains=keyword)
-        return Response({"count": rows.count(), "results": [document_out(row) for row in rows[(page - 1) * size:page * size]], "page": page, "page_size": size})
+        return kb_admin.list_docs(request, rows)
 
     def post(self, request):
         from .models import CyberDocument
@@ -122,10 +117,11 @@ class Documents(APIView):
                 from .jobs import capacity_lock
                 capacity_lock()
                 folder = kb_folders.require_folder(folder_id) if folder_id is not None else None
+                kb_folders.check_scope(folder, kind)
                 if CyberJob.objects.filter(state="QUEUED").count() >= MAX_QUEUED:
                     raise ApiError("CYBER_CAPACITY", "任务队列已满", 429)
                 row = CyberDocument.objects.create(title=title.strip(), kind=kind, source_date=source_date,
-                                                   private_path=private_path, folder=folder)
+                                                   private_path=private_path, folder=folder, **kb_admin.metadata(request.data))
                 CyberJob.objects.create(kind="INGEST", object_id=str(row.pk), revision=row.revision)
                 kb_folders.record_kb_audit(request.user, "CYBER_DOCUMENT_UPLOADED", "cyber_document", row.pk,
                                            {"title": row.title, "kind": kind, "folder_id": folder_id})
@@ -147,7 +143,9 @@ class Documents(APIView):
                 revision = int(request.data.get("expected_revision"))
             except (ValueError, TypeError):
                 raise ApiError("REVISION_REQUIRED", "请提供预期版本") from None
-            if revision != row.revision or row.state == "DELETED":
+            if (revision != row.revision or row.state in kb_admin.HIDDEN or
+                    ('expected_version' in request.data and
+                     kb_folders.parse_expected_version(request.data['expected_version']) != row.version)):
                 raise ApiError("REVISION_CONFLICT", "版本已变化", 409)
             title, kind = request.data.get("title", row.title), request.data.get("kind", row.kind)
             if not isinstance(title, str) or not 1 <= len(title.strip()) <= 200 or kind not in ("GENERAL", "CASE", "LAW"):
@@ -155,6 +153,17 @@ class Documents(APIView):
             if "folder_id" in request.data:
                 target_folder_id = kb_folders.resolve_folder_ref(request.data.get("folder_id"))
                 row.folder = kb_folders.require_folder(target_folder_id) if target_folder_id is not None else None
+            kb_folders.check_scope(row.folder, kind)
+            for name, value in kb_admin.metadata(request.data, row).items():
+                setattr(row, name, value)
+            if "expected_version" in request.data and "file" not in request.FILES:
+                kb_admin.check_format(row, kind)
+                row.title, row.kind = title.strip(), kind
+                row.version += 1
+                row.save()
+                kb_folders.record_kb_audit(request.user, "CYBER_DOCUMENT_UPDATED", "cyber_document", row.pk,
+                                           {"title": row.title, "kind": kind, "folder_id": row.folder_id})
+                return Response(document_out(row))
             source_date = row.source_date
             old_path = row.private_path
             if CyberJob.objects.filter(state="QUEUED").count() >= MAX_QUEUED:
@@ -177,7 +186,8 @@ class Documents(APIView):
                                         "file_replaced": "file" in request.FILES})
             if old_path != new_path:
                 from pathlib import Path
-                transaction.on_commit(lambda: Path(old_path).unlink(missing_ok=True))
+                # Cleanup failures must never remove the newly committed original.
+                transaction.on_commit(lambda: Path(old_path).unlink(missing_ok=True), robust=True)
         self.pending_upload = None
         return Response(document_out(row), status=202)
 
@@ -191,6 +201,8 @@ class Documents(APIView):
             if not row:
                 raise NotFound()
             if expected_version is not None and (row.version != expected_version or row.state == "DELETED"):
+                raise ApiError("REVISION_CONFLICT", kb_folders.VERSION_CONFLICT_MESSAGE, 409)
+            if row.state in kb_admin.HIDDEN:
                 raise ApiError("REVISION_CONFLICT", kb_folders.VERSION_CONFLICT_MESSAGE, 409)
             row.active, row.state = False, "DELETE_PENDING"
             row.revision += 1
@@ -220,7 +232,7 @@ class Folders(APIView):
         if not isinstance(request.data, dict):
             raise ApiError("FOLDER_INVALID", "请求体须为对象")
         folder = kb_folders.create_folder(request.data.get("name"), request.data.get("parent_id"),
-                                          admin=request.user)
+                                          admin=request.user, scope=request.data.get("scope", ""))
         return Response(kb_folders.folder_payload(folder), status=201)
 
 

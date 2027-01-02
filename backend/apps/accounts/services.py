@@ -1,6 +1,7 @@
 """账号服务（MOD-003 / IFC-038）。"""
 import hashlib
 import hmac
+import os
 import re
 import secrets
 from datetime import timedelta
@@ -302,6 +303,9 @@ class AccountService:
     @staticmethod
     def issue_token(principal, *, session_kind: str = "IDLE") -> str:
         is_admin = getattr(principal, "is_admin_principal", False)
+        if (not is_admin and os.getenv("CYBER_LAB_LOCK_LOGIN") == "1"
+                and str(principal.pk) == os.getenv("CYBER_LAB_USER_ID")):
+            raise AuthenticationFailed("账号不可用")
         if is_admin and session_kind not in ("IDLE", "REMEMBER"):
             session_kind = "IDLE"
         key = secrets.token_urlsafe(32)

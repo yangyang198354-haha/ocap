@@ -23,6 +23,19 @@ class LabTests(fixtures.CyberJourneyTests):
         self.assertEqual(res.status_code, status, res.data)
         return res.data
 
+    def test_lab_login_lock_only_blocks_designated_member(self):
+        from apps.accounts.models import AdminAccount
+        from apps.accounts.services import AccountService
+        from rest_framework.exceptions import AuthenticationFailed
+        with patch.dict(os.environ, CYBER_LAB_LOCK_LOGIN='1'):
+            with self.assertRaises(AuthenticationFailed):
+                AccountService.issue_token(self.user)
+            admin = AdminAccount.objects.first()
+            with patch.dict(os.environ, CYBER_LAB_USER_ID=str(admin.pk)):
+                self.assertTrue(AccountService.issue_token(admin))
+            with patch.dict(os.environ, CYBER_LAB_USER_ID='999999999'):
+                self.assertTrue(AccountService.issue_token(self.user))
+
     def test_admin_and_input_boundaries(self):
         self.lab(status=403, token=self.token)
         self.lab(dict(action='run', mode='single', kind='other', query='a'), 400)

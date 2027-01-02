@@ -11,7 +11,7 @@ from apps.integrations.fakes import FakeWeChatClient
 from tests.support import ApiTestBase, next_phone
 
 
-MINI = {"client": "miniapp", "privacy_agreed": True, "privacy_version": "2026-12-02"}
+MINI = {"client": "miniapp", "privacy_agreed": True, "privacy_version": "2027-01-02"}
 
 
 class LoginActivityTests(ApiTestBase):

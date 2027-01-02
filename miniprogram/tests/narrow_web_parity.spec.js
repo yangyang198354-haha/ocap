@@ -131,7 +131,7 @@ describe('账号和房屋流程', () => {
     await input(wrapper, '验证码', '123456')
     await input(wrapper, '邮箱（选填，用于找回密码）', 'fixture@example.com')
     await click(wrapper, '注册并登录')
-    expect(request('POST', '/auth/register').data).toEqual({ phone: '13800000000', code: '123456', email: 'fixture@example.com', client: 'miniapp', privacy_agreed: true, privacy_version: '2026-12-02', remember_me: false })
+    expect(request('POST', '/auth/register').data).toEqual({ phone: '13800000000', code: '123456', email: 'fixture@example.com', client: 'miniapp', privacy_agreed: true, privacy_version: '2027-01-02', remember_me: false })
     expect(wrapper.text()).toContain('hf_test12')
     await click(wrapper, '暂不设置，直接进入')
     expect(uni.reLaunch).toHaveBeenCalledWith({ url: '/pages/units/index' })

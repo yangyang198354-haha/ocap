@@ -30,19 +30,24 @@ describe('隐私保护（REQ-FUNC-418、419）', () => {
   })
 
   it('版本号与 6 个小节与小程序一致', () => {
-    expect(PRIVACY_VERSION).toBe('2026-12-02')
+    expect(PRIVACY_VERSION).toBe('2027-01-02')
     expect(PRIVACY_SECTIONS.map((s) => s.title)).toEqual(SECTION_TITLES)
     for (const s of PRIVACY_SECTIONS) expect(s.text.length).toBeGreaterThan(0)
-    expect(PRIVACY_SECTIONS[0].text).toContain('平台不代表业委会、居委会')
+    expect(PRIVACY_SECTIONS[0].text).not.toContain('个人名义备案')
+    expect(PRIVACY_SECTIONS[0].text).not.toContain('平台不代表业委会')
+    expect(PRIVACY_SECTIONS[0].text).not.toContain('转载资料')
+    expect(PRIVACY_SECTIONS[2].text).toContain('赛博宇宙')
+    expect(PRIVACY_SECTIONS[2].text).not.toContain('AI 问答')
+    expect(PRIVACY_SECTIONS[2].text).not.toContain('模型服务')
     expect(PRIVACY_SECTIONS[3].text).toContain('浏览器')
-    expect(PRIVACY_SECTIONS[5].text).toContain('55086934@qq.com')
+    expect(PRIVACY_SECTIONS[5].text).toContain('cyber_hongfengling@163.com')
   })
 
   it('页面只读展示标题、版本与 6 个小节', () => {
     const wrapper = mount(MePrivacy, { global: { plugins: [createPinia(), router] } })
     expect(wrapper.get('.personal-nav a.chosen').text()).toBe('系统设置')
     expect(wrapper.find('h1').text()).toBe('隐私保护')
-    expect(wrapper.text()).toContain('2026-12-02')
+    expect(wrapper.text()).toContain('2027-01-02')
     expect(wrapper.findAll('.privacy-title').map((n) => n.text())).toEqual(SECTION_TITLES)
     expect(wrapper.find('input').exists()).toBe(false)
     expect(wrapper.find('textarea').exists()).toBe(false)

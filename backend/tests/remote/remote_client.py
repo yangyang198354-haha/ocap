@@ -120,7 +120,7 @@ class Remote:
             if client:
                 body["client"] = client
             if client == "miniapp":
-                body.update(privacy_agreed=True, privacy_version="2026-12-02")
+                body.update(privacy_agreed=True, privacy_version="2027-01-02")
             resp = self.call("POST", "/auth/login/password", None, json=body)
         if resp.status_code != 200:
             raise AssertionError(f"登录 {key} 失败：HTTP {resp.status_code}（夹具未 setup 或密码不符？）")

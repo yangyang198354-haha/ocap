@@ -104,7 +104,7 @@ class RegistrationAndLoginTests(ApiTestBase):
         self.assert_error(self.api("get", "/me", token=token), 401)
 
     def test_miniapp_login_failure_log_excludes_credentials(self):
-        payload = {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "private-code"}
+        payload = {"privacy_agreed": True, "privacy_version": "2027-01-02", "code": "private-code"}
         with patch("apps.accounts.views.get_wechat_client") as client:
             exchange = client.return_value.miniapp_code2session
             exchange.side_effect = WeChatError("INVALID_CODE", 40029, "secret-url")
@@ -119,7 +119,7 @@ class RegistrationAndLoginTests(ApiTestBase):
             self.assertEqual(logs.records[1].getMessage(), "miniapp_login stage=validate code=WECHAT_CODE_INVALID")
 
     def test_miniapp_login_unavailable_without_sdk(self):
-        resp = self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2026-12-02", "code": "mock-mini-001"})
+        resp = self.api("post", "/auth/wechat/miniapp", {"privacy_agreed": True, "privacy_version": "2027-01-02", "code": "mock-mini-001"})
         self.assert_error(resp, 503, "WECHAT_UNAVAILABLE")
 
 

@@ -1,7 +1,7 @@
 <template>
   <AuthShell surface="portal" subtitle="手机号注册">
     <div class="card auth-form-card">
-      <p class="muted">赛博红枫以个人名义备案。手机号用于注册和登录，隐私问题请联系运营管理人员（55086934@qq.com）。</p>
+      <p class="muted">赛博红枫以个人名义备案。手机号用于注册和登录，隐私问题请联系运营管理人员（cyber_hongfengling@163.com）。</p>
       <el-input v-model="form.phone" placeholder="手机号" maxlength="11" />
       <div class="row" style="margin-top: 10px">
         <el-input v-model="form.code" placeholder="验证码" maxlength="6" style="flex: 1" />

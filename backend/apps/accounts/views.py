@@ -64,7 +64,7 @@ def _session_kind(payload, *, default: str = "IDLE") -> str:
     return default
 
 
-MINIAPP_PRIVACY_VERSION = "2026-12-02"
+MINIAPP_PRIVACY_VERSION = "2027-01-02"
 
 
 def _check_miniapp_privacy(data):

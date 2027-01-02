@@ -196,9 +196,9 @@ describe('登录页品牌头与配图（US-208、US-228）', () => {
     wrapper.vm.loginWechat()
     await flushPromises()
     const posts = requests().filter((r) => r.method === 'POST')
-    expect(posts.find((r) => r.path === '/auth/login/code').data).toEqual({ phone: '13800000000', code: '123456', client: 'miniapp', remember_me: false, privacy_agreed: true, privacy_version: '2026-12-02' })
-    expect(posts.find((r) => r.path === '/auth/login/password').data).toEqual({ identifier: 'alice', password: 'Ocap2026pass', client: 'miniapp', remember_me: false, privacy_agreed: true, privacy_version: '2026-12-02' })
-    expect(posts.find((r) => r.path === '/auth/wechat/miniapp').data).toEqual({ code: 'WXCODE', client: 'miniapp', remember_me: false, privacy_agreed: true, privacy_version: '2026-12-02' })
+    expect(posts.find((r) => r.path === '/auth/login/code').data).toEqual({ phone: '13800000000', code: '123456', client: 'miniapp', remember_me: false, privacy_agreed: true, privacy_version: '2027-01-02' })
+    expect(posts.find((r) => r.path === '/auth/login/password').data).toEqual({ identifier: 'alice', password: 'Ocap2026pass', client: 'miniapp', remember_me: false, privacy_agreed: true, privacy_version: '2027-01-02' })
+    expect(posts.find((r) => r.path === '/auth/wechat/miniapp').data).toEqual({ code: 'WXCODE', client: 'miniapp', remember_me: false, privacy_agreed: true, privacy_version: '2027-01-02' })
     expect(uni.reLaunch).toHaveBeenCalledWith({ url: '/pages/index/index' })
   })
 

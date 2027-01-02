@@ -16,7 +16,7 @@ class MapleTests(ApiTestBase):
         phone = next_phone()
         data = {"phone": phone, "code": self.request_code(phone), "client": "miniapp"}
         self.assert_error(self.api("post", "/auth/register", data), 400, "PRIVACY_CONSENT_REQUIRED")
-        data.update(privacy_agreed=True, privacy_version="2026-12-02")
+        data.update(privacy_agreed=True, privacy_version="2027-01-02")
         result = self.assert_ok(self.api("post", "/auth/register", data), 201).data
         token = result["token"]
         user = self.user_of(token)

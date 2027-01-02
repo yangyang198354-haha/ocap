@@ -17,8 +17,16 @@ def ingest(document_id, revision, *, job=None):
     document = CyberDocument.objects.filter(pk=document_id, revision=revision, state="QUEUED").first()
     if document is None:
         return
-    pages = extract(document.private_path)
-    pieces = [(locator, text[start:start + 800]) for locator, text in pages for start in range(0, len(text), 700)]
+    from .kb_slicing import pieces as segment, sections
+    source = document.sources.filter(revision=revision).first()
+    pages = source.pages if source else extract(document.private_path)
+    if document.slicing:
+        parts = segment(sections(pages), document.slicing)
+        if not parts:
+            raise ValueError("DOCUMENT_EMPTY_OR_LIMIT")
+        pieces = [(part['locator'], part['text']) for part in parts]
+    else:
+        pieces = [(locator, text[start:start + 800]) for locator, text in pages for start in range(0, len(text), 700)]
     if len(pieces) + CyberChunk.objects.exclude(document_id=document_id).count() > MAX_CHUNKS:
         raise ValueError("INDEX_CAPACITY")
     rows = []
@@ -41,11 +49,15 @@ def ingest(document_id, revision, *, job=None):
             return
         if CyberChunk.objects.exclude(document_id=document_id).count() + len(rows) > MAX_CHUNKS:
             raise ValueError("INDEX_CAPACITY")
+        if not source:
+            current.sources.create(revision=revision, pages=list(pages))
+        current.sources.exclude(revision=revision).exclude(
+            revision__in=current.originals.values('revision')).delete()
         CyberChunk.objects.filter(document_id=document_id).delete()
         CyberChunk.objects.bulk_create(rows, batch_size=100)
         current.active = not current.paused
         current.state = "READY"
-        current.error_code = "OCR_PARTIAL" if getattr(pages, "partial", False) else None
+        current.error_code = "OCR_PARTIAL" if getattr(pages, "partial", False) or (source and current.error_code == "OCR_PARTIAL") else None
         current.save(update_fields=["active", "state", "error_code", "updated_at"])
 
 

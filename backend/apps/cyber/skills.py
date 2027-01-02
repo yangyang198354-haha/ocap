@@ -128,7 +128,7 @@ def validate_sources(user, sources, *, lock=False):
     """Validate actual tool snapshots, including current business ACL and content."""
     require_eligible(user)
     update_current(reference_count=len(sources), locking=lock)
-    from .models import CyberDocument
+    from .models import CyberDocument, valid_period
     validated = []
     # One fresh document read and one fresh chunk read per boundary, including publish.
     ids = set()
@@ -149,7 +149,7 @@ def validate_sources(user, sources, *, lock=False):
                     plain_locators.add(source['locator'])
             except (ValueError, TypeError, KeyError):
                 raise ValueError('SOURCE_REVOKED') from None
-    docs = CyberDocument.objects.filter(pk__in=ids, active=True, state='READY')
+    docs = CyberDocument.objects.filter(valid_period(), pk__in=ids, active=True, state='READY')
     if lock:
         docs = docs.select_for_update()
     documents = {doc.pk: doc for doc in docs} if ids else {}
@@ -185,7 +185,7 @@ def validate_sources(user, sources, *, lock=False):
                 document_id, revision = map(int, parts)
                 doc = documents.get(document_id)
                 chunks = [c for c in chunks_by_doc.get(document_id, []) if c.revision == revision and c.locator == source['locator']]
-                if not doc or doc.revision != revision or doc.kind != source['kind'] or not chunks:
+                if not doc or doc.revision != revision or (doc.kind != source['kind'] and not doc.links.filter(kind=source['kind']).exists()) or not chunks:
                     raise ValueError()
                 from .passages import valid_reference, passages, digest
                 if not valid_reference(source):

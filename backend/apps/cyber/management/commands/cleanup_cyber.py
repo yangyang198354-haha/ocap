@@ -31,11 +31,13 @@ class Command(BaseCommand):
         removed = 0
         for document in CyberDocument.objects.filter(state="DELETE_PENDING").order_by("pk")[:size]:
             try:
+                from apps.cyber.kb_admin import delete_history
                 target = Path(document.private_path).resolve() if document.private_path else None
                 if target is not None:
                     if not target.is_relative_to(root) or target == root:
                         continue
                     target.unlink(missing_ok=True)
+                delete_history(document.pk)
                 CyberDocument.objects.filter(pk=document.pk, revision=document.revision, state="DELETE_PENDING").update(state="DELETED", private_path="", active=False)
                 removed += 1
             except OSError:

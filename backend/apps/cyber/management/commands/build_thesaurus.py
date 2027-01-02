@@ -102,9 +102,10 @@ class Command(BaseCommand):
 
     # -- 扫描 RAG 法规库 ------------------------------------------------------
     def _scan_rag_law(self):
+        from apps.cyber.models import valid_period, library_filter
         rows = (CyberChunk.objects
-                .filter(document__active=True, document__state='READY',
-                        document__kind='LAW', revision=F('document__revision'))
+                .filter(valid_period('document__'), library_filter('LAW', 'document__'), document__active=True, document__state='READY',
+                        revision=F('document__revision'))
                 .select_related('document')
                 .defer('embedding')
                 .order_by('document_id', 'chunk_no')

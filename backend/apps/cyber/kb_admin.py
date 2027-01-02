@@ -16,7 +16,7 @@ from apps.core.permissions import IsAdmin
 from . import kb_folders as folders, providers, rag
 from .conf import MAX_QUEUED
 from .jobs import capacity_lock
-from .models import CyberChunk, CyberDocument, CyberFolder, CyberJob
+from .models import CyberChunk, CyberDocument, CyberFolder, CyberJob, CyberOriginal, valid_period, CyberLibraryLink, CyberSource, library_filter
 
 KINDS = ('GENERAL', 'CASE', 'LAW')
 HIDDEN = ('TRASHED', 'DELETED', 'DELETE_PENDING')
@@ -29,6 +29,15 @@ def metadata(data, row=None):
         if not isinstance(value, str) or len(value) > maximum:
             raise ApiError('DOCUMENT_INVALID', '版本或备注格式不正确')
         result[name] = value.strip()
+    from datetime import date
+    for name in ('valid_from', 'valid_until'):
+        raw = data.get(name)
+        try:
+            result[name] = (date.fromisoformat(raw) if raw not in ('', None) else None) if name in data else getattr(row, name, None)
+        except (ValueError, TypeError):
+            raise ApiError('INVALID_PERIOD', '请填写正确的日期') from None
+    if result['valid_from'] and result['valid_until'] and result['valid_from'] > result['valid_until']:
+        raise ApiError('INVALID_PERIOD', '有效期结束日期不能早于开始日期')
     return result
 
 
@@ -68,14 +77,21 @@ def list_docs(request, rows):
         rows = rows.filter(state__in=('TRASHED', 'DELETE_PENDING'))
     else:
         rows = rows.exclude(state__in=HIDDEN)
-    if params.get('kind'):
-        rows = rows.filter(kind=params['kind'])
-    folder = params.get('folder_id')
+    kind, folder = params.get('kind'), params.get('folder_id')
+    main = Q(kind=kind) if kind else Q()
+    links = CyberLibraryLink.objects.all()
+    if kind:
+        links = links.filter(kind=kind)
     if folder == 'root':
-        rows = rows.filter(folder=None)
+        main &= Q(folder=None)
+        links = links.filter(folder=None)
     elif folder is not None:
         key = folders.require_folder(folders.parse_folder_id(folder)).pk
-        rows = rows.filter(folder_id__in=descendants(key) if params.get('deep') == '1' else [key])
+        ids = descendants(key) if params.get('deep') == '1' else [key]
+        main &= Q(folder_id__in=ids)
+        links = links.filter(folder_id__in=ids)
+    if kind or folder is not None:
+        rows = rows.filter(main | Q(pk__in=links.values('document_id')))
     q = params.get('q', '').strip()
     if len(q) > 200:
         raise ApiError('INVALID_QUERY', '搜索关键字过长')
@@ -90,10 +106,14 @@ def list_docs(request, rows):
     if ext:
         rows = rows.filter(private_path__iendswith='.' + ext)
     state = params.get('state')
-    if state == 'PAUSED':
+    if state == 'FUTURE':
+        rows = rows.filter(valid_from__gt=timezone.localdate())
+    elif state == 'EXPIRED':
+        rows = rows.filter(valid_until__lt=timezone.localdate())
+    elif state == 'PAUSED':
         rows = rows.filter(state='READY', active=False)
     elif state == 'READY':
-        rows = rows.filter(state='READY', active=True)
+        rows = rows.filter(valid_period(), state='READY', active=True)
     elif state:
         rows = rows.filter(state=state)
     rows = with_chunk_count(rows)
@@ -104,7 +124,7 @@ def list_docs(request, rows):
 
 
 def with_chunk_count(rows):
-    return rows.annotate(chunk_count=Count('chunks', filter=Q(chunks__revision=F('revision'))))
+    return rows.prefetch_related('links').annotate(chunk_count=Count('chunks', filter=Q(chunks__revision=F('revision'))))
 
 
 class AdminView(APIView):
@@ -115,8 +135,12 @@ class Overview(AdminView):
     def get(self, request):
         rows = CyberDocument.objects.exclude(state__in=HIDDEN)
         totals = rows.order_by().values('kind', 'folder_id').annotate(
-            total=Count('pk'), ready=Count('pk', filter=Q(active=True, state='READY')))
-        return Response(dict(groups=list(totals), scopes=dict(CyberFolder.objects.values_list('pk', 'scope')),
+            total=Count('pk'), ready=Count('pk', filter=Q(active=True, state='READY') & valid_period()))
+        extra = CyberLibraryLink.objects.filter(document__in=rows).values('kind', 'folder_id').annotate(
+            total=Count('pk'), ready=Count('pk', filter=Q(document__active=True, document__state='READY') & valid_period('document__')))
+        return Response(dict(groups=[*totals, *extra], unique=rows.count(), root_unique=rows.filter(
+            Q(folder=None) | Q(pk__in=CyberLibraryLink.objects.filter(folder=None).values('document_id'))
+        ).count(), scopes=dict(CyberFolder.objects.values_list('pk', 'scope')),
                              trash=CyberDocument.objects.filter(state__in=('TRASHED', 'DELETE_PENDING')).count(),
                              pending=rows.filter(state='QUEUED').count(),
                              failed=rows.filter(state='FAILED').count()))
@@ -165,28 +189,38 @@ class TestRetrieval(AdminView):
         if not isinstance(data, dict):
             raise ApiError('INVALID_QUERY', '请求格式不正确')
         q, kind, key = data.get('q'), data.get('kind'), data.get('document_id')
-        if kind not in KINDS or not isinstance(q, str) or not 1 <= len(q.strip()) <= 500:
+        if kind not in (*KINDS, 'ALL') or not isinstance(q, str) or not 1 <= len(q.strip()) <= 500:
             raise ApiError('INVALID_QUERY', '请选择知识库，输入 1 至 500 字的问题')
-        active = CyberDocument.objects.filter(kind=kind, state='READY', active=True)
+        active = CyberDocument.objects.filter(valid_period(), state='READY', active=True)
+        if kind != 'ALL':
+            active = active.filter(library_filter(kind))
         if key is not None and (type(key) is not int or not 0 < key < 2**63 or not active.filter(pk=key).exists()):
             raise ApiError('DOCUMENT_INVALID', '该资料不在所选知识库或不可检索')
         start = time.monotonic()
         try:
-            hits = rag.search(q.strip(), kind=kind, document_id=key)
+            hits, seen = [], set()
+            for domain in KINDS if kind == 'ALL' else [kind]:
+                if key and not active.filter(library_filter(domain), pk=key).exists():
+                    continue
+                for hit in rag.search(q.strip(), kind=domain, document_id=key):
+                    identity = (hit.document_id, hit.revision, hit.locator, hit.text)
+                    if identity not in seen:
+                        hits.append((domain, hit))
+                        seen.add(identity)
         except providers.ProviderError as exc:
             if str(exc) == 'INDEX_MODEL_MISMATCH':
                 raise ApiError('INDEX_MODEL_MISMATCH', '索引与检索模型不一致，请核对后台和处理任务的向量模型配置', 503) from exc
             raise ApiError('RETRIEVAL_FAILED', '检索失败，请检查向量服务与索引配置', 503) from exc
         results = []
-        for hit in hits:
-            row = active.filter(pk=hit.document_id, revision=hit.revision).first()
+        for domain, hit in hits:
+            row = active.filter(library_filter(domain), pk=hit.document_id, revision=hit.revision).first()
             if row is None or (key is not None and key != row.pk):
                 continue
             chunks = row.chunks.filter(revision=row.revision, locator=hit.locator)
             chunks = chunks.filter(pk__in=hit.chunk_ids) if hit.article else chunks.filter(text=hit.text)
             first = chunks.order_by('chunk_no').first()
             if first:
-                results.append(dict(id=row.pk, title=row.title, revision=row.revision, kind=row.kind,
+                results.append(dict(id=row.pk, title=row.title, revision=row.revision, kind=domain, libraries=list(row.locations()),
                                     chunk_no=first.chunk_no, locator=hit.locator, article=hit.article,
                                     text=hit.text, score=round(hit.score, 4)))
         return Response(dict(results=results, elapsed_ms=round((time.monotonic()-start)*1000)))
@@ -244,7 +278,13 @@ def copy_paused(row, kind, folder, created):
     new = CyberDocument.objects.create(
         title=row.title, kind=kind, folder=folder, private_path=name, state='READY',
         active=False, paused=True, source_date=row.source_date, edition=row.edition, note=row.note,
-        error_code=row.error_code)
+        valid_from=row.valid_from, valid_until=row.valid_until, error_code=row.error_code)
+    if row.slicing:
+        new.slicing = row.slicing
+        new.save(update_fields=['slicing'])
+    source = row.sources.filter(revision=row.revision).first()
+    if source:
+        new.sources.create(revision=new.revision, pages=source.pages)
     for chunk in chunks:
         chunk.pk, chunk.document, chunk.revision = None, new, new.revision
     CyberChunk.objects.bulk_create(chunks, batch_size=100)
@@ -253,6 +293,7 @@ def copy_paused(row, kind, folder, created):
 
 def purge_file(pk, path):
     try:
+        delete_history(pk)
         path.unlink(missing_ok=True)
     except OSError:
         # Keep the tombstone visible for an explicit retry, never re-index it.
@@ -285,6 +326,8 @@ def apply_action(row, action, data, created):
                 row.state = 'READY'
             else:
                 row.active = row.state == 'READY'
+        if kind != row.kind and row.links.exists():
+            raise ApiError('SHARED_DOCUMENT', '请通过多库关联调整共享资料所属库', 409)
         row.kind, row.folder = kind, folder
     elif action in ('pause', 'resume'):
         if row.state != 'READY' or (action == 'resume' and not row.chunks.filter(revision=row.revision).exists()):
@@ -303,6 +346,7 @@ def apply_action(row, action, data, created):
             raise ApiError('CONFIRM_REQUIRED', '请确认彻底删除')
         path = file_path(row)
         row.chunks.all().delete()
+        row.links.all().delete()
         row.active, row.state, row.folder = False, 'DELETE_PENDING', None
         transaction.on_commit(lambda: purge_file(row.pk, path))
     elif action == 'cancel':
@@ -368,3 +412,107 @@ class Bulk(AdminView):
                 path.unlink(missing_ok=True)
             raise
         return Response({'ids': ids})
+
+
+def archive(row, edition):
+    from .kb_slicing import source_pages
+    if not row.sources.filter(revision=row.revision).exists():
+        pages = source_pages(row, row.revision)
+        if pages:
+            row.sources.create(revision=row.revision, pages=pages)
+    row.originals.create(revision=row.revision, private_path=row.private_path,
+                         edition=edition, source_date=row.source_date)
+
+
+def delete_history(pk):
+    originals = CyberOriginal.objects.filter(document_id=pk)
+    for old in originals:
+        try:
+            file_path(old).unlink(missing_ok=True)
+        except ApiError as exc:
+            raise OSError('History file unavailable') from exc
+    originals.delete()
+    CyberSource.objects.filter(document_id=pk).delete()
+    CyberLibraryLink.objects.filter(document_id=pk).delete()
+
+
+class History(AdminView):
+    def get(self, request, document_id):
+        row = CyberDocument.objects.exclude(state__in=HIDDEN).filter(pk=document_id).first()
+        if not row:
+            raise NotFound()
+        return Response(dict(revision=row.revision, version=row.version, results=[
+            dict(revision=o.revision, edition=o.edition, source_date=o.source_date,
+                 archived_at=o.archived_at, format=Path(o.private_path).suffix[1:].upper())
+            for o in row.originals.order_by('-revision')
+        ]))
+
+    @transaction.atomic
+    def post(self, request, document_id):
+        data = request.data
+        if not isinstance(data, dict) or type(data.get('revision')) is not int or not 0 < data['revision'] < 2**31:
+            raise ApiError('INVALID_REVISION', '请选择原件版本')
+        capacity_lock()
+        row = CyberDocument.objects.select_for_update().exclude(state__in=HIDDEN).filter(pk=document_id).first()
+        if not row:
+            raise NotFound()
+        if folders.parse_expected_version(data.get('expected_version')) != row.version:
+            raise ApiError('REVISION_CONFLICT', folders.VERSION_CONFLICT_MESSAGE, 409)
+        if row.state == 'QUEUED':
+            raise ApiError('JOB_BUSY', '请先等待处理完成或取消当前任务', 409)
+        old = row.originals.filter(revision=data['revision']).first()
+        if not old or not file_path(old).is_file():
+            raise ApiError('FILE_UNAVAILABLE', '历史原件不可用', 409)
+        for kind in row.locations():
+            check_format(old, kind)
+        row.slicing = {}
+        row.reviewed_digest = ''
+        if CyberJob.objects.filter(state='QUEUED').count() >= MAX_QUEUED:
+            raise ApiError('CYBER_CAPACITY', '任务队列已满', 429)
+        archive(row, row.edition)
+        row.private_path, row.edition, row.source_date = old.private_path, old.edition, old.source_date
+        row.revision += 1
+        row.version += 1
+        row.active, row.state, row.error_code = False, 'QUEUED', None
+        source = row.sources.filter(revision=old.revision).first()
+        if source:
+            row.sources.create(revision=row.revision, pages=source.pages)
+        row.save()
+        CyberJob.objects.create(kind='INGEST', object_id=str(row.pk), revision=row.revision)
+        folders.record_kb_audit(request.user, 'CYBER_DOCUMENT_ROLLBACK', 'cyber_document', row.pk,
+                                {'source_revision': old.revision, 'revision': row.revision})
+        return Response({'revision': row.revision}, status=202)
+
+
+class Inspect(AdminView):
+    """Bound disk I/O per request. Never return a path or document contents."""
+    def get(self, request):
+        from .kb_governance import content_digest
+        from .views import document_out
+        try:
+            after = int(request.query_params.get('after', 0))
+            if not 0 <= after < 2**63:
+                raise ValueError
+        except (ValueError, TypeError):
+            raise ApiError('INVALID_CURSOR', '巡检位置无效') from None
+        rows = CyberDocument.objects.exclude(state__in=HIDDEN).filter(pk__gt=after)
+        rows = list(with_chunk_count(rows.select_related('folder')).order_by('pk')[:11])
+        results = []
+        for row in rows[:10]:
+            issues, checksum = [], None
+            try:
+                path = file_path(row)
+                checksum = content_digest(path)
+            except (OSError, ApiError):
+                issues.append('原件不可读')
+            if row.state == 'FAILED':
+                issues.append('解析失败')
+            if row.state == 'READY' and not row.chunk_count:
+                issues.append('缺少切片')
+            if row.error_code == 'OCR_PARTIAL':
+                issues.append('文字识别不完整')
+            if row.validity == 'EXPIRED':
+                issues.append('已失效')
+            results.append(dict(document=document_out(row), issues=issues, checksum=checksum, reviewed=bool(checksum and checksum == row.reviewed_digest)))
+        return Response(dict(results=results, after=rows[9].pk if len(rows)>10 else None),
+                        headers={'Cache-Control': 'private, no-store'})

@@ -1,8 +1,11 @@
 from django.urls import path
 
-from . import views, kb_admin
+from . import views, kb_admin, kb_governance
 
 urlpatterns = [
+    path("admin/cyber/documents/<int:document_id>/governance", kb_governance.Governance.as_view()),
+    path("admin/cyber/knowledge/inspect", kb_admin.Inspect.as_view()),
+    path("admin/cyber/documents/<int:document_id>/history", kb_admin.History.as_view()),
     path("admin/cyber/knowledge/overview", kb_admin.Overview.as_view()),
     path("admin/cyber/knowledge/tasks", kb_admin.IngestTasks.as_view()),
     path("admin/cyber/knowledge/retrieve", kb_admin.TestRetrieval.as_view()),

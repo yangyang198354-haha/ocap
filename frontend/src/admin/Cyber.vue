@@ -1,5 +1,9 @@
 <template>
   <div ref="workspace" class="page kb-ui kb-work">
+    <KnowledgeGovernance v-if="managed" :key="managed.id" :initial="managed" :options="options" :stats="stats"
+      :path="path" :choices="documents" @back="managed=null;loadAll()" @select="managed=$event"
+      @changed="loadAll()" @locate="locate" @browse="managed=null;enter($event)" />
+    <template v-else>
     <header class="kb-line">
       <h1>知识库管理</h1>
       <div class="kb-row">
@@ -76,7 +80,7 @@
             <button v-if="state||ext||appliedKeyword||deep" class="kb-link" @click="clearFilters();load()">清除筛选</button>
             <select v-if="tab!==3" v-model="state" aria-label="处理状态" @change="resetList">
               <option value="">全部状态</option>
-              <option v-for="k in tab===2?['QUEUED','RUNNING','COMPLETE','FAILED','CANCELLED']:['READY','PAUSED','QUEUED','FAILED','CANCELLED']" :key="k" :value="k">{{ k==='PAUSED'?'已暂停':stateLabels[k] }}</option>
+              <option v-for="k in tab===2?['QUEUED','RUNNING','COMPLETE','FAILED','CANCELLED']:['READY','PAUSED','FUTURE','EXPIRED','QUEUED','FAILED','CANCELLED']" :key="k" :value="k">{{ ({PAUSED:'已暂停',FUTURE:'未生效',EXPIRED:'已失效'})[k]||stateLabels[k] }}</option>
             </select>
             <template v-if="tab!==2">
               <select v-model="ext" aria-label="格式筛选" @change="resetList"><option value="">全部格式</option><option v-for="k in ['DOCX','PDF','PNG','JPG','JPEG','TXT']" :key="k">{{ k }}</option></select>
@@ -104,11 +108,12 @@
                 <el-icon v-if="row.dir" :size="26" color="var(--warning)"><FolderOpened/></el-icon>
                 <span v-else class="kb-file" :class="row.format">{{ row.format||'文档' }}</span>
                 <span>{{ row.title }}<small v-if="row.dir">{{ row.total }} 份资料</small>
-                  <small v-else>{{ row.edition }} {{ kindLabels[row.kind] }} · {{ experts[row.kind] }}</small>
-                  <small v-if="!row.dir&&(!scope||deep||tab||appliedKeyword)">{{ path(row.folder_id) }}</small>
+                  <small v-else>{{ row.edition }} {{ Object.keys(row.locations||{[row.kind]:null}).map(k=>kindLabels[k]).join(' / ') }} · {{ experts[scope||row.kind] }}</small>
+                  <small v-if="!row.dir&&(!scope||deep||tab||appliedKeyword)">{{ path(scope&&row.locations?row.locations[scope]:row.folder_id) }}</small>
                   <small v-if="compact&&!row.dir">{{ tab===2?'尝试 '+row.attempts+' 次':(row.chunk_count??'—')+' 个切片' }} · {{ day(tab===3?row.trashed_at:row.updated_at) }}</small>
                 </span>
               </button>
+              <button v-if="!row.dir&&!tab" class="kb-link" @click="managed=row">文档治理</button>
               <small v-if="row.error_code||row.job_error" class="kb-red">{{ row.error_code==='OCR_PARTIAL'?'部分文字未识别':row.error_code||row.job_error }}</small>
             </template>
           </el-table-column>
@@ -131,6 +136,7 @@
         <PagerBar :total="count" :page="page" :page-size="pageSize" @change="go" @update:page-size="changePageSize"/>
       </div>
     </section>
+    </template>
     <KnowledgeUpload ref="upload" :options="options" @saved="saved"/>
     <KnowledgeDetail ref="detail" :path="path" @edit="edit" @test="test"/>
     <el-dialog v-model="destination.visible" width="min(460px,95vw)" class="kb-modal" :title="labels[destination.action]">
@@ -180,6 +186,8 @@ import { cyberApi } from '@/shared/api'
 import PagerBar from '@/shared/PagerBar.vue'
 import { kindLabels, stateLabels, flattenFolders, findFolder } from './cyberAdmin'
 import { project, indexFolders, experts, ready, status } from './kbWorkspace'
+import KnowledgeGovernance from './KnowledgeGovernance.vue'
+const managed=ref(null)
 import KnowledgeArt from './KnowledgeArt.vue'
 import KnowledgeUpload from './KnowledgeUpload.vue'
 import KnowledgeDetail from './KnowledgeDetail.vue'
@@ -199,8 +207,8 @@ const stats = computed(()=>Object.fromEntries(Object.keys(kindLabels).map(k=>{
   const groups=overview.value?.groups.filter(g=>g.kind===k)||[]
   return [k,{total:groups.reduce((a,g)=>a+g.total,0),ready:groups.reduce((a,g)=>a+g.ready,0)}]
 })))
-const total=computed(()=>Object.values(stats.value).reduce((n,s)=>n+s.total,0))
-const rootCount=computed(()=>overview.value?.groups.filter(g=>!g.folder_id&&(!scope.value||scope.value===g.kind)).reduce((n,g)=>n+g.total,0)||0)
+const total=computed(()=>overview.value?.unique??Object.values(stats.value).reduce((n,s)=>n+s.total,0))
+const rootCount=computed(()=>!scope.value&&overview.value?.root_unique!=null?overview.value.root_unique:overview.value?.groups.filter(g=>!g.folder_id&&(!scope.value||scope.value===g.kind)).reduce((n,g)=>n+g.total,0)||0)
 const paths=computed(()=>indexFolders(folders.value))
 const path=id=>paths.value.get(id)?.map(f=>f.name).join(' / ')||'根目录'
 const trail=computed(()=>paths.value.get(folderSelection.value)||[])
@@ -293,7 +301,7 @@ async function load(quiet=false){
 }
 async function loadAll(){await Promise.all([refreshOverview(),load()])}
 async function poll(){
-  if(!document.hidden&&!loading.value&&!documentBusy.value&&!chosen.value.length&&!destination.visible&&
+  if(!managed.value&&!document.hidden&&!loading.value&&!documentBusy.value&&!chosen.value.length&&!destination.visible&&
      (tab.value===2||overview.value?.pending||documents.value.some(r=>r.state==='QUEUED'))){
     await Promise.all([refreshOverview(),load(true)])
   }
@@ -309,7 +317,7 @@ onMounted(()=>{
 })
 onBeforeUnmount(()=>{layoutObserver?.disconnect();clearTimeout(timer);timer=null;generation++;overviewSeq++})
 
-const labels={detail:'查看资料',chunks:'查看切片',edit:'编辑资料',rename:'重命名',move:'移动到',copy:'复制到',
+const labels={govern:'文档治理',detail:'查看资料',chunks:'查看切片',edit:'编辑资料',rename:'重命名',move:'移动到',copy:'复制到',
   pause:'暂停检索',resume:'恢复检索',trash:'移入回收站',restore:'恢复',purge:'彻底删除',retry:'重新解析',
   cancel:'取消处理',test:'检索测试',renameFolder:'重命名文件夹',moveFolder:'移动文件夹',deleteFolder:'删除文件夹',child:'新建子目录'}
 function selectable(row){return !row.dir}
@@ -317,11 +325,11 @@ function actions(row){
   if(row.dir)return ['child','renameFolder','moveFolder','deleteFolder']
   if(tab.value===3)return row.state==='TRASHED'?['restore','purge']:['purge']
   if(tab.value===2)return ['detail',...(row.state==='QUEUED'?['cancel']:['edit','retry'])]
-  return ['detail','chunks','edit','rename','move',...(row.state==='READY'?['copy',...(ready(row)?['pause','test']:['resume'])]:[]),
+  return ['detail','govern','chunks','edit','rename','move',...(row.state==='READY'?['copy',...(row.active===false?['resume']:ready(row)?['pause','test']:['pause'])]:[]),
     row.state==='QUEUED'?'cancel':'retry','trash']
 }
 function command(key,row){
-  const fn={detail:()=>detail.value.open(row),chunks:()=>detail.value.open(row,2),edit:()=>edit(row),test:()=>test(row),
+  const fn={govern:()=>{managed.value=row},detail:()=>detail.value.open(row),chunks:()=>detail.value.open(row,2),edit:()=>edit(row),test:()=>test(row),
     rename:()=>openRenameDocument(row),child:()=>openCreateFolder(row.id),renameFolder:()=>openRenameFolder(row),
     moveFolder:()=>openMoveFolder(row),deleteFolder:()=>removeFolder(row)}
   if(fn[key])fn[key]()
@@ -330,11 +338,16 @@ function command(key,row){
 async function action(key,items){
   if(documentBusy.value)return
   error.value='';message.value=''
+  if(key==='move'&&items.some(row=>Object.keys(row.locations||{}).length>1)){
+    if(items.length===1)managed.value=items[0]
+    else error.value='所选资料含多库共享文档，请在「文档治理」中分别调整各库位置。'
+    return
+  }
   if(['move','copy','restore'].includes(key)){
     Object.assign(destination,{visible:true,action:key,items:[...items],kind:items[0].kind,folder:items[0].folder_id??'',original:key==='restore'})
     return
   }
-  const warning={trash:'将停止检索，可在回收站恢复。',purge:'原文件和索引将永久删除，无法撤销。',retry:'当前索引将停止使用，重新解析可能产生费用。',cancel:'将停止发布结果，已发出的模型请求可能仍会计费。',resume:'请确认资料版本和使用范围。',pause:'暂停后专家将无法检索这些资料。'}
+  const warning={trash:'所有关联库将同时停止检索，可在回收站恢复。',purge:'原文件和索引将永久删除，无法撤销。',retry:'当前索引将停止使用，重新解析可能产生费用。',cancel:'将停止发布结果，已发出的模型请求可能仍会计费。',resume:'请确认资料版本和使用范围。',pause:'暂停后专家将无法检索这些资料。'}
   try{
     await ElMessageBox.confirm(items.slice(0,3).map(d=>d.title).join('、')+'（共 '+items.length+' 份）'+warning[key],
       labels[key],{type:'warning',confirmButtonText:'确认'+labels[key],cancelButtonText:'取消'})

@@ -8,7 +8,8 @@ from datetime import date
 from django.db.models import F
 
 from . import providers, relevance
-from .models import CyberChunk, CyberDocument
+from .models import CyberChunk, CyberDocument, valid_period, library_filter
+from django.utils import timezone
 from .conf import MAX_CHUNKS, rag_cache_enabled, retrieval_thresholds
 from .performance import audited, update_current
 
@@ -76,18 +77,18 @@ def clear_corpus_cache(*args, **kwargs):
 
 def _corpus_signature(kind):
     from django.db.models import Count, Max
-    documents = CyberDocument.objects.filter(active=True, state='READY')
+    documents = CyberDocument.objects.filter(valid_period(), active=True, state='READY')
     if kind:
-        documents = documents.filter(kind=kind)
+        documents = documents.filter(library_filter(kind))
     value = documents.aggregate(docs=Count('pk'), revision=Max('revision'), updated=Max('updated_at'))
-    return (value['docs'], value['revision'], value['updated'])
+    return (timezone.localdate(), value['docs'], value['revision'], value['updated'])
 
 
 def _build_corpus(kind, fingerprint, dimension):
-    rows = CyberChunk.objects.filter(document__active=True, document__state='READY',
+    rows = CyberChunk.objects.filter(valid_period('document__'), document__active=True, document__state='READY',
                                      revision=F('document__revision'))
     if kind:
-        rows = rows.filter(document__kind=kind)
+        rows = rows.filter(library_filter(kind, 'document__'))
     rows = rows.select_related('document').order_by('pk')[:MAX_CHUNKS + 1]
     meta, vectors, documents, truncated = [], [], {}, False
     for row in rows:
@@ -208,9 +209,9 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     update_current(source=kind or 'GENERAL', storage='CyberChunk', method='database_and_application_similarity',
                    limit=limit, scan_limit=MAX_CHUNKS, start=str(start) if start else None,
                    end=str(end) if end else None, candidate_count=0, truncated=False)
-    rows = CyberChunk.objects.filter(document__active=True, document__state="READY", revision=F("document__revision"))
+    rows = CyberChunk.objects.filter(valid_period('document__'), document__active=True, document__state="READY", revision=F("document__revision"))
     if kind:
-        rows = rows.filter(document__kind=kind)
+        rows = rows.filter(library_filter(kind, 'document__'))
     if document_id is not None:
         rows = rows.filter(document_id=document_id)
     if start:

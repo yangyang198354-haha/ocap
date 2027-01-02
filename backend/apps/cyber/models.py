@@ -35,7 +35,38 @@ class CyberFolder(models.Model):
         ]
 
 
+def valid_period(prefix=''):
+    today = timezone.localdate()
+    q = models.Q
+    return ((q(**{prefix+'valid_from__isnull': True}) | q(**{prefix+'valid_from__lte': today})) &
+            (q(**{prefix+'valid_until__isnull': True}) | q(**{prefix+'valid_until__gte': today})))
+
+
+def library_filter(kind, prefix=''):
+    # Use a subquery to keep one result per document / chunk, even for shared originals.
+    extras = CyberLibraryLink.objects.filter(kind=kind).values('document_id')
+    return models.Q(**{prefix+'kind': kind}) | models.Q(**{prefix+'pk__in': extras})
+
+
 class CyberDocument(models.Model):
+    slicing = models.JSONField(default=dict, blank=True)
+    reviewed_digest = models.CharField(max_length=64, blank=True, default='')
+
+    def locations(self):
+        return {self.kind: self.folder_id, **{link.kind: link.folder_id for link in self.links.all()}}
+
+    valid_from = models.DateField(null=True, blank=True)
+    valid_until = models.DateField(null=True, blank=True)
+
+    @property
+    def validity(self):
+        today = timezone.localdate()
+        if self.valid_from and self.valid_from > today:
+            return 'FUTURE'
+        if self.valid_until and self.valid_until < today:
+            return 'EXPIRED'
+        return 'CURRENT'
+
     paused = models.BooleanField(default=False)
     trash_state = models.CharField(max_length=24, blank=True, default="")
     trashed_at = models.DateTimeField(null=True, blank=True)
@@ -53,6 +84,36 @@ class CyberDocument(models.Model):
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class CyberLibraryLink(models.Model):
+    document = models.ForeignKey(CyberDocument, related_name='links', on_delete=models.CASCADE)
+    kind = models.CharField(max_length=16)
+    folder = models.ForeignKey(CyberFolder, null=True, blank=True, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['document', 'kind'], name='cyber_extra_library')]
+
+
+class CyberSource(models.Model):
+    document = models.ForeignKey(CyberDocument, related_name='sources', on_delete=models.CASCADE)
+    revision = models.PositiveIntegerField()
+    pages = models.JSONField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['document', 'revision'], name='cyber_source_revision')]
+
+
+class CyberOriginal(models.Model):
+    document = models.ForeignKey(CyberDocument, related_name='originals', on_delete=models.CASCADE)
+    revision = models.PositiveIntegerField()
+    private_path = models.CharField(max_length=1000)
+    edition = models.CharField(max_length=60, blank=True)
+    source_date = models.DateField(null=True)
+    archived_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['document', 'revision'], name='cyber_original_revision')]
 
 
 class CyberChunk(models.Model):

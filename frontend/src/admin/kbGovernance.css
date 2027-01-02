@@ -1,0 +1,30 @@
+.kb-govern .kb-doc-symbol {font-size:32px;color:var(--accent-text)}
+.kb-govern .kb-hub {align-self:center;background:var(--kb-tint);color:var(--accent-text);border-radius:var(--radius-btn);padding:10px 18px;position:relative}
+.kb-hub::after {content:'';position:absolute;left:50%;top:100%;height:30px;border-left:2px solid var(--accent)}
+.kb-targets {position:relative;margin-top:28px}
+.kb-targets::before {content:'';position:absolute;left:calc(16.666% - 5px);right:calc(16.666% - 5px);top:-14px;height:14px;border:2px solid var(--accent);border-bottom:0;border-radius:12px 12px 0 0}
+.kb-targets .kb-record {position:relative;background:linear-gradient(155deg,color-mix(in srgb,var(--tone,var(--accent)) 9%,var(--surface)),var(--surface) 70%)}
+.kb-targets .kb-record::before {content:'';position:absolute;top:-5px;left:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.kb-targets .kb-art {width:28%;height:62px;top:40px;pointer-events:none;color:var(--tone,var(--accent))}
+.kb-targets strong {font:inherit;margin:0}
+.kb-targets input[type=checkbox] {width:18px;height:18px;accent-color:var(--accent)}
+.kb-targets select,.kb-comparison select {width:100%}
+.kb-split {display:grid;grid-template-columns:225px minmax(0,1fr);border-block:1px solid var(--line)}
+.kb-split aside {max-height:480px;overflow:auto;border-right:1px solid var(--line);padding:12px}
+.kb-split aside input {width:100%}
+.kb-split h3 {font-size:14px;margin:12px 0 4px}
+.kb-split .kb-path {display:block;width:100%;padding:8px!important;overflow-wrap:anywhere}
+.kb-govern .kb-text {white-space:pre-wrap;line-height:1.85;overflow-wrap:anywhere}
+.kb-comparison {display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:end}
+.kb-govern del {background:color-mix(in srgb,var(--danger) 14%,var(--surface));color:var(--danger)}
+.kb-govern ins {background:color-mix(in srgb,var(--success) 15%,var(--surface));color:var(--success)}
+.kb-govern summary {cursor:pointer;color:var(--accent-text)}
+.kb-govern details .kb-line {padding:10px 0;border-bottom:1px solid var(--line)}
+@container (max-width:720px){
+  .kb-govern .kb-targets,.kb-split,.kb-comparison,.kb-govern .kb-pair {grid-template-columns:minmax(0,1fr)}
+  .kb-hub::after,.kb-targets::before,.kb-targets .kb-record::before {display:none}
+  .kb-targets {margin-top:0}
+  .kb-split aside {max-height:200px;border-right:0;border-bottom:1px solid var(--line)}
+  .kb-govern .kb-tabs {gap:6px 14px}
+  .kb-comparison .el-button {justify-self:center}
+}

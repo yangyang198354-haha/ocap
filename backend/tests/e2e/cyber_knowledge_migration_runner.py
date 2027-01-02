@@ -54,6 +54,18 @@ def main():
                 assert row.edition == row.note == ''
         print(name, 'OK')
 
+    Document.objects.filter(kind='CASE').update(paused=True, active=False, edition='V3', note='note')
+    previous = list(Document.objects.order_by('pk').values())
+    chunks = list(Chunk.objects.order_by('pk').values())
+    folders = list(Folder.objects.order_by('pk').values())
+    Document, Folder, Chunk = migrate('0012_knowledge_governance')
+    assert list(Document.objects.order_by('pk').values(*previous[0])) == previous
+    assert list(Chunk.objects.order_by('pk').values()) == chunks
+    assert list(Folder.objects.order_by('pk').values()) == folders
+    for row in Document.objects.all():
+        assert not row.slicing and row.valid_from is None and row.valid_until is None
+    print('0012_knowledge_governance OK')
+
 
 if __name__ == '__main__':
     main()

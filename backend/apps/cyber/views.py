@@ -34,6 +34,8 @@ def document_out(row):
     from pathlib import Path
     data = {key: getattr(row, key) for key in ("id", "revision", "title", "kind", "state", "error_code", "source_date")}
     data.update({
+        "locations": row.locations(), "slicing": row.slicing,
+        "valid_from": row.valid_from, "valid_until": row.valid_until, "validity": row.validity,
         "version": row.version, "active": row.active, "edition": row.edition, "note": row.note,
         "format": Path(row.private_path).suffix[1:].upper(), "updated_at": row.updated_at,
         "chunk_count": getattr(row, 'chunk_count', None), "trashed_at": row.trashed_at,
@@ -153,7 +155,10 @@ class Documents(APIView):
             if "folder_id" in request.data:
                 target_folder_id = kb_folders.resolve_folder_ref(request.data.get("folder_id"))
                 row.folder = kb_folders.require_folder(target_folder_id) if target_folder_id is not None else None
+            if kind != row.kind and row.links.exists():
+                raise ApiError('SHARED_DOCUMENT', '请通过多库关联调整共享资料所属库', 409)
             kb_folders.check_scope(row.folder, kind)
+            previous_edition = row.edition
             for name, value in kb_admin.metadata(request.data, row).items():
                 setattr(row, name, value)
             if "expected_version" in request.data and "file" not in request.FILES:
@@ -175,6 +180,15 @@ class Documents(APIView):
             self.pending_upload = new_path if new_path != old_path else None
             if kind == "CASE" and not new_path.lower().endswith((".pdf", ".docx")):
                 raise ApiError("FILE_INVALID", "案件仅支持PDF、Word")
+            if old_path and old_path != new_path:
+                kb_admin.archive(row, previous_edition)
+            if old_path != new_path:
+                self.pending_upload = new_path
+                for linked in row.links.all():
+                    if linked.kind == 'CASE' and not new_path.lower().endswith(('.pdf', '.docx')):
+                        raise ApiError('FILE_INVALID', '已关联案件库，仅支持 PDF 和 DOCX')
+                row.slicing = {}
+                row.reviewed_digest = ''
             row.title, row.kind, row.source_date, row.private_path = title.strip(), kind, source_date, new_path
             row.revision += 1
             row.version += 1
@@ -184,10 +198,7 @@ class Documents(APIView):
             kb_folders.record_kb_audit(request.user, "CYBER_DOCUMENT_UPDATED", "cyber_document", row.pk,
                                        {"title": row.title, "kind": kind, "folder_id": row.folder_id,
                                         "file_replaced": "file" in request.FILES})
-            if old_path != new_path:
-                from pathlib import Path
-                # Cleanup failures must never remove the newly committed original.
-                transaction.on_commit(lambda: Path(old_path).unlink(missing_ok=True), robust=True)
+
         self.pending_upload = None
         return Response(document_out(row), status=202)
 
@@ -213,6 +224,7 @@ class Documents(APIView):
             kb_folders.record_kb_audit(request.user, "CYBER_DOCUMENT_DELETED", "cyber_document", row.pk,
                                        {"title": row.title})
         try:
+            kb_admin.delete_history(row.pk)
             if row.private_path:
                 Path(row.private_path).unlink(missing_ok=True)
             row.state, row.private_path = "DELETED", ""

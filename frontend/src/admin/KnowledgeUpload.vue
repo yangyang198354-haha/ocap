@@ -1,11 +1,12 @@
 <template>
   <el-dialog v-model="visible" :title="editing?'编辑资料':'上传资料'" width="min(580px,94vw)" :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy" destroy-on-close>
     <form class="kb-ui kb-stack" @submit.prevent="save">
+      <div v-if="shared" class="kb-hint">这是多库共享资料，替换原件将在所有关联库生效。这里显示主库目录，各库位置请在「文档治理」中调整。</div>
       <div class="kb-pair">
-        <label>资料分类<select aria-label="资料分类" v-model="kind" :disabled="busy" @change="folder=''">
+        <label>资料分类<select aria-label="资料分类" v-model="kind" :disabled="busy||shared" @change="folder=''">
           <option v-for="(name,key) in kindLabels" :key="key" :value="key">{{ name }}</option>
         </select></label>
-        <label>所属文件夹<select aria-label="所属文件夹" v-model="folder" :disabled="busy">
+        <label>所属文件夹<select aria-label="所属文件夹" v-model="folder" :disabled="busy||shared">
           <option value="">根目录</option>
           <option v-for="f in options(kind)" :key="f.id" :value="f.id">{{ f.label }}</option>
         </select></label>
@@ -36,7 +37,7 @@
   </el-dialog>
 </template>
 <script setup>
-import {ref} from 'vue'
+import {computed,ref} from 'vue'
 import {UploadFilled} from '@element-plus/icons-vue'
 import {ElMessageBox} from 'element-plus'
 import {cyberApi} from '@/shared/api'
@@ -45,6 +46,7 @@ import {experts} from './kbWorkspace'
 defineProps({options:Function})
 const emit=defineEmits(['saved'])
 const editing=ref(null),kind=ref('GENERAL'),folder=ref(''),title=ref(''),edition=ref(''),note=ref('')
+const shared=computed(()=>Object.keys(editing.value?.locations||{}).length>1)
 const visible=ref(false),files=ref([]),busy=ref(false),error=ref(''),progress=ref('')
 function open(scope,dir,row=null){
   editing.value=row;kind.value=row?.kind||scope||'GENERAL';folder.value=row?row.folder_id??'':dir??''

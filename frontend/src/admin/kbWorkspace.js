@@ -1,9 +1,11 @@
 import { stateLabels } from './cyberAdmin'
 
 export const experts = { GENERAL: '小区规则专家', CASE: '案件专家', LAW: '法律专家' }
-export const ready = row => row.state === 'READY' && row.active !== false
+export const ready = row => row.state === 'READY' && row.active !== false && (!row.validity || row.validity === 'CURRENT')
 export function status(row) {
-  if (row.state === 'READY' && !ready(row)) return '已暂停'
+  if (row.state === 'READY' && row.active === false) return '已暂停'
+  if (row.state === 'READY' && row.validity === 'EXPIRED') return '已失效'
+  if (row.state === 'READY' && row.validity === 'FUTURE') return '未生效'
   if (row.state === 'TRASHED') return '已移除'
   return stateLabels[row.state] || row.state
 }

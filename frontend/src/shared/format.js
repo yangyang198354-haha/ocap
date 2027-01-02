@@ -1,3 +1,5 @@
+import { PRIVACY_REQUIRED } from '../../../shared/privacy.mjs'
+
 export function money(value) {
   if (value === null || value === undefined || value === '') return ''
   return String(value)
@@ -24,7 +26,8 @@ export function identityLabel(item) {
   return item?.identity || item?.identity_label || ''
 }
 
-const housingErrors = {
+const userMessages = {
+  PRIVACY_CONSENT_REQUIRED: PRIVACY_REQUIRED,
   OWNER_NOT_MATCHED: '当前信息暂无法自动关联该房屋，请检查填写的信息或提交证明材料。',
   MATCH_NOT_PENDING: '暂无待确认的房屋，请刷新后查看。',
   PROOF_REQUIRED: '请提交房屋证明材料',
@@ -34,6 +37,6 @@ const housingErrors = {
 
 export function errorText(err) {
   if (!err) return ''
-  if (Object.hasOwn(housingErrors, err.code)) return housingErrors[err.code]
+  if (Object.hasOwn(userMessages, err.code)) return userMessages[err.code]
   return err.details?.retry_after ? `${err.message}（${err.details.retry_after} 秒后重试）` : err.message
 }

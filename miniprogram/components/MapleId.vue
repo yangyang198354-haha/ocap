@@ -29,6 +29,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { copyText } from '@/utils/permissions'
 import { http } from '@/utils/http'
 import { numericInput } from '@/utils/sms'
 import CodeButton from './CodeButton.vue'
@@ -46,7 +47,7 @@ const available = ref(false)
 let timer
 let generation = 0
 function copy() {
-  uni.setClipboardData({ data: props.profile.maple_id })
+  copyText(props.profile.maple_id)
 }
 function invalidate() {
   generation++

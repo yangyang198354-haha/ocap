@@ -9,7 +9,7 @@
       <button class="signature-action" size="mini" :disabled="busy" @click="mode = 'draw'; confirmed = false">本次手写</button>
       <button class="signature-action" v-if="saved?.version" size="mini" :disabled="busy" @click="mode = 'reuse'; confirmed = false">复用本人保存的签字</button>
     </view>
-    <SignaturePad v-if="mode === 'draw'" v-model="drawing" :disabled="busy" @update:model-value="confirmed = false" />
+    <SignaturePad v-if="mode === 'draw'" :model-value="drawing" :disabled="busy" @update:model-value="updateDrawing" />
     <image v-else :src="saved.preview" class="signature-preview" mode="aspectFit" />
     <checkbox-group class="signature-check" v-if="mode === 'draw'" @change="saveForLater = $event.detail.value.includes('save')">
       <label><checkbox value="save" :checked="saveForLater" :disabled="busy || !templateReady" />保存为本人以后复用的签字（替换当前一份）</label>
@@ -29,6 +29,10 @@ import SignaturePad from './SignaturePad.vue'
 const props = defineProps({ timeline: { type: Object, required: true }, action: { type: String, required: true } })
 const emit = defineEmits(['done', 'cancel', 'refresh'])
 const drawing = ref(null), saved = ref(null), templateReady = ref(false), mode = ref('draw'), busy = ref(false), error = ref(''), confirmed = ref(false), saveForLater = ref(false), comment = ref('')
+function updateDrawing(value) {
+  drawing.value = value
+  confirmed.value = false
+}
 async function loadTemplate() {
   try { saved.value = await api.signatureTemplate(); templateReady.value = true }
   catch { templateReady.value = false }

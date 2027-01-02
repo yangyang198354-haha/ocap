@@ -27,6 +27,7 @@
         <svg v-if="!loading" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><use href="#admin-login-arrow" /></svg>
       </button>
     </form>
+    <div class="admin-privacy"><PrivacyReader /></div>
   </AdminLoginShell>
 </template>
 
@@ -38,6 +39,7 @@ import { admin } from '@/shared/api'
 import { setToken } from '@/shared/http'
 import { errorText } from '@/shared/format'
 import { useAdminThemeStore } from '@/theme/adminStore'
+import PrivacyReader from '@/shared/PrivacyReader.vue'
 import AdminLoginShell from '@/brand/AdminLoginShell.vue'
 import { saveAdminName } from './adminSession'
 
@@ -70,6 +72,7 @@ async function login(event) {
 </script>
 
 <style scoped>
+.admin-privacy { text-align: center; margin-top: 12px }
 .remember-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
 .remember-row input { width: 15px; height: 15px; accent-color: var(--brand); cursor: pointer; }
 </style>

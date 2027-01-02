@@ -1,6 +1,6 @@
 // ocap_owner_auth_v2 GROUP_D：小程序页面行为（MOD-118）。TC-MP-504 起。
 // 页面脚本与模板经 @vue/test-utils 编译挂载；uni 为桩（setup.js），不代表微信真机行为；小程序构建与真机未验证（M-SD-006）。
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { byText, mountPage, requests } from './helpers.js'
 import Units from '../pages/units/index.vue'
@@ -168,6 +168,37 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
     expect(toasts()).toContain('房屋关联申请已提交')
   })
 
+  it('无后缀和带查询串的证明图片按真实类型上传，只清理副本', async () => {
+    respond(base({ 'POST /appeals': { id: 3, status: 'PENDING' } }))
+    const { wrapper } = await mountPage(Units, { query: { tab: 'appeal' } })
+    await pickUnit(wrapper)
+    await inputs(wrapper).owner.setValue('王五')
+    const paths = ['/tmp/picture', '/tmp/test.jpg?tmp=1']
+    const deleted = []
+    uni.chooseMedia.mockResolvedValueOnce({ tempFiles: paths.map(tempFilePath => ({ tempFilePath, size: 1024 })) })
+    uni.getImageInfo = ({ success }) => success({ type: 'png' })
+    uni.getFileSystemManager = () => ({
+      copyFile: ({ success }) => success(), unlinkSync: path => deleted.push(path)
+    })
+    vi.stubGlobal('wx', { env: { USER_DATA_PATH: '/owned' } })
+    let id = 0
+    uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: JSON.stringify({ id: ++id }) }))
+    try {
+      await tap(wrapper, '从相册选择')
+      expect(wrapper.findAll('.proof-thumb').map(el => el.attributes('src'))).toEqual(paths)
+      expect(uni.uploadFile).not.toHaveBeenCalled()
+      await tap(wrapper, '提交申请')
+      expect(deleted).toHaveLength(2)
+      expect(deleted).toEqual(uni.uploadFile.mock.calls.map(([opt]) => opt.filePath))
+      expect(deleted.every(path => path.startsWith('/owned/ocap-upload-') && path.endsWith('.png'))).toBe(true)
+    } finally {
+      vi.unstubAllGlobals()
+      delete uni.getImageInfo
+      delete uni.getFileSystemManager
+      wrapper.unmount()
+    }
+  })
+
   it('拍照和相册多选共用 5 张上限，删除后可补选，提交时按顺序上传', async () => {
     respond(base({ 'POST /appeals': { id: 3, status: 'PENDING' } }))
     let id = 0
@@ -231,8 +262,8 @@ describe('小程序 我的房屋：姓名核对与申诉', () => {
     await tap(wrapper, '重拍')
     expect(toasts()).toEqual([])
     for (let i = 0; i < 6; i++) await tap(wrapper, '重拍')
-    expect(toasts()).toEqual(['照片超过 10 MB，请重拍', '图片隐私声明未生效，请联系管理员',
-      '请同意微信隐私保护指引后再试', '拍照失败，请稍后重试', '未获取到照片，请重拍'])
+    expect(toasts()).toEqual(['照片超过 10 MB，请重拍', '图片相关的隐私保护配置未生效，请联系管理员',
+      '请先在微信弹窗中同意隐私授权后再试', '拍照失败，请稍后重试', '未获取到照片，请重拍'])
     expect(uni.showModal).toHaveBeenCalledWith(expect.objectContaining({ title: '无法使用相机' }))
     expect(wrapper.get('.proof-thumb').attributes('src')).toBe('/tmp/original.jpg')
     expect(uni.uploadFile).not.toHaveBeenCalled()

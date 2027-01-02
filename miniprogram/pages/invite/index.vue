@@ -57,7 +57,9 @@
   </ThemeRoot>
 </template>
 <script setup>
-import { computed,ref,watch } from 'vue'
+import { copyText, showFailure } from '@/utils/permissions'
+import { temporaryPath, releaseFile, finishWrite } from '@/utils/localFiles'
+import { computed,onBeforeUnmount,ref,watch } from 'vue'
 import { useThemeStore } from '@/store/theme'
 import { onLoad,onShow,onShareAppMessage } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
@@ -71,6 +73,14 @@ const statuses={LINKED:'您已关联该房屋',PENDING:'申请已提交，等待
 const expiry=computed(()=>new Date(card.value?.expires_at).toLocaleString())
 const toast=title=>uni.showToast({title,icon:'none'})
 let requested=0
+let previewPath = ''
+let disposed = false
+function clearPreview() {
+  releaseFile(previewPath)
+  previewPath = ''
+}
+onBeforeUnmount(() => { disposed = true; clearPreview() })
+watch(card, clearPreview)
 onLoad(q=>{
   uni.hideShareMenu({menus:['shareAppMessage','shareTimeline']})
   token.value=q?.invite || q?.scene || ''
@@ -80,6 +90,7 @@ onLoad(q=>{
   if(!token.value)prepare()
 })
 onShow(()=>{
+  clearPreview()
   if(!token.value)return
   logged.value=!!getToken()
   if(logged.value)resolve()
@@ -122,7 +133,7 @@ onShareAppMessage(()=>{
     path:'/pages/invite/index?invite='+card.value.token,
     imageUrl:'/pages/invite/static/'+card.value.coverTheme+(resident.value?'-resident.jpg':'-owner.jpg')}
 })
-function copy(){uni.setClipboardData({data:card.value.url})}
+function copy(){ copyText(card.value?.url) }
 function revoke(){
   if(busy.value)return
   uni.showModal({title:'撤销邀请？',content:'已分享的链接和海报将失效。',async success(res){
@@ -136,16 +147,39 @@ function revoke(){
     finally{busy.value=false}
   }})
 }
-function withPoster(next){
-  const fs=uni.getFileSystemManager()
-  const filePath=wx.env.USER_DATA_PATH+'/ocap-invite.'+(card.value.poster.startsWith('data:image/jpeg')?'jpg':'png')
-  fs.writeFile({filePath,data:card.value.poster.split(',')[1],encoding:'base64',
-    success:()=>next(filePath),fail:()=>toast('生成海报失败，请重试')})
+function withPoster(next) {
+  const current = card.value
+  const owner = getToken()
+  const match = /^data:image\/(jpeg|png);base64,(.+)$/.exec(current?.poster || '')
+  if (!match) return toast('海报无效，请重新生成')
+  let filePath
+  const fail = () => { releaseFile(filePath); toast('生成海报失败，请检查可用空间') }
+  try {
+    filePath = temporaryPath('poster', match[1] === 'jpeg' ? 'jpg' : 'png')
+    uni.getFileSystemManager().writeFile({
+      filePath, data: match[2], encoding: 'base64', fail,
+      success() {
+        if (!finishWrite(filePath)) return
+        if (disposed || current !== card.value || owner !== getToken()) return releaseFile(filePath)
+        try { next(filePath) } catch { fail() }
+      }
+    })
+  } catch { fail() }
 }
-function preview(){withPoster(path=>uni.previewImage({urls:[path]}))}
-function save(){
-  withPoster(filePath=>uni.saveImageToPhotosAlbum({filePath,success:()=>toast('已保存到相册'),
-    fail:()=>toast('请允许保存到相册，或点击海报长按保存')}))
+function preview() {
+  withPoster(path => {
+    clearPreview()
+    previewPath = path
+    uni.previewImage({ urls: [path], fail: () => { releaseFile(path); toast('无法预览海报，请重试') } })
+  })
+}
+function save() {
+  if (typeof uni.saveImageToPhotosAlbum !== 'function') return toast('当前环境不支持保存，请长按海报')
+  withPoster(filePath => uni.saveImageToPhotosAlbum({
+    filePath, success: () => toast('已保存到相册'),
+    fail: error => showFailure(error, 'save', '保存失败，请检查空间或长按海报保存'),
+    complete: () => releaseFile(filePath)
+  }))
 }
 function login(){
   if(!/^[a-f0-9]{32}$/.test(token.value))return toast('邀请链接不正确')

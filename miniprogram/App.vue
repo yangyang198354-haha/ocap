@@ -1,7 +1,8 @@
 <script>
+import { cleanLocalCopies } from '@/utils/localFiles'
 export default {
   onLaunch() {
-    // 登录态由 store/auth.js 在页面中按需恢复
+    cleanLocalCopies()
   }
 }
 </script>

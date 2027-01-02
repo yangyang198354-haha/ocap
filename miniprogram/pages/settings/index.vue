@@ -22,7 +22,7 @@
           <view class="account-icon" :style="icons.lock" />账号安全<view class="account-arrow" />
         </view>
         <view class="account-row" role="button" hover-class="account-pressed" @click="navigatePortal('/pages/privacy/index')">
-          <view class="account-icon" :style="icons.shield" />隐私保护<view class="account-arrow" />
+          <view class="account-icon" :style="icons.shield" />{{ MP_USER_TITLES.privacy }}<view class="account-arrow" />
         </view>
       </view>
       <view class="account-list">
@@ -40,7 +40,7 @@ import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import ThemeRoot from '@/components/ThemeRoot.vue'
 import { useAccountTheme } from '@/utils/accountTheme'
-import { navigatePortal, STYLE_URL } from '@/utils/menu'
+import { MP_USER_TITLES, navigatePortal, STYLE_URL } from '@/utils/menu'
 import LogoutButton from '@/components/LogoutButton.vue'
 
 const { theme, current, icons } = useAccountTheme()

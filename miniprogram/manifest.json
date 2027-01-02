@@ -8,7 +8,7 @@
   "mp-weixin": {
     "appid": "wxe6bf89dd2951bcd1",
     "setting": {
-      "urlCheck": false,
+      "urlCheck": true,
       "minified": true,
       "minifyWXML": true,
       "minifyWXSS": true

@@ -66,7 +66,7 @@
         <image class="tile" :src="'/static/me/' + theme.current + '-paint.svg'" />主题外观<text class="summary current-style">{{ current.name }}</text><view class="chevron" />
       </view>
       <view class="profile-row" role="button" hover-class="pressed" @click="navigatePortal('/pages/privacy/index')">
-        <image class="tile verification" :src="'/static/me/' + theme.current + '-lock.svg'" />隐私保护<view class="chevron" />
+        <image class="tile verification" :src="'/static/me/' + theme.current + '-lock.svg'" />{{ MP_USER_TITLES.privacy }}<view class="chevron" />
       </view>
     </view>
     <LogoutButton />
@@ -113,7 +113,7 @@ import { api } from '@/utils/api'
 import { getToken } from '@/utils/http'
 import { avatarFile } from '@/utils/imageCache'
 import LogoutButton from '@/components/LogoutButton.vue'
-import { isOwner, maskPhone, MP_HOUSING_ENTRIES, navigatePortal, STYLE_URL } from '@/utils/menu'
+import { isOwner, maskPhone, MP_HOUSING_ENTRIES, MP_USER_TITLES, navigatePortal, STYLE_URL } from '@/utils/menu'
 import { useAuthStore } from '@/store/auth'
 import { useAccountTheme } from '@/utils/accountTheme'
 import RealNameControl from '@/components/RealNameControl.vue'

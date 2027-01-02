@@ -4,7 +4,7 @@
       <view v-if="block.type === 'paragraph' || block.type === 'heading'" :style="blockStyle(block)"
             :class="{ 'first-line-indent': block.firstLineIndent === true }">
         <text v-for="(inline, i) in block.inlines || []" :key="i" :style="inlineStyle(inline, block)"
-              @tap="openLink(inline)" @click="openLink(inline)">{{ inline.text }}</text>
+              @click="openLink(inline)">{{ inline.text }}</text>
       </view>
       <view v-else-if="block.type === 'bullet_list' || block.type === 'ordered_list'">
         <view v-for="(item, n) in block.items || []" :key="n" class="list-item">
@@ -27,6 +27,7 @@
 </template>
 
 <script setup>
+import { copyText } from '@/utils/permissions'
 import { mediaUrl } from '@/utils/http'
 import CachedImage from '@/components/CachedImage.vue'
 
@@ -62,10 +63,7 @@ function inlineStyle(inline, block) {
 }
 function openLink(inline) {
   if (!inline.href) return
-  uni.setClipboardData({
-    data: inline.href,
-    success: () => uni.showToast({ title: '链接已复制，请在浏览器中打开', icon: 'none' })
-  })
+  copyText(inline.href, '链接已复制，请在浏览器中打开')
 }
 function preview(src) {
   uni.previewImage({ urls: [mediaUrl(src)] })

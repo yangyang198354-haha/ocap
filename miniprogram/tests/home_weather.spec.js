@@ -78,14 +78,45 @@ describe('欢迎卡与窄屏 Web 的天气展示', () => {
     await flushPromises()
     expect(uni.request).toHaveBeenCalledTimes(1)
     expect(wrapper.get('.home-weather-location').text()).toBe('成都市成华区')
-    expect(wrapper.text()).toContain('当前位置天气不可用，已切回成华区')
+    expect(wrapper.text()).toContain('未授权使用位置，已切回成华区')
+  })
+
+  it('首次阅读隐私指引和系统授权分别用时超过五秒，允许后能显示当前位置', async () => {
+    wx.requirePrivacyAuthorize = vi.fn()
+    wx.getSetting = vi.fn(({ success }) => success({ authSetting: {} }))
+    await showWeather(response(19, 2), response(9, 3))
+    await (await openLocationControls()).trigger('click')
+    vi.advanceTimersByTime(65000)
+    expect(wx.getFuzzyLocation).not.toHaveBeenCalled()
+    wx.requirePrivacyAuthorize.mock.calls[0][0].success()
+    await flushPromises()
+    vi.advanceTimersByTime(12000)
+    wx.getFuzzyLocation.mock.calls[0][0].success({ latitude: 30, longitude: 104 })
+    await flushPromises()
+    expect(wrapper.get('.home-weather-location').text()).toBe('当前位置')
+  })
+
+  it('已获授权的定位超时和天气服务失败分别提示', async () => {
+    wx.getSetting = vi.fn(({ success }) => success({ authSetting: { 'scope.userFuzzyLocation': true } }))
+    await showWeather(response(19, 2), { statusCode: 503 })
+    const button = await openLocationControls()
+    await button.trigger('click')
+    await flushPromises()
+    vi.advanceTimersByTime(10000)
+    await flushPromises()
+    expect(wrapper.text()).toContain('定位超时')
+    wx.getFuzzyLocation.mockImplementation(({ success }) => success({ latitude: 30, longitude: 104 }))
+    await button.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('当地天气请求失败')
+    expect(wrapper.text()).toContain('成都市成华区')
   })
 
   it('定位超时后允许重试，前一次迟到的回调不会影响本次结果', async () => {
     await showWeather(response(19, 2), response(8, 3))
     const button = await openLocationControls()
     await button.trigger('click')
-    vi.advanceTimersByTime(5000)
+    vi.advanceTimersByTime(60000)
     await flushPromises()
     await button.trigger('click')
     wx.getFuzzyLocation.mock.calls[0][0].success({ latitude: 10, longitude: 10 })
@@ -105,7 +136,7 @@ describe('欢迎卡与窄屏 Web 的天气展示', () => {
     try {
       await openLocationControls()
       await wrapper.get('.home-weather-source').trigger('click')
-      expect(uni.setClipboardData).toHaveBeenCalledWith({ data: WEATHER_SOURCE_URL })
+      expect(uni.setClipboardData).toHaveBeenCalledWith(expect.objectContaining({ data: WEATHER_SOURCE_URL, fail: expect.any(Function) }))
     } finally {
       delete uni.setClipboardData
     }

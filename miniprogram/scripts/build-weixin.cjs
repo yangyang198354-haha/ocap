@@ -26,7 +26,28 @@ function publishFiles(source, destination, skip = []) {
   }
 }
 
-// 增量发布会保留旧文件，必须同时检查暂存包和开发者工具实际打开的目录。
+// 仅移出新构建中不存在的文件，保留开发者工具私有配置，旧文件可从包外取回。
+function archiveStaleFiles(stage) {
+  if (!fs.existsSync(output)) return
+  const parent = fs.realpathSync(buildDir)
+  if (fs.realpathSync(output) !== path.join(parent, 'mp-weixin')) throw new Error('微信输出目录异常')
+  let archive
+  function scan(relative) {
+    for (const entry of fs.readdirSync(path.join(output, relative), { withFileTypes: true })) {
+      const name = path.join(relative, entry.name)
+      if (entry.isSymbolicLink()) throw new Error('微信输出目录含链接：' + name)
+      if (entry.isDirectory()) { scan(name); continue }
+      if (!entry.isFile() || name === 'project.private.config.json' || fs.existsSync(path.join(stage, name))) continue
+      if (!archive) archive = fs.mkdtempSync(path.join(buildDir, '.previous-weixin-'))
+      const target = path.join(archive, name)
+      fs.mkdirSync(path.dirname(target), { recursive: true })
+      fs.renameSync(path.join(output, name), target)
+    }
+  }
+  scan('')
+  if (archive) console.log('旧构建残留已移到 ' + archive)
+}
+
 function checkPersonalRelease(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const file = path.join(dir, entry.name)
@@ -39,8 +60,7 @@ function checkPersonalRelease(dir) {
   }
 }
 
-// 增量发布不会自动移除分包迁移前的主包图片，只清除已确认相同的副本。
-function checkInvitePackage(dir, app, cleanLegacy = false) {
+function checkInvitePackage(dir, app) {
   const pkg = (app.subPackages || app.subpackages || []).find(p => p.root.replace(/\/$/, '') === 'pages/invite')
   if (!pkg?.pages.includes('index') || app.pages.includes('pages/invite/index')) {
     throw new Error('邀请页未正确分包')
@@ -48,11 +68,8 @@ function checkInvitePackage(dir, app, cleanLegacy = false) {
   for (const theme of ['bento', 'terminal', 'neon']) {
     for (const kind of ['owner', 'resident', 'welcome']) {
       const name = `${theme}-${kind}.jpg`
-      const image = fs.readFileSync(path.join(dir, pkg.root, 'static', name))
-      const old = path.join(dir, 'static', 'invite', name)
-      if (!fs.existsSync(old)) continue
-      if (!cleanLegacy || !fs.readFileSync(old).equals(image)) throw new Error('主包仍含邀请图片：' + old)
-      fs.unlinkSync(old)
+      if (!fs.statSync(path.join(dir, pkg.root, 'static', name)).isFile()) throw new Error('邀请图缺失：' + name)
+      if (fs.existsSync(path.join(dir, 'static', 'invite', name))) throw new Error('主包仍含邀请图片：' + name)
     }
   }
 }
@@ -71,14 +88,23 @@ function build() {
 
     const app = JSON.parse(fs.readFileSync(path.join(stage, appConfig), 'utf8'))
     if (!Array.isArray(app.pages) || !app.pages.length) throw new Error('微信小程序构建缺少页面配置')
+    const configPath = path.join(stage, projectConfig)
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'))
+    config.setting = { ...config.setting, urlCheck: true }
+    fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n')
+    const privatePath = path.join(output, 'project.private.config.json')
+    if (fs.existsSync(privatePath) && JSON.parse(fs.readFileSync(privatePath, 'utf8')).setting?.urlCheck === false) {
+      console.warn('开发者工具私有配置覆盖了域名校验，请在真机验收前开启校验')
+    }
     checkComponentStyles(stage)
     checkComponentScripts(stage)
     checkPersonalRelease(stage)
     checkInvitePackage(stage, app)
+    archiveStaleFiles(stage)
     publishFiles(stage, output, [appConfig, 'project.private.config.json'])
     publish(path.join(stage, appConfig), path.join(output, appConfig))
     checkPersonalRelease(output)
-    checkInvitePackage(output, app, true)
+    checkInvitePackage(output, app)
     console.log(`已更新微信开发者工具项目目录 ${output}`)
     return 0
   } finally {

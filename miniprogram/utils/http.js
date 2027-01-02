@@ -1,3 +1,5 @@
+import { PRIVACY_REQUIRED } from '../../shared/privacy.mjs'
+import { imageExtension, withUploadPath } from './localFiles'
 import { shareDestination } from './share'
 import { clearSession, invalidate, singleFlight } from './sessionCache'
 const BASE = import.meta.env.VITE_API_BASE || '/api/v1'
@@ -65,7 +67,8 @@ export function redirectToLogin() {
   }
 }
 
-const housingErrors = {
+const userMessages = {
+  PRIVACY_CONSENT_REQUIRED: PRIVACY_REQUIRED,
   OWNER_NOT_MATCHED: '当前信息暂无法自动关联该房屋，请检查填写的信息或提交证明材料。',
   MATCH_NOT_PENDING: '暂无待确认的房屋，请刷新后查看。',
   PROOF_REQUIRED: '请提交房屋证明材料',
@@ -75,7 +78,7 @@ const housingErrors = {
 
 function handleFailure(resp, reject, requestToken, path) {
   const body = resp.data || {}
-  const err = new Error(Object.prototype.hasOwnProperty.call(housingErrors, body.code) ? housingErrors[body.code] : body.message || '请求失败')
+  const err = new Error(Object.prototype.hasOwnProperty.call(userMessages, body.code) ? userMessages[body.code] : body.message || '请求失败')
   err.code = body.code || 'HTTP_ERROR'
   err.details = body.details || {}
   err.status = resp.statusCode
@@ -119,8 +122,13 @@ function send(method, url, data, token) {
 }
 
 // 上传附件：POST /attachments（multipart：file + purpose），返回 { id, name, size, content_type }
-export function upload(filePath, purpose) {
-  return uploadForm('/attachments', filePath, { purpose })
+export async function upload(filePath, purpose, extension) {
+  const token = getToken()
+  const ext = purpose === 'AVATAR' ? await imageExtension(filePath) : extension
+  return withUploadPath(filePath, ext, path => {
+    if (token !== getToken()) throw new Error('登录状态已变化，请重新选择')
+    return uploadForm('/attachments', path, { purpose })
+  })
 }
 
 export function uploadForm(path, filePath, formData) {
@@ -147,7 +155,11 @@ export function uploadForm(path, filePath, formData) {
         }
         handleFailure({ statusCode: resp.statusCode, data: body }, reject, token, path)
       },
-      fail: (error) => reject(new Error(error.errMsg || '上传失败'))
+      fail: error => {
+        const message = error?.errMsg || ''
+        reject(new Error(/domain|合法域名/i.test(message) ? '上传域名未配置，请联系管理员'
+          : /timeout/i.test(message) ? '上传超时，请重试' : '上传失败，请检查网络或重新选择文件'))
+      }
     })
   })
 }

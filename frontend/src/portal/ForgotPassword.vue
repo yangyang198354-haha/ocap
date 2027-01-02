@@ -8,6 +8,7 @@
       </template>
       <form v-else @submit.prevent="submit">
         <p class="muted" style="margin-bottom: 16px">通过注册时填写的邮箱或已验证邮箱找回密码。未绑定邮箱时，可使用手机号验证码登录后设置密码。</p>
+        <PrivacyReader />
         <router-link v-if="!wide" :to="loginLink('code')">使用手机验证码登录 ›</router-link>
         <label for="recovery-email">邮箱地址</label>
         <el-input id="recovery-email" v-model="form.email" @input="form.code=''" type="email" autocomplete="email" placeholder="注册邮箱或已验证邮箱" maxlength="254" />
@@ -33,6 +34,7 @@ import { onBeforeUnmount, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
 import { useIsWide } from '@/layout/useBreakpoint'
+import PrivacyReader from '@/shared/PrivacyReader.vue'
 import RecoveryShell from './parts/RecoveryShell.vue'
 import AuthShell from '@/brand/AuthShell.vue'
 import { authApi } from '@/shared/api'

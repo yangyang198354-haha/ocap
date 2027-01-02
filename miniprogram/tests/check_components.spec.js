@@ -12,6 +12,22 @@ it('微信自定义底栏包含原生组件入口和模板', () => {
   expect(() => checkComponentScripts(dir)).not.toThrow()
 })
 
+it('构建阻止同一标签上的重复微信事件，不影响不同标签', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocap-binding-'))
+  const file = path.join(dir, 'Form.wxml')
+  try {
+    fs.writeFileSync(file, '<signature-pad bindupdateModelValue="{{o}}" u-p="{{q}}" bindupdateModelValue="{{p}}"/>')
+    expect(() => checkComponentScripts(dir)).toThrow('微信事件重复绑定')
+    fs.writeFileSync(file, '<text bindtap="{{a}}" bind:tap="{{b}}"/>')
+    expect(() => checkComponentScripts(dir)).toThrow('微信事件重复绑定')
+    fs.writeFileSync(file, '<text bindtap="{{a}}"/><text bindtap="{{b}}"/>')
+    expect(() => checkComponentScripts(dir)).not.toThrow()
+  } finally {
+    fs.unlinkSync(file)
+    fs.rmdirSync(dir)
+  }
+})
+
 it('微信构建发现被同名工具脚本占用的组件入口', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocap-component-'))
   const files = { 'Form.wxml':'<view/>', 'Form.json':'{"component":true}', 'Form.js':'exports.label = "test"', 'Form2.js':'wx.createComponent({})' }

@@ -60,7 +60,7 @@
           <router-link to="/me/phone">绑定手机<span>{{ profile.phone || '未绑定' }} ›</span></router-link>
           <router-link to="/me/email">邮箱验证<span>{{ profile.email || '未填写' }} ›</span></router-link>
           <router-link to="/me/password">设置密码<span>›</span></router-link>
-          <router-link class="profile-entry" to="/me/privacy"><PersonalIcon name="lock" />隐私保护<span>›</span></router-link>
+          <router-link class="profile-entry" to="/me/privacy"><PersonalIcon name="lock" />{{ PORTAL_USER_TITLES.privacy }}<span>›</span></router-link>
           <router-link to="/me/cancel">账号注销<span>›</span></router-link>
         </section>
         <section class="profile-panel">
@@ -179,7 +179,7 @@ import PageHead from '@/shared/PageHead.vue'
 import { inject, computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useIsWide } from '@/layout/useBreakpoint'
-import { PORTAL_USER_MENU } from '@/layout/menus'
+import { PORTAL_USER_MENU, PORTAL_USER_TITLES } from '@/layout/menus'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAvatarEditor } from './useAvatarEditor'
 import { meApi } from '@/shared/api'

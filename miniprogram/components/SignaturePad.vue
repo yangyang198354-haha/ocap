@@ -56,7 +56,7 @@ onMounted(async () => {
   await nextTick()
   // [WEB: https://uniapp.dcloud.net.cn/api/canvas/createCanvasContext.html] 自定义组件传入实例。
   if (typeof uni.createCanvasContext === 'function') context = uni.createCanvasContext(canvasId, instance.proxy)
-  strokes = props.modelValue?.strokes || []; redraw()
+  strokes = props.modelValue?.strokes?.map(s => s.map(p => [...p])) || []; redraw()
   // [WEB: https://uniapp.dcloud.io/api/ui/nodes-info] PM于2026-12-03核实组件作用域测量。
   if (typeof uni.createSelectorQuery === 'function') {
     uni.createSelectorQuery().in(instance.proxy).select(`#${canvasId}`).boundingClientRect(async rect => {

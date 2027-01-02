@@ -32,6 +32,7 @@ class MiniappPrivacyTests(ApiTestBase):
                 with self.subTest(endpoint=endpoint, extra=extra):
                     response = self.api("post", endpoint, {"client": "miniapp", **extra})
                     self.assert_error(response, 400, "PRIVACY_CONSENT_REQUIRED")
+                    self.assertEqual(response.data["message"], "请先阅读并同意《隐私保护》")
         self.assertFalse(AuditLog.objects.filter(action="PRIVACY_ACCEPTED").exists())
 
     def test_three_methods_remember_15_days_and_record_consent(self):

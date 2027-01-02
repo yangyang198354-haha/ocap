@@ -53,6 +53,8 @@
 
 <script setup>
 import { onMounted, ref, watch } from 'vue'
+import { imageExtension } from '@/utils/localFiles'
+import { showFailure } from '@/utils/permissions'
 import UnitPicker from '@/components/UnitPicker.vue'
 import { api } from '@/utils/api'
 import { formatDateTime, statusLabel } from '@/utils/labels'
@@ -115,25 +117,6 @@ function previewProof(path) {
   })
 }
 
-function showPickerError(error, camera) {
-  const message = error?.errMsg || error?.message || ''
-  if (error?.errno === 112 || /scope is not declared/i.test(message)) {
-    return toast('图片隐私声明未生效，请联系管理员')
-  }
-  if (/privacy|隐私/i.test(message)) return toast('请同意微信隐私保护指引后再试')
-  if (/cancel/i.test(message)) return
-  if (/auth|permission|denied|deny|权限/i.test(message)) {
-    return uni.showModal({
-      title: camera ? '无法使用相机' : '无法访问相册',
-      content: camera
-        ? '请在手机设置中允许微信使用相机，并检查小程序的摄像头权限，或从相册选择图片。'
-        : '请在手机设置中允许微信访问所需照片，或直接拍摄房屋证明材料。',
-      showCancel: false, confirmText: '知道了'
-    })
-  }
-  toast(camera ? '拍照失败，请稍后重试' : '选择图片失败，请稍后重试')
-}
-
 async function chooseProof(source, index = proofs.value.length) {
   if (saving.value || picking.value || index >= MAX_PROOFS) return
   if (typeof uni.chooseMedia !== 'function') return toast('当前环境不支持添加图片，请更新微信')
@@ -149,20 +132,23 @@ async function chooseProof(source, index = proofs.value.length) {
     let warning = ''
     for (const file of result.tempFiles.slice(0, count)) {
       const path = file?.tempFilePath
-      if (!path || (file.fileType && file.fileType !== 'image') || !/\.(jpe?g|png)$/i.test(path)) {
+      if (!path || (file.fileType && file.fileType !== 'image')) {
         warning = '仅支持 JPG 或 PNG 图片'
       } else if (file.size > 10 * 1024 * 1024) {
         warning = camera ? '照片超过 10 MB，请重拍' : '已跳过超过 10 MB 的图片'
       } else if (proofs.value.some(entry => entry.path === path)) {
         warning = '已跳过重复图片'
       } else {
+        let extension
+        try { extension = await imageExtension(path) }
+        catch (error) { warning = error.message; continue }
         // 重拍成功才替换旧照片，先前上传的附件编号不能复用。
-        proofs.value.splice(index++, 1, { path, id: null })
+        proofs.value.splice(index++, 1, { path, extension, id: null })
       }
     }
     if (warning) toast(warning)
   } catch (error) {
-    showPickerError(error, camera)
+    showFailure(error, source, camera ? '拍照失败，请稍后重试' : '选择图片失败，请稍后重试')
   } finally {
     picking.value = false
   }
@@ -177,7 +163,7 @@ async function submitAppeal() {
   saving.value = true
   try {
     for (const file of proofs.value) {
-      if (!file.id) file.id = (await api.upload(file.path, 'APPEAL_PROOF')).id
+      if (!file.id) file.id = (await api.upload(file.path, 'APPEAL_PROOF', file.extension)).id
     }
     await api.createAppeal({
       unit_id: pickedUnitId.value,

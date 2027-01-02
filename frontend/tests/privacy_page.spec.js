@@ -5,6 +5,8 @@ import { mount } from '@vue/test-utils'
 import { PORTAL_USER_MENU } from '@/layout/menus'
 import MePrivacy from '@/portal/me/MePrivacy.vue'
 import { PRIVACY_SECTIONS, PRIVACY_VERSION } from '@/portal/me/privacyContent'
+import { PRIVACY_SECTIONS as miniSections, PRIVACY_VERSION as miniVersion } from '../../miniprogram/utils/privacy.js'
+import { errorText } from '@/shared/format'
 import router from '@/router'
 
 const SECTION_TITLES = [
@@ -13,7 +15,7 @@ const SECTION_TITLES = [
   '三、设备权限与第三方服务',
   '四、登录状态与本地存储',
   '五、查看、更正与注销',
-  '六、指引更新与隐私反馈'
+  '六、隐私保护更新与反馈'
 ]
 
 describe('隐私保护（REQ-FUNC-418、419）', () => {
@@ -41,6 +43,20 @@ describe('隐私保护（REQ-FUNC-418、419）', () => {
     expect(PRIVACY_SECTIONS[2].text).not.toContain('模型服务')
     expect(PRIVACY_SECTIONS[3].text).toContain('浏览器')
     expect(PRIVACY_SECTIONS[5].text).toContain('cyber_hongfengling@163.com')
+  })
+
+  it('三端正文共用同一版本、标题、业务说明及反馈路径，专有权限分开展示', () => {
+    expect(PRIVACY_VERSION).toBe(miniVersion)
+    expect(miniSections.map(s => s.title)).toEqual(SECTION_TITLES)
+    for (const index of [0, 1, 4, 5]) expect(PRIVACY_SECTIONS[index]).toEqual(miniSections[index])
+    for (const sections of [PRIVACY_SECTIONS, miniSections]) {
+      const content = sections.map(s => s.text).join('')
+      expect(content).not.toMatch(/隐私政策|隐私保护说明|指引|本说明/)
+      for (const term of ['手写签字', '实名展示', '预检', 'Open-Meteo', '我的 → 隐私保护']) expect(content).toContain(term)
+    }
+    expect(miniSections[2].text).not.toMatch(/麦克风|赛博宇宙/)
+    expect(PRIVACY_SECTIONS[2].text).not.toContain('相册写入权限')
+    expect(errorText({ code: 'PRIVACY_CONSENT_REQUIRED', message: '旧提示' })).toBe('请先阅读并同意《隐私保护》')
   })
 
   it('页面只读展示标题、版本与 6 个小节', () => {

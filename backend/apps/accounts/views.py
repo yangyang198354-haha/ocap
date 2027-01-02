@@ -69,7 +69,7 @@ MINIAPP_PRIVACY_VERSION = "2027-01-02"
 
 def _check_miniapp_privacy(data):
     if data.get("privacy_agreed") is not True or data.get("privacy_version") != MINIAPP_PRIVACY_VERSION:
-        raise ApiError("PRIVACY_CONSENT_REQUIRED", "请阅读并同意《隐私保护指引》")
+        raise ApiError("PRIVACY_CONSENT_REQUIRED", "请先阅读并同意《隐私保护》")
 
 
 def _record_miniapp_privacy(request, user):

@@ -14,6 +14,7 @@
     </view>
     <view v-else class="wb-card">
       <view class="muted">通过注册时填写的邮箱或已验证邮箱找回密码。未绑定邮箱时，可使用手机号验证码登录后设置密码。</view>
+      <view class="muted">邮箱用于发送验证码和验证账号。<text class="link" @click="openPrivacy">阅读{{ PRIVACY_BOOK }}</text></view>
       <view class="ui-label">邮箱地址</view>
       <input v-model="form.email" class="field mt-16" placeholder="注册邮箱或已验证邮箱" />
       <view class="row mt-16">
@@ -31,6 +32,7 @@
 </template>
 
 <script setup>
+import { PRIVACY_BOOK, PRIVACY_URL } from '@/utils/privacy'
 import { numericInput } from '@/utils/sms'
 import { onBeforeUnmount, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
@@ -51,6 +53,8 @@ function toast(title) {
   issue.value = title
   uni.showToast({ title, icon: 'none' })
 }
+
+function openPrivacy() { uni.navigateTo({ url: PRIVACY_URL }) }
 
 function back() {
   uni.reLaunch({ url: '/pages/login/index' })

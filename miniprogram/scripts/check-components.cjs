@@ -12,6 +12,16 @@ function checkComponentScripts(dir) {
       continue
     }
     if (!entry.name.endsWith('.wxml')) continue
+    // 微信编译器会静默覆盖同一标签上的重复绑定，Vue 单测无法捕获。
+    const template = fs.readFileSync(path.join(dir, entry.name), 'utf8')
+    for (const [tag] of template.matchAll(/<[\w-]+(?:[^>"']|"[^"]*"|'[^']*')*>/g)) {
+      const bindings = new Set()
+      for (const [, name] of tag.matchAll(/\s((?:capture-)?(?:bind|catch):?[\w-]+)\s*=/g)) {
+        const key = name.replace(':', '')
+        if (bindings.has(key)) throw new Error('微信事件重复绑定 ' + name + ' ' + path.join(dir, entry.name))
+        bindings.add(key)
+      }
+    }
     const base = path.basename(entry.name, '.wxml')
     if (!names.has(base + '.json')) continue
     const config = JSON.parse(fs.readFileSync(path.join(dir, base + '.json'), 'utf8'))

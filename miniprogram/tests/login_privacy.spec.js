@@ -89,6 +89,9 @@ describe('小程序登录同意与记住我', () => {
       .mockImplementation(({ success }) => success({ code: 'same' }))
     uni.request.mockImplementation(({ success }) => success({ statusCode: 400, data: { code: error } }))
     await wrapper.vm.loginWechat()
+    if (error === 'PRIVACY_CONSENT_REQUIRED') {
+      expect(uni.showToast).toHaveBeenCalledWith(expect.objectContaining({ title: '请先阅读并同意《隐私保护》' }))
+    }
     expect(uni.request).toHaveBeenCalledTimes(posts)
     expect(uni.login).toHaveBeenCalledTimes(logins)
     expect(wrapper.vm.wechatBusy).toBe(false)
@@ -126,6 +129,9 @@ describe('小程序登录同意与记住我', () => {
     expect(policy.text()).not.toContain('转载资料')
     expect(policy.text()).toContain('cyber_hongfengling@163.com')
     expect(policy.text()).toContain('查看、更正与注销')
+    expect(policy.text()).toContain('六、隐私保护更新与反馈')
+    expect(policy.text()).toContain('我的 → 隐私保护')
+    expect(policy.text()).not.toMatch(/指引|本说明|隐私保护说明|我的 → 设置 → 隐私保护/)
     expect(requests()).toHaveLength(0)
     await byText(policy, 'button', '返回').trigger('click')
     expect(uni.navigateBack).toHaveBeenCalledWith({ delta: 1 })

@@ -38,6 +38,27 @@ describe('unit 原生画布边界', () => {
 })
 
 describe('e2e 小程序签字确认事件旅程', () => {
+  it('确认后追加笔画或清空签字，必须重新核对才能提交', async () => {
+    const w = mount(ApprovalSignature, { props: { timeline, action: 'APPROVE' } })
+    await flushPromises()
+    const pad = w.getComponent(SignaturePad)
+    pad.vm.$emit('update:modelValue', drawing)
+    await confirm(w)
+    const changed = { ...drawing, strokes: [...drawing.strokes, [[10, 20], [50, 20]]] }
+    pad.vm.$emit('update:modelValue', changed)
+    await button(w, '签字并确认通过').trigger('click')
+    expect(requests().filter(r => r.method === 'POST')).toHaveLength(0)
+    await confirm(w)
+    await button(pad, '清空重写').trigger('click')
+    expect(w.vm.confirmed).toBe(false)
+    pad.vm.$emit('update:modelValue', changed)
+    await confirm(w)
+    await button(w, '签字并确认通过').trigger('click')
+    await flushPromises()
+    expect(requests().find(r => r.method === 'POST').data.drawing).toEqual(changed)
+    w.unmount()
+  })
+
   it('TC-E2E-7402 / US382/384 / AC-382-02,03,05、384-02：复用仍需本人确认，取消不post', async () => {
     const w = mount(ApprovalSignature, { props: { timeline, action: 'APPROVE' } }); await flushPromises()
     await button(w, '签字并确认通过').trigger('click')

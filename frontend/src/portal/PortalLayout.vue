@@ -89,7 +89,7 @@ import BrandWordmark from '@/brand/BrandWordmark.vue'
 import SideNav from '@/layout/SideNav.vue'
 import SubNavBar from '@/layout/SubNavBar.vue'
 import CyberLink from '@/layout/CyberLink.vue'
-import { PORTAL_MENU, PORTAL_TITLES, PORTAL_USER_MENU, resolveActive, visibleMenu } from '@/layout/menus'
+import { PORTAL_MENU, PORTAL_TITLES, PORTAL_USER_MENU, PORTAL_USER_TITLES, resolveActive, visibleMenu } from '@/layout/menus'
 import { useIsWide } from '@/layout/useBreakpoint'
 import { useThemeStore } from '@/theme/store'
 import PortalUserMenu from './PortalUserMenu.vue'
@@ -133,7 +133,7 @@ const phoneHome = computed(() => !desktop.value && route.path === '/')
 const secondary = computed(() => !desktop.value && !['/', '/info', '/cyber', '/me'].includes(route.path))
 const phoneTitles = {
   '/me/profile':'个人资料', '/me/phone':'绑定手机', '/me/email':'邮箱验证', '/me/password':'设置密码',
-  '/me/cancel':'账号注销', '/me/privacy':'隐私保护', '/me/style':'主题外观', '/me/settings':'系统设置',
+  '/me/cancel':'账号注销', '/me/privacy':PORTAL_USER_TITLES.privacy, '/me/style':'主题外观', '/me/settings':'系统设置',
   '/units':'我的房屋', '/me/identity':'我的房屋', '/units/pick':'房屋关联申请', '/units/appeal':'房屋关联申请',
   '/units/applications':'同住管理', '/reports':'财务公开', '/income':'收入管理', '/claims':'报销与备用金',
   '/polls':'意见收集', '/resolutions':'议事记录', '/resolutions/todo':'待我处理', '/resolutions/mine':'我发起的'

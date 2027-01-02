@@ -2,7 +2,7 @@
   <AuthShell surface="portal" :wide="wide">
     <div v-if="!wide" class="login-gate">
       <el-button type="primary" @click="openSheet('code')">手机验证码登录</el-button>
-      <LoginOptions v-model:agreed="agreed" v-model:remember="form.remember" @privacy="openPrivacy" />
+      <LoginOptions v-model:agreed="agreed" v-model:remember="form.remember" />
       <div class="login-alternatives">
         <button type="button" @click="openSheet('password')">密码登录</button>
         <router-link :to="{path:'/register', query:returnQuery}" @click.prevent.capture="openSheet('register')">新用户注册</router-link>
@@ -30,7 +30,7 @@
               <label class="login-label" for="register-email">邮箱（选填，用于找回密码）</label>
               <el-input id="register-email" v-model="form.email" type="email" placeholder="请输入邮箱" autocomplete="email" maxlength="254" />
             </template>
-            <LoginOptions v-if="!wide" v-model:agreed="agreed" v-model:remember="form.remember" @privacy="openPrivacy" />
+            <LoginOptions v-if="!wide" v-model:agreed="agreed" v-model:remember="form.remember" />
             <el-checkbox v-else v-model="form.remember">记住登录状态 15 天</el-checkbox>
             <el-button type="primary" native-type="submit" :loading="loading">{{ registering?'注册并登录':'登录' }}<span v-if="wide" aria-hidden="true">　→</span></el-button>
           </form>
@@ -45,7 +45,7 @@
             <el-input id="portal-login-password" v-model="form.password" name="password" type="password" autocomplete="current-password" placeholder="请输入登录密码" aria-label="密码" show-password>
               <template v-if="wide" #prefix><UiIcon name="key" /></template>
             </el-input>
-            <LoginOptions v-if="!wide" v-model:agreed="agreed" v-model:remember="form.remember" @privacy="openPrivacy" />
+            <LoginOptions v-if="!wide" v-model:agreed="agreed" v-model:remember="form.remember" />
             <el-checkbox v-else v-model="form.remember">记住登录状态 15 天</el-checkbox>
             <el-button type="primary" native-type="submit" :loading="loading">登录<span v-if="wide" aria-hidden="true">　→</span></el-button>
           </form>
@@ -59,14 +59,7 @@
         <a v-if="wide && wechatUrl" :href="wechatUrl">微信扫码登录</a>
       </div>
     </component>
-    <dialog v-if="!wide" ref="privacy" class="login-privacy" @close="reading = false" aria-label="隐私保护">
-      <form method="dialog"><button class="login-close" aria-label="关闭">×</button></form>
-      <h2>隐私保护</h2>
-      <section v-for="section in reading ? PRIVACY_SECTIONS : []" :key="section.title">
-        <h3>{{ section.title }}</h3>
-        <p>{{ section.text }}</p>
-      </section>
-    </dialog>
+    <div v-if="wide" class="desktop-privacy"><PrivacyReader /></div>
   </AuthShell>
 </template>
 
@@ -83,19 +76,13 @@ import AuthShell from '@/brand/LoginShell.vue'
 import { useIsWide } from '@/layout/useBreakpoint'
 import LoginOptions from './LoginOptions.vue'
 import UiIcon from './UiIcon.vue'
-import { PRIVACY_SECTIONS } from './me/privacyContent'
+import PrivacyReader from '@/shared/PrivacyReader.vue'
+import { PRIVACY_REQUIRED } from './me/privacyContent'
 
 const wide = useIsWide()
 const agreed = ref(false)
 const sheet = ref(null)
-const privacy = ref(null)
-const reading = ref(false)
 const sending = ref(false)
-
-function openPrivacy() {
-  reading.value = true
-  privacy.value.showModal()
-}
 
 // 原生对话框位于浏览器顶层，消息也需挂载到对话框内。
 function notify(type, message) {
@@ -184,7 +171,7 @@ async function done(result, registration, phoneLayout) {
 async function run(fn) {
   if (loading.value) return
   if (!wide.value && !agreed.value) {
-    notify('warning', '请先阅读并同意《隐私保护》')
+    notify('warning', PRIVACY_REQUIRED)
     return
   }
   loading.value = true
@@ -236,6 +223,7 @@ watch(wide, async desktop => {
 </script>
 
 <style scoped>
+.desktop-privacy { margin-top: 12px; text-align: center }
 dialog.login-fields :deep(.el-tabs__header) { display:none }
 .sheet-title { margin:0 40px 10px 0; font-size:19px }
 dialog.login-fields .login-links { align-items:center }

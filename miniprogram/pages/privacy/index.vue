@@ -45,11 +45,11 @@ const failure=ref('')
 function jump(i) { uni.pageScrollTo({ selector:'#policy-'+i,duration:220 }) }
 async function load() {
   failure.value=''
-  // 登录页也可阅读隐私指引，匿名访问不加载账号资料。
+  // 登录页也可阅读《隐私保护》，匿名访问不加载账号资料。
   if (!getToken()) { profile.value = null; return }
   if (saving.value) return
   try { profile.value = await api.profile() }
-  catch { profile.value = null; failure.value='隐私设置加载失败，仍可阅读下方指引' }
+  catch { profile.value = null; failure.value='隐私设置加载失败，仍可阅读下方《隐私保护》内容' }
 }
 onShow(load)
 function back() { uni.navigateBack({ delta: 1 }) }

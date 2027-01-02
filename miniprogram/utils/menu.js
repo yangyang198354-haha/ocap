@@ -2,11 +2,13 @@ import { MP_BOTTOM_TABS } from './portalTabs'
 export { MP_BOTTOM_TABS }
 import { beginPortalLeave } from './portalMotion'
 
+import { PRIVACY_TITLE } from '../../shared/privacy.mjs'
+
 export const MP_USER_TITLES = {
   housing: '我的房屋',
   verification: '房屋关联申请',
   residents: '同住管理',
-  privacy: '隐私保护'
+  privacy: PRIVACY_TITLE
 }
 
 // MOD-181 / IFC-400：小程序菜单文案与分组。

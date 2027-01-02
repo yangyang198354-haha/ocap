@@ -105,7 +105,7 @@
   </view>
   <view v-if="pendingConsent" class="login-shade consent">
     <view class="consent-card">
-      <view class="ui-heading">隐私保护提示</view>
+      <view class="ui-heading">{{ MP_USER_TITLES.privacy }}提示</view>
       <view class="mt-16">请先阅读并同意<text class="link" @click="openPrivacy">《{{ MP_USER_TITLES.privacy }}》</text></view>
       <button class="btn mt-16" @click="accept">同意并{{ pendingConsent }}</button>
       <button class="btn btn--secondary mt-16" @click="pendingConsent = ''">暂不同意</button>

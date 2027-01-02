@@ -60,6 +60,7 @@
 </template>
 
 <script setup>
+import { PORTAL_USER_TITLES } from '@/layout/menus'
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -122,7 +123,7 @@ const groups = computed(() => {
       { label:'账号安全', icon:'lock', to:'/me/settings?tab=security' },
       { label:'手写签名', to:'/me/settings?tab=signature', note:signatureStatus.value },
       { label:'主题外观', icon:'paint', to:'/me/settings', note:theme.list.find(t => t.key === theme.current)?.name },
-      { label:'隐私保护', icon:'lock', to:'/me/privacy' }
+      { label:PORTAL_USER_TITLES.privacy, icon:'lock', to:'/me/privacy' }
     ] }
   ]
 })

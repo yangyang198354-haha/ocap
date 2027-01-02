@@ -36,10 +36,10 @@
           </div>
         </template>
         <template v-if="section===2">
-          <h2>隐私保护</h2>
+          <h2>{{ PRIVACY_TITLE }}</h2>
           <p class="personal-hint">公开名片可展示头像、昵称、身份和签名档。已关联房屋的产权业主可以在个人资料中控制实名展示。</p>
           <router-link to="/me/profile?edit=1">管理名片与实名展示 ›</router-link>
-          <router-link to="/me/privacy">阅读隐私保护说明 ›</router-link>
+          <router-link to="/me/privacy">阅读{{ PRIVACY_BOOK }} ›</router-link>
         </template>
         <template v-if="section===3">
           <h2>账号注销</h2>
@@ -51,6 +51,7 @@
   </div>
 </template>
 <script setup>
+import { PRIVACY_TITLE, PRIVACY_BOOK } from './privacyContent'
 import { inject, ref } from 'vue'
 import MobileThemes from './MobileThemes.vue'
 import MobileSecurity from './MobileSecurity.vue'
@@ -68,7 +69,7 @@ const route = useRoute()
 const section = ref(route?.query?.tab === 'security' ? 0 : 1)
 const items = [
   {label:'账号与安全',icon:'key'}, {label:'界面风格',icon:'settings'},
-  {label:'隐私保护',icon:'user'}, {label:'账号注销',icon:'close'}
+  {label:PRIVACY_TITLE,icon:'user'}, {label:'账号注销',icon:'close'}
 ]
 const reduced = ref(document.documentElement.classList.contains('reduce-portal-motion'))
 function setMotion(value) {

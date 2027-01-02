@@ -46,12 +46,13 @@
           <text class="home-weather-note">允许后将向天气服务发送近似位置</text>
         </template>
       </view>
-      <text v-if="locationFailed" class="home-weather-note" role="status">当前位置天气不可用，已切回成华区</text>
+      <text v-if="locationIssue" class="home-weather-note" role="status">{{ locationIssue }}{{ defaultWeather ? '，已切回成华区' : '' }}</text>
     </view>
   </view>
 </template>
 
 <script setup>
+import { copyText, failureKind, showFailure } from '@/utils/permissions'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   CURRENT_FIELDS, DEFAULT_COORDS, WEATHER_ENDPOINT, WEATHER_SOURCE_URL, WEATHER_TIMEOUT_MS,
@@ -74,7 +75,7 @@ const weather = computed(() => localWeather.value || defaultWeather.value)
 const locationLabel = computed(() => localWeather.value ? '当前位置' : '成都市成华区')
 const loading = ref(true)
 const locating = ref(false)
-const locationFailed = ref(false)
+const locationIssue = ref('')
 const expanded = ref(false)
 const requests = new Set()
 let active = true
@@ -108,7 +109,20 @@ function fetchCurrentWeather(coords) {
   })
 }
 
-function getApproximatePosition() {
+// 首次使用时先等待微信隐私弹窗。系统定位授权也可能在 getFuzzyLocation 内弹出。
+async function getApproximatePosition() {
+  const platform = typeof wx !== 'undefined' ? wx : uni
+  if (typeof platform.getFuzzyLocation !== 'function') throw new Error('Location unavailable')
+  if (typeof platform.requirePrivacyAuthorize === 'function') {
+    await new Promise((success, fail) => platform.requirePrivacyAuthorize({ success, fail }))
+    if (!active) return
+  }
+  let authorized = false
+  if (typeof platform.getSetting === 'function') {
+    const setting = await new Promise((success, fail) => platform.getSetting({ success, fail })).catch(() => null)
+    if (!active) return
+    authorized = setting?.authSetting?.['scope.userFuzzyLocation'] === true
+  }
   return new Promise((resolve, reject) => {
     let pending = true
     const done = (callback, value) => {
@@ -118,42 +132,44 @@ function getApproximatePosition() {
       cancelLocation = null
       callback(value)
     }
-    const fail = (error) => done(reject, error)
-    const timer = setTimeout(() => fail(new Error('Location timed out')), WEATHER_TIMEOUT_MS)
+    const fail = error => done(reject, error)
+    const timer = setTimeout(() => fail(new Error('Location timed out')), authorized ? 10000 : 60000)
     cancelLocation = () => fail(new Error('Location cancelled'))
-
     try {
-      // The WeChat API exposes approximate location without requesting precise coordinates.
-      const platform = typeof wx !== 'undefined' ? wx : uni
-      if (typeof platform.getFuzzyLocation !== 'function') return fail(new Error('Location unavailable'))
-      platform.getFuzzyLocation({ type: 'wgs84', success: (value) => done(resolve, value), fail })
-    } catch (error) {
-      fail(error)
-    }
+      platform.getFuzzyLocation({ type: 'wgs84', success: value => done(resolve, value), fail })
+    } catch (error) { fail(error) }
   })
 }
 
 async function useCurrentLocation() {
   if (locating.value) return
   locating.value = true
-  locationFailed.value = false
+  locationIssue.value = ''
+  let requestingWeather = false
   try {
     const coords = await getApproximatePosition()
     if (!active) return
-    const result = await fetchCurrentWeather(approximateWeatherLocation(coords))
+    const position = approximateWeatherLocation(coords)
+    requestingWeather = true
+    const result = await fetchCurrentWeather(position)
     if (active) localWeather.value = result
-  } catch {
-    if (active) {
-      localWeather.value = null
-      locationFailed.value = true
-    }
+  } catch (error) {
+    if (!active || failureKind(error) === 'cancel') return
+    localWeather.value = null
+    const kind = failureKind(error)
+    if (requestingWeather) locationIssue.value = '当地天气请求失败，请稍后重试'
+    else if (kind === 'timeout') locationIssue.value = '定位超时，请重试'
+    else if (['denied', 'undeclared', 'privacy'].includes(kind)) {
+      locationIssue.value = kind === 'denied' ? '未授权使用位置' : '未取得位置隐私授权'
+      showFailure(error, 'location', '无法获取位置')
+    } else locationIssue.value = '当前位置不可用，请检查定位服务'
   } finally {
     if (active) locating.value = false
   }
 }
 
 function copySource() {
-  uni.setClipboardData({ data: WEATHER_SOURCE_URL })
+  copyText(WEATHER_SOURCE_URL)
 }
 
 onMounted(async () => {
@@ -233,7 +249,7 @@ onUnmounted(() => {
 .weather-banner .home-weather-temperature { font-size:16px; color:var(--accent-text) }
 .weather-banner .home-weather-unit { font-size:13px }
 .weather-banner .home-weather-description { font-size:13px }
-.weather-banner .home-weather-location { display:none }
+.weather-banner .home-weather-location { display:inline-block; margin-left:6px; font-size:12px; color:var(--muted) }
 .weather-banner .weather-identity { grid-column:1/-1; grid-row:4; justify-self:start; margin-top:5px; max-width:100% }
 .weather-banner .home-weather-panel { text-align:left; font-size:11px; color:var(--muted); margin-top:3px }
 .weather-banner .home-weather-actions { justify-content:flex-start; flex-wrap:wrap }

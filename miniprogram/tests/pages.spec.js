@@ -113,9 +113,9 @@ describe('报销与核销表单（CR-013）', () => {
     expect(wrapper.find('textarea').exists()).toBe(false)
   })
 
-  it('TC-MP-018 报销提交：选发票(uni.chooseImage+uploadFile) → POST /claims/reimbursements 带全部必填字段', async () => {
+  it('TC-MP-018 报销提交：选发票(uni.chooseMedia+uploadFile) → POST /claims/reimbursements 带全部必填字段', async () => {
     respondWith({ ...routes, 'GET /claims': claimsList, 'POST /claims/reimbursements': { id: 1 } })
-    uni.chooseImage.mockImplementation(({ success }) => success({ tempFilePaths: ['/tmp/inv.png'] }))
+    uni.chooseMedia.mockResolvedValue({ tempFiles: [{ tempFilePath: '/tmp/inv.png' }] })
     uni.uploadFile.mockImplementation(({ success }) => success({ statusCode: 201, data: '{"id":"att-1"}' }))
     const { wrapper } = await mountPage(Claims)
     await wrapper.get('.wb-grid .wb-card').trigger('click')

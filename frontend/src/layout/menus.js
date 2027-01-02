@@ -1,6 +1,7 @@
 // MOD-120 / IFC-316、IFC-317：导航菜单配置与纯函数（宽屏侧栏、窄屏切换条、管理端抽屉共用）。
 // 约定：key 在全菜单内唯一；默认（首个）二级分区沿用旧路径；'/' 仅精确匹配。
 
+import { PRIVACY_TITLE } from '../../../shared/privacy.mjs'
 import { POLLS_TITLE } from '../../../shared/portal-titles.mjs'
 
 export const PORTAL_TITLES = {
@@ -39,7 +40,7 @@ export const PORTAL_USER_TITLES = {
   housing: '房屋信息',
   verification: '房屋关联申请',
   residents: '同住信息',
-  privacy: '隐私保护'
+  privacy: PRIVACY_TITLE
 }
 
 // 右上角菜单与窄屏“我的”页共用。

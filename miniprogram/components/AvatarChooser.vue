@@ -41,20 +41,14 @@ function checkSize(path, done) {
   })
 }
 
-function verifyType(path, ext, done) {
+function verifyType(path, done) {
   if (typeof uni.getImageInfo !== 'function') return done(path)
   uni.getImageInfo({
     src: path,
     success: (info) => {
       const type = String(info?.type || '').toLowerCase()
       if (type && !AVATAR_TYPES.includes(type)) return reject('头像仅支持 jpg/jpeg/png 图片')
-      if (ext || !type) return done(path)
-      // 微信头像等临时路径可能无扩展名，后端按扩展名校验，这里复制为带正确后缀的临时文件
-      const fs = typeof uni.getFileSystemManager === 'function' ? uni.getFileSystemManager() : null
-      const userDataPath = (typeof wx !== 'undefined' && wx.env && wx.env.USER_DATA_PATH) || ''
-      if (!fs || typeof fs.copyFile !== 'function' || !userDataPath) return done(path)
-      const target = `${userDataPath}/ocap-avatar-${Date.now()}.${type === 'png' ? 'png' : 'jpg'}`
-      fs.copyFile({ srcPath: path, destPath: target, success: () => done(target), fail: () => done(path) })
+      done(path)
     },
     fail: () => reject('无法读取所选图片，请重新选择')
   })
@@ -64,7 +58,7 @@ function select(path) {
   if (!path || props.disabled) return
   const ext = extOf(path)
   if (ext && !AVATAR_EXTS.includes(ext)) return reject('头像仅支持 jpg/jpeg/png 图片')
-  checkSize(path, () => verifyType(path, ext, (readyPath) => emit('select', readyPath)))
+  checkSize(path, () => verifyType(path, (readyPath) => emit('select', readyPath)))
 }
 </script>
 

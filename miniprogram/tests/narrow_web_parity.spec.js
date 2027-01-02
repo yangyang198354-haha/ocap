@@ -275,6 +275,35 @@ describe('列表、财务及决议流程', () => {
     expect(request('GET', '/admin/income/sheets')).toBeUndefined()
   })
 
+  it('CSV 无法转发时明确询问，确认后只用 openDocument 打开 Excel', async () => {
+    respondWith({
+      'GET /me': user('MEMBER'), 'GET /ledger/accounts/summary': { accounts: [] },
+      'GET /ledger/categories': [], 'GET /approval/flows': [], 'GET /admin/ledger/historical-expenses/batches': empty
+    })
+    const { wrapper } = await mountPage(Finance, { query: { kind: 'history' } })
+    uni.downloadFile = vi.fn(({ success }) => success({ statusCode: 200, tempFilePath: '/tmp/template' }))
+    uni.openDocument = vi.fn()
+    try {
+      await click(wrapper, '↓ CSV', 'text')
+      expect(uni.downloadFile).not.toHaveBeenCalled()
+      uni.showModal.mock.calls[0][0].success({ confirm: true })
+      expect(uni.downloadFile.mock.calls[0][0].url).toContain('file_type=xlsx')
+      expect(uni.openDocument).toHaveBeenCalledWith(expect.objectContaining({ fileType: 'xlsx' }))
+      uni.shareFileMessage = vi.fn(({ fail }) => fail({ errMsg: 'fail cancel' }))
+      await click(wrapper, '↓ CSV', 'text')
+      expect(uni.showModal).toHaveBeenCalledOnce()
+      uni.shareFileMessage.mockImplementation(({ fail }) => fail({ errMsg: 'fail' }))
+      await click(wrapper, '↓ CSV', 'text')
+      expect(uni.showModal).toHaveBeenCalledTimes(2)
+      expect(uni.openDocument).toHaveBeenCalledOnce()
+    } finally {
+      delete uni.downloadFile
+      delete uni.openDocument
+      delete uni.shareFileMessage
+      wrapper.unmount()
+    }
+  })
+
   it('收入逐条保存带入账账户并建立草稿，历史支出上传带入账账户和审批流', async () => {
     const dependencies = {
       'GET /me': user('MEMBER'), 'GET /ledger/accounts/summary': { accounts: [{ id: 2, name: '默认户', is_default: true }] },

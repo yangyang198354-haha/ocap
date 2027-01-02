@@ -70,7 +70,7 @@
           <view v-if="screen==='file'">
             <view class="wb-pair"><text>导入文件</text><view class="wb-row"><text class="wb-link" @click="template('xlsx')">↓ Excel</text><text class="wb-link" @click="template('csv')">↓ CSV</text></view></view>
             <button class="wb-button" :disabled="saving" @click="chooseImport">{{ file?.name || '从微信选择文件' }}</button>
-            <view class="wb-note">支持 5 MB 以内的 Excel (.xlsx) 和 CSV。预检不会创建单据或入账。</view>
+            <view class="wb-note">支持 5 MB 以内的 Excel (.xlsx) 和 CSV。预检时会上传文件，不会创建单据或入账。</view>
           </view>
         </view>
         <template v-if="screen==='draft'">
@@ -169,6 +169,7 @@ import ThemeRoot from '@/components/ThemeRoot.vue'
 import WorkFiles from '@/components/WorkFiles.vue'
 import { api } from '@/utils/api'
 import FinanceCategory from '@/components/FinanceCategory.vue'
+import { chooseChatFile, failureKind } from '@/utils/permissions'
 import { apiUrl, getToken } from '@/utils/http'
 import { useAuthStore } from '@/store/auth'
 import { useThemeStore } from '@/store/theme'
@@ -288,7 +289,11 @@ async function sendSheet(row){
 function submit(){return save(async()=>{await sendSheet(detail.value);await back(true)})}
 function beginImport(){mapping.value=null;defaults();file.value=preview.value=null;editing.value=false;show('file')}
 function chooseImport(){
-  uni.chooseMessageFile({count:1,type:'file',extension:['csv','xlsx'],success:res=>{mapping.value=null;file.value=res.tempFiles[0];preview.value=null}})
+  chooseChatFile(['csv','xlsx'], selected => {
+    mapping.value=null
+    file.value=selected
+    preview.value=null
+  })
 }
 function precheck(){
   const account=accounts.value[accountIndex.value]
@@ -342,15 +347,30 @@ function change(action){
     await back()
   })
 }
+function offerExcel() {
+  uni.showModal({
+    title: '无法转发 CSV 模板', content: '可改用 Excel 模板，填写后导入。', confirmText: '下载 Excel',
+    success: ({ confirm }) => { if (confirm) template('xlsx') }
+  })
+}
 function template(fileType) {
-  const path=historical.value?'/admin/ledger/historical-expenses/template':'/admin/income/template'
-  const fail=()=>toast('模板下载或打开失败')
-  uni.downloadFile({url:apiUrl(path+'?file_type='+fileType),header:{Authorization:'Bearer '+getToken()},fail,
-    success:({statusCode,tempFilePath})=>{
-      if(statusCode!==200) return fail()
-      if(fileType==='csv' && uni.shareFileMessage) uni.shareFileMessage({filePath:tempFilePath,fileName:(historical.value?'历史支出':'收入')+'模板.csv',fail})
-      else uni.openDocument({filePath:tempFilePath,fileType,showMenu:true,fail})
-    }})
+  if (fileType === 'csv' && typeof uni.shareFileMessage !== 'function') return offerExcel()
+  const path = historical.value ? '/admin/ledger/historical-expenses/template' : '/admin/income/template'
+  const fail = () => toast('模板下载或打开失败')
+  uni.downloadFile({
+    url: apiUrl(path + '?file_type=' + fileType), header: { Authorization: 'Bearer ' + getToken() }, fail,
+    success: ({ statusCode, tempFilePath }) => {
+      if (statusCode !== 200 || !tempFilePath) return fail()
+      if (fileType === 'csv') {
+        try {
+          uni.shareFileMessage({
+            filePath: tempFilePath, fileName: (historical.value ? '历史支出' : '收入') + '模板.csv',
+            fail: error => { if (failureKind(error) !== 'cancel') offerExcel() }
+          })
+        } catch { offerExcel() }
+      } else uni.openDocument({ filePath: tempFilePath, fileType, showMenu: true, fail })
+    }
+  })
 }
 onLoad(q=>{historical.value=q?.kind==='history';show('list')})
 onShow(async()=>{

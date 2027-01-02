@@ -88,7 +88,6 @@
   .maple-login dialog { width:min(100%,480px); max-width:100%; max-height:94dvh; overflow:auto; overscroll-behavior:contain; color:var(--text); background:var(--bg); border:none; padding:20px 6vw calc(24px + env(safe-area-inset-bottom)); border-radius:var(--radius-md) var(--radius-md) 0 0; margin:auto auto 0 }
   .maple-login dialog::backdrop { background:#0009 }
   .maple-login dialog .login-close { position:absolute; top:12px; right:10px; z-index:2; width:44px; height:44px; font-size:25px }
-  .login-privacy p { line-height:1.8 }
   .login-fields .el-tabs__header { margin-right:40px }
   /* 原生对话框关闭时无法测量滑块位置，使用选中标签自身的下边线。 */
   .login-fields .el-tabs__active-bar { display:none }

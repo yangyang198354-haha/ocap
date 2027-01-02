@@ -478,38 +478,45 @@ describe('管理端页面', () => {
     wrapper = await mountAdmin(AdminFlows, {
       '/admin/approval/flows': { count: 1, results: [{ id: 9, name: '流程甲', scope: 'EXPENSE', mode: 'DESIGNATED', is_active: true }] }
     })
-    await buttonOf(wrapper, '删除').trigger('click')
+    await buttonOf(wrapper, '管理').trigger('click')
+    await flush()
+    document.querySelector('.flow-drawer .delete').click()
     await flush()
     expect(adminHttp.delete).not.toHaveBeenCalled()
     messageBox.confirm.mockReset()
     messageBox.confirm.mockResolvedValue('confirm')
     adminHttp.delete.mockResolvedValue(null)
-    await buttonOf(wrapper, '删除').trigger('click')
+    document.querySelector('.flow-drawer .delete').click()
     await flush()
     expect(adminHttp.delete).toHaveBeenCalledWith('/admin/approval/flows/9')
   })
 
   it('修复问题二：新建审批流程选"半数以上参与者同意"时隐藏审批人设置，保存不提交 approver_ids', async () => {
-    const wrapper = await mountAdmin(AdminFlows, { '/admin/approval/flows': { count: 0, results: [] } })
+    const wrapper = await mountAdmin(AdminFlows, { '/admin/approval/flows': { count: 0, results: [],
+      members:[{id:7,display_name:'委员甲',eligible:true,phone:'13800000007',identity_label:'委员'}] } })
     await buttonOf(wrapper, '新建流程').trigger('click')
     await flush()
-    // 默认指定负责人：可见 UserPicker，可添加审批人
-    expect(wrapper.findComponent(UserPicker).exists()).toBe(true)
-    wrapper.findComponent(UserPicker).vm.$emit('change', { id: 7, real_names: ['委员甲'], account_no: '1000000007', identity_label: '委员' })
+    const drawer = document.querySelector('.flow-drawer')
+    const name = drawer.querySelector('input[placeholder="流程名称"]')
+    name.value = '全员投票'
+    name.dispatchEvent(new Event('input',{bubbles:true}))
+    drawer.querySelector('.candidates button').click()
     await flush()
-    expect(document.body.textContent).toContain('委员甲')
-    // 切到半数以上参与者同意：清空并隐藏审批人设置，显示说明
-    const selects = wrapper.findAllComponents({ name: 'ElSelect' })
-    const modeSelect = selects[selects.length - 1]
+    expect(drawer.querySelector('.editor > .member').textContent).toContain('委员甲')
+    const modeSelect = wrapper.findAllComponents({ name: 'ElSelect' }).at(-1)
     modeSelect.vm.$emit('update:modelValue', 'HALF_MAJORITY')
-    modeSelect.vm.$emit('change', 'HALF_MAJORITY')
     await flush()
-    expect(wrapper.findComponent(UserPicker).exists()).toBe(false)
-    expect(document.body.textContent).toContain('无需设置审批人')
-    // 保存：approver_ids 为空
+    expect(drawer.querySelector('.steps-editor')).toBeNull()
+    expect(drawer.textContent).toContain('无需设置审批人')
+    modeSelect.vm.$emit('update:modelValue', 'DESIGNATED')
+    await flush()
+    expect(drawer.querySelector('.editor > .member').textContent).toContain('13800000007')
+    modeSelect.vm.$emit('update:modelValue', 'HALF_MAJORITY')
+    await flush()
     adminHttp.post.mockResolvedValue({})
-    const save = [...document.body.querySelectorAll('button')].find((b) => b.textContent.trim() === '保存')
-    save.click()
+    drawer.querySelector('.buttons .el-button--primary').click()
+    await flush()
+    drawer.querySelector('.buttons .el-button--primary').click()
     await flush()
     expect(adminHttp.post).toHaveBeenCalledWith('/admin/approval/flows',
       expect.objectContaining({ mode: 'HALF_MAJORITY', approver_ids: [] }))

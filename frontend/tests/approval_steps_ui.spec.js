@@ -34,6 +34,7 @@ const flush = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.removeItem('admin.flows.audit')
   document.body.innerHTML = ''
 })
 
@@ -68,7 +69,7 @@ describe('StepsEditor（US-311 / AC-316-01、AC-325-01）', () => {
 describe('AdminFlows 步骤配置（US-311 / AC-316-01、AC-318-01）', () => {
   it('TC-UNIT-1303 / AC-316-01：展示步骤数并提交嵌套 steps', async () => {
     admin.flows.mockResolvedValue({
-      count: 1,
+      count: 1, members:[{id:2, display_name:'业主乙',phone:'13800000002',eligible:true}],
       results: [{
         id: 9, name: '两步流程', scope: 'RESOLUTION', mode: 'DESIGNATED', is_active: true, step_count: 2,
         steps: [
@@ -94,20 +95,33 @@ describe('AdminFlows 步骤配置（US-311 / AC-316-01、AC-318-01）', () => {
       el.value = value
       el.dispatchEvent(new Event('input', { bubbles: true }))
     }
-    const nameInput = document.querySelector('.el-dialog input[placeholder="流程名称"]')
-    const stepInputs = [...document.querySelectorAll('.el-dialog input[placeholder^="步骤名称"]')]
+    const nameInput = document.querySelector('.flow-drawer input[placeholder="流程名称"]')
+    const stepInputs = [...document.querySelectorAll('.flow-drawer input[placeholder^="步骤名称"]')]
     await setValue(nameInput, '新流程')
     await setValue(stepInputs[0], '初审')
     await setValue(stepInputs[1], '终审')
-    const save = [...document.querySelectorAll('.el-dialog button')].find((b) => b.textContent.trim() === '保存')
-    save.click()
+    const drawer = document.querySelector('.flow-drawer')
+    const primary = () => drawer.querySelector('.buttons .el-button--primary').click()
+    primary()
+    await flush()
+    expect(admin.createFlow).not.toHaveBeenCalled()
+    drawer.querySelector('.candidates button').click()
+    await flush()
+    drawer.querySelectorAll('.step .summary')[1].click()
+    await flush()
+    drawer.querySelector('.candidates button').click()
+    await flush()
+    primary()
+    await flush()
+    expect(drawer.textContent).toContain('保存前核对')
+    primary()
     await flush()
     expect(admin.createFlow).toHaveBeenCalledTimes(1)
     const payload = admin.createFlow.mock.calls[0][0]
     expect(payload.name).toBe('新流程')
     expect(payload.steps).toHaveLength(2)
     expect(payload.steps.map((s) => s.name)).toEqual(['初审', '终审'])
-    expect(payload.steps[0].approver_ids).toEqual([])
+    expect(payload.steps.map(s => s.approver_ids)).toEqual([[2],[2]])
   })
 
   it('详情弹窗展示步骤序号（回归：不能丢 order）', async () => {
@@ -123,12 +137,99 @@ describe('AdminFlows 步骤配置（US-311 / AC-316-01、AC-318-01）', () => {
     })
     const { wrapper } = await mountPage(AdminFlows)
     await flush()
-    const detailButton = wrapper.findAll('button').find((b) => b.text().includes('查看详情'))
+    const detailButton = wrapper.findAll('button').find((b) => b.text().includes('管理'))
     await detailButton.trigger('click')
     await flush()
     const text = document.body.textContent
     expect(text).toContain('第 1 步')
     expect(text).toContain('第 2 步')
+  })
+})
+
+describe('审批流程管理', () => {
+  const user = { id: 7, phone: '13800000007', account_no: 'A007', display_name: '委员甲', eligible: true }
+  const flow = {
+    id: 20, name: '报销流程', version: 'v1', is_active: false, scope: 'EXPENSE', mode: 'DESIGNATED',
+    usage_count: 3, pending_count: 1, steps: [{ name: '核对', strategy: 'ANY', approvers: [user] }]
+  }
+  const data = { count: 1, members: [user], results: [flow] }
+  const drawer = () => document.querySelector('.flow-drawer')
+  async function click(text) {
+    const button = [...drawer().querySelectorAll('button')].find(b => b.textContent.includes(text))
+    button.click()
+    await flush()
+  }
+  async function open() {
+    admin.flows.mockResolvedValue(data)
+    const { wrapper } = await mountPage(AdminFlows)
+    await flush()
+    await wrapper.get('.name').trigger('click')
+    await flush()
+    return wrapper
+  }
+  it('按电话跨页查找，切换待核对后忽略旧请求，重置筛选时保留核对视图', async () => {
+    admin.flows.mockResolvedValue({ ...data, count: 22 })
+    const { wrapper } = await mountPage(AdminFlows)
+    await flush()
+    await wrapper.get('.btn-next').trigger('click')
+    await flush()
+    expect(admin.flows).toHaveBeenLastCalledWith({ bucket: 'all', page: 2, page_size: 20 })
+    let resolve
+    admin.flows.mockReturnValueOnce(new Promise(done => { resolve = done }))
+    const input = wrapper.get('.quick input')
+    await input.setValue(' 13800000007 ')
+    await input.trigger('keyup.enter')
+    admin.flows.mockResolvedValueOnce({ count: 0, results: [] })
+    await wrapper.findAll('.quality button')[3].trigger('click')
+    await flush()
+    expect(admin.flows).toHaveBeenLastCalledWith({ bucket: 'review', q: user.phone, page: 1, page_size: 20 })
+    resolve(data)
+    await flush()
+    expect(wrapper.text()).toContain('没有符合条件')
+    await wrapper.findAll('.modes button')[1].trigger('click')
+    await wrapper.get('.reset').trigger('click')
+    await flush()
+    expect(admin.flows).toHaveBeenLastCalledWith({ bucket: 'all', page: 1, page_size: 20 })
+    expect(wrapper.get('.timeline').text()).toContain('委员甲')
+    expect(localStorage.getItem('admin.flows.audit')).toBe('true')
+  })
+  it('详情展示完整电话、财务回避和引用保护，复制仅提交新配置', async () => {
+    await open()
+    expect(drawer().textContent).toContain(user.phone)
+    expect(drawer().textContent).toContain('该成员本人发起时将无法提交')
+    expect(drawer().querySelector('.delete').disabled).toBe(true)
+    await click('复制')
+    await click('预览并核对')
+    expect(drawer().textContent).toContain('不继承原流程')
+    await click('确认保存')
+    expect(admin.createFlow).toHaveBeenCalledWith({
+      name: '报销流程（副本）', scope: 'EXPENSE', mode: 'DESIGNATED',
+      steps: [{ name: '核对', strategy: 'ANY', approver_ids: [7] }]
+    })
+    expect(admin.updateFlow).not.toHaveBeenCalled()
+  })
+  it('取消恢复原人员，保存带版本，冲突时保留对比且禁止覆盖', async () => {
+    await open()
+    await click('编辑')
+    await click('移除')
+    await click('预览并核对')
+    expect(drawer().querySelector('.step.open [role=alert]').textContent).toContain('请至少选择一名')
+    await click('取消编辑')
+    expect(drawer().textContent).toContain(user.phone)
+    await click('编辑')
+    const input = drawer().querySelector('input[placeholder="流程名称"]')
+    input.value = '新报销'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+    await click('预览并核对')
+    expect(drawer().textContent).toContain('原 · 报销流程')
+    admin.updateFlow.mockRejectedValueOnce({ code: 'FLOW_CHANGED', message: '请重新载入' })
+    await click('确认保存')
+    expect(admin.updateFlow).toHaveBeenCalledWith(20, expect.objectContaining({ expected_version: 'v1', name: '新报销' }))
+    expect(drawer().textContent).toContain('请重新载入')
+    expect(drawer().querySelector('.buttons .el-button--primary').disabled).toBe(true)
+    await click('返回列表并刷新')
+    expect(admin.flows).toHaveBeenCalledTimes(2)
   })
 })
 

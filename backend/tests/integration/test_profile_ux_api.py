@@ -238,7 +238,9 @@ class FlowDetailTests(ApiTestBase):
         row = next(r for r in resp.json()["results"] if r["id"] == flow.id)
         self.assertEqual(set(row["approvers"][0]),
                          {"id", "display_name", "real_name", "nickname", "avatar_url",
-                          "account_no", "identity_label"})
+                          "account_no", "identity_label", "eligible", "phone"})
+        self.assertEqual(row["approvers"][0]["phone"], approver.phone)
+        self.assertTrue(row["approvers"][0]["eligible"])
         # 无清册实名时回退账号占位，不回退昵称（昵称可重复）
         self.assertEqual(row["approvers"][0]["display_name"], approver.identity_label)
 

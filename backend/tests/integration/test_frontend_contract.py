@@ -564,7 +564,7 @@ class ProductReviewFieldContractTests(ApiTestBase):
         self.assertRegex(mini_api, r"decideResidentApplication:[^\n]*\{\s*decision")
         self.assertRegex(web_api, r"decideResidentApplication[^\n]*\{\s*decision")
         self.assertRegex(mini_api, r"createResidentApplication:[^\n]*\bdata\b")
-        self.assertIn("approver_ids", src("frontend/src/admin/AdminFlows.vue"))
+        self.assertIn("approver_ids", src("frontend/src/admin/flowModel.js"))
         # TC-INT-487 / AC-256-01（ocap_batch_1118 B1）：旧断言 user_id → 新断言 registry_owner_id（席位授予对象由注册用户改为清册业主）
         self.assertIn("registry_owner_id", src("frontend/src/admin/SeatDrawer.vue"))
         self.assertNotIn("user_id", src("frontend/src/admin/SeatDrawer.vue"))

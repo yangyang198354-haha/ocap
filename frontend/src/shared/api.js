@@ -316,7 +316,9 @@ const admin = {
   flows: (params) => adminHttp.get('/admin/approval/flows', { params }),
   createFlow: (data) => adminHttp.post('/admin/approval/flows', data),
   updateFlow: (id, data) => adminHttp.put(`/admin/approval/flows/${id}`, data),
-  deleteFlow: (id) => adminHttp.delete(`/admin/approval/flows/${id}`),
+  deleteFlow: (id, version) => version
+    ? adminHttp.delete(`/admin/approval/flows/${id}`, { data: { expected_version: version } })
+    : adminHttp.delete(`/admin/approval/flows/${id}`),
   auditLogs: (params) => adminHttp.get('/admin/audit-logs', { params }),
   systemConfigAll: () => adminHttp.get('/admin/system-config'),
   systemConfig: (key) => adminHttp.get(`/admin/system-config/${key}`),

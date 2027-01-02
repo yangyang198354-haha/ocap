@@ -1,4 +1,5 @@
 """审批视图（IFC-080~082、IFC-402~407）。"""
+from django.db import transaction
 from django.db.models import Exists, OuterRef, Prefetch, ProtectedError
 from rest_framework import status
 from rest_framework.response import Response
@@ -9,8 +10,9 @@ from apps.core.errors import ApiError
 from apps.core.permissions import IsAdmin, IsCommitteeMember, IsMember, IsMemberOrAdmin
 from apps.core.serializers import page_response
 
+from .flow_admin import flow_page, flow_view, members
 from .models import ApprovalAction, ApprovalFlow, ApprovalInstance, ApprovalStep, StepApprover
-from .services import ApprovalEngine, subject_title
+from .services import ApprovalEngine, _flow_steps, subject_title
 
 MAX_STEPS = 50
 STRATEGIES = {"ANY", "ALL"}
@@ -28,33 +30,41 @@ def _approver_label(user_id: int) -> dict:
     return {**ref, "identity_label": labels[0] if labels else "业委会成员"}
 
 
-def _step_view(step: ApprovalStep) -> dict:
-    return {"order": step.order, "name": step.name, "strategy": step.strategy,
-            "approver_count": step.approvers.count(),
-            "approvers": [_approver_label(row.user_id) for row in step.approvers.all()]}
+def _locked_flow(request, flow_id):
+    flow = ApprovalFlow.objects.select_for_update().filter(id=flow_id).first()
+    if flow is None:
+        raise ApiError("NOT_FOUND", "流程不存在", 404)
+    data = request.data or {}
+    if "expected_version" in data and data["expected_version"] != flow.updated_at.isoformat():
+        raise ApiError("FLOW_CHANGED", "其他管理员已修改该流程，请重新载入后核对。", 409)
+    return flow
 
 
-def flow_view(flow: ApprovalFlow) -> dict:
-    steps = [_step_view(step) for step in flow.steps.prefetch_related("approvers").order_by("order")]
-    if steps:
-        flat_ids = sorted({a["id"] for step in steps for a in step["approvers"]})
-    else:
-        flat_ids = list(flow.approvers.values_list("user_id", flat=True))
-    return {
-        "id": flow.id, "scope": flow.scope, "name": flow.name, "mode": flow.mode,
-        "is_active": flow.is_active, "step_count": len(steps), "steps": steps,
-        "approvers": [_approver_label(uid) for uid in flat_ids],
-    }
+def _name(value, *, step=False):
+    name = value.strip() if isinstance(value, str) else ""
+    if not 1 <= len(name) <= 60:
+        if step:
+            raise ApiError("INVALID_STEPS", "步骤名称须为 1~60 字符", 422)
+        raise ApiError("INVALID_VALUE", "流程名称须为 1~60 字符")
+    return name
 
 
-class FlowSerializer:
-    def __init__(self, rows, many=False, context=None):
-        rows = rows if many else [rows]
-        self.data = [flow_view(r) for r in rows]
+def _ids(values):
+    if not isinstance(values, list):
+        raise ApiError("INVALID_STEPS", "审批人名单格式不正确", 422)
+    ids = {}
+    for value in values:
+        if type(value) not in (int, str) or not str(value).isdecimal() or len(str(value)) > 19:
+            raise ApiError("INVALID_STEPS", "审批人编号不正确", 422)
+        ids[int(value)] = None
+    return list(ids)
 
 
 def _validate_flow_payload(data: dict, scope: str, mode: str, flow: ApprovalFlow | None = None):
     """校验并返回步骤列表；返回 None 表示本次不修改步骤。"""
+    if (not isinstance(scope, str) or not isinstance(mode, str)
+            or scope not in dict(ApprovalFlow.SCOPES) or mode not in dict(ApprovalFlow.MODES)):
+        raise ApiError("INVALID_VALUE", "适用范围或审批方式无效")
     raw_steps = data.get("steps")
     approver_ids = data.get("approver_ids")
     if mode == "HALF_MAJORITY":
@@ -66,10 +76,16 @@ def _validate_flow_payload(data: dict, scope: str, mode: str, flow: ApprovalFlow
             raise ApiError("INVALID_VALUE", "半数以上参与者同意的决议由全体业委会成员投票，不得设置审批人")
         return []
 
-    if raw_steps is None:
-        if approver_ids is None and flow is not None:
+    validate_only = raw_steps is None and approver_ids is None and flow is not None
+    if validate_only:
+        if flow.mode != mode:
+            raise ApiError("INVALID_STEPS", "切换为指定负责人审批时请配置审批步骤", 422)
+        if flow.is_active or data.get("is_active") is not True:
             return None
-        ids = [int(uid) for uid in (approver_ids or [])]
+        # 重新启用时验证原名单，但不重建步骤或迁移旧版单步配置。
+        raw_steps = _flow_steps(flow)
+    if raw_steps is None:
+        ids = _ids(approver_ids or [])
         if not ids:
             raise ApiError("INVALID_VALUE", "指定负责人流程须至少一名审批人")
         raw_steps = [{"name": str(data.get("name") or (flow.name if flow else "") or "审批"),
@@ -77,30 +93,23 @@ def _validate_flow_payload(data: dict, scope: str, mode: str, flow: ApprovalFlow
 
     if not isinstance(raw_steps, list) or not (1 <= len(raw_steps) <= MAX_STEPS):
         raise ApiError("INVALID_STEPS", f"步骤须为 1~{MAX_STEPS} 个", 422)
-    from apps.committee.services import CommitteeQuery
-
+    eligible = set(members().values_list("user_id", flat=True))
     steps = []
     for index, item in enumerate(raw_steps):
         if not isinstance(item, dict):
             raise ApiError("INVALID_STEPS", "步骤格式不合法", 422)
-        name = str(item.get("name") or "")
-        if not (1 <= len(name) <= 60):
-            raise ApiError("INVALID_STEPS", "步骤名称须为 1~60 字符", 422)
+        name = _name(item.get("name"), step=True)
         strategy = item.get("strategy") or "ANY"
-        if strategy not in STRATEGIES:
+        if not isinstance(strategy, str) or strategy not in STRATEGIES:
             raise ApiError("INVALID_STEPS", "步骤策略须为 ANY 或 ALL", 422)
-        ids = []
-        for uid in item.get("approver_ids") or []:
-            uid = int(uid)
-            if uid not in ids:
-                ids.append(uid)
+        ids = _ids(item.get("approver_ids") or [])
         if not ids:
-            raise ApiError("INVALID_STEPS", "每个步骤至少选择一名审批人", 422)
-        for user_id in ids:
-            if not CommitteeQuery.is_member(user_id):
-                raise ApiError("APPROVER_NOT_COMMITTEE_MEMBER", "审批人须为现任业委会成员", 422)
+            raise ApiError("INVALID_STEPS", f"第 {index + 1} 步至少选择一名审批人", 422)
+        if not eligible.issuperset(ids):
+            raise ApiError("APPROVER_NOT_COMMITTEE_MEMBER",
+                           f"第 {index + 1} 步含无审批资格的人员，请重新选择现任业委会成员", 422)
         steps.append({"order": index + 1, "name": name, "strategy": strategy, "approver_ids": ids})
-    return steps
+    return None if validate_only else steps
 
 
 def _save_steps(flow: ApprovalFlow, steps: list[dict]) -> None:
@@ -118,23 +127,14 @@ class AdminFlowListCreateView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request):
-        qs = ApprovalFlow.objects.order_by("id")
-        scope = request.query_params.get("scope")
-        if scope:
-            qs = qs.filter(scope=scope)
-        return page_response(qs, request, FlowSerializer)
+        return flow_page(request)
 
+    @transaction.atomic
     def post(self, request):
         data = request.data or {}
         scope = data.get("scope")
         mode = data.get("mode", "DESIGNATED")
-        if scope not in {"RESOLUTION", "EXPENSE", "INCOME"}:
-            raise ApiError("INVALID_VALUE", "scope 不合法")
-        if mode not in {"DESIGNATED", "HALF_MAJORITY"}:
-            raise ApiError("INVALID_VALUE", "mode 不合法")
-        name = str(data.get("name", ""))
-        if not (1 <= len(name) <= 60):
-            raise ApiError("INVALID_VALUE", "名称须为 1~60 字符")
+        name = _name(data.get("name"))
         steps = _validate_flow_payload(data, scope, mode)
         flow = ApprovalFlow.objects.create(scope=scope, name=name, mode=mode)
         _save_steps(flow, steps or [])
@@ -154,19 +154,21 @@ class AdminFlowDetailView(APIView):
             raise ApiError("NOT_FOUND", "流程不存在", 404)
         return Response(flow_view(flow))
 
+    @transaction.atomic
     def put(self, request, flow_id: int):
-        flow = ApprovalFlow.objects.filter(id=flow_id).first()
-        if flow is None:
-            raise ApiError("NOT_FOUND", "流程不存在", 404)
+        flow = _locked_flow(request, flow_id)
         data = request.data or {}
         scope = data.get("scope", flow.scope)
         mode = data.get("mode", flow.mode)
         steps = _validate_flow_payload(data, scope, mode, flow)
         flow.scope = scope
         flow.mode = mode
-        flow.name = str(data.get("name", flow.name))[:60]
+        if "name" in data:
+            flow.name = _name(data["name"])
         if "is_active" in data:
-            flow.is_active = bool(data["is_active"])
+            if not isinstance(data["is_active"], bool):
+                raise ApiError("INVALID_VALUE", "启用状态无效")
+            flow.is_active = data["is_active"]
         flow.save()
         if steps is not None:
             _save_steps(flow, steps)
@@ -176,10 +178,9 @@ class AdminFlowDetailView(APIView):
                             detail={"op": "update", "steps_count": flow.steps.count()})
         return Response(flow_view(flow))
 
+    @transaction.atomic
     def delete(self, request, flow_id: int):
-        flow = ApprovalFlow.objects.filter(id=flow_id).first()
-        if flow is None:
-            raise ApiError("NOT_FOUND", "流程不存在", 404)
+        flow = _locked_flow(request, flow_id)
         # 物理删除；被审批记录引用时（ApprovalInstance.flow 为 PROTECT）只能停用，
         # 否则历史审批单会失去流程归属。
         used = ApprovalInstance.objects.filter(flow=flow).count()

@@ -1,0 +1,14 @@
+.seat-drawer.el-drawer { background:var(--surface); color:var(--text); --edge:1px solid var(--line); --tint:color-mix(in srgb,var(--accent) 10%,transparent); }
+.seat-drawer .el-drawer__header { color:var(--text); margin:0; padding:18px 20px; border-bottom:var(--edge); }
+.seat-drawer .el-drawer__footer { padding:14px 16px max(14px,env(safe-area-inset-bottom)); border-top:var(--edge); }
+.seat-drawer .sheet { font-size:14px; line-height:1.6; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.seat-drawer h3 { font-size:16px; margin:20px 0 12px; }
+.seat-drawer h3:first-child { margin-top:0; }
+.seat-drawer p { color:var(--muted); font-size:13px; }
+.seat-drawer .warning { padding:10px; background:var(--warning-bg); color:var(--warning); border-radius:var(--radius-sm); margin:12px 0; }
+.seat-drawer .buttons { display:flex; gap:8px; justify-content:flex-end; }
+.seat-drawer .buttons .el-button { margin-left:0; }
+@media (max-width:420px) {
+  .seat-drawer .buttons .el-button { padding-inline:10px; }
+  .seat-drawer .el-drawer__body { padding:14px; }
+}

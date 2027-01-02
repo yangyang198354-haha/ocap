@@ -190,6 +190,7 @@ class IdentityService:
             for seat in Seat.objects.filter(user=user, status="ACTIVE"):
                 seat.status = "INVALIDATED"
                 seat.active_slot = None
+                seat.ended_at = timezone.now()
                 seat.end_reason = "ACCOUNT_CANCELLED"
                 seat.save()
             AccountService.tombstone(user)

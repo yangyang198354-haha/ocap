@@ -424,7 +424,7 @@ describe('管理端页面', () => {
 
   it('TC-UNIT-541 / AC-159-02、AC-256-01/02、REQ-FUNC-292：登记任职信息对话框没有"用户 ID"输入框；新：逐级选专有部分(UnitCascader，管理端选项接口)→选清册业主(姓名+完整手机号)→提交 registry_owner_id 且不含 user_id', async () => {
     const wrapper = await mountAdmin(AdminSeats, {
-      '/admin/committee/seats': { count: 0, results: [] }, '/admin/committee/config': { cap_member: 5 },
+      '/admin/committee/seats': { count: 0, results: [] }, '/admin/committee/config': { cap_member: 5, term_months_member:36, occupied:{ MEMBER:0 } },
       '/admin/registry/unit-options': { level: 'building', skipped: [], has_empty: false, options: [{ value: '1' }] },
       '/admin/committee/owner-candidates': { unit_id: 5, specific_part: '1栋1单元9层902号', owners: [
         { owner_id: 11, name: '业主甲', phone: '13800000001', seated: false, registered: false },
@@ -435,6 +435,8 @@ describe('管理端页面', () => {
     const dialog = document.body
     const placeholders = [...dialog.querySelectorAll('input')].map((i) => i.getAttribute('placeholder') || '')
     expect(placeholders.join('|')).not.toMatch(/用户 ?ID|用户编号|搜索用户/)
+    dialog.querySelectorAll('.seat-holder-picker .el-radio-button input')[1].click()
+    await flush()
     const cascader = wrapper.findComponent({ name: 'UnitCascader' })
     expect(cascader.exists()).toBe(true)
     cascader.vm.$emit('update:modelValue', 5)
@@ -446,13 +448,18 @@ describe('管理端页面', () => {
     const radios = [...dialog.querySelectorAll('.seat-holder-owners input[type=radio]')]
     expect(radios).toHaveLength(2)
     expect(radios[1].disabled).toBe(true)
+    const expected = { position:'MEMBER', occupied:0, cap:5, holder:{name:'业主甲'}, bind_state:'PENDING_BIND', term_months:36,
+      term_start:'2027-01-01', term_end:'2030-01-01' }
+    adminHttp.post.mockResolvedValueOnce(expected)
     radios[0].click()
     await flush()
+    expect(adminHttp.post).toHaveBeenCalledWith('/admin/committee/seats/preview', { registry_owner_id:11, position:'MEMBER' })
+    expect(dialog.textContent).toContain('2030-01-01')
     adminHttp.post.mockResolvedValue({})
-    const save = [...dialog.querySelectorAll('button')].find((b) => b.textContent.trim() === '保存')
+    const save = dialog.querySelector('.seat-record .save')
     save.click()
     await flush()
-    expect(adminHttp.post).toHaveBeenCalledWith('/admin/committee/seats', { registry_owner_id: 11, position: 'MEMBER' })
+    expect(adminHttp.post).toHaveBeenCalledWith('/admin/committee/seats', { registry_owner_id: 11, position: 'MEMBER', expected })
     expect(JSON.stringify(adminHttp.post.mock.calls)).not.toContain('user_id')
   })
 
@@ -462,7 +469,9 @@ describe('管理端页面', () => {
       '/admin/committee/config': {}
     })
     messageBox.confirm.mockRejectedValue('cancel')
-    await buttonOf(wrapper, '撤销').trigger('click')
+    await buttonOf(wrapper, '管理').trigger('click')
+    await flush()
+    document.querySelector('.seat-record .revoke').click()
     await flush()
     expect(adminHttp.delete).not.toHaveBeenCalled()
     document.body.innerHTML = ''
@@ -664,7 +673,7 @@ describe('确认弹窗覆盖与界面文案守护（静态）', () => {
 
   it('TC-UNIT-549 / AC-150-01、AC-159-02：页面源码中不再有"专有部分 ID"或"用户 ID"的手输控件', () => {
     // 扫描范围加入拆分后的新文件（Units.vue 的内容已迁至 portal/units/*）
-    const rels = ['portal/Units.vue', 'admin/AdminSeats.vue', 'admin/AdminFlows.vue',
+    const rels = ['portal/Units.vue', 'admin/AdminSeats.vue', 'admin/SeatDrawer.vue', 'admin/AdminFlows.vue',
       ...fs.readdirSync(path.join(ROOT, 'frontend/src/portal/units')).map((f) => `portal/units/${f}`)]
     for (const rel of rels) {
       const src = fs.readFileSync(path.join(ROOT, 'frontend/src', rel), 'utf8')

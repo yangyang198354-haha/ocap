@@ -185,9 +185,12 @@ describe('US-264 / US-265：席位表格', () => {
     }))
   }
 
-  it('TC-UNIT-1504：主表 15 列（含楼栋/单元/楼层/房号/面积）、默认 bucket=active、展开后请求 bucket=ended', async () => {
+  it('TC-UNIT-1504：精简 7 列，逐列核对 15 列（含楼栋/单元/楼层/房号/面积）、默认 bucket=active、查看历史时请求 bucket=ended', async () => {
     mockSeats()
     const { wrapper } = await mountPage(AdminSeats)
+    await flush()
+    expect(wrapper.findAll('th').map(th => th.text())).toEqual(['任职人员','联系电话','专有部分','职位','账号绑定','任期','操作'])
+    await wrapper.findAll('.modes button')[1].trigger('click')
     await flush()
     const headers = wrapper.findAll('th').map((th) => th.text().trim())
     for (const label of ['昵称', '姓名', '联系电话', '专有部分坐落', '楼栋', '单元', '楼层', '房号',
@@ -198,8 +201,10 @@ describe('US-264 / US-265：席位表格', () => {
     expect(first.bucket).toBe('active')
     expect(wrapper.text()).toContain('13800000001')  // REQ-FUNC-292：管理后台显示完整手机号
     expect(wrapper.text()).toContain('住宅')
-    expect(wrapper.text()).toContain('资格失效 / 已结束（2）')  // AC-265-01：展开前显示条数
-    await wrapper.find('.el-collapse-item__header').trigger('click')
+    const history = wrapper.findAll('.quality button').at(-1)
+    expect(history.text()).toMatch(/历史记录\s*2/)
+    await history.trigger('click')
+    localStorage.removeItem('admin.seats.audit')
     await flush()
     const calls = adminHttp.get.mock.calls.filter((c) => c[0] === '/admin/committee/seats')
     expect(calls.at(-1)[1].params.bucket).toBe('ended')

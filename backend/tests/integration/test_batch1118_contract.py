@@ -127,12 +127,12 @@ class Batch1118ContractTests(SeatHolderBase):
         _, owner, _, _ = self.reg_unit(name="业主乙", room="960")
         self.pending_seat(owner)
         seat_row = self.api("get", "/admin/committee/seats", token=self.admin_token).json()["results"][0]
-        seats_src = text("admin/AdminSeats.vue")
+        seats_src = text("admin/AdminSeats.vue") + text("admin/seats.js")
         self.assertLessEqual(set(re.findall(r"row\.holder\??\.(\w+)", seats_src)), set(seat_row["holder"]))
         self.assertLessEqual(set(re.findall(r"row\.(bind_state)\b", seats_src)), set(seat_row))
         cfg = self.assert_ok(self.api("get", "/admin/committee/config", token=self.admin_token)).json()
         hint = cfg["half_majority_hint"]
-        self.assertLessEqual(set(re.findall(r"hint\.(\w+)", seats_src)) - {"value"}, set(hint))
+        self.assertLessEqual(set(re.findall(r"\bhint\.(\w+)", seats_src.split("<style")[0])) - {"value"}, set(hint))
         self.assertEqual(hint["pending_bind"], 1)
         self.assertEqual(hint["need_agree"], hint["denominator"] // 2 + 1)
         self.assertEqual(hint["can_pass"], (hint["denominator"] - hint["pending_bind"]) >= hint["need_agree"])

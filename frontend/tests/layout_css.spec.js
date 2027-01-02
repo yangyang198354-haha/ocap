@@ -201,9 +201,9 @@ describe('管理端表格宽度（ADR-121，R-02，AC-231-02）', () => {
 
   it('TC-UNIT-874 / AC-231-02、AC-219-02：除已批准加宽并对整体横向滚动的表格外，其余管理端表格合计 ≤ 1090px（设计上限 1110）', () => {
     expect(tables.length).toBeGreaterThanOrEqual(10)
-    // 房屋关系、申诉和两张席位表保留经批准的宽表布局。
+    // 房屋关系、申诉和席位核对表保留经批准的宽表布局。
     const wide = new Set(['AdminMemberships.vue#0', 'AdminAppeals.vue#0',
-      'AdminSeats.vue#0', 'AdminSeats.vue#1'])
+      'AdminSeats.vue#0'])
     const over = tables.filter((t) => !wide.has(t.id) && t.total > BUDGET).map((t) => `${t.id}=${t.total}`)
     expect(over).toEqual([])
   })
@@ -212,7 +212,9 @@ describe('管理端表格宽度（ADR-121，R-02，AC-231-02）', () => {
     const by = Object.fromEntries(tables.map((t) => [t.id, t]))
     expect(by['AdminRegistry.vue#0']).toMatchObject({ cols: 9, total: 980 })
     expect(by['AdminMemberships.vue#0']).toMatchObject({ cols: 13, total: 1550 })
-    expect(by['AdminSeats.vue#0']).toMatchObject({ cols: 15, total: 1590 })
+    // 席位核对模式按历史记录的最大宽度统计，当前任职少两列。
+    expect(by['AdminSeats.vue#0']).toMatchObject({ cols: 17, total: 1850 })
+    expect(read('frontend/src/admin/AdminSeats.vue')).toContain('.audit { min-width:1590px; }')
     expect(by['AdminAppeals.vue#0']).toMatchObject({ cols: 10, total: 1750 })
     expect(by['AdminUsers.vue#1']).toMatchObject({ cols: 9, total: 1085 })
     expect(by['AdminUsers.vue#0']).toMatchObject({ cols: 4, total: 480 })

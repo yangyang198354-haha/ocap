@@ -5,6 +5,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.core.audit import AuditActor, AuditService
+from apps.core.errors import ApiError
 
 from .effective import effective_q
 from .models import CommitteeConfig, Seat
@@ -97,12 +98,10 @@ class CommitteeQuery:
 
 class CommitteeCommands:
     @staticmethod
-    def grant(*, user_id: int | None = None, registry_owner_id: int | None = None, position: str,
-              term_start: date, admin_id: int) -> Seat:
+    def plan_grant(*, user_id: int | None, registry_owner_id: int | None, position: str,
+                   term_start: date, replacing: Seat | None = None) -> dict:
         """恰好一个 user_id / registry_owner_id（IFC-347/348）。registry_owner_id：授予给清册业主，
         已认证用户存在则直接绑定，否则为待绑定席位（user 为空，占名额、计入分母）。"""
-        from apps.core.errors import ApiError
-
         if (user_id is None) == (registry_owner_id is None):
             raise ApiError("INVALID_VALUE", "user_id 与 registry_owner_id 须恰好给一个")
         owner = None
@@ -121,29 +120,69 @@ class CommitteeCommands:
         config = CommitteeConfig.load()
         term_months = getattr(config, TERM_FIELDS[position])
         if not term_months:
-            from apps.core.errors import ApiError
-
             raise ApiError("TERM_NOT_CONFIGURED", "该身份任期未配置", 409)
         cap = getattr(config, CAP_FIELDS[position])
         if cap is None:
-            from apps.core.errors import ApiError
-
             raise ApiError("CAP_NOT_CONFIGURED", "该身份人数上限未配置", 409)
         term_end = add_months(term_start, term_months)
         if term_end <= timezone.localdate():  # IFC-312：结束日须严格晚于今天（AC-205-02/03）
-            from apps.core.errors import ApiError
-
             raise ApiError("INVALID_VALUE", f"按配置任期，该席位已于 {term_end:%Y-%m-%d} 结束，无法登记平台角色")
+        active = Seat.objects.filter(status="ACTIVE")
+        if replacing:
+            active = active.exclude(pk=replacing.pk)
         bound_user_id = user_id
         if owner is not None:
             from .binding import SeatBinding
 
-            if Seat.objects.filter(holder_owner_id=owner.id, status="ACTIVE").exists():
+            if active.filter(holder_owner_id=owner.id).exists():
                 raise ApiError("ALREADY_SEATED", "该业主已有有效的平台角色", 409)
             bound_user_id = SeatBinding.certified_user_of(owner)  # AC-256-05：已认证则直接对应注册用户
         # 注意：下面两项计数有意含"未生效"席位（Q-OA-28=A），不使用 effective_q
-        if bound_user_id is not None and Seat.objects.filter(user_id=bound_user_id, status="ACTIVE").exists():
+        if bound_user_id is not None and active.filter(user_id=bound_user_id).exists():
             raise ApiError("ALREADY_SEATED", "该用户已有有效的平台角色", 409)
+        current = active.filter(position=position).count()
+        if current >= cap:
+            raise ApiError("CAP_REACHED", "该职位已达人数上限", 409)
+        return {
+            "position": position, "term_start": term_start.isoformat(), "term_end": term_end.isoformat(),
+            "term_months": term_months, "cap": cap, "occupied": current, "holder": holder,
+            "bound_id": bound_user_id, "bind_state": "BOUND" if bound_user_id is not None else "PENDING_BIND",
+        }
+
+    @staticmethod
+    def change_start(seat: Seat) -> date:
+        return max(seat.term_start, timezone.localdate())
+
+    @staticmethod
+    def plan_change(seat, position):
+        if position == seat.position:
+            raise ApiError("INVALID_VALUE", "请选择不同的职位")
+        plan = CommitteeCommands.plan_grant(
+            user_id=seat.user_id, registry_owner_id=None if seat.user_id else seat.holder_owner_id,
+            position=position, term_start=CommitteeCommands.change_start(seat), replacing=seat)
+        plan.update(seat_id=seat.id, previous=seat.position,
+                    previous_occupied=Seat.objects.filter(position=seat.position, status="ACTIVE").count())
+        return plan
+
+    @staticmethod
+    def check_plan(expected, actual):
+        # 兼容未传预览的旧客户端。写入始终使用服务端重新计算的结果。
+        if expected is not None and expected != actual:
+            raise ApiError("SEAT_CHANGED", "任职信息或名额已变化，请重新核对后提交", 409)
+
+    @staticmethod
+    def grant(*, user_id: int | None = None, registry_owner_id: int | None = None, position: str,
+              term_start: date, admin_id: int, expected=None) -> Seat:
+        plan = CommitteeCommands.plan_grant(user_id=user_id, registry_owner_id=registry_owner_id,
+                                            position=position, term_start=term_start)
+        CommitteeCommands.check_plan(expected, plan)
+        return CommitteeCommands._issue(plan, admin_id)
+
+    @staticmethod
+    def _issue(plan, admin_id):
+        position = plan["position"]
+        term_start = date.fromisoformat(plan["term_start"])
+        bound_user_id, holder = plan["bound_id"], plan["holder"]
         extra: dict = {}
         if holder is not None:
             extra = {"holder_owner_id": holder.get("owner_id"), "holder_unit_text": holder.get("unit_text") or "",
@@ -152,53 +191,40 @@ class CommitteeCommands:
                 extra["bound_at"] = timezone.now()
         try:
             with transaction.atomic():
-                current = Seat.objects.filter(status="ACTIVE", position=position).count()
-                if current >= cap:
-                    raise ApiError("CAP_REACHED", "该身份在任人数已达上限", 409)
                 seat = Seat.objects.create(
                     user_id=bound_user_id, position=position, term_start=term_start,
-                    term_end=term_end, granted_by_admin_id=admin_id,
+                    term_end=date.fromisoformat(plan["term_end"]), granted_by_admin_id=admin_id,
                     active_slot=1, **extra,
                 )
         except IntegrityError as exc:  # 并发下唯一约束兜底（每人/每清册业主至多一个有效席位）
             raise ApiError("ALREADY_SEATED", "该业主或用户已有有效的平台角色", 409) from exc
         detail: dict = {"user_id": bound_user_id, "position": position}
-        if owner is not None:  # 用户 ID 授予路径的审计内容保持不变（TC-INT-708）；本字段不含手机号
-            detail["holder"] = {"owner_id": owner.id, "unit": holder["unit_text"], "owner_name": holder["name"]}
+        if holder is not None:  # 用户 ID 授予路径的审计内容保持不变（TC-INT-708）；本字段不含手机号
+            detail["holder"] = {"owner_id": holder["owner_id"], "unit": holder["unit_text"], "owner_name": holder["name"]}
         AuditService.record(actor=AuditActor("ADMIN", admin_id, f"管理员{admin_id}"),
                             action="SEAT_GRANTED", object_type="seat", object_id=str(seat.id),
                             result="SUCCESS", detail=detail)
         return seat
 
     @staticmethod
-    def change(seat: Seat, *, position: str, admin_id: int) -> Seat:
+    def change(seat: Seat, *, position: str, admin_id: int, expected=None) -> Seat:
         if seat.position == position:
             return seat
-        config = CommitteeConfig.load()
-        if not getattr(config, TERM_FIELDS[position]):
-            from apps.core.errors import ApiError
-
-            raise ApiError("TERM_NOT_CONFIGURED", "该身份任期未配置", 409)
-        today = timezone.localdate()
-        # IFC-312：旧席位未生效（开始日在将来）时新席位沿用旧开始日，不让变更提前生效
-        new_start = seat.term_start if seat.term_start > today else today
+        plan = CommitteeCommands.plan_change(seat, position)
+        CommitteeCommands.check_plan(expected, plan)
         with transaction.atomic():
             seat.status = "REPLACED"
             seat.active_slot = None
             seat.ended_at = timezone.now()
             seat.end_reason = "CHANGED"
             seat.save()
-            if seat.user_id is not None:
-                new_seat = CommitteeCommands.grant(user_id=seat.user_id, position=position,
-                                                   term_start=new_start, admin_id=admin_id)
-                if seat.holder_owner_id or seat.holder_name:  # 保留清册业主记录（IFC-347 change 语义）
-                    Seat.objects.filter(id=new_seat.id).update(
-                        holder_owner_id=seat.holder_owner_id, holder_unit_text=seat.holder_unit_text,
-                        holder_name=seat.holder_name, bound_at=seat.bound_at)
-                    new_seat.refresh_from_db()
-            else:  # 待绑定席位可变更职位，仍待绑定（或授予时已有认证用户则直接绑定）
-                new_seat = CommitteeCommands.grant(registry_owner_id=seat.holder_owner_id, position=position,
-                                                   term_start=new_start, admin_id=admin_id)
+            new_seat = CommitteeCommands._issue(plan, admin_id)
+            if seat.user_id is not None and (seat.holder_owner_id or seat.holder_name):
+                # 已绑定的席位按账号变更，同时保留登记时的清册快照。
+                Seat.objects.filter(id=new_seat.id).update(
+                    holder_owner_id=seat.holder_owner_id, holder_unit_text=seat.holder_unit_text,
+                    holder_name=seat.holder_name, bound_at=seat.bound_at)
+                new_seat.refresh_from_db()
         AuditService.record(actor=AuditActor("ADMIN", admin_id, f"管理员{admin_id}"),
                             action="SEAT_CHANGED", object_type="seat", object_id=str(new_seat.id),
                             result="SUCCESS", detail={"from": seat.position, "to": position})
@@ -255,6 +281,8 @@ class CommitteeCommands:
                 seat.active_slot = None
                 seat.save()
                 primary.status = "MERGED"
+                primary.ended_at = timezone.now()
+                primary.end_reason = "ACCOUNT_MERGED"
                 primary.active_slot = None
                 primary.save()
                 CommitteeCommands._audit_merge_invalidated(primary)
@@ -266,6 +294,8 @@ class CommitteeCommands:
                 moved.append(f"upgrade:{seat.id}")
             else:
                 seat.status = "MERGED"
+                seat.ended_at = timezone.now()
+                seat.end_reason = "ACCOUNT_MERGED"
                 seat.active_slot = None
                 seat.save()
                 CommitteeCommands._audit_merge_invalidated(seat)

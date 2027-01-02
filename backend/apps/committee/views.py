@@ -2,7 +2,8 @@
 import re
 from datetime import timedelta
 
-from django.db.models import Exists, OuterRef, Q
+from django.db import transaction
+from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
@@ -15,7 +16,7 @@ from apps.registry.models import RegistryOwner, RegistryPhone
 from apps.residency.models import Membership
 from apps.residency.services import MembershipService
 
-from .effective import is_effective
+from .effective import effective_q, is_effective
 from .binding import SeatBinding
 from .models import CommitteeConfig, Seat
 from .services import CAP_FIELDS, CommitteeCommands, CommitteeQuery
@@ -40,7 +41,7 @@ def seat_view(seat: Seat, holder_detail: dict | None = None) -> dict:
         "user": ({"id": user.id, "account_no": user.identity_label, "nickname": user.nickname,
                   "phone": user.phone or None} if user is not None else None),
         "term_start": seat.term_start, "term_end": seat.term_end, "status": seat.status,
-        "end_reason": seat.end_reason,
+        "end_reason": seat.end_reason, "ended_at": timezone.localtime(seat.ended_at) if seat.ended_at else None,
         "effective": is_effective(seat, timezone.localdate()),
         # IFC-349：持有人信息；不含手机号
         "holder": {"kind": "REGISTRY_OWNER" if is_registry_holder else "USER",
@@ -77,7 +78,7 @@ def _holder_details(seats: list) -> dict[int, dict]:
         for row in RegistryPhone.objects.filter(owner_id__in=owner_ids).values("owner_id", "phone"):
             owner_phones.setdefault(row["owner_id"], row["phone"])
     return {s.id: _build_holder_detail(s, memberships.get(s.user_id), s.holder_owner,
-                                       owner_phones.get(s.holder_owner_id))
+                                       owner_phones.get(s.holder_owner_id, ""))
             for s in seats}
 
 
@@ -99,7 +100,10 @@ def _certified_real_name(membership, phone: str | None) -> str | None:
 def _build_holder_detail(seat: Seat, membership, owner, owner_phone=None) -> dict:
     from apps.registry import display as registry_display
 
-    unit = membership.unit if membership is not None else (owner.unit if owner is not None else None)
+    # 登记时指定的房屋优先，避免一人多房时展示最近认证的另一套房。
+    unit = owner.unit if owner is not None else (membership.unit if membership is not None else None)
+    if seat.holder_unit_text and unit and unit.specific_part != seat.holder_unit_text:
+        unit = None
     name = None
     if owner is not None:
         name = owner.name or None
@@ -141,10 +145,33 @@ class SeatSerializer:
         self.data = [seat_view(r, details.get(r.id)) for r in rows]
 
 
+def _search(field, term):
+    if field == "nickname":
+        return Q(user__nickname__icontains=term) | Q(user__account_no__icontains=term)
+    if field == "phone":
+        phone = re.sub(r"\D", "", term)
+        if not phone:
+            return Q()
+        phones = RegistryPhone.objects.filter(owner_id=OuterRef("holder_owner_id"), phone__icontains=phone)
+        return Q(user__phone__icontains=phone) | Q(Exists(phones))
+    memberships = Membership.objects.filter(user_id=OuterRef("user_id"), ended_at__isnull=True)
+    if field == "name":
+        certified = memberships.filter(role__in=("HEAD", "OWNER")).filter(
+            Q(registry_owner__name__icontains=term)
+            | Q(unit__owners__name__icontains=term, unit__owners__phones__phone=OuterRef("user__phone"))
+        )
+        return Q(holder_owner__name__icontains=term) | Q(holder_name__icontains=term) | Q(Exists(certified))
+    units = memberships.filter(Q(unit__specific_part__icontains=term) | Q(unit__room__icontains=term))
+    return (Q(holder_owner__unit__specific_part__icontains=term) | Q(holder_owner__unit__room__icontains=term)
+            | Q(holder_unit_text__icontains=term) | Q(Exists(units)))
+
+
 class AdminSeatListCreateView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request):
+        if self.preview:
+            self.http_method_not_allowed(request)
         qs = Seat.objects.select_related("user", "holder_owner__unit").order_by("-id")
         position = request.query_params.get("position")
         status_param = request.query_params.get("status")
@@ -154,13 +181,7 @@ class AdminSeatListCreateView(APIView):
             qs = qs.filter(status=status_param)
         # MOD-157 / IFC-372：分桶与楼栋/单元/楼层过滤（ADR-152）
         bucket = request.query_params.get("bucket", "active")
-        ended_count = None
-        if bucket == "active":
-            ended_count = qs.filter(status__in=ENDED_STATUSES).count()  # AC-265-01：折叠区标题条数
-            qs = qs.filter(status="ACTIVE")
-        elif bucket == "ended":
-            qs = qs.filter(status__in=ENDED_STATUSES)
-        else:
+        if bucket not in ("active", "ended"):
             raise ApiError("INVALID_QUERY", "bucket 取值不合法")
         # REQ-FUNC-292：楼栋/单元/楼层/房号四个过滤控件
         for param, field in (("building", "building"), ("unit_no", "unit_no"),
@@ -176,51 +197,65 @@ class AdminSeatListCreateView(APIView):
             qs = qs.filter(
                 Q(**{f"holder_owner__unit__{field}__{lookup}": value}) | Q(Exists(member_units))
             )
-        # REQ-FUNC-291：与业主清册一致的昵称/姓名/电话/专有部分搜索（作用于在任与失效两个分桶）
-        nickname = (request.query_params.get("nickname") or "").strip()
-        if nickname:
-            qs = qs.filter(Q(user__nickname__icontains=nickname) | Q(user__account_no__icontains=nickname))
-        name_keyword = (request.query_params.get("name") or "").strip()
-        if name_keyword:
-            # 已绑定用户按用户授予的席位没有清册快照：姓名搜索同时匹配其认证实名
-            certified_name_users = Membership.objects.filter(
-                user_id=OuterRef("user_id"), ended_at__isnull=True, role__in=("HEAD", "OWNER"),
-            ).filter(
-                Q(registry_owner__name__icontains=name_keyword)
-                | Q(unit__owners__name__icontains=name_keyword,
-                    unit__owners__phones__phone=OuterRef("user__phone"))
-            )
-            qs = qs.filter(Q(holder_owner__name__icontains=name_keyword)
-                           | Q(holder_name__icontains=name_keyword)
-                           | Q(Exists(certified_name_users)))
-        phone = re.sub(r"\D", "", request.query_params.get("phone") or "")
-        if phone:
-            owner_phones = RegistryPhone.objects.filter(
-                owner_id=OuterRef("holder_owner_id"), phone__icontains=phone,
-            ).values("owner_id")
-            qs = qs.filter(Q(user__phone__icontains=phone) | Q(Exists(owner_phones)))
-        unit_keyword = (request.query_params.get("unit_keyword") or "").strip()
-        if unit_keyword:
-            member_units = Membership.objects.filter(
-                user_id=OuterRef("user_id"), ended_at__isnull=True,
-            ).filter(Q(unit__specific_part__icontains=unit_keyword) | Q(unit__room__icontains=unit_keyword)
-                     ).values("user_id")
-            qs = qs.filter(
-                Q(holder_owner__unit__specific_part__icontains=unit_keyword)
-                | Q(holder_owner__unit__room__icontains=unit_keyword)
-                | Q(holder_unit_text__icontains=unit_keyword)
-                | Q(Exists(member_units))
-            )
-        response = page_response(qs, request, SeatSerializer)
-        if ended_count is not None:
-            response.data["ended_count"] = ended_count
+        for field in ("nickname", "name", "phone", "unit_keyword"):
+            term = request.query_params.get(field, "").strip()
+            if term:
+                qs = qs.filter(_search(field, term))
+        term = request.query_params.get("q", "").strip()
+        if term:
+            search = _search("nickname", term) | _search("name", term) | _search("unit_keyword", term)
+            if re.fullmatch(r"[0-9 +()-]+", term) and re.search(r"[0-9]", term):
+                search |= _search("phone", term)
+            qs = qs.filter(search)
+
+        today = timezone.localdate()
+        binding = {
+            "BOUND": Q(user__isnull=False),
+            "PENDING_BIND": Q(user__isnull=True, bind_conflict_at__isnull=True),
+            "CONFLICT": Q(user__isnull=True, bind_conflict_at__isnull=False),
+        }
+        terms = {
+            "effective": effective_q(today),
+            "future": Q(term_start__gt=today),
+            "expiring": effective_q(today) & Q(term_end__lte=today + timedelta(days=30)),
+        }
+        # 先应用通用条件，再统计各标签。历史记录不受当前任期和绑定筛选影响。
+        history = qs.filter(status__in=ENDED_STATUSES)
+        current = qs.filter(status="ACTIVE")
+        for param, choices in (("binding", binding), ("term", terms)):
+            value = request.query_params.get(param)
+            if value:
+                if value not in choices:
+                    raise ApiError("INVALID_QUERY", "无效的绑定或任期状态")
+                current = current.filter(choices[value])
+        scopes = {
+            "active": Q(status="ACTIVE"), "pending": binding["PENDING_BIND"], "conflict": binding["CONFLICT"],
+            "future": terms["future"], "expiring": terms["expiring"],
+            "voting": effective_q(today) & Q(position__in=["CHAIR", "VICE_CHAIR", "MEMBER"], user__isnull=True),
+        }
+        scope = request.query_params.get("scope", "active")
+        if scope not in scopes:
+            raise ApiError("INVALID_QUERY", "无效的席位范围")
+        counts = current.aggregate(**{key: Count("pk", filter=condition) for key, condition in scopes.items()})
+        counts["ended"] = history.count()
+        result = history if bucket == "ended" else current.filter(scopes[scope])
+        response = page_response(result, request, SeatSerializer)
+        response.data.update(ended_count=counts["ended"], counts=counts, today=today)
         return response
 
+    preview = False
+
+    @transaction.atomic
     def post(self, request):
         data = request.data or {}
-        position = data.get("position")
-        if position not in {"CHAIR", "VICE_CHAIR", "MEMBER", "REPRESENTATIVE"}:
-            raise ApiError("INVALID_VALUE", "position 不合法")
+        position = _position(data)
+        if self.preview and "seat_id" in data:
+            seat_id = data["seat_id"]
+            if type(seat_id) is not int or not 0 < seat_id < 2 ** 63:
+                raise ApiError("INVALID_VALUE", "席位编号无效")
+            return Response(CommitteeCommands.plan_change(_active_seat(seat_id, lock=False), position))
+        if not self.preview:
+            _lock_config()
         has_user, has_owner = data.get("user_id") is not None, data.get("registry_owner_id") is not None
         if has_user == has_owner:  # IFC-348：恰好给一个
             raise ApiError("INVALID_VALUE", "user_id 与 registry_owner_id 须恰好给一个")
@@ -228,7 +263,7 @@ class AdminSeatListCreateView(APIView):
         registry_owner_id = None
         if has_owner:
             raw = data.get("registry_owner_id")
-            if isinstance(raw, bool) or not isinstance(raw, int):
+            if type(raw) is not int or not 0 < raw < 2 ** 63:
                 raise ApiError("INVALID_VALUE", "registry_owner_id 不合法")
             registry_owner_id = raw
         else:
@@ -238,7 +273,7 @@ class AdminSeatListCreateView(APIView):
                 raise ApiError("INVALID_VALUE", "user_id 不合法") from exc
             from apps.accounts.models import User
 
-            if not User.objects.filter(id=user_id).exists():
+            if not 0 < user_id < 2 ** 63 or not User.objects.filter(id=user_id).exists():
                 raise ApiError("NOT_FOUND", "用户不存在", 404)
             if not MembershipService.is_owner_of_any(user_id):
                 raise ApiError("NOT_AN_OWNER", "目标须是有效产权业主", 422)
@@ -251,32 +286,59 @@ class AdminSeatListCreateView(APIView):
         # IFC-312：不再限制开始日早于今天；上界防止 add_months 对极大日期抛 ValueError [ASSUMPTION] OQ-04
         if term_start > timezone.localdate() + timedelta(days=TERM_START_MAX_DAYS):
             raise ApiError("INVALID_VALUE", "任期开始日过远")
+        if self.preview:
+            plan = CommitteeCommands.plan_grant(user_id=user_id, registry_owner_id=registry_owner_id,
+                                                position=position, term_start=term_start)
+            return Response(plan)
         seat = CommitteeCommands.grant(user_id=user_id, registry_owner_id=registry_owner_id,
-                                       position=position, term_start=term_start, admin_id=request.user.id)
+                                       position=position, term_start=term_start, admin_id=request.user.id,
+                                       expected=data.get("expected"))
         return Response(seat_view(seat), status=status.HTTP_201_CREATED)
+
+
+def _position(data):
+    position = data.get("position")
+    if not isinstance(position, str) or position not in CAP_FIELDS:
+        raise ApiError("INVALID_VALUE", "请选择有效职位")
+    return position
+
+
+def _lock_config():
+    # 所有管理员登记和变更按同一配置行串行核验名额，包括首次初始化配置的情况。
+    CommitteeConfig.load()
+    CommitteeConfig.objects.select_for_update().get(pk=1)
+
+
+def _active_seat(seat_id, *, lock=True):
+    if not 0 < seat_id < 2 ** 63:
+        raise ApiError("NOT_FOUND", "平台角色记录不存在", 404)
+    qs = Seat.objects.select_for_update() if lock else Seat.objects
+    seat = qs.filter(id=seat_id).first()
+    if seat is None:
+        raise ApiError("NOT_FOUND", "平台角色记录不存在", 404)
+    if seat.status != "ACTIVE":
+        raise ApiError("ALREADY_ENDED", "平台角色已失效", 409)
+    return seat
 
 
 class AdminSeatDetailView(APIView):
     permission_classes = [IsAdmin]
 
+    @transaction.atomic
     def patch(self, request, seat_id: int):
-        seat = Seat.objects.select_related("user").filter(id=seat_id).first()
-        if seat is None:
-            raise ApiError("NOT_FOUND", "平台角色记录不存在", 404)
-        if seat.status != "ACTIVE":
-            raise ApiError("ALREADY_ENDED", "平台角色已失效", 409)
-        position = (request.data or {}).get("position")
-        if position not in {"CHAIR", "VICE_CHAIR", "MEMBER", "REPRESENTATIVE"}:
-            raise ApiError("INVALID_VALUE", "position 不合法")
-        seat = CommitteeCommands.change(seat, position=position, admin_id=request.user.id)
+        _lock_config()
+        seat = _active_seat(seat_id)
+        data = request.data or {}
+        position = _position(data)
+        seat = CommitteeCommands.change(seat, position=position, admin_id=request.user.id,
+                                        expected=data.get("expected"))
         return Response(seat_view(seat))
 
+    @transaction.atomic
     def delete(self, request, seat_id: int):
-        seat = Seat.objects.select_related("user").filter(id=seat_id).first()
-        if seat is None:
-            raise ApiError("NOT_FOUND", "平台角色记录不存在", 404)
-        if seat.status != "ACTIVE":
-            raise ApiError("ALREADY_ENDED", "平台角色已失效", 409)
+        seat = _active_seat(seat_id)
+        CommitteeCommands.check_plan((request.data or {}).get("expected"),
+                                     {"position": seat.position, "bound_id": seat.user_id})
         CommitteeCommands.revoke(seat, admin_id=request.user.id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -369,7 +431,8 @@ class AdminCommitteeConfigView(APIView):
                     raise ApiError("INVALID_VALUE", f"{field} 取值须在 {low}~{high}")
                 setattr(config, field, value)
         config.updated_by_admin_id = request.user.id
-        config.save()
+        config.save(update_fields=[field for field in limits if data.get(field) is not None]
+                                  + ["updated_by_admin_id", "updated_at"])
         from apps.core.audit import AuditActor, AuditService
 
         AuditService.record(actor=AuditActor("ADMIN", request.user.id, request.user.username),
@@ -383,9 +446,11 @@ def config_view(config: CommitteeConfig) -> dict:
               ["cap_chair", "cap_vice", "cap_member", "cap_rep", "term_months_chair",
                "term_months_vice", "term_months_member", "term_months_rep"]}
     over_cap = []
+    occupied = dict(Seat.objects.filter(status="ACTIVE").order_by().values_list("position").annotate(n=Count("pk")))
+    result["occupied"] = {key: occupied.get(key, 0) for key in CAP_FIELDS}
     for position, field in CAP_FIELDS.items():
         cap = getattr(config, field)
-        current = Seat.objects.filter(status="ACTIVE", position=position).count()
+        current = occupied.get(position, 0)
         if cap is not None and current > cap:
             over_cap.append({"position": position, "current": current, "cap": cap})
     result["over_cap"] = over_cap

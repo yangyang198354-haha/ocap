@@ -302,8 +302,11 @@ const admin = {
   }),
   seats: (params) => adminHttp.get('/admin/committee/seats', { params }),
   createSeat: (data) => adminHttp.post('/admin/committee/seats', data),
+  previewSeat: (data) => adminHttp.post('/admin/committee/seats/preview', data),
   updateSeat: (id, data) => adminHttp.patch(`/admin/committee/seats/${id}`, data),
-  deleteSeat: (id) => adminHttp.delete(`/admin/committee/seats/${id}`),
+  deleteSeat: (id, expected) => expected
+    ? adminHttp.delete(`/admin/committee/seats/${id}`, { data: { expected } })
+    : adminHttp.delete(`/admin/committee/seats/${id}`),
   committeeConfig: () => adminHttp.get('/admin/committee/config'),
   // 席位授予给清册业主（MOD-152 / IFC-350/351）：逐级选房、业主候选与姓名/手机号搜索（管理员可见完整手机号）
   unitOptions: (params) => adminHttp.get('/admin/registry/unit-options', { params }),

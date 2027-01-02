@@ -65,6 +65,13 @@ def main():
     for row in Document.objects.all():
         assert not row.slicing and row.valid_from is None and row.valid_until is None
     print('0012_knowledge_governance OK')
+    snapshot = list(Document.objects.order_by('pk').values())
+    for name in ('0013_knowledge_lab', '0012_knowledge_governance', '0013_knowledge_lab'):
+        Document, Folder, Chunk = migrate(name)
+        assert list(Document.objects.order_by('pk').values()) == snapshot
+        assert list(Chunk.objects.order_by('pk').values()) == chunks
+        assert list(Folder.objects.order_by('pk').values()) == folders
+        print(name, 'OK')
 
 
 if __name__ == '__main__':

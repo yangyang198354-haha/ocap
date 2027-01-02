@@ -1,0 +1,34 @@
+.kb-lab .lab-grid{display:grid;grid-template-columns:minmax(255px,1fr) minmax(0,1.65fr);gap:16px;align-items:start}
+.kb-lab .lab-grid>.kb-panel{height:100%}
+.kb-lab .kb-tabs{gap:8px 20px;flex-wrap:wrap}
+.kb-lab .lab-ring{display:grid;place-items:center;margin:auto;width:min(165px,100%);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--accent) var(--rate),var(--kb-tint) 0)}
+.kb-lab .lab-ring>div{display:grid;place-content:center;text-align:center;width:80%;height:80%;background:var(--surface);border-radius:inherit}
+.kb-lab .lab-ring strong{font-size:30px;letter-spacing:-1px}
+.kb-lab .lab-bar{gap:6px}
+.kb-lab .lab-bar strong{font-size:18px}
+.kb-lab .lab-meter{height:8px;background:var(--kb-tint);border-radius:var(--radius-md);overflow:hidden}
+.kb-lab .lab-meter span{display:block;height:100%;background:var(--accent)}
+.kb-lab .lab-case{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:6px}
+.kb-lab .lab-case:first-child{border:0;padding:0}
+.kb-lab .lab-case summary{cursor:pointer;font-size:13px;color:var(--accent-text)}
+.kb-lab .lab-case details div{font-size:13px}
+.kb-lab .lab-stages{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(95px,1fr))}
+.kb-ui .kb-lab :is(.lab-item,.lab-stages button){display:grid;align-content:start;gap:5px;border:1px solid var(--line);padding:12px;width:100%;border-radius:var(--radius-md);font-size:13px;overflow-wrap:anywhere}
+.kb-ui .kb-lab :is(.lab-item,.lab-stages button):is(:hover,.selected){background:var(--kb-tint);border-color:var(--accent);color:var(--accent-text)}
+.kb-lab .lab-item.selected{box-shadow:inset 3px 0 var(--accent)}
+.kb-lab .kb-text{white-space:pre-wrap}
+.kb-lab .lab-stages strong{font-variant-numeric:tabular-nums}
+.kb-lab .kb-row{flex-wrap:wrap}
+.kb-lab .kb-line{flex-wrap:wrap;gap:10px}
+.kb-lab .kb-row select{width:auto}
+.kb-lab .kb-stack label:not(.kb-row){display:grid;gap:5px}
+.kb-lab .kb-stack :is(textarea,select,input:not([type=checkbox])){max-width:100%}
+.kb-lab .kb-link:disabled{opacity:.55}
+@container (max-width:720px){
+ .kb-lab .lab-grid{grid-template-columns:minmax(0,1fr)}
+ .kb-lab .lab-ring{width:130px}
+ .kb-lab .lab-ring strong{font-size:24px}
+ .kb-lab .kb-tabs{gap:4px 12px}
+ .kb-lab .kb-tabs button{font-size:13px}
+ .kb-lab .lab-stages{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

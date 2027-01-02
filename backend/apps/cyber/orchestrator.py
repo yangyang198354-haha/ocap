@@ -383,7 +383,11 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
         audit.mark_first_event()
         context = load_context(question.user, question.session_id)
         # Only trusted process events reach clients until publication.
-        plan = route(question.question, context, budget)
+        if config.get('lab_kind'):
+            from .kb_lab import independent_route
+            plan = independent_route(question)
+        else:
+            plan = route(question.question, context, budget)
         for action in plan.actions:
             trace('route', tool='context_' + ('rewrite' if action.action == 'rewrite' else 'followup' if action.entities else 'independent'))
             if action.time:
@@ -437,7 +441,7 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
             emit_process(question.pk,attempt=attempt,event={'kind':'plan','stage':'plan','task_id':spec.id,'expert':spec.expert,'skill':spec.skill,'depends_on':list(spec.depends_on),'status':'WAITING' if spec.depends_on else 'PENDING'})
         tasks=[(t.action, EXPERTS[t.expert]) for t in task_specs]
         metadata={'schema_version':1,'engine':'langgraph','graph_version':'1.0.0','profile_version':profile['version'],'plan_digest':frozen.digest,'owner_attempt':attempt,'state':'RUNNING','published':False,'tasks':[{'id':t.id,'action':t.action.action,'domain':t.action.domain,'expert':t.expert,'skill':t.skill,'skill_version':skills[t.skill]['version'],'depends_on':list(t.depends_on),'on_failure':t.on_failure,'completion':t.completion,'status':'PLANNED','attempt':attempt,'initiator':'coordinator','recipient':t.expert,'time':t.action.time} for t in task_specs]}
-        if any(t.expert!='coordinator' for t in task_specs):
+        if not config.get('lab_kind') and any(t.expert!='coordinator' for t in task_specs):
             metadata['react']={'state':'OBSERVE','round':0,'gaps':[],'stop_reason':None,'revisions':[],'observed_tasks':[]}
         if batch_retrieval and len(task_specs) == 1 and not task_specs[0].depends_on:
             # execute_skill validates the assignment and consumes the tool
@@ -682,6 +686,9 @@ def answer(question_id, *, attempt=None, prepaid_tool=False, job_id=None):
             item.update(retrieve(tasks[cursor]))
             while len(json.dumps(item['materials'],ensure_ascii=False))>16000:
                 item['materials'].pop(); item['sources'].pop(); item['partial']=True
+        if config.get('lab_run'):
+            from .kb_lab import record_hits
+            record_hits(question, spec, item)
         item['provenance_sources']=merge_sources(item['sources'],*(d['sources'] for d in task_context['dependency_results']))
         from .evidence_dates import collect as collect_dates,merge as merge_dates,audit_facts,sha,conflicts,model_facts
         item['date_evidence']=merge_dates(collect_dates(item['materials'],item['sources']),task_context.get('evidence_dates',[]))

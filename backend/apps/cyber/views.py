@@ -487,7 +487,7 @@ class Inquiries(APIView):
 
 def owned(user, inquiry_id):
     require_eligible(user)
-    row = CyberQuestion.objects.filter(pk=inquiry_id, user=user).first()
+    row = CyberQuestion.objects.filter(pk=inquiry_id, user=user, cyberlabrun__isnull=True).first()
     if not row:
         raise NotFound()
     return row
@@ -666,7 +666,7 @@ class Audits(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request, question_id=None):
-        rows = CyberQuestion.objects.order_by("-created_at")
+        rows = CyberQuestion.objects.filter(cyberlabrun__isnull=True).order_by("-created_at")
         if question_id:
             rows = rows.filter(pk=question_id)
             if not rows.exists():
@@ -711,7 +711,7 @@ class Review(APIView):
     permission_classes = [IsAdmin]
 
     def patch(self, request, question_id):
-        if not CyberQuestion.objects.filter(pk=question_id).exists():
+        if not CyberQuestion.objects.filter(pk=question_id, cyberlabrun__isnull=True).exists():
             raise NotFound()
         result, note = request.data.get("result"), request.data.get("note", "")
         if result not in ("CONFIRMED", "FALSE_POSITIVE", "UNCERTAIN") or not isinstance(note, str) or len(note) > 1000:

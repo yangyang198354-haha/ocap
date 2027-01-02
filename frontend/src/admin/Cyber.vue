@@ -1,12 +1,14 @@
 <template>
   <div ref="workspace" class="page kb-ui kb-work">
-    <KnowledgeGovernance v-if="managed" :key="managed.id" :initial="managed" :options="options" :stats="stats"
+    <KnowledgeLab v-if="lab" @back="lab=false;loadAll()" @govern="openManaged"/>
+    <KnowledgeGovernance v-else-if="managed" :key="managed.id" :initial="managed" :options="options" :stats="stats"
       :path="path" :choices="documents" @back="managed=null;loadAll()" @select="managed=$event"
       @changed="loadAll()" @locate="locate" @browse="managed=null;enter($event)" />
     <template v-else>
     <header class="kb-line">
       <h1>知识库管理</h1>
       <div class="kb-row">
+        <el-button @click="lab=true">测试与分析</el-button>
         <el-button :icon="Refresh" aria-label="刷新处理状态" :loading="loading" @click="loadAll()">刷新</el-button>
         <template v-if="tab===0">
           <el-button :icon="FolderAdd" @click="openCreateFolder()">新建文件夹</el-button>
@@ -180,14 +182,19 @@
 </template>
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh, FolderAdd, Upload, Files, Search, List, Delete, Grid, Collection, Folder, FolderOpened, ArrowLeft } from '@element-plus/icons-vue'
 import { cyberApi } from '@/shared/api'
 import PagerBar from '@/shared/PagerBar.vue'
 import { kindLabels, stateLabels, flattenFolders, findFolder } from './cyberAdmin'
 import { project, indexFolders, experts, ready, status } from './kbWorkspace'
+import KnowledgeLab from './KnowledgeLab.vue'
 import KnowledgeGovernance from './KnowledgeGovernance.vue'
-const managed=ref(null)
+const managed=ref(null),lab=ref(false)
+async function openManaged(id){
+  try{managed.value=await cyberApi.document(id);lab.value=false}
+  catch(e){ElMessage.error(e.message)}
+}
 import KnowledgeArt from './KnowledgeArt.vue'
 import KnowledgeUpload from './KnowledgeUpload.vue'
 import KnowledgeDetail from './KnowledgeDetail.vue'
@@ -301,7 +308,7 @@ async function load(quiet=false){
 }
 async function loadAll(){await Promise.all([refreshOverview(),load()])}
 async function poll(){
-  if(!managed.value&&!document.hidden&&!loading.value&&!documentBusy.value&&!chosen.value.length&&!destination.visible&&
+  if(!lab.value&&!managed.value&&!document.hidden&&!loading.value&&!documentBusy.value&&!chosen.value.length&&!destination.visible&&
      (tab.value===2||overview.value?.pending||documents.value.some(r=>r.state==='QUEUED'))){
     await Promise.all([refreshOverview(),load(true)])
   }

@@ -6,6 +6,9 @@ const get = (url, params) => http.get(url, { params })
 const post = (url, data) => http.post(url, data)
 
 export const cyberApi = {
+  lab: () => adminHttp.get('/admin/cyber/knowledge/lab', { timeout: 60000 }),
+  labAction: data => adminHttp.post('/admin/cyber/knowledge/lab', data, { timeout: 120000 }),
+  labRun: id => adminHttp.get(`/admin/cyber/knowledge/lab/${id}`),
   govern: (id, data) => adminHttp.post(`/admin/cyber/documents/${id}/governance`, data, { timeout: 60000 }),
   sections: (id, params) => adminHttp.get(`/admin/cyber/documents/${id}/governance`, { params }),
   versions: id => adminHttp.get(`/admin/cyber/documents/${id}/history`),

@@ -1,9 +1,12 @@
+from . import kb_lab
 from django.urls import path
 
 from . import views, kb_admin, kb_governance
 
 urlpatterns = [
     path("admin/cyber/documents/<int:document_id>/governance", kb_governance.Governance.as_view()),
+    path("admin/cyber/knowledge/lab", kb_lab.Lab.as_view()),
+    path("admin/cyber/knowledge/lab/<uuid:question_id>", kb_lab.Run.as_view()),
     path("admin/cyber/knowledge/inspect", kb_admin.Inspect.as_view()),
     path("admin/cyber/documents/<int:document_id>/history", kb_admin.History.as_view()),
     path("admin/cyber/knowledge/overview", kb_admin.Overview.as_view()),

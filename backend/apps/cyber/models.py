@@ -182,6 +182,38 @@ class CyberQuestion(models.Model):
         indexes = [models.Index(fields=['session', 'created_at'], name='cyber_question_session_idx')]
 
 
+class CyberLabRun(models.Model):
+    question = models.OneToOneField(CyberQuestion, on_delete=models.CASCADE, primary_key=True)
+    admin = models.ForeignKey('accounts.AdminAccount', on_delete=models.CASCADE)
+    mode = models.CharField(max_length=12)
+    kind = models.CharField(max_length=10, blank=True)
+    retrieval = models.JSONField(default=list)
+
+
+class CyberBenchmark(models.Model):
+    query = models.CharField(max_length=500)
+    kind = models.CharField(max_length=10)
+    # Keep the expected identity and title after a purge, without blocking deletion.
+    target = models.PositiveBigIntegerField(db_index=True)
+    title = models.CharField(max_length=200)
+    result = models.JSONField(default=dict)
+    previous_rank = models.IntegerField(null=True)
+    checked_at = models.DateTimeField(null=True)
+    version = models.PositiveIntegerField(default=1)
+    archived = models.BooleanField(default=False)
+
+
+class CyberLabDecision(models.Model):
+    target = models.PositiveBigIntegerField()
+    kind = models.CharField(max_length=10)
+    action = models.CharField(max_length=12)
+    version = models.PositiveIntegerField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['target', 'kind', 'action'], name='cyber_lab_decision')]
+
+
 class CyberEvent(models.Model):
     question = models.ForeignKey(CyberQuestion, on_delete=models.CASCADE, related_name="events")
     seq = models.PositiveIntegerField()

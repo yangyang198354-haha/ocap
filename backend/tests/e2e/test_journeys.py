@@ -1,5 +1,5 @@
 """PHASE_09 E2E：多步用户旅程（真实 HTTP API 串联）。"""
-from datetime import date, timedelta
+from datetime import timedelta
 from uuid import uuid4
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -186,7 +186,7 @@ class FinanceCommitteeJourneyTests(ApiTestBase):
         invoice = _make_invoice(clerk)
         claim = self.api("post", "/claims/reimbursements",
                          {"amount": "100.00", "reason": "绿化养护",
-                          "occurred_on": str(date.today() - timedelta(days=1)),
+                          "occurred_on": "2026-06-02",
                           "category": "办公及日常费用", "invoice_ids": [str(invoice.id)],
                           "approval_flow_id": expense_flow.id}, token=clerk_token)
         self.assert_ok(claim, 201)

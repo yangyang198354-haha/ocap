@@ -48,6 +48,7 @@ class MultiAccountFinanceJourneyTests(ApiTestBase):
         self.account_b = LedgerAccount.objects.create(name="公共收益账户")
         self.today = date.today()
         self.quarter = (self.today.month - 1) // 3 + 1
+        self.quarter_start = self.today.replace(month=3 * (self.quarter - 1) + 1, day=1)
 
     def approve(self, instance_id):
         return self.assert_ok(self.api("post", f"/approval/instances/{instance_id}/decision",
@@ -71,7 +72,7 @@ class MultiAccountFinanceJourneyTests(ApiTestBase):
         claim = self.assert_ok(self.api(
             "post", "/claims/reimbursements",
             {"amount": "300.50", "reason": "打印费",
-             "occurred_on": str(self.today - timedelta(days=1)),
+             "occurred_on": str(max(self.quarter_start, self.today - timedelta(days=1))),
              "category": "办公及日常费用", "invoice_ids": [str(invoice(self.chair).id)],
              "approval_flow_id": self.expense_flow.id,
              "account_id": self.account_b.id}, token=self.chair_token), 201).json()
@@ -83,7 +84,7 @@ class MultiAccountFinanceJourneyTests(ApiTestBase):
         batch = self.assert_ok(self.upload(
             "/admin/ledger/historical-expenses/import",
             {"file": csv_upload("历史支出.csv", ["日期", "金额", "支出类别", "用途/事由", "备注"],
-                                [[str(self.today - timedelta(days=2)), "100.00", "公共设施维修",
+                                [[str(max(self.quarter_start, self.today - timedelta(days=2))), "100.00", "公共设施维修",
                                   "更换门禁", ""]]),
              "account_id": self.account_b.id,
              "approval_flow_id": self.income_flow.id}, token=self.chair_token), 201).json()["batch"]

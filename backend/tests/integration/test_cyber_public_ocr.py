@@ -50,6 +50,28 @@ class PublicOCRTests(helpers.CyberJourneyTests):
         self.assertNotIn('过期公示', answer)
         self.assertNotIn('未发布公示', answer)
 
+    def test_committee_timeline_uses_titles_before_budget(self):
+        self.check_timeline(9)
+
+    def test_committee_timeline_reports_overflow(self):
+        self.check_timeline(17)
+
+    def check_timeline(self,count):
+        for i in range(count):
+            ContentPost.objects.create(title=f'业委会工作记录{i}', status='PUBLISHED',
+                published_at=timezone.now()-timedelta(days=i+1), created_by_admin_id=self.admin.pk,
+                doc={'type':'doc','content':[{'type':'paragraph','content':[
+                    {'type':'text','text':'公告正文'*600}]}]})
+        q = self.ask('最近业委会做了哪些事？')
+        frames = self.process_and_stream(q)
+        answer = ''.join(e['data']['text'] for e in frames if e['type']=='delta')
+        q.refresh_from_db()
+        self.assertEqual(len(q.events.get(type='sources').payload['sources']),min(count,16))
+        self.assertIn('工作记录8》',answer)
+        self.assertNotIn('公告正文',answer)
+        self.assertEqual(q.orchestration['tasks'][0]['result_contract']['status'],
+                         'complete' if count==9 else 'partial')
+
     def test_old_ocr_order_ranks_above_recent_incidental_mentions(self):
         post, image, cache = self.order()
         for i in range(12):

@@ -1,5 +1,7 @@
 """Closed internal expert results; only their checked answer reaches the user stream."""
+from . import prompts
 import hashlib
+import time
 import json
 import re
 
@@ -7,16 +9,9 @@ VERSION = 1
 GAP_KINDS = {'current_status','handover','service_exit','delivery','deadline','contract_status',
              'contradiction','document_coverage','rule_validity','other'}
 # Reserve enough room up front to retry the identical, source-validated packet.
-CONDITIONAL_RETRY = ('上一轮结构、日期或引用未通过。只依原证据重新输出四字段JSON，'
-                     'answer固定为"$conditional"，现状缺口写在unverified字符串内。'
-                     '最多四条claims，分别绑定quotes[].id原值。保留法律前提，不推算送达日期。')
+CONDITIONAL_RETRY = prompts.CONDITIONAL_RETRY
 CONDITIONAL_LIMIT = 16000 - len(json.dumps([{'role':'user','content':CONDITIONAL_RETRY}], ensure_ascii=False))
-GAP_GUIDANCE = (
-    '有缺口或omitted非空时status填partial。缺口格式示例'
-    '{"id":"g1","kind":"current_status","state":"not_found","needed":"需核实当前情况",'
-    '"blocking":false,"source_ids":[]}。kind不确定用other，state只能是not_found、not_read、conflicting。'
-    '能作条件分析的非阻断缺口不补查，fact_requests填[]。'
-)
+GAP_GUIDANCE = prompts.GAP_GUIDANCE
 CHECKS = {'source_bound','uncertainty_preserved','injection_ignored'}
 
 
@@ -29,11 +24,65 @@ def _text(value, maximum, *, empty=False):
         and not any(0xD800<=ord(c)<=0xDFFF or (ord(c)<32 and c not in '\n\r\t') for c in value))
 
 
-def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False, assemble=False, conditional=False):
+def _unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError('duplicate_field')
+    return result
+
+
+def _repair_sections(text):
+    """Only change containers, never prose, evidence, check values or uncertainty."""
+    try:
+        raw = json.loads(text, object_pairs_hook=_unique_fields)
+    except ValueError:
+        return None
+    slots = ('public_record', 'case_record', 'rule', 'analysis')
+    if not isinstance(raw, dict) or set(raw) - {'answer'} != {*slots, 'unverified', 'checks'}:
+        return None
+    if raw.get('answer', '$conditional') != '$conditional':
+        return None
+    changed = 'answer' not in raw
+    raw['answer'] = '$conditional'
+    for key in slots:
+        part = raw[key]
+        if isinstance(part, list) and len(part) == 1 and isinstance(part[0], dict):
+            part = raw[key] = part[0]
+            changed = True
+        if isinstance(part, dict) and isinstance(part.get('quote_refs'), str):
+            part['quote_refs'] = [part['quote_refs']]
+            changed = True
+    return json.dumps(raw, ensure_ascii=False) if changed else None
+
+
+def _conditional_sections(raw):
+    """Normalize the fixed sections before the existing claim and citation checks."""
+    sections = (('public_record', 'document_record'), ('case_record', 'document_record'),
+                ('rule', 'rule'), ('analysis', 'conditional_analysis'))
+    if set(raw) != {'answer', 'unverified', 'checks', *(key for key, _ in sections)}:
+        raise ValueError('conditional_fields')
+    claims = []
+    for key, kind in sections:
+        section = raw.pop(key)
+        if section is None:
+            continue
+        if not isinstance(section, dict) or set(section) != {'text', 'quote_refs'}:
+            raise ValueError('conditional_section')
+        claims.append(dict(section, kind=kind))
+    raw['claims'] = claims
+
+
+def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False, assemble=False, conditional=False, handles=None,
+             case_records=False, truncated=False):
     """Check shape, exact quote membership, and complete presentation coverage, not model confidence."""
     from .providers import ProviderError
     try:
-        raw=json.loads(text)
+        # A single fenced object is unambiguous. Do not salvage fragments,
+        # extra prose or multiple objects from an invalid response.
+        wrapped = re.fullmatch(r'\s*```(?:json)?[ \t]*\r?\n(\{.*\})\s*\r?\n```\s*', text, re.S)
+        raw=json.loads(wrapped[1] if wrapped else text, object_pairs_hook=_unique_fields)
+        if conditional and isinstance(raw, dict) and raw.get('answer') == '$conditional' and 'claims' not in raw:
+            _conditional_sections(raw)
         if (conditional and isinstance(raw, dict) and raw.get('answer') == '$conditional'
                 and set(raw) == {'answer', 'claims', 'unverified', 'checks'}):
             # Explicit conditional analysis only. An unresolved current status is
@@ -44,10 +93,30 @@ def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False
                     or any(not isinstance(c, dict) or c.get('kind') not in
                            ('document_record', 'rule', 'conditional_analysis') for c in raw['claims'])):
                 raise ValueError('conditional_shape')
+            if all('id' not in c for c in raw['claims']):
+                for i, claim in enumerate(raw['claims'],1):
+                    claim['id'] = f'c{i}'
             raw['claims'].append(dict(id='c99', kind='uncertainty', text=needed, quote_refs=[]))
             raw.update(answer='$claims', status='partial', fact_requests=[], gaps=[
                 dict(id='g1', kind='current_status', state='not_found', needed=needed,
                      blocking=False, source_ids=[])])
+            assemble = True
+        if case_records and isinstance(raw, dict) and set(raw) == {'records', 'checks'}:
+            records = raw['records']
+            if (not isinstance(records, list) or not 1 <= len(records) <= 4
+                    or any(not isinstance(r, dict) or set(r) != {'text','quote_refs'}
+                           or not _text(r['text'], 500) for r in records)):
+                raise ValueError('record_fields')
+            claims = [dict(r, id=f'c{i}', kind='document_record') for i,r in enumerate(records, 1)]
+            partial = truncated or bool(packet['omitted'])
+            gaps = []
+            if partial:
+                notice = '本次仅核对已提供的文书节选，未覆盖全部材料。'
+                claims.append(dict(id='c99',kind='uncertainty',text=notice,quote_refs=[]))
+                gaps.append(dict(id='g1',kind='document_coverage',state='not_read',
+                                 needed=notice,blocking=False,source_ids=[]))
+            raw = dict(answer='$claims', status='partial' if partial else 'complete', claims=claims,
+                       gaps=gaps, fact_requests=[], checks=raw['checks'])
             assemble = True
         compact_rule = False
         if ((document_lookup or rule_lookup) and isinstance(raw,dict) and set(raw)=={'answer','status','quote_refs','checks'}
@@ -57,7 +126,15 @@ def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False
             raw['claims']=[{'id':'c1','kind':'rule' if rule_lookup else 'document_record','text':raw['answer'],
                             'quote_refs':raw.pop('quote_refs')}]
             raw.update(gaps=[],fact_requests=[])
+        # Only the explicit assembly envelope delegates status. Legacy full
+        # answers and the compact lookup contracts retain their strict checks.
+        derive = (isinstance(raw, dict) and raw.get('answer') == '$claims'
+                  and (assemble or retry) and 'status' not in raw)
+        if derive:
+            raw['status'] = 'partial'
         if not isinstance(raw,dict) or set(raw)!={'answer','status','claims','gaps','fact_requests','checks'}:
+            if (document_lookup or rule_lookup or case_records) and raw == {'status': 'partial'}:
+                raise ValueError('lookup_partial')
             raise ValueError('envelope_fields')
         # A retry need not reproduce each claim twice. Only an explicit marker
         # permits assembly. Never silently replace a contradictory answer.
@@ -77,6 +154,10 @@ def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False
             ids.add(claim['id'])
             if claim['kind'] not in {'document_record','current_fact','rule','conditional_analysis','uncertainty'} or not _text(claim['text'],6500):raise ValueError('claim_kind_or_text')
             refs=claim['quote_refs']
+            if handles is not None:
+                if not isinstance(refs, list) or any(not isinstance(k, str) or k not in handles for k in refs):
+                    raise ValueError('quote_ref_unknown')
+                refs = claim['quote_refs'] = [handles[k] for k in refs]
             if not isinstance(refs,list) or len(refs)>12 or any(not isinstance(q,str) or q not in quotes for q in refs):raise ValueError('quote_ref_unknown')
             if claim['kind']!='uncertainty' and not refs:raise ValueError('claim_missing_quote')
             if compact_rule:
@@ -95,6 +176,11 @@ def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False
             if not isinstance(gap['source_ids'],list) or len(gap['source_ids'])>8 or any(s not in source_ids for s in gap['source_ids']):raise ValueError('gap_source_ids')
             gaps[gap['id']]=gap
         if any(c['kind']=='uncertainty' for c in raw['claims']) and not gaps:raise ValueError('uncertainty_without_gap')
+        if derive:
+            if all(c['kind']=='uncertainty' for c in raw['claims']):
+                raw['status'] = 'no_evidence'
+            elif not (gaps or packet['omitted'] or truncated):
+                raw['status'] = 'complete'
         if raw['status']=='complete' and (gaps or packet['omitted']):raise ValueError('complete_with_gap_or_omitted')
         if raw['status']=='no_evidence' and any(c['kind']!='uncertainty' for c in raw['claims']):raise ValueError('no_evidence_with_fact_claim')
         requests=raw['fact_requests']
@@ -109,22 +195,26 @@ def parse(text, packet, *, document_lookup=False, rule_lookup=False, retry=False
         return raw
     except (ValueError,TypeError,KeyError,AttributeError) as error:
         exc=ProviderError('EXPERT_CONTRACT_INVALID')
-        exc.contract_rule=str(error) or error.__class__.__name__
+        # Never persist a parser exception containing raw model text.
+        exc.contract_rule = (str(error) if type(error) is ValueError and
+                             re.fullmatch('[a-z_]{1,48}', str(error)) else 'invalid_json_shape')
         if exc.contract_rule=='gap_source_ids':
             known='、'.join(sorted({s['source_id'] for s in packet.get('sources',[])}))
-            exc.contract_hint='gaps.source_ids 必须逐字复制 evidence_packet.sources 中的 source_id，不得编造或简写；本次可用值：'+known[:600]
+            exc.contract_hint=prompts.GAP_SOURCE+known[:600]
         elif exc.contract_rule=='fetch_passage_source':
-            exc.contract_hint='fetch_passage只允许biz:public_info:开头的公告来源。案件只能用search_case，法规用search_law；无阻断缺口时fact_requests必须为空。'
+            exc.contract_hint=prompts.PASSAGE_ACTION
         elif exc.contract_rule=='fact_request_source_ids':
-            exc.contract_hint='补查的source_ids最多四个，只能复制对应gap中已有的source_ids。非公告检索可用空列表，不要填引文编号。'
-        elif exc.contract_rule in ('gap_kind_state', 'gap_fields', 'complete_with_gap_or_omitted'):
+            exc.contract_hint=prompts.FACT_SOURCE
+        elif exc.contract_rule == 'complete_with_gap_or_omitted':
+            exc.contract_hint = (prompts.GAP_STATUS + GAP_GUIDANCE)
+        elif exc.contract_rule in ('gap_kind_state', 'gap_fields'):
             exc.contract_hint=GAP_GUIDANCE
         elif exc.contract_rule=='quote_ref_unknown':
-            exc.contract_hint='claims.quote_refs 必须逐字复制 evidence_packet.sources[].quotes[].id，不得编造。'
+            exc.contract_hint=prompts.QUOTE_REF
         elif exc.contract_rule=='answer_claims_mismatch':
-            exc.contract_hint='claims[].text 按顺序拼接必须与 answer 逐字相同，不能改写、增减标点或省略开头结尾。'
+            exc.contract_hint=prompts.CLAIM_MISMATCH
         elif exc.contract_rule=='uncertainty_without_gap':
-            exc.contract_hint='不确定性主张必须填写对应的gaps并标记partial；只问公告记载时无需推断当前状态。'
+            exc.contract_hint=prompts.UNCERTAINTY
         raise exc from None
 
 
@@ -207,6 +297,36 @@ def added_restriction(result, packet):
             if word in claim['text'] and not any(word in quotes[ref] for ref in claim['quote_refs']):
                 return True
     return False
+
+
+def listed_rule(question, packet):
+    """Return an entire uniquely identified statutory list, never inferred advice."""
+    match = re.fullmatch(r'(?:请问)?(?:按照|依据|根据)?《([^《》]+)》[，, ]*'
+                         r'(?:原)?(?:物业|物业服务人|物业公司|物业服务企业)(?:退出|退场)?'
+                         r'(?:要|需|应当|应|需要)?移交哪些(?:档案资料|档案|资料)[？?。]?', question.strip())
+    if not match or packet['omitted'] or not packet['sources']:
+        return None
+    sources = packet['sources']
+    if (len({s['source_id'] for s in sources}) != 1
+            or any(s.get('title') != match[1] or not s.get('article') for s in sources)):
+        return None
+    eligible = []
+    for src in sources:
+        if src['coverage'] != 'full_passage' or len(src['quotes']) != 1:
+            return None
+        quote = src['quotes'][0]
+        body = quote['text'].strip()
+        if '移交' in body and '资料' in body and '（一）' in body:
+            eligible.append((src, quote, body))
+    if len(eligible) != 1:
+        return None
+    src, quote, body = eligible[0]
+    if (not body.startswith(src['article']) or not body.endswith('。') or len(body)>450
+            or '（二）' not in body or '档案' not in body or '退出' not in match[1]+body):
+        return None
+    raw = dict(answer=f'《{src["title"]}》{body}', status='complete', quote_refs=[quote['id']],
+               checks=dict.fromkeys(CHECKS, True))
+    return parse(json.dumps(raw, ensure_ascii=False), packet, rule_lookup=True)
 
 
 def audience_lookup(question, packet):
@@ -300,12 +420,21 @@ def verbatim_lookup(question, packet, *, regulation=False):
     return parse(json.dumps(compact, ensure_ascii=False), packet, document_lookup=True)
 
 
+def disclosure_answered(answer):
+    # Structural coverage only. Factual support remains a review responsibility.
+    return bool(re.search('公开|公布|公示|查阅|披露', answer) and (
+        re.search(r'业主[^。！？\n]{0,30}(?:有权|无权|享有|可以|可依法|可要求|不得|不能|不一定|需视)', answer)
+        or ('业主' in answer and re.search('无法确定|无法判断|不足以认定|不能确定|尚需核实', answer))))
+
+
 def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, task_id=None,
-             document_lookup=False, rule_lookup=False, question='', assemble=False, conditional=False):
+             document_lookup=False, rule_lookup=False, question='', assemble=False, conditional=False, handles=None,
+             case_records=False, truncated=False, disclosure=False):
     from . import providers
     from .evidence_dates import conflicts
     for attempt in range(2):
         chunks=[];visible=''
+        started = time.monotonic()
         token=providers.current_reasoning.set(thinking)
         try:
             for chunk in providers.chat_stream(messages,budget=budget):
@@ -318,9 +447,27 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
             providers.current_reasoning.reset(token)
         text=''.join(chunks)
         try:
-            result=parse(text,packet,document_lookup=document_lookup and not attempt,
-                         rule_lookup=rule_lookup and not attempt, retry=bool(attempt), assemble=assemble, conditional=conditional)
+            options = dict(document_lookup=document_lookup and not attempt,
+                           rule_lookup=rule_lookup and not attempt, retry=bool(attempt),
+                           assemble=assemble, conditional=conditional, handles=handles,
+                           case_records=case_records and not attempt, truncated=truncated)
+            repaired = None
+            try:
+                result = parse(text, packet, **options)
+            except providers.ProviderError as invalid:
+                if not conditional:
+                    raise
+                repaired = _repair_sections(text)
+                if not repaired:
+                    raise
+                original_rule = invalid.contract_rule
+                result = parse(repaired, packet, **options)
             if dates and conflicts(result['answer'],dates):raise providers.ProviderError('DATE_EVIDENCE_CONFLICT')
+            if disclosure and result['status'] == 'complete' and not disclosure_answered(result['answer']):
+                error = providers.ProviderError('EXPERT_CONTRACT_INVALID')
+                error.contract_rule = 'disclosure_scope_missing'
+                error.contract_hint = prompts.DISCLOSURE_RETRY
+                raise error
             if rule_lookup and added_restriction(result, packet):
                 error = providers.ProviderError('EXPERT_CONTRACT_INVALID')
                 error.contract_rule = 'unsupported_restriction'
@@ -329,30 +476,47 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
                 error = providers.ProviderError('EXPERT_CONTRACT_INVALID')
                 error.contract_rule = 'audience_scope_missing'
                 raise error
+            if repaired and budget.audit:
+                budget.audit.decision('expert', 'expert_local_repair', task_id=task_id,
+                                      rule=original_rule, mode='retry' if attempt else 'first')
+            if attempt and budget.audit:
+                budget.audit.decision('expert', 'expert_retry_complete', task_id=task_id,
+                                      wait_ms=int((time.monotonic()-started)*1000))
             return result
         except providers.ProviderError as error:
+            rule = getattr(error, 'contract_rule', 'date_evidence_conflict')
+            if budget.audit:
+                budget.audit.decision('expert', 'expert_retry_invalid' if attempt else 'expert_first_invalid',
+                                      task_id=task_id, rule=rule, wait_ms=int((time.monotonic()-started)*1000))
             if attempt or not budget.can_start(calls=1,reserve=3,seconds=15):
                 error.contract_details={'rule':getattr(error,'contract_rule',None),
                     'output_length':len(text),'output_sha256':hashlib.sha256(text.encode()).hexdigest()[:16]}
                 raise
             code=str(error)
-            if budget.audit:budget.audit.decision('expert','date_evidence_retry' if code=='DATE_EVIDENCE_CONFLICT' else 'expert_contract_retry',task_id=task_id)
-            assembly = ('本轮只在claims[].text中写出逐段完整答复，answer首字段填写固定字符串"$claims"，'
-                        '程序将按顺序拼接所有主张。逐条绑定原文引文，保留前提、例外和证据缺口。')
-            assembly += '顶层必须恰有answer、status、claims、gaps、fact_requests、checks六个字段，空数组也不能省略。'
-            if document_lookup or rule_lookup:
+            def record_retry():
+                if budget.audit:
+                    budget.audit.decision('expert','date_evidence_retry' if code=='DATE_EVIDENCE_CONFLICT'
+                                          else 'expert_contract_retry',task_id=task_id, rule=rule)
+            assembly = prompts.ASSEMBLY
+            assembly += prompts.ASSEMBLY_FIELDS
+            if document_lookup or rule_lookup or case_records:
                 # Ambiguous, partial or malformed results require the full schema.
                 from .prompts import expert, identity
                 from .performance import update_current
-                role = 'legal' if rule_lookup else 'public'
+                role = 'case' if case_records else 'legal' if rule_lookup else 'public'
+                if case_records:
+                    assembly += prompts.CASE_RETRY
+                    if truncated:
+                        assembly += prompts.CASE_TRUNCATED
                 if rule_lookup:
-                    assembly += '只引用直接相关的法条原句，不添加原文没有的排他性要求。只返回一个JSON对象。'
+                    assembly += prompts.RULE_RETRY
                 if getattr(error, 'contract_rule', '') == 'audience_scope_missing':
-                    assembly += '上一轮遗漏了通知对象的地点限定，请逐字保留完整对象称谓及其限定条件。'
-                prompt = expert(role) + assembly + GAP_GUIDANCE
+                    assembly += prompts.AUDIENCE_RETRY
+                prompt = expert(role, dates=bool(dates)) + assembly + GAP_GUIDANCE
                 messages = [{'role':'system','content':prompt}, messages[1]]
                 update_current(**identity(role,prompt))
                 if len(json.dumps(messages,ensure_ascii=False))>16000:raise error
+                record_retry()
                 continue
             hint=getattr(error,'contract_hint','')
             if getattr(error,'contract_rule',None) in ('answer_claims_mismatch', 'envelope_fields'):
@@ -361,12 +525,11 @@ def generate(messages, packet, *, budget, dates=(), draft=None, thinking=None, t
                 messages = [*messages, {'role':'user', 'content':CONDITIONAL_RETRY}]
                 if len(json.dumps(messages,ensure_ascii=False)) > 16000:
                     raise error
+                record_retry()
                 continue
-            messages=[*messages,{'role':'user','content':
-                '上一轮'+('日期与evidence_dates冲突' if code=='DATE_EVIDENCE_CONFLICT' else '结构或引用校验失败')+
-                ('；'+hint if hint else '')+
-                '。仅依同一证据重新返回完整JSON契约，answer首字段，逐主张绑定输入quote_refs，保留法律前提和未核实事实，不推算送达，不输出内部字段到answer。'}]
+            messages = [*messages, {'role': 'user', 'content': prompts.retry_message(code, hint)}]
             if len(json.dumps(messages,ensure_ascii=False))>16000:raise error
+            record_retry()
 
 
 def record_answer(item):

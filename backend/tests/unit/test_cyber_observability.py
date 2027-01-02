@@ -11,6 +11,20 @@ from apps.cyber.observability import diagnostic_details
 
 @tag('unit')
 class ObservabilityUnitTests(SimpleTestCase):
+    def test_standalone_event_locks_buffer_before_question(self):
+        from threading import Lock
+        from types import SimpleNamespace
+        from apps.cyber.observability import emit_process
+        lock = Lock()
+        buffer = SimpleNamespace(question_id='q', attempt=1, lock=lock)
+        def db_write(*args, **kwargs):
+            self.assertTrue(lock.locked())
+            return 7
+        with patch('apps.cyber.audit_buffer.current_buffer', return_value=buffer), \
+                patch('apps.cyber.observability._emit_process',side_effect=db_write):
+            self.assertEqual(emit_process('q', attempt=None, event={'kind':'tool'}), 7)
+        self.assertFalse(lock.locked())
+
     def test_tc_unit_480_route_format_contract_categories(self):
         """US445/453 AC471-02/479-01."""
         for raw,code in [('not-json','ROUTE_FORMAT_INVALID'),('{"actions":[{"action":"alien","domain":"identity"}]}','ROUTE_CONTRACT_INVALID')]:

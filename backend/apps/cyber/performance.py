@@ -320,7 +320,7 @@ def mark_request(kind=None, *, model=None):
     if not kind:
         return
     from .conf import provider_config
-    from .orchestrator import PROMPT_VERSION
+    from .prompts import VERSION as PROMPT_VERSION
     with audit.lock:
         row = active_record.get() or {}
         if not row.get('dispatched'):

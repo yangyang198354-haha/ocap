@@ -8,6 +8,17 @@ from apps.cyber.persona import load_profile
 
 
 class ReActContractTests(SimpleTestCase):
+    def test_planning_retains_late_anchor_without_repeating_body_or_hash(self):
+        from apps.cyber.react import planning_observation
+        material = dict(text='公告正文。', title='标题', source_id='a',
+                        evidence_quotes=[dict(text='公告正文。',hash='ignored'),
+                                         dict(text='补充交接情况。',hash='ignored')])
+        row = planning_observation(material)
+        self.assertEqual(row['text'].count('公告正文。'), 1)
+        self.assertIn('补充交接情况。', row['text'])
+        self.assertEqual(row['coverage'],'excerpt')
+        self.assertNotIn('ignored',str(row))
+
     def test_append_preserves_executed_tasks_and_adds_pending_dependencies(self):
         plan=build_plan(RoutePlan([RouteAction('search','public_info',query='中房物业',evidence_only=True,task_id='t1'),
             RouteAction('legal','LAW',query='是否合法',task_id='t2',depends_on=['t1'])]),profile=load_profile())
@@ -18,6 +29,19 @@ class ReActContractTests(SimpleTestCase):
         self.assertNotEqual(updated.digest,plan.digest)
         from apps.cyber.planning import validate_plan
         validate_plan(updated)
+
+    def test_supplemental_law_is_evidence_for_one_pending_opinion(self):
+        from apps.cyber.planning import validate_plan
+        plan = build_plan(RoutePlan([
+            RouteAction('search','public_info',query='主体',task_id='t1'),
+            RouteAction('case','CASE',query='主体',task_id='t2'),
+            RouteAction('legal','LAW',query='是否合法',task_id='t3',depends_on=['t1','t2'])
+        ]),profile=load_profile())
+        extended,added=extend(plan,[RouteAction('legal','LAW',query='交接条款')],completed={'t1','t2'})
+        validate_plan(extended)
+        self.assertEqual(added[0].completion,'EVIDENCE_ONLY')
+        self.assertIn(added[0].id,extended.tasks[2].depends_on)
+        self.assertEqual(sum(t.completion!='EVIDENCE_ONLY' for t in extended.tasks),1)
 
     def test_append_specialist_is_allowed_but_never_risk_or_write(self):
         value={'decision':'query','gaps':['contradiction'],'actions':[{'action':'legal','domain':'LAW','query':'核对条款适用'}]}

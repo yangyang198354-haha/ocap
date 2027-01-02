@@ -35,6 +35,50 @@ class DateEvidenceIntegrationTests(helpers.CyberJourneyTests):
     def answer(self,q):
         return ''.join(event.payload.get('text','') for event in q.events.filter(type='delta').order_by('seq'))
 
+    def test_only_separate_date_block_can_survive_a_located_rejection(self):
+        self.check_date_recovery('UNSUPPORTED_FACT')
+
+    def test_dated_facts_are_rechecked_after_rejected_legal_certainty(self):
+        self.check_date_recovery('LEGAL_CERTAINTY')
+
+    def test_rejected_recovery_clarifies_without_publishing_either_draft(self):
+        self.check_date_recovery('LEGAL_CERTAINTY', reject_again=True)
+
+    def check_date_recovery(self, reason, reject_again=False):
+        self.fixture()
+        seen = []
+        def stream(messages, *, budget):
+            budget.consume('llm')
+            data = json.loads(messages[1]['content'])
+            refs = [q['id'] for src in data['evidence_packet']['sources']
+                    if src['source_id'].startswith('biz:') for q in src['quotes']]
+            yield expert_response(messages,'对方已完成全部交接。',quote_refs=refs)
+        def review(messages):
+            if '识别全部个人' in messages[0]['content']:
+                return '{"complete":true,"entities":[]}'
+            paragraphs = json.loads(messages[-1]['content'])
+            seen.append(list(paragraphs.values()))
+            if len(seen)==1:
+                return json.dumps(dict(safe=False,reason=reason,paragraph_id=list(paragraphs)[1]))
+            if reject_again:
+                return json.dumps(dict(safe=False,reason=reason,paragraph_id=next(iter(paragraphs))))
+            return '{"safe":true}'
+        with patch.object(providers,'chat_stream',side_effect=stream),patch('apps.cyber.privacy.chat',side_effect=review):
+            q=self.ask('中房物业拒不退场是否违法')
+            frames=self.process_and_stream(q)
+        if reject_again:
+            self.assertEqual(len(seen),2)
+            self.assertEqual(frames[-1]['data']['outcome'],'CLARIFY')
+            self.assertEqual(q.events.get(type='sources').payload['sources'],[])
+            self.assertNotIn('已完成全部交接',self.answer(q))
+            self.assertNotIn('2026-01-31',self.answer(q))
+            return
+        self.assertEqual(frames[-1]['data']['outcome'],'PARTIAL_FAILURE')
+        self.assertEqual(seen[1],seen[0][:1])
+        self.assertNotIn('已完成全部交接',self.answer(q))
+        self.assertIn('决定落款日期 2026-01-31',self.answer(q))
+        self.assertIn('送达日期 这份材料未见明确日期',self.answer(q))
+
     def test_graph_keeps_footer_dates_outside_lossy_text_and_audits_expert_input(self):
         post,image,_=self.fixture()
         seen=[]

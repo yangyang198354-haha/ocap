@@ -89,9 +89,11 @@ def _build_corpus(kind, fingerprint, dimension):
                                      revision=F('document__revision'))
     if kind:
         rows = rows.filter(library_filter(kind, 'document__'))
-    rows = rows.select_related('document').order_by('pk')[:MAX_CHUNKS + 1]
+    rows = rows.select_related('document').only(
+        'document__title', 'document__source_date', 'revision', 'chunk_no', 'text',
+        'locator', 'embedding', 'dimension', 'model_fingerprint').order_by('pk')[:MAX_CHUNKS + 1]
     meta, vectors, documents, truncated = [], [], {}, False
-    for row in rows:
+    for row in rows.iterator(chunk_size=100):
         if len(meta) >= MAX_CHUNKS:
             truncated = True
             break
@@ -99,7 +101,15 @@ def _build_corpus(kind, fingerprint, dimension):
             raise providers.ProviderError('INDEX_MODEL_MISMATCH')
         if len(row.embedding) != row.dimension * 4:
             raise providers.ProviderError('INDEX_DIMENSION_MISMATCH')
-        stored = providers.normalize(list(struct.unpack('<' + 'f' * row.dimension, bytes(row.embedding))))
+        # Decode directly into contiguous numeric storage instead of building
+        # a Python float and validating it in a loop for every component.
+        if not 1 <= dimension <= 16384:
+            raise providers.ProviderError('EMBEDDING_INVALID')
+        stored = np.frombuffer(row.embedding, dtype='<f4').astype(np.float64)
+        norm = np.linalg.norm(stored)
+        if not np.isfinite(norm) or not norm:
+            raise providers.ProviderError('EMBEDDING_INVALID')
+        stored /= norm
         document = documents.get(row.document_id)
         if document is None:
             document = _CachedDocument(row.document.title, row.document.source_date)
@@ -137,8 +147,15 @@ def _query_vector(parts):
     from .contracts import current_budget
     budget = current_budget.get()
     if budget:
+        # Only identical queries wait for one another. The map lives for one
+        # bounded execution, never across users or embedding configurations.
+        key = (providers.fingerprint(), tuple(parts))
         with budget.retrieval_lock:
-            return _cached_vector(parts, budget.query_vectors)
+            lock = budget.vector_locks.setdefault(key, threading.Lock())
+        with lock:
+            if key not in budget.query_vectors:
+                budget.query_vectors[key] = _embed_vector(parts)
+            return budget.query_vectors[key]
     return _cached_vector(parts, _VECTOR_CACHE)
 
 
@@ -147,14 +164,18 @@ def _cached_vector(parts, cache):
     vector = cache.get(key)
     if vector is not None:
         return vector
-    vectors = providers.embed(parts)
-    if len({len(v) for v in vectors}) != 1:
-        raise providers.ProviderError("EMBEDDING_INVALID")
-    vector = providers.normalize([sum(v[index] for v in vectors) / len(vectors) for index in range(len(vectors[0]))])
+    vector = _embed_vector(parts)
     if len(cache) >= _VECTOR_CACHE_LIMIT:
         cache.clear()
     cache[key] = vector
     return vector
+
+
+def _embed_vector(parts):
+    vectors = providers.embed(parts)
+    if not vectors or len({len(v) for v in vectors}) != 1:
+        raise providers.ProviderError("EMBEDDING_INVALID")
+    return providers.normalize([sum(v[index] for v in vectors) / len(vectors) for index in range(len(vectors[0]))])
 
 
 def _case_query(query):
@@ -218,8 +239,6 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
         rows = rows.filter(document__source_date__gte=start)
     if end:
         rows = rows.filter(document__source_date__lte=end)
-    if not rows.exists():
-        return []
     best = {}
     law_rows = {}
     from .passages import focus_terms, passages, digest, article_key
@@ -231,6 +250,8 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     law_ids = set()
     if law_names:
         titles = dict(rows.order_by().values_list('document_id', 'document__title').distinct())
+        if not titles:
+            return []
         for name in law_names:
             if any(name != other and name in other for other in law_names):
                 continue
@@ -242,6 +263,8 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
             rows = rows.filter(document_id__in=law_ids)
         elif requested_articles or '《' in query:
             return []
+    elif not rows.exists():
+        return []
     if requested_articles and law_names:
         # A document + article number is a deterministic lookup. Keep the same
         # revision, complete-clause and revocation checks without loading vectors.
@@ -278,7 +301,16 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
     terms = relevance.terms(query)
     groups = relevance.concepts(query) if kind in ('GENERAL', 'CASE') and not exact_subject else ()
     from .subjects import matches
-    corpus = None if law_ids or document_id is not None else _corpus(kind, fingerprint, len(vector))
+    # A named search can reuse a complete, revision-checked warm matrix.
+    # Never build the entire corpus for a narrow lookup or use a truncated one.
+    if document_id is not None:
+        corpus = None
+    elif law_ids:
+        cached = _CORPUS_CACHE.get(kind)
+        corpus = (cached[1] if cached and not cached[1].truncated and rag_cache_enabled()
+                  and cached[0] == (*_corpus_signature(kind), len(vector), fingerprint) else None)
+    else:
+        corpus = _corpus(kind, fingerprint, len(vector))
     scanned = 0
 
     def entries():
@@ -286,6 +318,8 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
         if corpus is not None:
             indices = []
             for index, row in enumerate(corpus.rows):
+                if law_ids and row.document_id not in law_ids:
+                    continue
                 source_date = row.document.source_date
                 if start and (source_date is None or source_date < start):
                     continue
@@ -376,7 +410,7 @@ def search(query: str, kind: str | None = None, limit: int = 5, *,
             if per_doc.get(hit.document_id, 0) < 3:
                 selected.append(hit)
                 per_doc[hit.document_id] = per_doc.get(hit.document_id, 0) + 1
-        hits = selected[:limit] if requested_articles else (
+        hits = selected[:limit] if requested_articles or (disclosure and selected) else (
             selected + [entry[2] for entry in sorted(best.values(), reverse=True)])[:limit]
     else:
         hits = (_hybrid_order(best.values(), limit) if kind in ('GENERAL', 'CASE') and not exact_subject

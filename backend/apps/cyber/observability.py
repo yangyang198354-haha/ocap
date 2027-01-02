@@ -1,6 +1,7 @@
 """MOD-459: closed process facts and diagnostics, never model text."""
 import json
 from contextvars import ContextVar
+from contextlib import nullcontext
 from django.db import transaction
 from django.utils import timezone
 from .finance_intent import FINANCE_DOMAINS
@@ -61,7 +62,11 @@ def emit_process(question_id, *, attempt, event, supervisor=False, detail=None):
                 # The admission receipt is already durable. Route progress shares
                 # the plan write or the pre-dispatch checkpoint of the classifier.
                 return None
-        return _emit_process(question_id,attempt=attempt,event=event,supervisor=supervisor,detail=detail)
+        # Direct calls have no lease, so their event must be written synchronously.
+        # The diagnostic sink re-enters the buffer lock inside the DB transaction.
+        # Take it first, in the same order as budget debits and terminal publication.
+        with buffer.lock if buffer and buffer.question_id == question_id else nullcontext():
+            return _emit_process(question_id,attempt=attempt,event=event,supervisor=supervisor,detail=detail)
     except DatabaseError:
         import sys
         print('OBSERVABILITY_WRITE_FAILED',file=sys.stderr)
@@ -181,7 +186,7 @@ def record_diagnostic(question_id, *, attempt, detail, supervisor=False):
     budget=current_budget.get()
     sink=getattr(budget,'diagnostic_sink',None)
     if (sink and not supervisor and getattr(budget,'question_id',None)==question_id
-            and getattr(getattr(budget,'audit',None),'attempt',None)==attempt):
+            and getattr(getattr(budget,'audit',None),'attempt',None)==(attempt or 1)):
         # Closed diagnostic facts have no data access or public side effects. Buffer
         # locally; the durable batch is locked at flush. Tool/public writes still
         # perform their own fresh account, lease and question checks.

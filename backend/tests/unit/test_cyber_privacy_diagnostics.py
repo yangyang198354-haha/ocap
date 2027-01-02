@@ -38,6 +38,32 @@ class PrivacyDiagnosticTests(SimpleTestCase):
                             privacy.protect('正文', {}, [], legal_review=True)
                         self.assertEqual(model.call_count, 2)
 
+    def test_current_candidate_only_and_no_conflicting_approval(self):
+        import json
+        body = '第一条。\n\n第二条。'
+        key = list(privacy.review_paragraphs(body))[1]
+        refusal = dict(safe=False, reason='UNSUPPORTED_FACT', paragraph_id=key)
+        with self.assertRaisesRegex(privacy.PrivacyError, 'OUTPUT_REJECTED_UNSUPPORTED_FACT') as caught:
+            privacy.review_verdict(json.dumps(refusal), candidate=body)
+        self.assertEqual(caught.exception.paragraph, 1)
+        self.assertEqual(caught.exception.quote, '第二条。')
+        for value, text in ((refusal, body+'变更'), (dict(refusal, quote='第二条。'), body),
+                            (dict(refusal, safe=True), body), (dict(refusal, paragraph_id=[]), body)):
+            with self.assertRaisesRegex(privacy.PrivacyError, 'OUTPUT_REVIEW_FAILED'):
+                privacy.review_verdict(json.dumps(value), candidate=text)
+
+    def test_review_masks_before_numbering_and_preserves_complete_paragraph(self):
+        import json
+        def respond(messages):
+            data = json.loads(messages[-1]['content'])
+            self.assertEqual(list(data.values()), ['李某明', '如果条件成立，\n则按约处理。'])
+            return json.dumps(dict(safe=False, reason='OTHER', paragraph_id=list(data)[1]))
+        with patch.object(privacy, 'discover', return_value={'李小明':'李某明'}), \
+                patch.object(privacy, 'chat', side_effect=respond) as model:
+            with self.assertRaisesRegex(privacy.PrivacyError, 'OUTPUT_REJECTED_OTHER'):
+                privacy.protect('李小明\n\n如果条件成立，\n则按约处理。', {}, [])
+            self.assertEqual(model.call_count, 1)
+
     def test_review_reason_is_closed_and_malformed_verdict_fails(self):
         for reason in sorted(privacy.REVIEW_REASONS):
             with self.assertRaisesRegex(privacy.PrivacyError, '^OUTPUT_REJECTED_' + reason + '$'):

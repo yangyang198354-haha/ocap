@@ -29,7 +29,7 @@ def reply(messages):
         from apps.cyber.providers import ProviderError
         raise ProviderError('OFFLINE_FAILURE')
     data=json.loads(messages[1]['content'])
-    return '依据材料：'+ '\n'.join(m['text'] for m in data.get('materials',[]))
+    return '依据材料：'+ '\n'.join(q['text'] for src in data.get('evidence_packet',{}).get('sources',[]) for q in src['quotes'])
 def chat(messages):
     from apps.cyber.contracts import current_budget
     budget=current_budget.get()

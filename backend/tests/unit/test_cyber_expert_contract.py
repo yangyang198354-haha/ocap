@@ -38,6 +38,12 @@ class ExpertContractTests(SimpleTestCase):
             expert_contract.parse(json.dumps(raw),packet)
         self.assertIn('not_found', caught.exception.contract_hint)
         self.assertEqual(caught.exception.contract_rule, 'gap_kind_state')
+        raw['gaps'][0]['state'] = 'not_found'
+        raw['status'] = 'complete'
+        with self.assertRaises(providers.ProviderError) as caught:
+            expert_contract.parse(json.dumps(raw),packet)
+        self.assertEqual(caught.exception.contract_rule, 'complete_with_gap_or_omitted')
+        self.assertIn('partial', caught.exception.contract_hint)
 
     def test_conditional_requires_explicit_mode_bindings_checks_and_visible_gap(self):
         packet = evidence.packet([dict(source_id='a', locator='1', text='交接公告。')])
@@ -51,6 +57,12 @@ class ExpertContractTests(SimpleTestCase):
         self.assertEqual(result['status'], 'partial')
         self.assertEqual(result['gaps'][0]['source_ids'], [])
         self.assertEqual(result['fact_requests'], [])
+        raw['claims'][0].pop('id')
+        wrapped = '```json\n' + json.dumps(raw) + '\n```'
+        self.assertEqual(expert_contract.parse(wrapped,packet,conditional=True),result)
+        for bad_text in ('前言'+wrapped,wrapped+'附言',wrapped+wrapped):
+            with self.assertRaises(providers.ProviderError):
+                expert_contract.parse(bad_text,packet,conditional=True)
         for bad in (dict(raw,unverified='确定违法。'), dict(raw,checks={}),
                     dict(raw,claims=[dict(raw['claims'][0], quote_refs=['qinvalid'])]),
                     dict(raw,claims=[dict(raw['claims'][0],kind='current_fact')])):
@@ -141,6 +153,146 @@ class ExpertContractTests(SimpleTestCase):
             {'role':'user','content':json.dumps({'evidence_packet':packet})}]
         return packet,messages,json.loads(response(messages,'如合同已终止，应依条款核实交接。'))
 
+    def test_analysis_recovery_requires_an_exact_independent_block(self):
+        proof, _, raw = self.fixture()
+        raw['claims'][0].update(kind='document_record',text='公告记载了计划交接日。')
+        raw['claims'].append(dict(raw['claims'][0], id='c2', kind='conditional_analysis',
+                                  text='若已终止则需核实。'))
+        review = evidence.review_packet([dict(expert=SimpleNamespace(id='legal'),status='COMPLETE',
+                                              evidence_packet=proof,contract=raw)])
+        body = '\n\n'.join(c['text'] for c in raw['claims'])
+        keep = evidence.retained_documents
+        self.assertEqual(keep(body,review,1), review['claims'][:1])
+        review['claims'][1]['kind']='rule'
+        self.assertEqual(keep(body,review,1), review['claims'][:1])
+        review['claims'][1]['kind']='conditional_analysis'
+        from apps.cyber.evidence_dates import render
+        fact = dict(source_id='1:1', document_title='通知', post_id=4,
+                    publication=dict(date='2026-02-02'), delivery=dict(status='not_observed'),
+                    signature=dict(status='observed', date='2026-01-31', candidates=[{}]))
+        dated = dict(review, evidence_dates=[fact])
+        header = render([fact])
+        combined = header + '\n\n' + body
+        self.assertEqual([r['text'] for r in keep(combined, dated, 2)],
+                         [header, review['claims'][0]['text']])
+        self.assertFalse(keep(combined, dated, 1))
+        self.assertFalse(keep(combined, dated, 0))
+        self.assertFalse(keep('改写' + combined, dated, 2))
+        fact['delivery']['status'] = 'conflict'
+        self.assertFalse(keep(combined, dated, 2))
+        for index in (-1,0,2,None,True):
+            self.assertFalse(keep(body,review,index))
+        self.assertFalse(keep(body+'任意追加',review,1))
+        self.assertFalse(keep(body,dict(review,evidence_dates=[{'date':'2026-01-01'}]),1))
+        for gap in (dict(kind='current_status',blocking=True,state='not_found'),
+                    dict(kind='contradiction',blocking=False,state='conflicting')):
+            review['tasks'][0]['gaps']=[gap]
+            self.assertFalse(keep(body,review,1))
+        review['tasks'][0]['gaps']=[]
+        review['claims'][0]['text']='但公告另有规定。'
+        self.assertFalse(keep('但公告另有规定。\n\n若已终止则需核实。',review,1))
+
+    def test_case_records_bind_each_quote_and_report_truncation(self):
+        proof, _, raw = self.fixture()
+        _, handles = evidence.model_packet(proof)
+        record = dict(text='诉请包括移交。',quote_refs=['q1'])
+        def parse(records, truncated=False):
+            return expert_contract.parse(json.dumps(dict(records=records,checks=raw['checks'])),
+                                         proof,case_records=True,handles=handles,truncated=truncated)
+        result = parse([record], True)
+        self.assertEqual(result['claims'][0]['kind'], 'document_record')
+        self.assertEqual(result['claims'][0]['quote_refs'], [handles['q1']])
+        self.assertEqual(result['status'], 'partial')
+        self.assertIn('未覆盖',result['answer'])
+        self.assertEqual(result['fact_requests'], [])
+        self.assertEqual(parse([record])['answer'], record['text'])
+        for records in ([], [record]*5, [dict(record,kind='current_fact')],
+                        [dict(record,quote_refs=['q2'])], [dict(record,quote_refs=[])]):
+            with self.assertRaises(providers.ProviderError):
+                parse(records)
+
+    def test_case_escalation_preserves_domain(self):
+        proof, messages, raw = self.fixture()
+        with patch.object(providers, 'chat_stream', side_effect=[['{"status":"partial"}'], [json.dumps(raw)]]) as stream:
+            expert_contract.generate(messages, proof, budget=Budget(time.monotonic()+90), case_records=True)
+        prompt = stream.call_args.args[0][0]['content']
+        self.assertTrue(prompt.startswith(expert('case')))
+        self.assertIn('search_case',prompt)
+        self.assertNotIn('fetch_passage',prompt)
+
+    def test_assembled_status_is_derived_without_relaxing_quote_or_gap_checks(self):
+        packet, _, raw = self.fixture()
+        raw.pop('status')
+        raw['answer'] = '$claims'
+        def read(**options):
+            return expert_contract.parse(json.dumps(raw), packet, assemble=True, **options)['status']
+        self.assertEqual(read(), 'complete')
+        self.assertEqual(read(truncated=True), 'partial')
+        raw['gaps'] = [dict(id='g1',kind='current_status',state='not_found',
+                            needed='需核实履行',blocking=False,source_ids=[])]
+        self.assertEqual(read(), 'partial')
+        raw['claims'][0].update(kind='uncertainty',text='尚需核实。',quote_refs=[])
+        self.assertEqual(read(), 'no_evidence')
+        raw['gaps'] = []
+        with self.assertRaises(providers.ProviderError):
+            read()
+        raw['claims'][0].update(kind='rule', quote_refs=['unknown'])
+        with self.assertRaises(providers.ProviderError):
+            read()
+
+    def test_statutory_list_requires_one_full_named_article(self):
+        q = '根据《物业退出办法》，物业服务人应移交哪些档案资料？'
+        row = dict(source_id='a',locator='body',title='物业退出办法',article='第三条',
+                   text='第三条 退出应移交以下档案资料：（一）合同；（二）清册，但原件另有规定的除外。')
+        proof = evidence.packet([row])
+        self.assertEqual(expert_contract.listed_rule(q,proof)['answer'], '《物业退出办法》'+row['text'])
+        self.assertIsNone(expert_contract.listed_rule(q+'拒交是否违法？',proof))
+        self.assertIsNone(expert_contract.listed_rule(q,dict(proof,omitted=['b'])))
+        self.assertIsNone(expert_contract.listed_rule(q,evidence.packet([row,dict(row,article='第四条')])))
+        self.assertIsNone(expert_contract.listed_rule(q,evidence.packet([dict(row,text=row['text'][:-1])])))
+
+    def test_wire_handles_are_closed_and_expand_before_audit(self):
+        proof, _, raw = self.fixture()
+        view, handles = evidence.model_packet(proof)
+        q = view['sources'][0]['quotes'][0]
+        self.assertEqual(set(q), {'id', 'text'})
+        self.assertEqual(q['id'], 'q1')
+        canonical = proof['sources'][0]['quotes'][0]['id']
+        self.assertEqual(handles, {'q1': canonical})
+        raw['answer'] = '$claims'
+        for bad in ('q2', canonical, '1:1', ['q1']):
+            raw['claims'][0]['quote_refs'] = [bad]
+            with self.assertRaises(providers.ProviderError):
+                expert_contract.parse(json.dumps(raw), proof, handles=handles, assemble=True)
+        raw['claims'][0]['quote_refs'] = ['q1']
+        result = expert_contract.parse(json.dumps(raw), proof, handles=handles, assemble=True)
+        self.assertEqual(result['claims'][0]['quote_refs'], [canonical])
+        self.assertTrue(expert_contract.valid_audit(expert_contract.audit_result(result, proof)))
+
+    def test_first_failure_rule_and_retry_are_kept_without_model_text(self):
+        from unittest.mock import Mock
+        proof, messages, raw = self.fixture()
+        budget = Budget(time.monotonic()+60)
+        budget.audit = Mock()
+        raw['answer'] = '$claims'
+        with patch.object(providers, 'chat_stream', side_effect=[
+                ['{"private":"secret"}'], [json.dumps(raw)]]):
+            expert_contract.generate(messages, proof, budget=budget, assemble=True, task_id='t1')
+        events = budget.audit.decision.call_args_list
+        self.assertEqual([c.args[1] for c in events],
+                         ['expert_first_invalid', 'expert_contract_retry', 'expert_retry_complete'])
+        self.assertEqual(events[0].kwargs['rule'], 'envelope_fields')
+        self.assertGreaterEqual(events[-1].kwargs['wait_ms'], 0)
+        self.assertNotIn('secret', str(events))
+
+    def test_short_contracts_do_not_inherit_full_format(self):
+        from apps.cyber.prompts import conditional_opinion, document_lookup
+        for template in (conditional_opinion(dates=True), document_lookup(rule=True)):
+            self.assertNotIn('fact_requests', template)
+            self.assertNotIn('$claims', template)
+        self.assertIn('"answer":"$claims"', expert('case'))
+        self.assertNotIn('"answer":"用户可读答复"', expert('case'))
+
     def test_concise_assembly_requires_opt_in_and_valid_quotes(self):
         packet, _, raw = self.fixture()
         original = raw['answer']
@@ -220,11 +372,14 @@ class ExpertContractTests(SimpleTestCase):
 
     def test_rule_lookup_falls_back_to_legal_schema_only(self):
         packet, messages, raw = self.fixture()
+        raw.pop('status')
+        raw['answer'] = '$claims'
         with patch.object(providers, 'chat_stream', side_effect=[['{"status":"partial"}'], [json.dumps(raw)]]) as stream:
-            expert_contract.generate(messages, packet, budget=Budget(time.monotonic()+120), rule_lookup=True)
+            result = expert_contract.generate(messages, packet, budget=Budget(time.monotonic()+120), rule_lookup=True)
+        self.assertEqual(result['status'], 'complete')
         retry = stream.call_args_list[1].args[0]
         self.assertTrue(retry[0]['content'].startswith(expert('legal')))
-        self.assertIn('六个字段', retry[0]['content'])
+        self.assertIn('answer、claims、gaps、fact_requests、checks五个字段', retry[0]['content'])
         self.assertEqual(retry[1], messages[1])
 
     def test_partial_lookup_retries_with_the_full_contract(self):

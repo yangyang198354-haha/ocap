@@ -87,6 +87,20 @@ def packet(materials, dependencies=(), *, maximum=12000):
     return output
 
 
+def model_packet(proof):
+    """Request-local handles only. Keep hashes, locators and full IDs on the server."""
+    sources, handles = [], {}
+    for source in proof['sources']:
+        quotes_view = []
+        for quote in source['quotes']:
+            key = f'q{len(handles)+1}'
+            handles[key] = quote['id']
+            quotes_view.append({'id': key, 'text': quote['text']})
+        sources.append({**{k: source[k] for k in ('source_id', 'article', 'coverage', 'title', 'source_date')},
+                        'quotes': quotes_view})
+    return {**proof, 'sources': sources}, handles
+
+
 def review_meta(source):
     """Source metadata the reviewer needs: quotes exclude title and publication date."""
     from .evidence_dates import publication_date
@@ -216,6 +230,74 @@ def independent_records(candidate, packet):
     if re.sub(r'\s', '', candidate) != re.sub(r'\s', '', ''.join(c['text'] for c in claims)):
         return []
     return claims
+
+
+def independent_date_record(candidate, proof, paragraph):
+    """Only the pre-existing, server-rendered date block can survive here.
+
+    Discard all model prose. Never keep an implicated date, a date without
+    its source, or ambiguous anchors. The caller revalidates and re-reviews.
+    """
+    from .evidence_dates import render
+    if (type(paragraph) is not int or not valid_review_packet(proof)
+            or not 0 < paragraph < len(candidate.split('\n\n'))
+            or len(proof['evidence_dates']) != 1):
+        return []
+    fact = proof['evidence_dates'][0]
+    if not isinstance(fact, dict) or not {'signature', 'delivery', 'publication', 'source_id'} <= fact.keys():
+        return []
+    if (fact['signature']['status'] != 'observed' or fact['delivery']['status'] == 'conflict'
+            or not fact['signature']['candidates']):
+        return []
+    header = render([fact])
+    if header != candidate.split('\n\n')[0]:
+        return []
+    refs = [q['id'] for q in proof['quotes'] if q['source_id'] == fact['source_id']]
+    if not refs:
+        return []
+    return [dict(id='c1', kind='document_record', expert='public', text=header, quote_refs=refs)]
+
+
+def retained_documents(candidate, proof, paragraph):
+    """Salvage standalone document extracts only after a located analysis refusal.
+
+    An unverified date preamble, synthesis, failed input, blocking gap or qualification
+    spanning sections makes extraction unsafe. Never treat claims as reviewed.
+    """
+    if type(paragraph) is not int or not valid_review_packet(proof):
+        return []
+    prefix = []
+    if proof['evidence_dates']:
+        prefix = independent_date_record(candidate, proof, paragraph)
+        if not prefix:
+            return []
+        candidate = candidate.split('\n\n', 1)[1]
+        paragraph -= 1
+    claims = proof['claims']
+    if (not 0 <= paragraph < len(claims)
+            or claims[paragraph]['kind'] not in ('rule', 'conditional_analysis')
+            or candidate.split('\n\n') != [c['text'] for c in claims]):
+        return []
+    if any(t.get('status') != 'COMPLETE' or any(
+            g.get('kind') != 'current_status' or g.get('blocking') is not False
+            or g.get('state') != 'not_found' for g in t.get('gaps', [])) for t in proof['tasks']):
+        return []
+    # Keep only a leading block of independent records, never a conclusion,
+    # an isolated rule or a fragment following the rejected analysis.
+    kept = []
+    for claim in claims:
+        if claim['kind'] != 'document_record':
+            break
+        if (not claim['quote_refs'] or re.search(
+                r'但|例外|除外|除非|除.+外|前提|仅限|若|如果|否则|上述|前述|其中|该项|后者|前者|另有规定|不适用|因此|据此',
+                claim['text'])):
+            return []
+        kept.append(claim)
+    if any(c['kind'] in ('current_fact', 'document_record') for c in claims[len(kept):]):
+        return []
+    if prefix:
+        prefix[0]['id'] = 'c0'
+    return prefix + kept if kept else []
 
 
 def record_packet(packet, claims):

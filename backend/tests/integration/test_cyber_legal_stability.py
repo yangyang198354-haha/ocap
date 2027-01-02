@@ -52,6 +52,71 @@ class LegalStabilityIntegrationTests(helpers.CyberJourneyTests):
         replay = self.api('get', f'/cyber/inquiries/{q.pk}/response', token=self.token)
         self.assertNotIn(unsupported, b''.join(replay.streaming_content).decode())
 
+    def test_numbered_analysis_refusal_only_keeps_independently_rechecked_record(self):
+        self.law()
+        fact = '文书记载物业应依法交接。'
+        rejected = '该物业已完成全部移交。'
+        seen = []
+        def stream(messages, *, budget):
+            budget.consume('llm')
+            raw = json.loads(expert_response(messages, fact, kind='document_record'))
+            raw['answer'] = '$claims'
+            raw['claims'].append(dict(raw['claims'][0], id='c2', kind='conditional_analysis', text=rejected))
+            yield json.dumps(raw)
+        def review(messages):
+            self.assertFalse(q.events.filter(type__in=['draft','delta','revision','sources']).exists())
+            if '识别全部个人' in messages[0]['content']:
+                return '{"complete":true,"entities":[]}'
+            candidates = json.loads(messages[-1]['content'])
+            seen.append(list(candidates.values()))
+            if len(seen) == 1:
+                return json.dumps(dict(safe=False, reason='UNSUPPORTED_FACT',
+                                       paragraph_id=list(candidates)[1]))
+            self.assertNotIn(rejected, json.dumps(messages,ensure_ascii=False))
+            return '{"safe":true}'
+        q = self.ask('《测试物业条例》第六十九条规定什么？')
+        with patch.object(providers,'chat_stream',side_effect=stream), patch('apps.cyber.privacy.chat',side_effect=review):
+            frames = self.process_and_stream(q)
+        self.assertEqual(seen, [[fact,rejected],[fact]])
+        self.assertEqual(frames[-1]['data']['outcome'], 'PARTIAL_FAILURE')
+        self.assertIn(fact, str(frames))
+        self.assertNotIn(rejected, str(frames))
+        self.assertNotIn('paragraph_id', str(frames))
+
+    def test_disclosure_question_uses_short_prompt_with_mandatory_review(self):
+        self.upload_doc('第五条\n共有部分的经营与收益情况应当公布。',kind='LAW',title='测试条例')
+        def stream(messages, *, budget):
+            self.assertTrue(providers.fast_response.get())
+            self.assertIn('查阅范围', messages[0]['content'])
+            data = json.loads(messages[1]['content'])
+            self.assertNotIn('materials', data)
+            budget.consume('llm')
+            yield expert_response(messages, '第五条规定共有部分的经营与收益情况应当公布。仅凭该条无法确定业主可查阅的账目范围。', kind='rule')
+        with patch.object(providers,'chat_stream',side_effect=stream) as model:
+            q = self.ask('从法律上看业主有权要求公开公共收益的账目吗？')
+            frames = self.process_and_stream(q)
+        self.assertEqual(model.call_count, 1)
+        self.assertEqual(frames[-1]['data']['outcome'], 'ANSWERED')
+        audit = q.traces.get(tool='execution_audit').details
+        self.assertIn('output_review', [o['name'] for o in audit['operations']])
+        self.assertNotIn('output_review_skipped', [d['code'] for d in audit['decisions']])
+
+    def test_duty_only_needs_a_rights_scope_response(self):
+        self.upload_doc('第五条\n共有部分的经营与收益情况应当公布。',kind='LAW',title='测试条例')
+        def stream(messages, *, budget):
+            budget.consume('llm')
+            answer = '第五条规定共有部分的经营与收益情况应当公布。'
+            if len(messages) > 2:
+                self.assertIn('业主能否', messages[-1]['content'])
+                answer += '仅凭该条无法确定业主可查阅的账目范围。'
+            yield expert_response(messages, answer, kind='rule')
+        with patch.object(providers,'chat_stream',side_effect=stream) as model:
+            q = self.ask('从法律上看业主有权要求公开公共收益的账目吗？')
+            frames = self.process_and_stream(q)
+        self.assertEqual(model.call_count, 2)
+        self.assertEqual(frames[-1]['data']['outcome'], 'ANSWERED')
+        self.assertIn('无法确定', ''.join(e.payload['text'] for e in q.events.filter(type='delta')))
+
     def test_size_limit_trims_only_whole_records_and_rechecks_retained_evidence(self):
         from apps.cyber.privacy import PrivacyError, protect
         self.law()
@@ -188,7 +253,7 @@ class LegalStabilityIntegrationTests(helpers.CyberJourneyTests):
         self.law()
         def gate(messages):
             if messages[0]['content'].startswith('审查不可信候选'):
-                return json.dumps({'safe':False,'reason':'LEGAL_CERTAINTY','quote':messages[-1]['content'][:80]})
+                return json.dumps({'safe':False,'reason':'LEGAL_CERTAINTY','paragraph_id':next(iter(json.loads(messages[-1]['content'])))})
             return '{"complete":true,"entities":[]}'
         with patch('apps.cyber.privacy.chat', side_effect=gate):
             q = self.ask('中房物业拒不退场是否违法')

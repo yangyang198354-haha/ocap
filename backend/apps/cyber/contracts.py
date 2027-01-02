@@ -31,6 +31,7 @@ class Budget:
     _cancel_checked_at: float = field(default=float('-inf'), repr=False)
     _cancelled_cached: bool = field(default=False, repr=False)
     query_vectors: dict = field(default_factory=dict, repr=False)
+    vector_locks: dict = field(default_factory=dict, repr=False)
     retrieval_lock: object = field(default_factory=Lock, repr=False)
     publication_catalogs: dict = field(default_factory=dict, repr=False)
     evidence_passages: dict = field(default_factory=dict, repr=False)

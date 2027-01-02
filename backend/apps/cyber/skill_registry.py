@@ -73,7 +73,12 @@ def execute_skill(task, *, user, budget, dependency_results=(), plan, fallback_q
     if task.skill in business:
         action = a.action if a.action in ('recent', 'history', 'search') else 'recent' if not a.query else 'search'
         # 列表类保留 20 条；关键词检索只取 8 条，避免无关公告挤占材料与参考资料。
-        rows = query_skill(user, a.domain, query, limit=20 if action in ('recent', 'history') else 4 if a.evidence_only else 8,
+        from .temporal import committee_activity
+        timeline = (a.domain == 'public_info' and start and end and not a.evidence_only
+                    and action == 'search' and committee_activity(query))
+        # One sentinel beyond the 16 independently cited records.
+        limit = 17 if timeline else 20 if action in ('recent', 'history') else 4 if a.evidence_only else 8
+        rows = query_skill(user, a.domain, query, limit=limit,
                            action=action, start=start, end=end,
                            **({'exact_subject': True, 'evidence_query': fallback_question} if a.evidence_only else {}))
         return rows

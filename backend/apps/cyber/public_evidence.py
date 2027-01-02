@@ -194,7 +194,7 @@ def snapshot(post, media, *, body=None):
 
 def version(row):
     # Derived prompt annotations must not revoke historical v2 source references.
-    return sha(json.dumps({k:v for k,v in row.items() if k not in ('date_evidence', 'matched_passages')},
+    return sha(json.dumps({k:v for k,v in row.items() if k not in ('date_evidence', 'matched_passages', 'activity_incomplete')},
                           sort_keys=True, ensure_ascii=False))[:24]
 
 
@@ -300,6 +300,8 @@ def search(query, *, limit, start=None, end=None, subject=False, evidence_query=
             newest=max(recent,key=lambda x:(x[1],x[2]))
             ordered=[newest]+[entry for entry in ordered if entry[2]!=newest[2]]
     selected = [entry[3] for entry in ordered[:limit]]
+    if activity and (truncated or len(ordered) > limit):
+        selected = [dict(row, activity_incomplete=True) for row in selected]
     from .evidence_dates import extract
     selected=[{**row,**({'date_evidence':dates} if (dates:=extract(row,media)) else {})} for row in selected]
     if cacheable and (cache_key in budget.publication_catalogs or len(budget.publication_catalogs)<8):

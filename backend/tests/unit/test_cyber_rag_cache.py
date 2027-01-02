@@ -17,6 +17,36 @@ class RagCorpusCacheTests(TestCase):
     def tearDown(self):
         rag.clear_corpus_cache()
 
+    def test_matrix_normalization_keeps_scores_and_rejects_invalid_vectors(self):
+        row = self.chunk('材料')
+        for vector in [(3., 4.), (0., 0.), (float('inf'), 1.), (1., float('nan'))]:
+            CyberChunk.objects.filter(pk=row.pk).update(embedding=struct.pack('<ff', *vector))
+            if vector == (3., 4.):
+                matrix = rag._build_corpus('GENERAL', 'test', 2).matrix
+                self.assertEqual(matrix.tolist(), [[.6, .8]])
+            else:
+                with self.assertRaisesRegex(rag.providers.ProviderError, 'EMBEDDING_INVALID'):
+                    rag._build_corpus('GENERAL', 'test', 2)
+
+    @patch('apps.cyber.rag.rag_cache_enabled', return_value=True)
+    @patch('apps.cyber.providers.embed', return_value=[[1., 0.]])
+    @patch('apps.cyber.providers.fingerprint', return_value='test')
+    def test_warm_named_law_filters_other_documents_and_rechecks_revision(self, *_):
+        self.document.kind = 'LAW'
+        self.document.title = '物业管理条例'
+        self.document.save()
+        self.chunk('第一条 物业退场必须交接。')
+        other = CyberDocument.objects.create(title='民法典',kind='LAW',active=True,state='READY')
+        self.document = other
+        self.chunk('第一条 物业退场必须交接。')
+        rag.search('物业服务',kind='LAW')
+        query = '《物业管理条例》物业退场交接'
+        with self.assertNumQueries(2):
+            hits = rag.search(query,kind='LAW')
+        self.assertEqual({h.title for h in hits}, {'物业管理条例'})
+        CyberDocument.objects.filter(title='物业管理条例').update(active=False)
+        self.assertFalse(rag.search(query,kind='LAW'))
+
     def chunk(self, text, number=0):
         return CyberChunk.objects.create(
             document=self.document, revision=1, chunk_no=number, text=text, locator=f'page:{number}',

@@ -109,6 +109,20 @@ def plain_text(data):
     return text
 
 
+def docx_body(root):
+    """A Word run changes formatting. Only paragraph boundaries start a new paragraph."""
+    parts = []
+    for node in root.iter():
+        tag = node.tag.rsplit('}', 1)[-1]
+        if tag == 'p' and parts:
+            parts.append('\n')
+        elif tag == 't' and node.text:
+            parts.append(node.text)
+        elif tag in ('br', 'cr', 'tab'):
+            parts.append(' ')
+    return ''.join(parts)
+
+
 def extract(path, *, docx_text_only=False):
     source = Path(path)
     if source.stat().st_size > MAX_FILE_BYTES:
@@ -148,7 +162,7 @@ def extract(path, *, docx_text_only=False):
                     if any(node.attrib.get("TargetMode") == "External" for node in root.iter()):
                         raise ParseError("DOCX_EXTERNAL_REJECTED")
                     if row.filename == "word/document.xml":
-                        text = "\n".join(node.text or "" for node in root.iter() if node.tag.endswith("}t"))
+                        text = docx_body(root)
                         if text.strip():
                             pages.append(("body", text))
                 elif not docx_text_only and row.filename.startswith("word/media/"):

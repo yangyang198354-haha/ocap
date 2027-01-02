@@ -99,13 +99,19 @@ def source_pages(doc, revision):
             pages[-1][1] += text[100:]
         else:
             pages.append([loc, text])
-    if not pages:
+    # Legacy DOCX indexes inserted a newline between formatting runs.
+    # Recover paragraph boundaries without losing previously extracted image text.
+    if not pages or any(loc == 'body' for loc, _ in pages):
+        from xml.etree.ElementTree import ParseError as XMLParseError
+        from zipfile import BadZipFile
+        from apps.core.errors import ApiError
         from .kb_admin import file_path
         from .parsers import extract, ParseError
         origin = doc if doc.revision == revision else doc.originals.filter(revision=revision).first()
         if origin and origin.private_path.lower().endswith(('.txt', '.docx')):
             try:
-                return list(extract(file_path(origin), docx_text_only=True))
-            except (ValueError, OSError, RuntimeError, ParseError):
-                return []
+                body = list(extract(file_path(origin), docx_text_only=True))
+            except (ValueError, OSError, RuntimeError, ParseError, XMLParseError, BadZipFile, ApiError):
+                return pages
+            return body + [page for page in pages if page[0] != 'body']
     return pages

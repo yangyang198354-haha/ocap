@@ -128,6 +128,23 @@ class GovernanceTests(ApiTestBase):
         self.mutate('reviewed',checksum=rows[0]['checksum'])
         self.assertTrue(self.call('knowledge/inspect').data['results'][0]['reviewed'])
 
+    def test_docx_runs_are_not_paragraphs_in_legacy_preview(self):
+        from tests.integration.test_cyber_kb_files import docx_file
+        from apps.cyber.parsers import extract
+        from apps.cyber.kb_slicing import source_pages
+
+        xml = ('</w:t><w:p><w:r><w:t>第一</w:t></w:r><w:r><w:t>条 正文</w:t></w:r></w:p>'
+               '<w:p><w:r><w:t>（一）登记。</w:t></w:r></w:p><w:t>')
+        self.update(202, file=docx_file(text=xml))
+        body = '第一条 正文\n（一）登记。'
+        self.assertEqual(extract(self.doc.private_path)[0][1], body)
+        self.ingest()
+        self.doc.sources.all().delete()
+        self.doc.chunks.update(locator='body', text='第一\n条 正文\n（一）登记。')
+        pages = source_pages(self.doc, self.doc.revision)
+        self.assertEqual(pages[0][1], body)
+        self.assertEqual(len(pieces(sections(pages), {'mode': 'paragraph'})), 2)
+
     def test_chapter_boundaries_and_long_articles(self):
         items = sections([('body','第一章 通则\n第一条 事项。\n第二条 权利。\n第二章 其他\n第三条 义务。')])
         self.assertEqual(len(pieces(items,{'mode':'chapter'})),2)

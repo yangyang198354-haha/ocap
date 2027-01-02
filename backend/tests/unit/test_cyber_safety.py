@@ -100,14 +100,14 @@ class CyberSafetyTests(SimpleTestCase):
         """US-412 / AC-436-02: real timeout control against OS process/queue boundaries."""
         import queue
         from unittest.mock import Mock
-        from apps.cyber.parsers import isolated_pdf_page, ParseError
+        from apps.cyber.parsers import isolated_pdf_page, ParseError, PDF_PAGE_TIMEOUT
         context=Mock(); process=context.Process.return_value; output=context.Queue.return_value
         output.get.side_effect=queue.Empty
         process.is_alive.return_value=True
         with patch('apps.cyber.parsers.multiprocessing.get_context',return_value=context):
             with self.assertRaisesRegex(ParseError,'PAGE_TIMEOUT'):
                 isolated_pdf_page(b'%PDF-fake',0)
-        output.get.assert_called_once_with(timeout=30)
+        output.get.assert_called_once_with(timeout=PDF_PAGE_TIMEOUT)
         process.terminate.assert_called_once();process.kill.assert_called_once()
         self.assertEqual(process.join.call_count,2)
         output.close.assert_called_once()

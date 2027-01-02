@@ -201,6 +201,8 @@ describe('旅程：管理端清册默认顺序与表头排序（US-254/255）', 
       throw new Error(`未预期的请求 ${url}`)
     })
     const { wrapper } = await mountApp([{ path: '/', component: AdminRegistry }], '/')
+    await buttonOf(wrapper, '逐列核对').trigger('click')
+    await flush()
     const parts = () => wrapper.findAll('tbody tr').map((tr) => tr.findAll('td')[0].text())
     const defaultOrder = ['1栋1单元2201', '1栋1单元101001', '1栋2单元101001', '2栋1单元1101', '2栋1单元1102', '10栋1单元3301']
     expect(parts()).toEqual(defaultOrder)

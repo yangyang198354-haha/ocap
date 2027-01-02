@@ -72,13 +72,13 @@ describe('RegistryImportDialog', () => {
       .mockResolvedValueOnce({ ...PREVIEW_OK, dry_run: false })
     const wrapper = await openDialog()
     expect(mocked.adminHttp.get).toHaveBeenCalledWith('/admin/registry/import/spec')
-    // 未选文件：预检/确认导入均禁用
+    // 选择文件阶段不会出现确认导入入口
     expect(button('预检').disabled).toBe(true)
-    expect(button('确认导入').disabled).toBe(true)
+    expect(button('确认导入')).toBeUndefined()
 
     await pickFile(wrapper)
     expect(button('预检').disabled).toBe(false)
-    expect(button('确认导入').disabled).toBe(true)
+    expect(button('确认导入')).toBeUndefined()
 
     button('预检').click()
     await flushPromises()
@@ -99,7 +99,33 @@ describe('RegistryImportDialog', () => {
     expect(text2).not.toContain('预检结果，尚未写入')
     expect(wrapper.emitted('imported')).toHaveLength(1)
     expect(wrapper.emitted('imported')[0][0].dry_run).toBe(false)
+    expect(button('确认导入')).toBeUndefined()
+    button('继续导入').click()
+    await flushPromises()
+    expect(button('预检').disabled).toBe(true)
     expect(document.body.textContent).not.toContain('下载错误清单')
+    wrapper.unmount()
+  })
+
+  it('预检逐字段展示原值与新值，换文件后必须重新预检', async () => {
+    mocked.adminHttp.post.mockResolvedValueOnce({
+      ...PREVIEW_OK, changes: [{ specific_part: '1栋101号', fields: ['unit_type', 'area'] }],
+      change_values: { '1栋101号': { unit_type: { before: 'RESIDENCE', after: 'SHOP' }, area: { before: null, after: '68.50' } } },
+      changes_truncated: true
+    })
+    const wrapper = await openDialog()
+    await pickFile(wrapper)
+    button('预检').click()
+    await flushPromises()
+    const text = document.body.textContent.replace(/\s/g, '')
+    expect(text).toContain('住宅→商铺')
+    expect(text).toContain('未登记→68.50㎡')
+    expect(text).toContain('仅列出前1个')
+    button('重新选择').click()
+    await flushPromises()
+    await pickFile(wrapper, 'other.xlsx')
+    expect(button('确认导入')).toBeUndefined()
+    expect(document.body.textContent).not.toContain('1栋101号')
     wrapper.unmount()
   })
 

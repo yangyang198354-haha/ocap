@@ -40,6 +40,7 @@ describe('AdminRegistry：表头排序（US-254、US-255）', () => {
       '/admin/registry/units/filter-options': { buildings: ['1栋'], unit_nos: ['1单元'] }
     }))
     const { wrapper } = await mountPage(AdminRegistry)
+    await buttonOf(wrapper, '逐列核对').trigger('click')
     await flush()
     return wrapper
   }

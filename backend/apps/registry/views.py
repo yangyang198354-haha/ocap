@@ -4,7 +4,7 @@ import time
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import HttpResponse
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -118,6 +118,23 @@ class AdminUnitFilterOptionsView(APIView):
         })
 
 
+def _quality_scope(qs, quality):
+    """先在当前检索范围统计各项，再按选定项过滤。多业主的专有部分只计一次。"""
+    owners = RegistryOwner.objects.filter(unit_id=OuterRef("pk"))
+    missing_phone = owners.filter(~Exists(RegistryPhone.objects.filter(owner_id=OuterRef("pk"))))
+    conditions = {
+        "no_owner": ~Exists(owners),
+        "missing_phone": Exists(missing_phone),
+        "unset_type": Q(unit_type__isnull=True),
+    }
+    if quality != "all" and quality not in conditions:
+        raise ApiError("INVALID_QUERY", "清册筛选项无效")
+    counts = qs.aggregate(all=Count("pk"), **{
+        key: Count("pk", filter=condition) for key, condition in conditions.items()
+    })
+    return (qs if quality == "all" else qs.filter(conditions[quality])), counts
+
+
 class AdminUnitListView(APIView):
     permission_classes = [IsAdmin]
 
@@ -145,9 +162,16 @@ class AdminUnitListView(APIView):
             else:
                 raise ApiError("INVALID_QUERY", "unit_type 取值不合法")
         qs = _apply_unit_filters(qs, request)  # IFC-291：楼栋/单元/户号/业主姓名/业主电话
+        quality = request.query_params.get("quality")
+        if quality:
+            qs, counts = _quality_scope(qs, quality)
         page = OrderedUnitPage(ordered_unit_ids(qs, sort, order or "asc"))
-        return page_response(page, request, RegistryUnitAdminSerializer)
+        response = page_response(page, request, RegistryUnitAdminSerializer)
+        if quality:
+            response.data["quality_counts"] = counts
+        return response
 
+    @transaction.atomic
     def post(self, request):
         data = request.data or {}
         fields = {
@@ -177,14 +201,17 @@ class AdminUnitListView(APIView):
         except IntegrityError as exc:
             raise ApiError("UNIT_EXISTS", "专有部分已存在", 409) from exc
         _audit(request, unit, "create")
+        if "owners" in data:
+            _replace_owners(request, unit, data["owners"])
         return Response(RegistryUnitAdminSerializer(unit).data, status=status.HTTP_201_CREATED)
 
 
 class AdminUnitDetailView(APIView):
     permission_classes = [IsAdmin]
 
+    @transaction.atomic
     def patch(self, request, unit_id: int):
-        unit = RegistryUnit.objects.filter(id=unit_id).first()
+        unit = RegistryUnit.objects.select_for_update().filter(id=unit_id).first()
         if unit is None:
             raise NotFound("专有部分不存在")
         data = request.data or {}
@@ -225,6 +252,8 @@ class AdminUnitDetailView(APIView):
         except IntegrityError as exc:
             raise ApiError("UNIT_EXISTS", "专有部分已存在", 409) from exc
         _audit(request, unit, "update")
+        if "owners" in data:
+            _replace_owners(request, unit, data["owners"])
         return Response(RegistryUnitAdminSerializer(unit).data)
 
     def delete(self, request, unit_id: int):
@@ -254,95 +283,99 @@ class AdminUnitOwnersView(APIView):
                 raise NotFound("专有部分不存在")
 
             payload = request.data.get("owners") if isinstance(request.data, dict) else None
-            if not isinstance(payload, list):
-                raise ApiError("INVALID_VALUE", "业主列表格式不正确")
-
-            existing = {owner.id: owner for owner in unit.owners.all()}
-            prepared = self._prepare(payload, existing)
-
-            keep_ids = {owner_id for owner_id, _, _ in prepared if owner_id is not None}
-            RegistryOwner.objects.filter(id__in=[oid for oid in existing if oid not in keep_ids]).delete()
-
-            renames = [
-                owner_id for owner_id, name, _ in prepared
-                if owner_id is not None and name is not None and existing[owner_id].name != name
-            ]
-            for owner_id in renames:
-                RegistryOwner.objects.filter(id=owner_id).update(name=None)
-
-            RegistryPhone.objects.filter(unit=unit).delete()
-
-            phones: list[RegistryPhone] = []
-            for owner_id, name, owner_phones in prepared:
-                if owner_id is None:
-                    owner = RegistryOwner.objects.create(unit=unit, name=name)
-                else:
-                    owner = existing[owner_id]
-                    if owner.name != name:
-                        owner.name = name
-                        owner.save(update_fields=["name", "updated_at"])
-                phones.extend(RegistryPhone(unit=unit, owner=owner, phone=phone) for phone in owner_phones)
-            if phones:
-                RegistryPhone.objects.bulk_create(phones, batch_size=500)
-
-            from apps.committee.services import CommitteeCommands  # IFC-353：改名/删除使待绑定席位失效
-
-            CommitteeCommands.reconcile_registry_seats()
-            _audit(request, unit, "owners", extra={"owner_count": len(prepared)})
-            unit.refresh_from_db()
+            _replace_owners(request, unit, payload)
             return Response(RegistryUnitAdminSerializer(unit).data)
 
-    @staticmethod
-    def _prepare(payload: list, existing: dict) -> list[tuple[int | None, str | None, list[str]]]:
-        prepared: list[tuple[int | None, str | None, list[str]]] = []
-        seen_ids: set[int] = set()
-        names: dict[str, int] = {}
-        phone_owner: dict[str, int] = {}
 
-        for index, item in enumerate(payload):
-            if not isinstance(item, dict):
-                raise ApiError("INVALID_VALUE", "业主条目格式不正确")
-            owner_id = item.get("id")
-            if owner_id is not None:
-                if not isinstance(owner_id, int) or isinstance(owner_id, bool) or owner_id not in existing:
-                    raise ApiError("INVALID_VALUE", "业主不属于该专有部分")
-                if owner_id in seen_ids:
-                    raise ApiError("INVALID_VALUE", "业主重复")
-                seen_ids.add(owner_id)
+def _replace_owners(request, unit, payload):
+    """由持有专有部分行锁的事务调用，新增、编辑和独立业主接口共用校验和审计。"""
+    if not isinstance(payload, list):
+        raise ApiError("INVALID_VALUE", "业主列表格式不正确")
 
-            raw_name = item.get("name")
-            name = None if raw_name is None else str(raw_name).strip()
-            if not name:
-                if owner_id is None or existing[owner_id].name is not None:
-                    raise ApiError("INVALID_VALUE", "业主姓名不能为空")
-                name = None
-            else:
-                if len(name) > OWNER_NAME_LIMIT:
-                    raise ApiError("INVALID_VALUE", f"业主姓名过长（最多 {OWNER_NAME_LIMIT} 字符）")
-                key = name.casefold()
-                if key in names:
-                    raise ApiError("OWNER_NAME_DUPLICATE", "业主姓名重复", 400, {"index": index})
-                names[key] = index
+    existing = {owner.id: owner for owner in unit.owners.all()}
+    prepared = _prepare_owners(payload, existing)
 
-            raw_phones = item.get("phones")
-            if raw_phones is None:
-                raw_phones = []
-            if not isinstance(raw_phones, list):
-                raise ApiError("INVALID_VALUE", "手机号列表格式不正确")
-            phones: list[str] = []
-            for value in raw_phones:
-                phone = _clean(value)
-                if not PHONE_RE.match(phone):
-                    raise ApiError("INVALID_VALUE", "手机号格式不正确")
-                if phone in phones:
-                    continue
-                if phone in phone_owner:
-                    raise ApiError("PHONE_DUPLICATE_IN_UNIT", "手机号已登记给同一专有部分的另一位业主",
-                                   400, {"index": index})
-                phone_owner[phone] = index
-                phones.append(phone)
-            prepared.append((owner_id, name, phones))
-        return prepared
+    keep_ids = {owner_id for owner_id, _, _ in prepared if owner_id is not None}
+    RegistryOwner.objects.filter(id__in=[oid for oid in existing if oid not in keep_ids]).delete()
+
+    renames = [
+        owner_id for owner_id, name, _ in prepared
+        if owner_id is not None and name is not None and existing[owner_id].name != name
+    ]
+    for owner_id in renames:
+        RegistryOwner.objects.filter(id=owner_id).update(name=None)
+
+    RegistryPhone.objects.filter(unit=unit).delete()
+
+    phones: list[RegistryPhone] = []
+    for owner_id, name, owner_phones in prepared:
+        if owner_id is None:
+            owner = RegistryOwner.objects.create(unit=unit, name=name)
+        else:
+            owner = existing[owner_id]
+            if owner.name != name:
+                owner.name = name
+                owner.save(update_fields=["name", "updated_at"])
+        phones.extend(RegistryPhone(unit=unit, owner=owner, phone=phone) for phone in owner_phones)
+    if phones:
+        RegistryPhone.objects.bulk_create(phones, batch_size=500)
+
+    from apps.committee.services import CommitteeCommands  # IFC-353：改名/删除使待绑定席位失效
+
+    CommitteeCommands.reconcile_registry_seats()
+    _audit(request, unit, "owners", extra={"owner_count": len(prepared)})
+
+
+def _prepare_owners(payload: list, existing: dict) -> list[tuple[int | None, str | None, list[str]]]:
+    prepared: list[tuple[int | None, str | None, list[str]]] = []
+    seen_ids: set[int] = set()
+    names: dict[str, int] = {}
+    phone_owner: dict[str, int] = {}
+
+    for index, item in enumerate(payload):
+        if not isinstance(item, dict):
+            raise ApiError("INVALID_VALUE", "业主条目格式不正确")
+        owner_id = item.get("id")
+        if owner_id is not None:
+            if not isinstance(owner_id, int) or isinstance(owner_id, bool) or owner_id not in existing:
+                raise ApiError("INVALID_VALUE", "业主不属于该专有部分")
+            if owner_id in seen_ids:
+                raise ApiError("INVALID_VALUE", "业主重复")
+            seen_ids.add(owner_id)
+
+        raw_name = item.get("name")
+        name = None if raw_name is None else str(raw_name).strip()
+        if not name:
+            if owner_id is None or existing[owner_id].name is not None:
+                raise ApiError("INVALID_VALUE", "业主姓名不能为空")
+            name = None
+        else:
+            if len(name) > OWNER_NAME_LIMIT:
+                raise ApiError("INVALID_VALUE", f"业主姓名过长（最多 {OWNER_NAME_LIMIT} 字符）")
+            key = name.casefold()
+            if key in names:
+                raise ApiError("OWNER_NAME_DUPLICATE", "业主姓名重复", 400, {"index": index})
+            names[key] = index
+
+        raw_phones = item.get("phones")
+        if raw_phones is None:
+            raw_phones = []
+        if not isinstance(raw_phones, list):
+            raise ApiError("INVALID_VALUE", "手机号列表格式不正确")
+        phones: list[str] = []
+        for value in raw_phones:
+            phone = _clean(value)
+            if not PHONE_RE.match(phone):
+                raise ApiError("INVALID_VALUE", "手机号格式不正确")
+            if phone in phones:
+                continue
+            if phone in phone_owner:
+                raise ApiError("PHONE_DUPLICATE_IN_UNIT", "手机号已登记给同一专有部分的另一位业主",
+                               400, {"index": index})
+            phone_owner[phone] = index
+            phones.append(phone)
+        prepared.append((owner_id, name, phones))
+    return prepared
 
 
 class AdminRegistryImportView(APIView):

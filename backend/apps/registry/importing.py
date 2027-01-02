@@ -143,6 +143,7 @@ class PlannedPhoneMove:
 class UnitChange:
     specific_part: str
     fields: list[str]
+    values: dict[str, dict[str, str | None]]
 
 
 @dataclass
@@ -186,6 +187,7 @@ class ImportPlan:
                 {"specific_part": c.specific_part, "fields": list(c.fields)}
                 for c in self.changes[:CHANGES_LIMIT]
             ],
+            "change_values": {c.specific_part: c.values for c in self.changes[:CHANGES_LIMIT]},
             "changes_truncated": truncated,
             "owners_named": self.owners_named,
         }
@@ -475,7 +477,16 @@ def plan_import(rows: list[RawRow], deadline: Deadline) -> ImportPlan:
                         changed_fields=changed,
                     )
                 )
-                plan.changes.append(UnitChange(existing.specific_part, changed))
+                # apply_plan 会原地修改 existing，预检与写入结果都必须使用规划时的快照。
+                values = {}
+                if "unit_type" in changed:
+                    values["unit_type"] = {"before": existing.unit_type, "after": final_type}
+                if "area" in changed:
+                    values["area"] = {
+                        "before": str(existing.area) if existing.area is not None else None,
+                        "after": str(final_area),
+                    }
+                plan.changes.append(UnitChange(existing.specific_part, changed, values))
                 plan.touched.add(key)
                 if len(plan.changes) > CHANGES_LIMIT:
                     plan.changes_truncated = True

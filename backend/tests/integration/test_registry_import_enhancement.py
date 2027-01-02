@@ -538,8 +538,15 @@ class ReimportTests(RegistryImportTestBase):
     def test_tc_int_139_type_area_update_listed(self):
         """TC-INT-139 / AC-099-03：类型与面积改为文件值，并列出修改字段。"""
         unit = self.make_registry_unit(unit_type="RESIDENCE", area=Decimal("89.50"))
+        preview = self.import_rows([row(type_="公寓", area="90.00")], dry_run=True)
+        expected = {unit.specific_part: {
+            "unit_type": {"before": "RESIDENCE", "after": "APARTMENT"},
+            "area": {"before": "89.50", "after": "90.00"},
+        }}
+        self.assertEqual(preview.data["change_values"], expected)
         resp = self.import_rows([row(type_="公寓", area="90.00")])
         self.assert_ok(resp)
+        self.assertEqual(resp.data["change_values"], expected)
         unit.refresh_from_db()
         self.assertEqual(unit.unit_type, "APARTMENT")
         self.assertEqual(unit.area, Decimal("90.00"))

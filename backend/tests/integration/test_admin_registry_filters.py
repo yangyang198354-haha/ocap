@@ -42,6 +42,41 @@ class AdminRegistryFilterTests(ApiTestBase):
     def ids(self, **params):
         return {r["id"] for r in self.get(**params)["results"]}
 
+    def test_quality_counts_before_tab_and_pagination(self):
+        owner(self.b1, "甲")
+        owner(self.b1, "乙")
+        owner(self.shop, "丙")
+        data = self.get(quality="missing_phone", page_size=1)
+        self.assertEqual(data["quality_counts"], {"all": 6, "no_owner": 3, "missing_phone": 2, "unset_type": 1})
+        self.assertEqual(data["count"], 2)
+        self.assertEqual(len(data["results"]), 1)
+        self.assertEqual(self.ids(quality="missing_phone"), {self.b1.id, self.shop.id})
+        self.assertEqual(self.ids(quality="unset_type"), {self.unset.id})
+        self.assertEqual(self.ids(quality="no_owner", building="1"), {self.b1_other.id})
+        self.assertEqual(self.get(quality="all", building="1")["quality_counts"],
+                         {"all": 2, "no_owner": 1, "missing_phone": 1, "unset_type": 0})
+        self.assertNotIn("quality_counts", self.get())
+        self.assert_error(self.api("get", URL, {"quality": "unknown"}, token=self.admin_token), 400, "INVALID_QUERY")
+
+    def test_unit_and_owners_save_atomically(self):
+        payload = {"building": "9", "room": "123", "unit_type": "RESIDENCE",
+                   "owners": [{"name": "测试", "phones": ["invalid"]}]}
+        self.assert_error(self.api("post", URL, payload, token=self.admin_token), 400, "INVALID_VALUE")
+        self.assertFalse(RegistryUnit.objects.filter(building="9").exists())
+        url = f"{URL}/{self.b1.id}"
+        self.assert_error(self.api("patch", url, payload, token=self.admin_token), 400, "INVALID_VALUE")
+        self.b1.refresh_from_db()
+        self.assertEqual(self.b1.room, "902")
+        self.assertEqual(self.b1.phones.get().phone, "13800001234")
+        payload["owners"][0]["phones"] = ["13812345678", "13912345678"]
+        created = self.api("post", URL, payload, token=self.admin_token)
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.data["owners"][0]["phones"], payload["owners"][0]["phones"])
+        resp = self.api("patch", url, {"room": "903", "owners": []}, token=self.admin_token)
+        self.assert_ok(resp)
+        self.assertEqual(resp.data["owners"], [])
+        self.assertEqual(resp.data["room"], "903")
+
     def test_tc_int_569_building_exact_match(self):
         """AC-189-01：楼栋='1' 精确匹配，不含 '10'，count 等于符合条数。"""
         data = self.get(building="1")

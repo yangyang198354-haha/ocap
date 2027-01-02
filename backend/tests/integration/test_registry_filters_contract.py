@@ -48,16 +48,16 @@ class RegistryFilterContractTests(ApiTestBase):
         params = vue_load_params()
         # B7（ocap_batch_1118，AC-255-01）：新增 sort、order 两个排序参数（非过滤条件，另断言被后端识别）
         self.assertEqual(params, {"page", "page_size", "q", "unit_type", "building", "unit_no", "floor", "room",
-                                  "owner_name", "owner_phone", "sort", "order"})
+                                  "owner_name", "owner_phone", "sort", "order", "quality"})
         _, admin_token = self.make_admin()
         unit = RegistryUnit.objects.create(building="1", unit_no="2", floor="9", room="902",
                                            unit_type="RESIDENCE", area="50.00")
         owner = RegistryOwner.objects.create(unit=unit, name="张三丰")
         RegistryPhone.objects.create(unit=unit, owner=owner, phone="13800001234")
         hits = {"q": "902", "unit_type": "RESIDENCE", "building": "1", "unit_no": "2", "floor": "9", "room": "902",
-                "owner_name": "张三", "owner_phone": "1234"}
+                "owner_name": "张三", "owner_phone": "1234", "quality": "all"}
         misses = {"q": "zzz", "unit_type": "SHOP", "building": "9", "unit_no": "9", "floor": "99", "room": "9",
-                  "owner_name": "王五", "owner_phone": "9999"}
+                  "owner_name": "王五", "owner_phone": "9999", "quality": "missing_phone"}
         for key in hits:
             ok = self.api("get", "/admin/registry/units", {key: hits[key], "page": 1, "page_size": 20}, token=admin_token)
             self.assert_ok(ok)

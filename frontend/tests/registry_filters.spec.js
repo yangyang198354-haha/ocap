@@ -107,7 +107,7 @@ describe('后台业主清册过滤器：中文界面（US-191）', () => {
     route()
     const wrapper = await mountPage()
     expect(placeholders(wrapper)).toEqual([
-      '专有部分标识', '楼栋', '单元', '楼层', '房号', '类型', '业主姓名', '业主电话'
+      '输入楼栋或房号', '楼栋', '类型', '单元', '楼层', '房号', '业主姓名', '业主电话'
     ])
     const visible = wrapper.text() + ' ' + placeholders(wrapper).join(' ')
     expect(/select/i.test(visible)).toBe(false)
@@ -146,6 +146,42 @@ describe('后台业主清册过滤器：中文界面（US-191）', () => {
 })
 
 describe('后台业主清册过滤器：参数传递与行为（US-189/190）', () => {
+  it('简明视图按户展示全部业主及完整号码，快捷筛选沿用检索范围和后端统计', async () => {
+    route({ list: {
+      count: 43, quality_counts: { all: 43, no_owner: 3, missing_phone: 8, unset_type: 1 },
+      results: [{ ...DATASET[0], owners: [
+        { id: 1, name: '甲', phones: ['13800001234', '13900005678'] },
+        { id: 2, name: '乙', phones: [] }
+      ] }]
+    } })
+    const wrapper = await mountPage()
+    expect(wrapper.findAll('th.is-sortable')).toHaveLength(0)
+    expect(wrapper.findAll('.contact')).toHaveLength(2)
+    expect(wrapper.findAll('.numbers span').map(n => n.text())).toEqual(['13800001234', '13900005678'])
+    expect(wrapper.findAll('.contact')[1].text()).toContain('缺少电话')
+    await choose(wrapper, '楼栋', '1')
+    const missing = wrapper.findAll('.quality button')[2]
+    expect(missing.find('b').text()).toBe('8')
+    await missing.trigger('click')
+    expect(listCalls().at(-1)[1].params).toMatchObject({ quality: 'missing_phone', building: '1', page: 1 })
+    await wrapper.find('.reset').trigger('click')
+    expect(listCalls().at(-1)[1].params.quality).toBe('all')
+    wrapper.unmount()
+  })
+
+  it('过期请求不能覆盖新筛选的结果和统计', async () => {
+    let resolve
+    route({ list: p => p.quality === 'all' ? new Promise(r => { resolve = r }) :
+      { count: 1, results: [DATASET[2]], quality_counts: { all: 3, no_owner: 1 } } })
+    const wrapper = await mountPage()
+    await wrapper.findAll('.quality button')[1].trigger('click')
+    await flushPromises()
+    resolve({ count: 0, results: [], quality_counts: { all: 0 } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('地下车位负一7号')
+    expect(wrapper.find('.quality b').text()).toBe('3')
+    wrapper.unmount()
+  })
   it('TC-UNIT-644 / AC-189-08：首次加载只传分页，空条件不传；楼栋取自 unit-options，未选楼栋时单元无选项且禁用', async () => {
     route()
     const wrapper = await mountPage()
@@ -179,9 +215,9 @@ describe('后台业主清册过滤器：参数传递与行为（US-189/190）', 
     await choose(wrapper, '类型', 'PARKING')
     await typeInto(wrapper, '业主姓名', '张三')
     await typeInto(wrapper, '业主电话', '1234')
-    await typeInto(wrapper, '专有部分标识', '902')
+    await typeInto(wrapper, '输入楼栋或房号', '902')
     expect(listCalls().at(-1)[1].params).toEqual({
-      page: 1, page_size: 20, q: '902', unit_type: 'PARKING', building: '10', unit_no: '2', floor: '9',
+      page: 1, page_size: 20, quality: 'all', q: '902', unit_type: 'PARKING', building: '10', unit_no: '2', floor: '9',
       room: '902', owner_name: '张三', owner_phone: '1234'
     })
     wrapper.unmount()
@@ -208,7 +244,7 @@ describe('后台业主清册过滤器：参数传递与行为（US-189/190）', 
     await reset.trigger('click')
     await flushPromises()
     const params = listCalls().at(-1)[1].params
-    expect(params).toEqual({ page: 1, page_size: 20, q: undefined, unit_type: undefined, building: undefined,
+    expect(params).toEqual({ page: 1, page_size: 20, quality: 'all', q: undefined, unit_type: undefined, building: undefined,
       unit_no: undefined, room: undefined, owner_name: undefined, owner_phone: undefined })
     expect(wrapper.text()).toContain('共 3 条')
     wrapper.unmount()
@@ -320,7 +356,9 @@ describe('TC-E2E-515 管理员过滤旅程（critical path 替代口径：真实
     await choose(wrapper, '类型', '')
     await choose(wrapper, '楼栋', '')
     await typeInto(wrapper, '业主姓名', '张三')
-    expect(wrapper.text()).toContain('张三丰（13800001234）')
+    const contact = wrapper.find('.contact')
+    expect(contact.text()).toContain('张三丰')
+    expect(contact.find('.numbers').text()).toBe('13800001234')
     expect(wrapper.text()).toContain('共 1 条')
     await typeInto(wrapper, '业主姓名', '李四')
     expect(wrapper.text()).not.toContain('张三丰')

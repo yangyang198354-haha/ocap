@@ -270,9 +270,11 @@ const admin = {
   createAdmin: (data) => adminHttp.post('/admin/admins', data),
   resetPassword: (id, password) => adminHttp.post(`/admin/admins/${id}/reset-password`, { password }),
   users: (params) => adminHttp.get('/admin/users', { params }),
-  // params 可含 q、unit_type、building、unit_no、room、owner_name、owner_phone（IFC-291）
+  // 可按 q、unit_type、building、unit_no、floor、room、owner_name、owner_phone 组合查询。
+  // quality=all/no_owner/missing_phone/unset_type 返回当前查询范围内的 quality_counts。
   registryUnits: (params) => adminHttp.get('/admin/registry/units', { params }),
   registryFilterOptions: () => adminHttp.get('/admin/registry/units/filter-options'),
+  // 新增和编辑可携带 owners 原子保存，省略则保留原业主，传 [] 则清空。
   createRegistryUnit: (data) => adminHttp.post('/admin/registry/units', data),
   updateRegistryUnit: (id, data) => adminHttp.patch(`/admin/registry/units/${id}`, data),
   deleteRegistryUnit: (id) => adminHttp.delete(`/admin/registry/units/${id}`),

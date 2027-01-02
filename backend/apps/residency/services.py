@@ -109,13 +109,16 @@ class MembershipService:
         )
 
     @staticmethod
+    def head_candidates(unit_id: int):
+        return (Membership.objects.filter(unit_id=unit_id, role="OWNER", ended_at__isnull=True)
+                .order_by("certified_at", "id"))
+
+    @staticmethod
     def promote_head_if_vacant(unit_id: int) -> int | None:
         with transaction.atomic():
             if Membership.objects.filter(unit_id=unit_id, head_slot=1, ended_at__isnull=True).exists():
                 return None
-            candidate = (Membership.objects
-                         .filter(unit_id=unit_id, role="OWNER", ended_at__isnull=True)
-                         .order_by("certified_at", "id").first())
+            candidate = MembershipService.head_candidates(unit_id).select_for_update().first()
             if candidate is None:
                 return None
             candidate.role = "HEAD"

@@ -1,5 +1,5 @@
 """身份视图（IFC-030~034）。"""
-from django.db.models import Q
+from django.db.models import Case, Count, Max, Q, Value, When
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -126,6 +126,7 @@ class MembershipSerializer:
             "unit_type": registry_display.unit_type_label(m.unit),
             "area": registry_display.area_text(m.unit),
             "role": m.role, "source": m.source, "certified_at": m.certified_at,
+            "same_unit_match": getattr(m, "same_unit_match", False),
             # REQ-FUNC-292：管理后台显示实名与完整手机号
             "real_name": real_name_by_user.get(m.user_id)
             or (m.registry_owner.name if m.registry_owner_id else None),
@@ -151,6 +152,31 @@ def _user_ids_by_real_name(term: str):
     return User.objects.filter(real_name_q(term)).values("id")
 
 
+class MembershipGroupSerializer:
+    """先对命中的房屋分页，再批量取本页的匹配成员和未过滤的全户人数。"""
+
+    def __init__(self, rows, many, context):
+        groups = {row["unit_id"]: {"unit_id": row["unit_id"], "members": []} for row in rows}
+        matches = context["matches"].filter(unit_id__in=groups).order_by("role", "certified_at", "id")
+        for member in MembershipSerializer(matches, many=True).data:
+            groups[member["unit_id"]]["members"].append(member)
+        totals = (Membership.objects.filter(unit_id__in=groups, ended_at__isnull=True)
+                  .values("unit_id").annotate(total=Count("id")))
+        for row in totals:
+            groups[row["unit_id"]]["total"] = row["total"]
+        self.data = [group for group in groups.values() if group["members"]]
+
+
+def _positive_id(value):
+    try:
+        number = int(value)
+        if 0 < number < 2 ** 63:
+            return number
+    except (ValueError, TypeError):
+        pass
+    raise ApiError("INVALID_QUERY", "无效的记录编号")
+
+
 class AdminMembershipListView(APIView):
     permission_classes = [IsAdmin]
 
@@ -158,8 +184,9 @@ class AdminMembershipListView(APIView):
         qs = (Membership.objects.filter(ended_at__isnull=True)
               .select_related("unit", "user", "registry_owner").order_by("-id"))
         role = request.query_params.get("role")
-        if role:
-            qs = qs.filter(role=role)
+        for key in ("user_id", "unit_id"):
+            if key in request.query_params:
+                qs = qs.filter(**{key: _positive_id(request.query_params[key])})
         # MOD-159 / IFC-374：楼栋/单元/楼层过滤与姓名/电话搜索（ADR-153）
         building = request.query_params.get("building")
         unit_no = request.query_params.get("unit_no")
@@ -179,11 +206,6 @@ class AdminMembershipListView(APIView):
         if unit_keyword:
             qs = qs.filter(Q(unit__specific_part__icontains=unit_keyword)
                            | Q(unit__room__icontains=unit_keyword))
-        name = request.query_params.get("name", "")[:32]
-        if name:
-            qs = qs.filter(Q(registry_owner__name__icontains=name)
-                           | Q(unit_id__in=_owner_unit_ids(name))
-                           | Q(user_id__in=_user_ids_by_real_name(name)))
         phone = request.query_params.get("phone", "").strip()
         if phone:
             if not phone.isdigit() or not 4 <= len(phone) <= 11:
@@ -192,18 +214,46 @@ class AdminMembershipListView(APIView):
                 qs = qs.filter(user__phone__endswith=phone)
             else:
                 qs = qs.filter(user__phone__icontains=phone)
-        q = request.query_params.get("q", "")[:32]
-        if q:
-            # D-07：关键词框只匹配姓名/账号/昵称；专有部分与户号由 unit_keyword 命中
-            qs = qs.filter(Q(user__account_no__icontains=q) | Q(user__nickname__icontains=q)
-                           | Q(registry_owner__name__icontains=q)
-                           | Q(unit_id__in=_owner_unit_ids(q))
-                           | Q(user_id__in=_user_ids_by_real_name(q)))
-        return page_response(qs, request, MembershipSerializer)
+        direct = Q()
+        for field in ("q", "name"):
+            term = request.query_params.get(field, "")[:32]
+            if not term:
+                continue
+            person = Q(registry_owner__name__icontains=term) | Q(user_id__in=_user_ids_by_real_name(term))
+            if field == "q":
+                person |= Q(user__account_no__icontains=term) | Q(user__nickname__icontains=term)
+            direct &= person
+            qs = qs.filter(person | Q(unit_id__in=_owner_unit_ids(term)))
+
+        # 身份标签统计保留其他筛选条件，去重人数和房屋数则包含身份筛选。
+        counts = dict(qs.order_by().values_list("role").annotate(total=Count("id")))
+        if role:
+            qs = qs.filter(role=role)
+        totals = qs.aggregate(users=Count("user_id", distinct=True), units=Count("unit_id", distinct=True))
+        if direct:
+            qs = qs.annotate(same_unit_match=Case(When(direct, then=Value(False)), default=Value(True)))
+        if request.query_params.get("group_by") == "unit":
+            units = qs.values("unit_id").annotate(latest=Max("id")).order_by("-latest")
+            response = page_response(units, request, MembershipGroupSerializer, matches=qs)
+        else:
+            if "unit_id" in request.query_params:
+                qs = qs.order_by("role", "certified_at", "id")
+            response = page_response(qs, request, MembershipSerializer)
+        response.data["role_counts"] = {key: counts.get(key, 0) for key, _ in Membership.ROLES}
+        response.data["role_counts"]["all"] = sum(counts.values())
+        response.data["totals"] = {**totals, "relations": counts.get(role, 0) if role else sum(counts.values())}
+        return response
 
 
 class AdminMembershipRevokeView(APIView):
     permission_classes = [IsAdmin]
+
+    def get(self, request):
+        membership_id = _positive_id(request.query_params.get("membership_id"))
+        row = Membership.objects.filter(pk=membership_id, ended_at__isnull=True).first()
+        if not row:
+            raise ApiError("MEMBERSHIP_CHANGED", "该关系已变更，请刷新后核对", 409)
+        return Response(IdentityService.revoke_preview(row))
 
     def post(self, request):
         data = request.data or {}
@@ -212,4 +262,5 @@ class AdminMembershipRevokeView(APIView):
             unit_id = int(data.get("unit_id"))
         except (TypeError, ValueError) as exc:
             raise ApiError("INVALID_VALUE", "user_id 与 unit_id 必填") from exc
-        return Response(IdentityService.revoke_membership(user_id, unit_id, request.user.id))
+        return Response(IdentityService.revoke_membership(
+            user_id, unit_id, request.user.id, expected=data.get("expected")))

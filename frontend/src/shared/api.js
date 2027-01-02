@@ -296,7 +296,10 @@ const admin = {
     adminHttp.post(`/admin/appeals/${id}/decision`,
       { decision, reject_reason: rejectReason, ...(note ? { note } : {}) }),
   memberships: (params) => adminHttp.get('/admin/memberships', { params }),
-  revokeMembership: (userId, unitId) => adminHttp.post('/admin/memberships/revoke', { user_id: userId, unit_id: unitId }),
+  membershipImpact: (membershipId) => adminHttp.get('/admin/memberships/revoke', { params: { membership_id: membershipId } }),
+  revokeMembership: (userId, unitId, expected) => adminHttp.post('/admin/memberships/revoke', {
+    user_id: userId, unit_id: unitId, ...(expected ? { expected } : {})
+  }),
   seats: (params) => adminHttp.get('/admin/committee/seats', { params }),
   createSeat: (data) => adminHttp.post('/admin/committee/seats', data),
   updateSeat: (id, data) => adminHttp.patch(`/admin/committee/seats/${id}`, data),

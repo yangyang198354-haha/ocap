@@ -1,0 +1,47 @@
+.rules { line-height:1.8; font-size:14px; }
+.hint { background:var(--warning-bg); color:var(--warning); padding:10px var(--pad); font-size:13px; }
+.membership-table.detailed { min-width:1550px; }
+.membership-table :deep(.el-table__row .cell) { font-size:14px; line-height:1.55; word-break:normal; overflow-wrap:anywhere; }
+.membership-table :deep(.el-table__cell:first-child .cell) { padding-left:var(--pad); }
+.membership-table :deep(.el-table__cell:last-child .cell) { padding-right:var(--pad); }
+.membership-table :deep(td.el-table__cell) { padding-block:11px; }
+.membership-scroll small { display:block; color:var(--muted); font-size:12px; line-height:1.6; font-weight:400; }
+.membership-scroll small.match { display:inline-block; background:var(--warning-bg); color:var(--warning); padding:1px 6px; border-radius:var(--radius-sm); }
+.phone { font-family:var(--mono); letter-spacing:.02em; }
+.membership-scroll .phone { color:var(--text); }
+.person,.between,.house-title,.member,.summary { display:flex; gap:10px; align-items:center; }
+.between,.member,.summary { justify-content:space-between; }
+.avatar,.symbol { flex:none; display:grid; place-items:center; width:34px; height:34px; background:var(--tint); color:var(--accent-text); border-radius:var(--radius-sm); font-weight:600; }
+.registry-page .symbol .ui-icon { margin:0; }
+.registry-page button.person-name,.registry-page button.part,.registry-page button.person,.registry-page button.house-title {
+  padding:0; text-align:left; font-weight:600; color:var(--text); min-height:0; line-height:1.6; overflow-wrap:anywhere;
+}
+.registry-page button.part:hover,.registry-page button.person-name:hover,.person a:hover,.link { color:var(--accent-text); }
+.person a { color:inherit; text-decoration:none; }
+.registry-page .actions button.edit { white-space:nowrap; }
+.house,.relation { padding:16px var(--pad); border-bottom:var(--edge); overflow-wrap:anywhere; }
+.registry-page button.house-title { width:100%; margin-bottom:12px; }
+.house-total { margin-left:auto; font-size:13px; color:var(--muted); font-weight:400; }
+.link { font-size:13px; white-space:nowrap; }
+.members { margin-left:16px; padding-left:25px; border-left:2px solid var(--line); display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr)); }
+.registry-page button.member { text-align:left; color:var(--text); border:var(--edge); border-radius:var(--radius-sm); background:var(--glass); padding:11px 14px; overflow-wrap:anywhere; }
+.registry-page button.member:hover { background:var(--tint); border-color:var(--accent); }
+.summary { padding:12px var(--pad); flex-wrap:wrap; font-size:13px; }
+.summary .pager-bar { margin:0; padding:0; }
+.relation .phone { display:inline-block; padding-left:44px; margin-top:3px; font-size:14px; margin-right:8px; }
+.registry-page .relation .part { display:block; margin:9px 0 4px; }
+.relation .part small { display:inline; }
+@container (max-width:819px) {
+  .overview { flex-direction:column; gap:6px; padding-bottom:10px; }
+  .quality { width:100%; justify-content:space-between; }
+  .modes { width:100%; }
+  .modes button { flex:1; justify-content:center; }
+  .house .members { padding-left:0; margin-left:0; border:0; }
+  .house-title { flex-wrap:wrap; gap:6px; }
+  .house-title .symbol { display:none; }
+  .house-title > span:nth-child(2) { width:100%; }
+  .house-total { margin:0 auto 0 0; }
+  .registry-page .relation button.edit { min-height:40px; }
+  .registry-page .pager-bar { max-width:100%; }
+  .registry-page :deep(.page-controls) { max-width:100%; overflow:auto; }
+}

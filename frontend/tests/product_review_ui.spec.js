@@ -381,32 +381,44 @@ describe('管理端页面', () => {
     return wrapper
   }
 
-  it('TC-UNIT-540 / AC-158-01：撤销认证——取消不发请求且没有新增调用；确认后才 POST /admin/memberships/revoke，确认框写明后果', async () => {
+  it('TC-UNIT-540 / AC-158-01：撤销认证——取消不提交变更；确认后才 POST /admin/memberships/revoke，确认框写明后果', async () => {
+    const expected = { membership_id: 1, role: 'OWNER', new_head_id: null, seat_invalidated: false }
     const wrapper = await mountAdmin(AdminMemberships, {
+      '/admin/memberships/revoke': { expected },
       '/admin/memberships': { count: 1, results: [{ id: 1, user: { id: 7, nickname: '甲', account_no: '1' }, unit_id: 3, specific_part: 'A房', role: 'OWNER', certified_at: '2026-01-01' }] }
     })
+    await buttonOf(wrapper, '关系详情').trigger('click')
+    await flush()
+    const action = document.querySelector('.membership-drawer .revoke')
+    expect(action.textContent).toContain('撤销认证')
     adminHttp.post.mockResolvedValue({})
     messageBox.confirm.mockRejectedValueOnce('cancel')
-    await buttonOf(wrapper, '撤销认证').trigger('click')
+    action.click()
     await flush()
     expect(adminHttp.post).not.toHaveBeenCalled()
     messageBox.confirm.mockResolvedValueOnce('confirm')
-    await buttonOf(wrapper, '撤销认证').trigger('click')
+    action.click()
     await flush()
-    expect(adminHttp.post).toHaveBeenCalledWith('/admin/memberships/revoke', { user_id: 7, unit_id: 3 })
+    expect(adminHttp.post).toHaveBeenCalledWith('/admin/memberships/revoke', { user_id: 7, unit_id: 3, expected })
     expect(vnodeText(messageBox.confirm.mock.calls[0][0])).toMatch(/失去该房屋对应的平台权限[\s\S]*户主接任/)
   })
 
-  it('REQ-FUNC-293：同住人行显示"移除同住人"，确认后调用 /admin/memberships/revoke', async () => {
+  it('REQ-FUNC-293：同住人详情显示"移除同住人"，确认后调用 /admin/memberships/revoke', async () => {
+    const expected = { membership_id: 2, role: 'RESIDENT', new_head_id: null, seat_invalidated: false }
     const wrapper = await mountAdmin(AdminMemberships, {
+      '/admin/memberships/revoke': { expected },
       '/admin/memberships': { count: 1, results: [{ id: 2, user: { id: 8, nickname: '乙', account_no: '2' }, unit_id: 3, specific_part: 'A房', role: 'RESIDENT', certified_at: '2026-01-01' }] }
     })
+    await buttonOf(wrapper, '关系详情').trigger('click')
+    await flush()
+    const action = document.querySelector('.membership-drawer .revoke')
+    expect(action.textContent).toContain('移除同住人')
     adminHttp.post.mockResolvedValue({})
     expect(wrapper.text()).not.toContain('撤销认证')
     messageBox.confirm.mockResolvedValueOnce('confirm')
-    await buttonOf(wrapper, '移除同住人').trigger('click')
+    action.click()
     await flush()
-    expect(adminHttp.post).toHaveBeenCalledWith('/admin/memberships/revoke', { user_id: 8, unit_id: 3 })
+    expect(adminHttp.post).toHaveBeenCalledWith('/admin/memberships/revoke', { user_id: 8, unit_id: 3, expected })
     expect(vnodeText(messageBox.confirm.mock.calls[0][0])).toMatch(/不再是同住人/)
   })
 

@@ -24,7 +24,7 @@ export const CONFIRM_TEXTS = {
 export async function confirmDanger(key, vars = {}) {
   const spec = CONFIRM_TEXTS[key]
   if (!spec) throw new Error(`未知的确认类型：${key}`)
-  const lines = vars.name ? [`对象：${vars.name}`, ...spec.consequences] : spec.consequences
+  const lines = [...(vars.name ? [`对象：${vars.name}`] : []), ...spec.consequences, ...(vars.effects || [])]
   try {
     await ElMessageBox.confirm(h('div', lines.map((line) => h('p', line))), spec.title, {
       type: 'warning',

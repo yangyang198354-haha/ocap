@@ -200,9 +200,32 @@ class IdentityService:
             MembershipService.promote_head_if_vacant(unit_id)
 
     @staticmethod
-    def revoke_membership(user_id: int, unit_id: int, admin_id: int) -> dict:
-        membership = Membership.objects.filter(user_id=user_id, unit_id=unit_id,
-                                               ended_at__isnull=True).first()
+    def revoke_preview(membership: Membership) -> dict:
+        candidate = None
+        if membership.role == "HEAD":
+            candidate = (MembershipService.head_candidates(membership.unit_id)
+                         .select_related("user", "registry_owner").first())
+        loses_seat = (membership.role != "RESIDENT"
+                      and Seat.objects.filter(user_id=membership.user_id, status="ACTIVE").exists()
+                      and not Membership.objects.filter(user_id=membership.user_id, ended_at__isnull=True,
+                                                        role__in=["HEAD", "OWNER"]).exclude(pk=membership.pk).exists())
+        return {
+            "expected": {"membership_id": membership.id, "role": membership.role,
+                         "new_head_id": candidate.user_id if candidate else None,
+                         "seat_invalidated": loses_seat},
+            "new_head_name": ((candidate.registry_owner.name if candidate.registry_owner_id else None)
+                              or candidate.user.nickname) if candidate else None,
+        }
+
+    @staticmethod
+    @transaction.atomic
+    def revoke_membership(user_id: int, unit_id: int, admin_id: int, *, expected=None) -> dict:
+        membership = (Membership.objects.select_for_update()
+                      .filter(user_id=user_id, unit_id=unit_id, ended_at__isnull=True).first())
+        # 旧客户端可不传预览。新客户端确认的是一条具体关系及其影响，而非任意同人同房记录。
+        changed = ApiError("MEMBERSHIP_CHANGED", "房屋关系或操作影响已变更，请重新核对", 409)
+        if expected is not None and (not membership or IdentityService.revoke_preview(membership)["expected"] != expected):
+            raise changed
         if membership is None:
             raise ApiError("NOT_FOUND", "目标不是该专有部分有效产权业主或同住人", 404)
         if membership.role == "RESIDENT":
@@ -219,6 +242,9 @@ class IdentityService:
         result = MembershipService.revoke_owner(user_id, unit_id)
         sync = CommitteeCommands.sync_after_ownership_change(user_id)
         seat_invalidated = bool(sync and sync.get("invalidated"))
+        if expected is not None and (result["new_head_id"] != expected["new_head_id"]
+                                     or seat_invalidated != expected["seat_invalidated"]):
+            raise changed
         AuditService.record(actor=AuditActor("ADMIN", admin_id, f"管理员{admin_id}"),
                             action="CERTIFICATION_REVOKED", object_type="membership",
                             object_id=str(membership.id), result="SUCCESS",

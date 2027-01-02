@@ -17,6 +17,7 @@ from tests.support import ApiTestBase
 
 REPO = Path(__file__).resolve().parents[3]
 VUE = REPO / "frontend/src/admin/AdminRegistry.vue"
+LEVELS = VUE.with_name("useUnitLevels.js")
 
 
 def vue_load_params() -> set[str]:
@@ -77,10 +78,13 @@ class RegistryFilterContractTests(ApiTestBase):
     def test_tc_int_586_page_reads_only_existing_response_keys(self):
         """AC-189 契约：页面读取的 data.options / data.results / data.count 均为后端真实响应键。"""
         text = VUE.read_text(encoding="utf-8")
-        self.assertRegex(text, r"data\?\.options")
-        self.assertIn("admin.unitOptions(", text)
-        self.assertNotIn("data.buildings", text)
-        self.assertNotIn("data.unit_nos", text)
+        levels = LEVELS.read_text(encoding="utf-8")
+        for page in (VUE, VUE.with_name("MembershipFilters.vue")):
+            self.assertIn("useUnitLevels(filters, search)", page.read_text(encoding="utf-8"))
+        self.assertRegex(levels, r"data\?\.options")
+        self.assertIn("admin.unitOptions(", levels)
+        self.assertNotIn("data.buildings", text + levels)
+        self.assertNotIn("data.unit_nos", text + levels)
         _, admin_token = self.make_admin()
         RegistryUnit.objects.create(building="1", unit_no="1", floor="1", room="1")
         options = self.api("get", "/admin/registry/unit-options", token=admin_token)
@@ -102,6 +106,6 @@ class RegistryFilterContractTests(ApiTestBase):
         self.assertRegex(text, r"disabled=\"!filters\.building\"")
         # IFC-152 跳层：楼层在未跳层时依赖单元；楼栋没有分单元时，接口直接返回楼层、楼层不再等单元
         self.assertRegex(text, r"disabled=\"floorDisabled\"")
-        self.assertRegex(text, r"!unitSkipped\.value && !filters\.unit_no")
+        self.assertRegex(LEVELS.read_text(encoding="utf-8"), r"!unitSkipped\.value && !filters\.unit_no")
         self.assertIsNone(re.search(r"select", re.sub(r"el-select|v-model|@change|filterable", "", header),
                                     re.I), "过滤区可见属性文字含英文 select")

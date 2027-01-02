@@ -19,3 +19,13 @@ registry_import_underground_parking.csv
 # 微信文章归档数据与公众号登录凭据（本地保留，不入库）
 data/wx_articles/
 .secrets/
+# 根目录临时设计预览稿、测试日志与本地缓存（my-ocap.html 为已跟踪页面，保留例外）
+/*-preview.html
+/*-ocap.html
+!/my-ocap.html
+/ocap-*.html
+/*.log
+/.vite/
+/*.zip
+# 投票权清册等导入数据含业主信息，仅本地保留
+/registry_import_*.xlsx
